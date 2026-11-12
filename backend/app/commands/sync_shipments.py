@@ -31,11 +31,14 @@ async def sync_shipments() -> bool:
             )
         ).all()
 
+    from app.shipments.accounts import prime
+
     for tenant_id in tenant_ids:
-        if not shiprocket.is_configured(tenant_id):
-            print(f"Tenant {tenant_id}: credentials are not configured; skipped.")
-            continue
         async with AsyncSessionLocal() as session:
+            await prime(session, tenant_id)
+            if not shiprocket.is_configured(tenant_id):
+                print(f"Tenant {tenant_id}: credentials are not configured; skipped.")
+                continue
             try:
                 counts = await ShipmentService(session, tenant_id).run_background_sync()
             except Exception as exc:

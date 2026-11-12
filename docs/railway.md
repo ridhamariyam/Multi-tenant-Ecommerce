@@ -157,3 +157,38 @@ operator console is not implemented.
 - **Not configured yet:** external uptime monitor on
   `https://caddy-production-e45f33ac.up.railway.app/health/ready`, Sentry DSN,
   `ALERT_WEBHOOK_URL` (backup failures and job failures post there once set).
+
+## 8. Plans, trial and pausing (2026-11-12)
+
+- Two plans: **Basic ₹4,999/month + 18% GST** (₹5,898.82 charged; 500
+  products, 3 team members, own domain, lookbooks) and **Pro ₹8,999/month +
+  GST** (₹10,618.82; unlimited products, 10 team members, Sheets export, AI
+  studio with 200 credits). No annual plans, no setup fee. Prices are stored
+  before GST; `PLATFORM_GST_PERCENT` (default 18) is added when Razorpay
+  plans are created. Operators edit prices/limits in the Plans tab (a new
+  price creates a new Razorpay plan; existing subscribers keep theirs).
+- Every new brand starts on **Basic, 14-day free trial, no payment details**.
+  Paying during the trial sets Razorpay's first charge to the trial's end.
+- **Paused** = trial over and unpaid, subscription cancelled/ended, or a
+  failed renewal unpaid for 7 days. The storefront and every shopper API
+  answer "store unavailable" (`app/tenants/resolver.py`); the console shows
+  only Plan & billing and Orders. Nothing is deleted; paying reopens at once.
+- The operator's own store is on the unlisted `PLATFORM` plan (never pauses).
+  An operator can comp a brand by assigning a plan (manual, ACTIVE).
+- **Before charging real brands:** you must be GST-registered to add GST,
+  and must issue GST tax invoices for plan payments (not implemented — the
+  Razorpay subscription invoice alone may not carry your GSTIN).
+
+## 9. Brand setup checklist and Shiprocket per brand
+
+- Console → Settings → **Setup checklist** (`GET /api/v1/brand/setup`):
+  contact details, products, GST details, HSN/GST rates, tax on charges,
+  delivery, Razorpay or COD, Shiprocket, pickup address, domain, plan, publish
+  — each with the screen that completes it. Dashboard shows a nudge until the
+  required steps are done.
+- Each brand connects **its own Shiprocket API user** (Delivery → Shiprocket
+  account): checked with Shiprocket, stored encrypted, never returned. Each
+  brand gets its own tracking webhook
+  `…/api/v1/courier-webhooks/tracking/<brand id>` with its own `x-api-key`
+  token; it only updates that brand's shipments. `SHIPROCKET_EMAIL/PASSWORD`
+  + `SHIPROCKET_TENANT_ID` remain only as a fallback for the operator's store.

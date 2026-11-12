@@ -9,6 +9,7 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import { formatMoney } from "../../utils/formatters";
 import { authorizeSubscription } from "./razorpayCheckout";
+import { usePlanState } from "./PlanGate";
 import "./billing.css";
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -22,12 +23,12 @@ const STATUS_TEXT: Record<string, string> = {
   TRIALING: "Free trial",
   ACTIVE: "Active",
   PAST_DUE: "Payment failed — Razorpay is retrying",
-  CANCELLED: "Cancelled",
+  CANCELLED: "Ended",
 };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { dateStyle: "medium" });
 const limit = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n} ${unit}`);
-const price = (p: Plan) => (p.monthly_price === 0 ? "Free" : `${formatMoney(p.monthly_price / 100, p.currency)}/month`);
+const money = (paise: number, currency: string) => formatMoney(paise / 100, currency);
 
 /** The brand's plan, what it uses, and upgrading / cancelling through Razorpay. */
 export default function BillingSection() {
@@ -44,7 +45,12 @@ export default function BillingSection() {
 
 function BillingView({ initial }: { initial: Billing }) {
   const { merchant } = useAuth();
+  const plan = usePlanState();
   const [data, setData] = useState(initial);
+  const update = (next: Billing) => {
+    setData(next);
+    plan.refresh();
+  };
   const action = useAction();
   const current = data.plan;
   const effective = data.effective_plan ?? current;
@@ -61,7 +67,9 @@ function BillingView({ initial }: { initial: Billing }) {
         {
           keyId: c.key_id,
           subscriptionId: c.subscription_id,
-          description: c.trial_days ? `${c.plan_name} — ${c.trial_days} days free, then monthly` : `${c.plan_name} — monthly`,
+          description: c.first_charge_at
+            ? `${c.plan_name} — first charge ${date(c.first_charge_at)}, then monthly (incl. GST)`
+            : `${c.plan_name} — monthly (incl. GST)`,
           email: merchant?.email,
         },
         (message) => action.setStatus({ type: "error", text: message }),
@@ -77,7 +85,7 @@ function BillingView({ initial }: { initial: Billing }) {
     const { kind: _kind, ...signed } = result;
     void _kind;
     const confirmed = await action.run(() => confirmCheckout(signed), `You're on ${c.plan_name}.`, "Could not confirm the payment");
-    if (confirmed?.data) setData(confirmed.data);
+    if (confirmed?.data) update(confirmed.data);
   }
 
   return (
@@ -88,14 +96,16 @@ function BillingView({ initial }: { initial: Billing }) {
         {sub && (
           <p className="muted">
             {STATUS_TEXT[sub.status] ?? sub.status}
-            {sub.status === "TRIALING" && <> until {date(sub.current_period_end)} — first charge then</>}
+            {sub.status === "TRIALING" && !paid && <> until {date(sub.current_period_end)} ({data.trial_days_left ?? 0} days left) — no payment details needed yet</>}
+            {sub.status === "TRIALING" && paid && <> until {date(sub.current_period_end)} — your first charge is that day</>}
             {sub.status === "ACTIVE" && paid && !sub.cancel_at_period_end && <> · renews {date(sub.current_period_end)}</>}
-            {sub.cancel_at_period_end && <> · ends {date(sub.current_period_end)}, then Free</>}
+            {sub.cancel_at_period_end && <> · ends {date(sub.current_period_end)}, then your store pauses</>}
           </p>
         )}
-        {sub?.lapsed && effective && (
+        {data.paused && (
           <div className="status status-error" role="alert">
-            Your subscription lapsed, so the {effective.name} plan's limits apply until you pay again.
+            Your store is paused: shoppers can't see it or order. Choose a plan below to reopen it straight away —
+            nothing has been deleted.
           </div>
         )}
         {effective && (
@@ -109,10 +119,12 @@ function BillingView({ initial }: { initial: Billing }) {
             className="btn"
             title="Cancel your subscription?"
             confirmLabel="Cancel subscription"
-            message="You keep your plan until the end of the period you've paid for, then move to Free. Nothing is deleted, but you can't add beyond Free's limits."
+            message={sub?.status === "TRIALING"
+              ? "Nothing has been charged yet. Your free trial continues until it ends; then your store pauses until you choose a plan."
+              : "You keep your plan until the end of the period you've paid for. Then your store pauses (shoppers can't see it) until you choose a plan again. Nothing is deleted."}
             onConfirm={async () => {
               const r = await action.run(() => cancelSubscription(), "Subscription cancelled.", "Could not cancel");
-              if (r?.data) setData(r.data);
+              if (r?.data) update(r.data);
             }}
           >
             Cancel subscription
@@ -127,10 +139,20 @@ function BillingView({ initial }: { initial: Billing }) {
       <div className="billing-plans">
         {data.plans.map((plan) => {
           const isCurrent = plan.code === current?.code;
+          // On the free trial (or paused) the current plan still needs paying for.
+          const payable = !isCurrent || !paid || data.paused;
+          const label = !isCurrent
+            ? sub?.status === "TRIALING" && !paid ? `Choose ${plan.name}` : `Switch to ${plan.name}`
+            : `Pay for ${plan.name}`;
           return (
             <section key={plan.code} className={`panel billing-plan ${isCurrent ? "is-current" : ""}`} aria-label={plan.name}>
               <h3>{plan.name}</h3>
-              <p className="billing-price">{price(plan)}</p>
+              <p className="billing-price">
+                {money(plan.monthly_price, plan.currency)}<span className="billing-per">/month + GST</span>
+              </p>
+              <p className="muted billing-gross">
+                {money(plan.monthly_price_with_gst, plan.currency)}/month incl. {data.gst_percent}% GST
+              </p>
               <ul>
                 <li>{limit(plan.product_limit, "products")}</li>
                 <li>{limit(plan.staff_limit, plan.staff_limit === 1 ? "team member" : "team members")}</li>
@@ -139,19 +161,20 @@ function BillingView({ initial }: { initial: Billing }) {
                   <li key={key} className={plan.features[key] ? "" : "billing-missing"}>{plan.features[key] ? "✓" : "—"} {label}</li>
                 ))}
               </ul>
-              {isCurrent ? (
-                <span className="badge badge-ok">Your plan</span>
-              ) : plan.monthly_price > 0 ? (
+              {isCurrent && !payable && <span className="badge badge-ok">Your plan</span>}
+              {payable && (
                 <button className="primary" disabled={action.busy || !data.online_billing} onClick={() => upgrade(plan)}>
-                  {sub?.trial_used ? `Switch to ${plan.name}` : `Start 14-day free trial`}
+                  {label}
                 </button>
-              ) : null}
+              )}
             </section>
           );
         })}
       </div>
       <p className="muted billing-note">
-        Prices include no GST yet; invoices come from Razorpay. Paid plans renew monthly by UPI AutoPay or card until you cancel.
+        Prices are before {data.gst_percent}% GST. Every brand starts with a 14-day free trial of Basic, no payment
+        details needed; if you choose a plan during the trial, the first charge is on the day the trial ends. Plans renew
+        monthly by UPI AutoPay or card until you cancel. No annual plans or setup fees.
       </p>
     </>
   );

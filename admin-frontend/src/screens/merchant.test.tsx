@@ -213,23 +213,29 @@ describe("password reset", () => {
   });
 });
 
-const PLAN = (code: string, name: string, price: number, products: number | null, domains: boolean) => ({
-  code, name, monthly_price: price, currency: "INR", monthly_ai_credits: 0, product_limit: products, staff_limit: 3,
-  features: { custom_domains: domains, sheets_export: false, ai_studio: false, lookbooks: true }, is_active: true,
+const PLAN = (code: string, name: string, price: number, products: number | null, ai: boolean) => ({
+  code, name, monthly_price: price, monthly_price_with_gst: Math.round(price * 1.18), currency: "INR",
+  monthly_ai_credits: ai ? 200 : 0, product_limit: products, staff_limit: ai ? 10 : 3,
+  features: { custom_domains: true, sheets_export: ai, ai_studio: ai, lookbooks: true }, is_active: true,
 });
-const FREE = PLAN("FREE", "Free", 0, 25, false);
-const STARTER = PLAN("STARTER", "Starter", 99900, 500, true);
-const billing = (plan = FREE, extra: Record<string, unknown> = {}) => ({
-  plan, effective_plan: plan,
-  subscription: { status: "ACTIVE", billing_provider: "manual", current_period_start: "2026-11-11T00:00:00Z", current_period_end: "2026-12-11T00:00:00Z", cancel_at_period_end: false, trial_used: false, lapsed: false },
-  usage: { products: 3, staff: 1 }, plans: [FREE, STARTER], online_billing: true, ...extra,
+const BASIC = PLAN("BASIC", "Basic", 499900, 500, false);
+const PRO = PLAN("PRO", "Pro", 899900, null, true);
+const TRIAL = { status: "TRIALING", billing_provider: "manual", current_period_start: "2026-11-11T00:00:00Z", current_period_end: "2026-11-25T00:00:00Z", cancel_at_period_end: false, trial_used: true, lapsed: false };
+const billing = (plan = BASIC, extra: Record<string, unknown> = {}) => ({
+  plan, effective_plan: plan, subscription: TRIAL,
+  usage: { products: 3, staff: 1 }, plans: [BASIC, PRO], online_billing: true,
+  paused: false, trial_ends_at: TRIAL.current_period_end, trial_days_left: 9, gst_percent: 18, ...extra,
 });
 
+function signInBrand() {
+  saveTokens("brand-access", null);
+  setBrandId("brand-1");
+  savePlatformTokens("platform-access", "platform-refresh");
+}
+
 describe("plan & billing", () => {
-  it("shows usage against the plan and upgrades through Razorpay", async () => {
-    saveTokens("brand-access", null);
-    setBrandId("brand-1");
-    savePlatformTokens("platform-access", "platform-refresh");
+  it("shows the Basic trial, prices with GST, and pays for Pro through Razorpay", async () => {
+    signInBrand();
     const opened: Record<string, unknown>[] = [];
     (window as unknown as { Razorpay: unknown }).Razorpay = class {
       constructor(private options: Record<string, unknown>) { opened.push(options); }
@@ -242,23 +248,98 @@ describe("plan & billing", () => {
       route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
       route("GET", "/auth/me", () => ok(ADMIN)),
       route("GET", "/brand/billing", () => ok(billing())),
-      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "STARTER", plan_name: "Starter", amount: 99900, currency: "INR", trial_days: 14 })),
-      route("POST", "/brand/billing/confirm", () => ok(billing(STARTER, { subscription: { status: "TRIALING", billing_provider: "razorpay", current_period_start: "2026-11-11T00:00:00Z", current_period_end: "2026-11-25T00:00:00Z", cancel_at_period_end: false, trial_used: true, lapsed: false } }))),
+      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "PRO", plan_name: "Pro", amount: 1061882, amount_before_gst: 899900, currency: "INR", trial_days: 9, first_charge_at: "2026-11-25T00:00:00Z" })),
+      route("POST", "/brand/billing/confirm", () => ok(billing(PRO, { subscription: { ...TRIAL, billing_provider: "razorpay" } }))),
       route("GET", /\/api\/v1\/admin\//, () => ok([])),
     );
     renderAt("/billing");
 
-    expect(await screen.findByRole("heading", { name: "Current plan: Free" })).toBeInTheDocument();
-    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 25");
-    const starter = screen.getByRole("region", { name: "Starter" });
-    await userEvent.click(within(starter).getByRole("button", { name: "Start 14-day free trial" }));
+    expect(await screen.findByRole("heading", { name: "Current plan: Basic" })).toBeInTheDocument();
+    expect(screen.getAllByText(/9 days left/).length).toBe(2); // banner + plan summary
+    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 500");
+    const basic = screen.getByRole("region", { name: "Basic" });
+    expect(basic).toHaveTextContent(/4,?999\.00\/month \+ GST/);
+    expect(within(basic).getByText(/5,?898\.82\/month incl\. 18% GST/)).toBeInTheDocument();
+    expect(within(basic).getByRole("button", { name: "Pay for Basic" })).toBeInTheDocument();
+    const pro = screen.getByRole("region", { name: "Pro" });
+    await userEvent.click(within(pro).getByRole("button", { name: "Choose Pro" }));
 
-    expect(await screen.findByText("You're on Starter.")).toBeInTheDocument();
+    expect(await screen.findByText("You're on Pro.")).toBeInTheDocument();
     expect(opened[0]).toMatchObject({ key: "rzp_test_Plat", subscription_id: "sub_1" });
     const confirm = calls.find((c) => c.url.pathname === "/api/v1/brand/billing/confirm")!;
     expect(JSON.parse(String(confirm.init.body))).toEqual({ razorpay_payment_id: "pay_1", razorpay_subscription_id: "sub_1", razorpay_signature: "sig" });
-    expect(screen.getByRole("heading", { name: "Current plan: Starter" })).toBeInTheDocument();
-    expect(screen.getByText(/Free trial/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Current plan: Pro" })).toBeInTheDocument();
+    expect(screen.getByText(/first charge is that day/)).toBeInTheDocument();
     delete (window as unknown as { Razorpay?: unknown }).Razorpay;
+  });
+
+  it("puts a paused brand's screens behind 'choose a plan' but keeps orders open", async () => {
+    signInBrand();
+    const paused = billing(BASIC, { paused: true, trial_days_left: 0, subscription: { ...TRIAL, lapsed: true } });
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/auth/me", () => ok(ADMIN)),
+      route("GET", "/brand/billing", () => ok(paused)),
+      route("GET", /\/api\/v1\/admin\//, () => ok([])),
+      route("GET", /\/api\/v1\/catalogue\//, () => ok([])),
+    );
+    renderAt("/products");
+
+    expect(await screen.findByRole("heading", { name: "Choose a plan to reopen your store" })).toBeInTheDocument();
+    expect(screen.getByText(/14-day free trial has ended/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", expect.stringContaining("/billing"));
+    await userEvent.click(screen.getByRole("link", { name: "Orders" }));
+    expect(await screen.findByText(/Your store is paused/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Choose a plan to reopen your store" })).not.toBeInTheDocument();
+  });
+});
+
+describe("setup checklist and courier account", () => {
+  const ITEMS = [
+    { key: "products", group: "Catalogue", title: "At least one live product", detail: "Add products.", done: false, required: true, path: "/products" },
+    { key: "payments", group: "Payments", title: "Online payments (Razorpay)", detail: "Connect Razorpay.", done: true, required: true, path: "/integrations" },
+    { key: "shiprocket", group: "Delivery", title: "Courier account (Shiprocket)", detail: "Connect Shiprocket.", done: false, required: false, path: "/delivery" },
+  ];
+
+  it("lists what is missing with a link to each screen", async () => {
+    signInBrand();
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/auth/me", () => ok(ADMIN)),
+      route("GET", "/brand/billing", () => ok(billing())),
+      route("GET", "/brand/setup", () => ok({ items: ITEMS, required_done: 1, required_total: 2, ready_to_sell: false })),
+    );
+    renderAt("/setup");
+
+    expect(await screen.findByText("1 of 2 required steps done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Set up: At least one live product" })).toHaveAttribute("href", expect.stringContaining("/products"));
+    expect(screen.getByRole("link", { name: "Review: Online payments (Razorpay)" })).toBeInTheDocument();
+    expect(screen.getByText("Recommended")).toBeInTheDocument();
+  });
+
+  it("connects the brand's own Shiprocket API user and shows its webhook", async () => {
+    signInBrand();
+    const connected = { connected: true, provider: "SHIPROCKET", api_email: "api@brand.example", verified_at: "2026-11-12T00:00:00Z", webhook_url: "https://store.example/api/v1/courier-webhooks/tracking/brand-1", webhook_token: "tok_abc123", uses_platform_account: false };
+    const { calls } = mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/auth/me", () => ok(ADMIN)),
+      route("GET", "/brand/billing", () => ok(billing())),
+      route("GET", "/admin/shipping/provider/account", () => ok({ connected: false, provider: "SHIPROCKET", api_email: null, verified_at: null, webhook_url: null, webhook_token: null, uses_platform_account: false })),
+      route("PUT", "/admin/shipping/provider/account", () => ok(connected)),
+      route("GET", "/admin/shipping/provider", () => ok({ is_enabled: false, credentials_configured: false, webhook_configured: false, pickup_location: null, pickup_postcode: null, fallback_email: null, package_defaults: null, updated_at: null })),
+      route("GET", "/admin/shipping", () => ok({ shipping_amount: "100.00", free_shipping_minimum: "999.00", is_active: true, min_delivery_days: 2, max_delivery_days: 5, restrict_to_listed_pincodes: false })),
+      route("GET", /\/api\/v1\/admin\//, () => ok([])),
+    );
+    renderAt("/delivery");
+
+    const panel = await screen.findByRole("region", { name: "Shiprocket account" });
+    await userEvent.type(within(panel).getByLabelText("API user email"), "api@brand.example");
+    await userEvent.type(within(panel).getByLabelText("API user password"), "s3cret");
+    await userEvent.click(within(panel).getByRole("button", { name: "Connect Shiprocket" }));
+
+    expect(await within(panel).findByText("tok_abc123")).toBeInTheDocument();
+    expect(within(panel).getByText(/courier-webhooks\/tracking\/brand-1/)).toBeInTheDocument();
+    const put = calls.find((c) => c.init.method === "PUT" && c.url.pathname.endsWith("/provider/account"))!;
+    expect(JSON.parse(String(put.init.body))).toEqual({ api_email: "api@brand.example", api_password: "s3cret" });
   });
 });

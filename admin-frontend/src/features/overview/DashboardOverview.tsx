@@ -14,6 +14,7 @@ import { inventoryProducts } from "./dashboardData";
 import type { InventoryRow, SalesReport } from "./dashboardData";
 import DashboardInventory from "./DashboardInventory";
 import DashboardTrend from "./DashboardTrend";
+import SetupCard from "../setup/SetupCard";
 import { currentWeekRange, DASHBOARD_PERIODS, dashboardPeriodRange } from "./dashboardPeriod";
 import type { DashboardPeriod } from "./dashboardPeriod";
 import "./dashboard.css";
@@ -130,6 +131,7 @@ function DashboardOverview() {
 
   return <div className="cliq-dashboard">
     <div className="dashboard-top"><PageHeader title="Welcome back, Admin" subtitle="Store activity at a glance" /><PeriodSelect value={period} onChange={setPeriod} /></div>
+    <SetupCard />
     <div className="tabs dashboard-tabs" role="tablist" aria-label="Dashboard sections">
       {TABS.map((item, index) => <button key={item.value} type="button" role="tab" id={`${tabId}-${item.value}`} aria-controls={`${tabId}-${item.value}-panel`} aria-selected={tab === item.value} tabIndex={tab === item.value ? 0 : -1} className={tab === item.value ? "active" : undefined} onClick={() => setTab(item.value)} onKeyDown={(event) => {
         const next = event.key === "ArrowRight" ? (index + 1) % TABS.length : event.key === "ArrowLeft" ? (index + TABS.length - 1) % TABS.length : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;

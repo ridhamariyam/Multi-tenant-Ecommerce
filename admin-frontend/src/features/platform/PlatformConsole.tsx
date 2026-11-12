@@ -405,7 +405,7 @@ function PlanEditor({ plan }: { plan: Plan }) {
       <StatusMessage status={action.status} />
       <div className="platform-plan-grid">
         <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Price ₹/month<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
+        <label>Price ₹/month, before GST<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
         <label>AI credits/month<input inputMode="numeric" value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })} /></label>
         <label>Products (empty = unlimited)<input inputMode="numeric" value={form.products} onChange={(e) => setForm({ ...form, products: e.target.value })} /></label>
         <label>Team members (empty = unlimited)<input inputMode="numeric" value={form.staff} onChange={(e) => setForm({ ...form, staff: e.target.value })} /></label>

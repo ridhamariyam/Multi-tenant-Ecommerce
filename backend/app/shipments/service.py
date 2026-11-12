@@ -248,7 +248,7 @@ class ShipmentService:
     ) -> ShippingProviderSettings:
         if data.is_enabled and not shiprocket.is_configured(self.tenant_id):
             raise ConflictError(
-                "Add SHIPROCKET_EMAIL and SHIPROCKET_PASSWORD to the server environment "
+                "Connect your Shiprocket API user (Delivery → Shiprocket account) "
                 "before enabling shipments",
                 error_code=ShipmentErrorCode.PROVIDER_NOT_CONFIGURED,
             )
@@ -1326,7 +1326,7 @@ class ShipmentService:
         return counts
 
 
-async def handle_webhook(session: AsyncSession, payload: dict) -> str:
+async def handle_webhook(session: AsyncSession, payload: dict, tenant_id: UUID | None = None) -> str:
     """Apply a Shiprocket tracking webhook to whichever tenant's shipment it names.
 
     Authenticity is checked by the router. Unknown AWBs are acknowledged and
@@ -1335,17 +1335,20 @@ async def handle_webhook(session: AsyncSession, payload: dict) -> str:
     update = shiprocket.parse_webhook(payload)
     if not update.awb_code:
         return "ignored"
-    shipment = await session.scalar(
-        select(Shipment)
-        .where(
-            Shipment.provider == ShippingProvider.SHIPROCKET.value,
-            Shipment.awb_code == update.awb_code,
-        )
-        .with_for_update()
+    query = select(Shipment).where(
+        Shipment.provider == ShippingProvider.SHIPROCKET.value,
+        Shipment.awb_code == update.awb_code,
     )
+    if tenant_id is not None:
+        # A brand's own webhook can only touch that brand's shipments.
+        query = query.where(Shipment.tenant_id == tenant_id)
+    shipment = await session.scalar(query.with_for_update())
     if shipment is None:
         await session.rollback()
         return "unknown_awb"
+    from app.shipments.accounts import prime
+
+    await prime(session, shipment.tenant_id)
     service = ShipmentService(session, shipment.tenant_id)
     changed = await service.apply_update(shipment, update, ShipmentEventSource.WEBHOOK)
     return "applied" if changed else "recorded"

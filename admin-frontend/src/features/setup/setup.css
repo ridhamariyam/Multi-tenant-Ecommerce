@@ -1,0 +1,14 @@
+.setup-progress { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.setup-progress progress { width: 100%; height: 10px; }
+.setup-group { margin-bottom: 14px; }
+.setup-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.setup-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border, #e5e5e5); }
+.setup-item:first-child { border-top: 0; }
+.setup-mark { font-size: 18px; width: 22px; text-align: center; }
+.setup-item.is-done .setup-mark { color: var(--ok, #2e7d32); }
+.setup-text { flex: 1; min-width: 0; }
+.setup-text p { margin: 4px 0 0; font-size: 13px; }
+.setup-item .btn { flex-shrink: 0; }
+@media (max-width: 560px) { .setup-item { flex-wrap: wrap; } .setup-item .btn { margin-left: 34px; } }
+.setup-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.setup-card p { margin: 4px 0 0; font-size: 13px; }

@@ -10,3 +10,11 @@
 .billing-price { font-size: 20px; font-weight: 600; margin: 0; }
 .billing-plan button, .billing-plan .badge { margin-top: auto; align-self: flex-start; }
 .billing-note { margin-top: 16px; font-size: 13px; }
+.billing-per { font-size: 14px; font-weight: 400; margin-left: 2px; }
+.billing-gross { margin: -6px 0 0; font-size: 13px; }
+.plan-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 16px; border-radius: 8px; background: var(--surface-2, #f4f4f2);
+  border: 1px solid var(--border, #ddd); font-size: 14px; }
+.plan-banner-paused { background: #fff4f2; border-color: #f0c4bb; }
+.plan-paywall { max-width: 640px; margin: 40px auto; text-align: left; }
+.plan-paywall-actions { display: flex; gap: 10px; margin-top: 16px; }

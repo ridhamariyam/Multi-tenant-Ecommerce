@@ -12,6 +12,7 @@ import PlatformConsole from "./features/platform/PlatformConsole";
 import StoreSection from "./features/store/StoreSection";
 import TeamSection from "./features/store/TeamSection";
 import BillingSection from "./features/billing/BillingSection";
+import SetupSection from "./features/setup/SetupSection";
 import CampaignsSection from "./features/marketing/CampaignsSection";
 import AiStudioSection from "./features/ai/AiStudioSection";
 import LooksSection from "./features/looks/LooksSection";
@@ -98,6 +99,7 @@ export function AppRoutes() {
         <Route path="domains" element={<Navigate to="/store" replace />} />
         <Route path="team" element={<RequireBrand><TeamSection /></RequireBrand>} />
         <Route path="billing" element={<RequireBrand><BillingSection /></RequireBrand>} />
+        <Route path="setup" element={<RequireBrand><SetupSection /></RequireBrand>} />
         <Route path="campaigns" element={guard(P.customersView, <CampaignsSection />)} />
         <Route path="lookbooks" element={guard(P.catalogueView, <LooksSection />)} />
         <Route path="ai-studio" element={<RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand>} />

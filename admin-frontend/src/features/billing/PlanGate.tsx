@@ -1,0 +1,90 @@
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { getBilling } from "../../api/billing";
+import type { Billing } from "../../api/billing";
+import { useAuth } from "../../auth/AuthContext";
+import "./billing.css";
+
+/** Screens a paused brand can still use: paying, and fulfilling orders it already has. */
+const OPEN_WHEN_PAUSED = ["/billing", "/orders", "/profile"];
+
+interface PlanState {
+  billing: Billing | null;
+  refresh: () => void;
+}
+
+const PlanContext = createContext<PlanState>({ billing: null, refresh: () => undefined });
+export const usePlanState = () => useContext(PlanContext);
+
+/**
+ * Merchant mode only: a trial countdown on every screen and, when the brand
+ * is paused (trial over and unpaid, or subscription ended), a "choose a plan"
+ * screen in place of everything except billing and orders. The server is the
+ * authority (the storefront is closed there); this only explains it.
+ */
+export default function PlanGate({ children }: { children: ReactNode }) {
+  const { merchant, brandId } = useAuth();
+  const { pathname } = useLocation();
+  const [loaded, setLoaded] = useState<Billing | null>(null);
+  const [version, setVersion] = useState(0);
+  const enabled = Boolean(merchant && brandId);
+  const onBilling = pathname === "/billing";
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    getBilling()
+      .then((r) => live && setLoaded(r.data ?? null))
+      .catch(() => live && setLoaded(null)); // staff without billing access: no banner
+    return () => {
+      live = false;
+    };
+  }, [enabled, brandId, onBilling, version]);
+
+  const billing = enabled ? loaded : null;
+  const open = OPEN_WHEN_PAUSED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const trialing = billing?.subscription?.status === "TRIALING" && billing.subscription.billing_provider === "manual";
+
+  return (
+    <PlanContext.Provider value={{ billing, refresh }}>
+      {billing && !billing.paused && trialing && billing.trial_days_left !== null && (
+        <div className="plan-banner" role="status">
+          <span>
+            {billing.trial_days_left === 0
+              ? "Your free trial ends today."
+              : `${billing.trial_days_left} ${billing.trial_days_left === 1 ? "day" : "days"} left in your free trial.`}{" "}
+            After that your store pauses until you choose a plan.
+          </span>
+          {pathname !== "/billing" && <Link className="btn primary" to="/billing">Choose a plan</Link>}
+        </div>
+      )}
+      {billing?.paused && open && pathname !== "/billing" && (
+        <div className="plan-banner plan-banner-paused" role="alert">
+          <span>Your store is paused: shoppers can't see it or order.</span>
+          <Link className="btn primary" to="/billing">Choose a plan</Link>
+        </div>
+      )}
+      {billing?.paused && !open ? <Paywall billing={billing} /> : children}
+    </PlanContext.Provider>
+  );
+}
+
+function Paywall({ billing }: { billing: Billing }) {
+  const ended = billing.subscription?.status === "TRIALING" ? "Your 14-day free trial has ended." : "Your subscription has ended.";
+  return (
+    <section className="panel plan-paywall" aria-labelledby="paywall-title">
+      <h2 id="paywall-title">Choose a plan to reopen your store</h2>
+      <p>
+        {ended} Your store is paused, so shoppers can't see it or place orders. Nothing has been deleted: your
+        products, orders and settings are all here and come back the moment you pay.
+      </p>
+      <p className="muted">You can still open Orders to fulfil orders you already have.</p>
+      <div className="plan-paywall-actions">
+        <Link className="btn primary" to="/billing">See plans</Link>
+        <Link className="btn" to="/orders">Orders</Link>
+      </div>
+    </section>
+  );
+}

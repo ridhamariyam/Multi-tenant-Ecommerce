@@ -81,15 +81,17 @@ function CampaignRow({ campaign, canSend, onSent }: { campaign: Campaign; canSen
 function Composer({ onCreated }: { onCreated: () => void }) {
   const [form, setForm] = useState({ name: "", subject: "", body: "" });
   const [segment, setSegment] = useState<Segment>({ kind: "ALL" });
-  const [audience, setAudience] = useState<number | null>(null);
+  const [counted, setAudience] = useState<number | null>(null);
   const action = useAction();
+  const incomplete = segment.kind === "TAG" && !segment.tag?.trim();
+  const audience = incomplete ? null : counted;
 
   useEffect(() => {
+    if (incomplete) return;
     let stale = false;
-    if (segment.kind === "TAG" && !segment.tag?.trim()) return setAudience(null);
     segmentAudience(segment).then((r) => !stale && setAudience(r.data?.count ?? null)).catch(() => !stale && setAudience(null));
     return () => { stale = true; };
-  }, [segment]);
+  }, [segment, incomplete]);
 
   return (
     <form

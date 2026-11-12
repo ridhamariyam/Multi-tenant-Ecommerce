@@ -47,6 +47,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Store",
     items: [
+      { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
       { path: "/store", label: "Store & branding", adminOnly: true, brandOnly: true },
       { path: "/team", label: "Team", adminOnly: true, brandOnly: true },
       { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },

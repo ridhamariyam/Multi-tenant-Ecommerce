@@ -13,3 +13,17 @@ export const getProviderSettings = () => request<ProviderSettings>('/admin/shipp
 export const saveProviderSettings = (body: ProviderSettingsInput) =>
   request<ProviderSettings>('/admin/shipping/provider', { method: 'PUT', body });
 export const getPickupLocations = () => request<PickupLocation[]>('/admin/shipping/provider/pickup-locations');
+
+export interface CourierAccount {
+  connected: boolean;
+  provider: string;
+  api_email: string | null;
+  verified_at: string | null;
+  webhook_url: string | null;
+  webhook_token: string | null;
+  uses_platform_account: boolean;
+}
+export const getCourierAccount = () => request<CourierAccount>('/admin/shipping/provider/account');
+export const saveCourierAccount = (body: { api_email: string; api_password: string | null }) =>
+  request<CourierAccount>('/admin/shipping/provider/account', { method: 'PUT', body });
+export const deleteCourierAccount = () => request<CourierAccount>('/admin/shipping/provider/account', { method: 'DELETE' });

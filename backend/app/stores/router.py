@@ -29,6 +29,15 @@ from app.tenants.resolver import CurrentTenant
 router = APIRouter(prefix="/brand", tags=["Brand Store"])
 
 
+@router.get("/setup", response_model=ApiResponse[dict], summary="Setup checklist: what the store still needs to take orders")
+async def get_setup(
+    tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)
+) -> ApiResponse[dict]:
+    from app.stores.setup import summary, checklist
+
+    return ok(summary(await checklist(session, tenant)), message="Setup checklist")
+
+
 @router.get("/store", response_model=ApiResponse[StoreRead], summary="This brand's store")
 async def get_store(
     tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)

@@ -50,6 +50,7 @@ from app.pricing.models import (
 from app.ratings.models import Review, ReviewImage, ReviewRequest
 from app.returns.models import ReturnReason
 from app.search_filter.models import SearchHistory
+from app.shipments.accounts import CourierAccount
 from app.shipments.models import Shipment, ShipmentEvent, ShippingProviderSettings
 from app.stores.models import Store
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
@@ -63,6 +64,7 @@ __all__ = [
     "AiUsageLedger",
     "BillingWebhookEvent",
     "BrandSubscription",
+    "CourierAccount",
     "Look",
     "LookItem",
     "SubscriptionPlan",

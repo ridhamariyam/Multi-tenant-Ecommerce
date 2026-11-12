@@ -11,7 +11,7 @@ import "./integrations.css";
 
 const SETUP_STEPS: Record<string, string> = {
   ccavenue: "Merchant credentials and payment gateway integration are required. Ask the project lead to complete setup.",
-  shiprocket: "Courier account configuration and booking integration are required. Ask the project lead to complete setup.",
+  shiprocket: "Connect your own Shiprocket API user in Delivery → Shiprocket account.",
   msg91_customer_otp: "OTP verification is implemented. Ask the project lead to configure the provider account.",
   msg91_admin_otp: "Admin OTP template and sign-in integration are required. Ask the project lead to complete setup.",
   email: "Email provider configuration and sending integration are required. Ask the project lead to complete setup.",
@@ -20,7 +20,7 @@ const SETUP_STEPS: Record<string, string> = {
 };
 const IMPLEMENTATION_STEPS: Record<string, string> = {
   ccavenue: "Merchant credentials are present. Ask the project lead to complete and verify payment gateway integration.",
-  shiprocket: "Courier credentials are present. Ask the project lead to complete and verify booking integration.",
+  shiprocket: "Connected. Set your pickup location in Delivery and book a test shipment to verify.",
   msg91_admin_otp: "Credentials are present. Ask the project lead to complete admin OTP sign-in integration.",
   email: "Credentials are present. Ask the project lead to complete email sending integration.",
   whatsapp: "Credentials are present. Ask the project lead to complete messaging integration.",

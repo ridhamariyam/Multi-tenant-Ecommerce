@@ -17,6 +17,7 @@ import type { PincodeRule, ShippingSettings } from "../../types/settings";
 import { emptyToNull, formatMoney } from "../../utils/formatters";
 import { PIN, parsePincodeCsv } from "./pincodeCsv";
 import ProviderSettings from "./ProviderSettings";
+import CourierAccountPanel from "./CourierAccountPanel";
 import "./shipping.css";
 
 
@@ -26,6 +27,7 @@ function ShippingSection() {
   return (
     <div className="delivery-page">
       <PageHeader title="Delivery" subtitle="Shipping charges, delivery estimates and serviceable pincodes" />
+      {canEdit && <CourierAccountPanel canEdit={canEdit} />}
       <ProviderSettings canEdit={canEdit} />
       <ShippingRules canEdit={canEdit} />
       <Pincodes canEdit={canEdit} />

@@ -70,15 +70,18 @@ def is_configured(tenant_id: UUID | None = None) -> bool:
 
 def credentials(tenant_id: UUID | None = None) -> Credentials:
     """Resolve server-held credentials for this tenant, never from a request body."""
+    from app.shipments.accounts import primed
+
     settings = get_settings()
+    own = primed(tenant_id)  # the brand's account saved in its console
     mapped = settings.shiprocket_tenant_credentials.get(tenant_id, {})
     bound = tenant_id is not None and str(tenant_id) == settings.shiprocket_tenant_id
-    email = mapped.get("email") or (settings.shiprocket_email if bound else None)
-    password = mapped.get("password") or (settings.shiprocket_password if bound else None)
+    email = (own[0] if own else None) or mapped.get("email") or (settings.shiprocket_email if bound else None)
+    password = (own[1] if own else None) or mapped.get("password") or (settings.shiprocket_password if bound else None)
     if not email or not password:
         raise ProviderNotConfiguredError(
-            "Shiprocket credentials are not configured for this store. Configure the "
-            "server's SHIPROCKET_TENANT_ID and API credentials, or its tenant credentials map."
+            "Shiprocket is not connected for this store. Connect your Shiprocket API user "
+            "in Delivery → Shiprocket account."
         )
     return Credentials(
         email=email,
@@ -332,8 +335,8 @@ class ShiprocketClient:
         token = payload.get("token") if isinstance(payload, dict) else None
         if response.status_code != httpx.codes.OK or not isinstance(token, str) or not token:
             raise ShippingProviderError(
-                "Shiprocket rejected the API user's login. Check SHIPROCKET_EMAIL and "
-                "SHIPROCKET_PASSWORD (an API user, not the panel login).",
+                "Shiprocket rejected the API user's login. Reconnect it in Delivery → "
+                "Shiprocket account (an API user, not the panel login).",
                 status_code=response.status_code,
                 retryable=response.status_code >= 500 or response.status_code == 429,
             )

@@ -7,6 +7,7 @@ import type { GuidanceControls, GuidancePreference } from "../components/guidanc
 import { useAuth } from "../auth/AuthContext";
 import AdminRefreshProvider from "./AdminRefreshProvider";
 import Sidebar from "./Sidebar";
+import PlanGate from "../features/billing/PlanGate";
 
 // The signed-in shell: sidebar navigation, header and the current screen.
 function AdminLayout() {
@@ -59,7 +60,7 @@ function GuidanceArea({ storageKey, menuOpen, onToggleMenu }: { storageKey: stri
   return <GuidanceContext.Provider value={{ enabled: guidance.enabled, dismissed: guidance.dismissed, dismissPage: (key) => updateGuidance((current) => ({ ...current, dismissed: [...new Set([...current.dismissed, key])] })) }}><div className="admin-main">
     <Header menuOpen={menuOpen} onToggleMenu={onToggleMenu} showGuide={guidance.enabled} onOpenGuide={showCurrentPage} />
     <main className="admin-content">
-      <Outlet context={controls} />
+      <PlanGate><Outlet context={controls} /></PlanGate>
     </main>
   </div></GuidanceContext.Provider>;
 }
