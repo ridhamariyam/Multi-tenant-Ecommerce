@@ -24,7 +24,13 @@ class OtpPurpose(str, Enum):
 
 class AuthProvider(str, Enum):
     GOOGLE = "GOOGLE"
-    EMAIL = "EMAIL"
+    EMAIL = "EMAIL"  # a proven email address (Google, or a verified email sign-up)
+    PASSWORD = "PASSWORD"  # an email + password sign-up; subject = the email, unique per brand
+
+
+class CustomerTokenPurpose(str, Enum):
+    VERIFY_EMAIL = "VERIFY_EMAIL"
+    RESET_PASSWORD = "RESET_PASSWORD"
 
 OTP_LENGTH = 6
 OTP_EXPIRE_MINUTES = 5

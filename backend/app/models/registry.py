@@ -2,7 +2,7 @@ from app.addresses.models import Address
 from app.ai.models import AiGenerationJob, AiUsageLedger
 from app.audit.models import AuditLog
 from app.brands.models import BrandMember
-from app.auth.models import AdminAuthChallenge, OtpRequest, RefreshToken
+from app.auth.models import AdminAuthChallenge, CustomerAuthToken, OtpRequest, RefreshToken
 from app.cart.models import Cart, CartItem
 from app.catalogue.models import (
     Category,
@@ -94,6 +94,7 @@ __all__ = [
     "CmsMedia",
     "BlogPost",
     "AdminAuthChallenge",
+    "CustomerAuthToken",
     "Address",
     "AuditLog",
     "Base",

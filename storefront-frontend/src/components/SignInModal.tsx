@@ -9,6 +9,8 @@ import {
 } from '@/lib/auth/actions';
 
 import BrandLogo from '@/components/BrandLogo';
+import EmailSignIn from '@/components/EmailSignIn';
+import type { SignInMethods } from '@/lib/api/auth';
 import { useBrand } from '@/context/BrandContext';
 
 import styles from './SignInModal.module.css';
@@ -104,14 +106,29 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
   const [seconds, setSeconds] = useState(0);
   const [widgetReady, setWidgetReady] = useState(false);
   const [, startTransition] = useTransition();
+  // What this store's plan offers; email first, phone OTP only when included.
+  const [methods, setMethods] = useState<SignInMethods | null>(null);
+  const [usePhone, setUsePhone] = useState(false);
+  const [mockEmail, setMockEmail] = useState('');
 
   const googleButtonRef = useRef<HTMLDivElement>(null);
   const identityRef = useRef<HTMLInputElement>(null);
   const otpRef = useRef<HTMLInputElement>(null);
   const sendWatchdogRef = useRef<number | undefined>(undefined);
 
-  const configured = Boolean(WIDGET_ID && TOKEN_AUTH);
-  const googleConfigured = Boolean(GOOGLE_CLIENT_ID);
+  const configured = Boolean(WIDGET_ID && TOKEN_AUTH) && Boolean(methods?.phone_otp);
+  const googleConfigured = Boolean(GOOGLE_CLIENT_ID) && Boolean(methods?.google);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/v1/storefront/auth-methods', { cache: 'no-store' })
+      .then(response => response.json())
+      .then(body => live && setMethods(body.data ?? null))
+      .catch(() => live && setMethods(null));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -396,11 +413,13 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
             <div className={styles.formInner}>
               <h2 id="signin-modal-title" className={styles.title}>Sign in</h2>
 
-              {step === 'phone' ? (
+              {!usePhone ? (
+                <EmailSignIn next={next} storeName={brand.name} />
+              ) : step === 'phone' ? (
                 <form className={styles.fields} onSubmit={sendCode} noValidate>
                   <div className={styles.fieldGroup}>
                     <label className={styles.label} htmlFor="signin-identity">
-                      Email or phone number
+                      Phone number
                     </label>
                     <input
                       ref={identityRef}
@@ -408,7 +427,7 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
                       type="text"
                       value={identifier}
                       onChange={event => setIdentifier(event.target.value)}
-                      placeholder="Enter email or phone number"
+                      placeholder="Enter your mobile number"
                       autoComplete="username"
                       aria-invalid={error ? true : undefined}
                       aria-describedby={error ? 'signin-modal-error' : undefined}
@@ -484,8 +503,33 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
                 </>
               )}
 
+              {methods?.google_mock && (
+                <form
+                  className={styles.fields}
+                  data-testid="google-mock"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    startTransition(async () => {
+                      const result = await signInWithGoogleCredential(`mock:${mockEmail.trim()}`, next);
+                      if (result?.error) setGoogleError(result.error);
+                    });
+                  }}>
+                  <div className={styles.divider}><span>GOOGLE (TEST STAND-IN)</span></div>
+                  <label className={styles.label} htmlFor="signin-google-mock">Google account email (development only)</label>
+                  <input id="signin-google-mock" type="email" className={styles.input} value={mockEmail} onChange={e => setMockEmail(e.target.value)} />
+                  <button type="submit" className={styles.continue}>Continue with Google (test)</button>
+                  {googleError && <p className={styles.error} role="alert">{googleError}</p>}
+                </form>
+              )}
+
+              {configured && (
+                <button type="button" className={styles.altMethod} onClick={() => { setUsePhone(v => !v); setError(''); }}>
+                  {usePhone ? 'Use email instead' : 'Use your phone number instead'}
+                </button>
+              )}
+
               <p className={styles.note}>
-                New to {brand.name}? Your account is created after mobile verification.
+                Just want to buy? You can check out as a guest from your bag, no account needed.
               </p>
             </div>
           </section>

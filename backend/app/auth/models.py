@@ -5,9 +5,11 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import UUID
@@ -121,4 +123,40 @@ class RefreshToken(IdMixin, TenantMixin, Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+
+class CustomerAuthToken(IdMixin, TenantMixin, Base):
+    """A single-use emailed link for a customer: verify the address, or reset the password.
+
+    Only a SHA-256 of the token is stored. Verify links last 24 hours, reset
+    links 1 hour; using one marks it used.
+    """
+
+    __tablename__ = "customer_auth_tokens"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_customer_auth_tokens_tenant_id_id"),
+        UniqueConstraint("token_hash", name="uq_customer_auth_tokens_token_hash"),
+        CheckConstraint(
+            "purpose IN ('VERIFY_EMAIL', 'RESET_PASSWORD')", name="purpose_valid"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "user_id"],
+            ["users.tenant_id", "users.id"],
+            ondelete="CASCADE",
+            name="fk_customer_auth_tokens_tenant_user",
+        ),
+        Index("ix_customer_auth_tokens_tenant_user", "tenant_id", "user_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(20), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # The address the link was sent to (a changed email invalidates nothing silently).
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

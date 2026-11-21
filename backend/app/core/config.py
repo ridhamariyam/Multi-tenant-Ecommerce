@@ -90,6 +90,13 @@ class Settings(BaseSettings):
     msg91_timeout_seconds: float = 10.0
 
     google_client_id: str | None = None
+    # Development/test only: accept "mock:<email>" credentials instead of Google's
+    # (for the Playwright journey). Production refuses to start with it on.
+    google_auth_mock: bool = False
+    # Phone OTP sender: "msg91" (MSG91 OTP API, needs MSG91_AUTH_KEY and
+    # MSG91_OTP_TEMPLATE_ID) or "mock" (development/test only; refused in production).
+    otp_provider: Literal["msg91", "mock"] | None = None
+    msg91_otp_template_id: str = ""
 
     # Google Sheets order export. One platform service account; each brand
     # shares its own spreadsheet with that account's email. The JSON key may
@@ -399,6 +406,10 @@ class Settings(BaseSettings):
                 ) from exc
         if self.is_production and self.ai_provider == "mock":
             raise ValueError("AI_PROVIDER=mock is for development only")
+        if self.is_production and self.google_auth_mock:
+            raise ValueError("GOOGLE_AUTH_MOCK is for development and tests only")
+        if self.is_production and self.otp_provider == "mock":
+            raise ValueError("OTP_PROVIDER=mock is for development only")
         if self.storage_backend == "s3" and not self.s3_bucket.strip():
             raise ValueError("STORAGE_BACKEND=s3 needs S3_BUCKET")
         if self.jwt_secret == self.jwt_refresh_secret:

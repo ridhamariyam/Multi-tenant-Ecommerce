@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from app.addresses import router as addresses
 from app.audit import router as audit
+from app.auth import email_router as auth_email
 from app.auth import router as auth
 from app.brands import platform as brands_platform
 from app.brands import platform_system
@@ -44,6 +45,8 @@ api_router = APIRouter()
 
 for router in (
     auth.router,
+    auth_email.router,
+    auth_email.methods_router,
     auth.admin_router,
     auth.staff_router,
     merchants.router,

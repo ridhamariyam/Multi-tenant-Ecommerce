@@ -43,8 +43,10 @@ class User(IdMixin, TimestampMixin, Base):
         # Staff created through a brand membership sign in by email on the
         # platform and may have no phone; any phone that is stored is E.164.
         CheckConstraint(f"phone IS NULL OR {_E164_SQL}", name="phone_is_e164"),
+        # Staff always have a password; customers may (email sign-up) or may not
+        # (phone, Google, guest checkout).
         CheckConstraint(
-            "(role = 'CUSTOMER') = (password_hash IS NULL)",
+            "role = 'CUSTOMER' OR password_hash IS NOT NULL",
             name="password_matches_role",
         ),
     )
@@ -77,6 +79,9 @@ class User(IdMixin, TimestampMixin, Base):
     )
 
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    # CUSTOMER email sign-up: when the address was proven by the emailed link.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # STAFF only: granted admin permissions. NULL = legacy staff access
     # (see app/auth/permissions.py); ADMIN ignores it.

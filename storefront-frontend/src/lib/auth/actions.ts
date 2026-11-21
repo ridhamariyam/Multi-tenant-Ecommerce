@@ -86,6 +86,52 @@ export async function signInWithGoogleCredential(
   redirect(safeRedirect(next));
 }
 
+async function startSession(tokens: Awaited<ReturnType<typeof authApi.emailLogin>>) {
+  await setSession(tokens);
+  await mergeGuestCart(tokens.access_token);
+}
+
+/** Sign in with an email and password registered at this store. */
+export async function signInWithEmail(email: string, password: string, next: string): Promise<AuthFormState> {
+  if (!email || !password) return { error: 'Enter your email and password.' };
+  try {
+    await startSession(await authApi.emailLogin({ email, password }));
+  } catch (error) {
+    return toFormState(error);
+  }
+  redirect(safeRedirect(next));
+}
+
+/** Create an account at this store; the shopper is signed in at once and gets a confirmation email. */
+export async function signUpWithEmail(name: string, email: string, password: string, next: string): Promise<AuthFormState> {
+  if (!email || !password) return { error: 'Enter your email and a password.' };
+  try {
+    await startSession(await authApi.emailSignup({ name, email, password }));
+  } catch (error) {
+    return toFormState(error);
+  }
+  redirect(safeRedirect(next.includes('?') ? `${next}&welcome=1` : `${next}?welcome=1`));
+}
+
+/** Always answers the same way, whether or not the email has an account. */
+export async function requestPasswordReset(email: string): Promise<AuthFormState & { sent?: boolean }> {
+  try {
+    await authApi.forgotPassword(email);
+    return { error: null, sent: true };
+  } catch (error) {
+    return toFormState(error);
+  }
+}
+
+export async function resetPasswordWithToken(token: string, password: string): Promise<AuthFormState & { done?: boolean }> {
+  try {
+    await authApi.resetPassword(token, password);
+    return { error: null, done: true };
+  } catch (error) {
+    return toFormState(error);
+  }
+}
+
 /** End the session, revoking the refresh token server-side as well. */
 export async function logout(): Promise<void> {
   const refreshToken = await getRefreshToken();

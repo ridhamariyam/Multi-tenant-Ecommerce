@@ -1,6 +1,16 @@
 import { apiRequest } from '@/lib/api/client';
 import type { Tenant, TokenPair, UserProfile } from '@/types/auth';
 
+export interface SignInMethods {
+  guest_checkout: boolean;
+  email_password: boolean;
+  google: boolean;
+  google_client_id: string | null;
+  /** Development/test only: a stand-in for Google's button. */
+  google_mock: boolean;
+  phone_otp: boolean;
+}
+
 export const authApi = {
   /** Exchange the MSG91 widget's verified token for an Ecomme session. */
   widgetLogin(accessToken: string): Promise<TokenPair> {
@@ -9,6 +19,31 @@ export const authApi = {
       body: { access_token: accessToken },
       cache: 'no-store',
     });
+  },
+
+  emailSignup(body: { email: string; password: string; name?: string }): Promise<TokenPair> {
+    return apiRequest<TokenPair>('/auth/email/signup', { method: 'POST', body, cache: 'no-store' });
+  },
+
+  emailLogin(body: { email: string; password: string }): Promise<TokenPair> {
+    return apiRequest<TokenPair>('/auth/email/login', { method: 'POST', body, cache: 'no-store' });
+  },
+
+  verifyEmail(token: string): Promise<{ verified: boolean; linked_orders: number }> {
+    return apiRequest('/auth/email/verify', { method: 'POST', body: { token }, cache: 'no-store' });
+  },
+
+  forgotPassword(email: string): Promise<null> {
+    return apiRequest<null>('/auth/email/password/forgot', { method: 'POST', body: { email }, cache: 'no-store' });
+  },
+
+  resetPassword(token: string, password: string): Promise<null> {
+    return apiRequest<null>('/auth/email/password/reset', { method: 'POST', body: { token, password }, cache: 'no-store' });
+  },
+
+  /** Which sign-in methods this store's plan offers (guest, email and Google everywhere; phone OTP on Growth+). */
+  signInMethods(): Promise<SignInMethods> {
+    return apiRequest<SignInMethods>('/storefront/auth-methods', { cache: 'no-store' });
   },
 
   googleLogin(credential: string): Promise<TokenPair> {

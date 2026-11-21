@@ -132,3 +132,20 @@ async def test_an_upgrade_unlocks_at_once_and_a_downgrade_locks_again(platform, 
 
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
     assert (await platform.get(path, headers=brand.headers)).status_code == 403
+
+
+async def test_the_sign_in_screen_offers_phone_otp_only_on_plans_that_include_it(platform, make_merchant, make_brand, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "otp_provider", "mock")
+    methods = {}
+    for plan in ("BASIC", "GROWTH"):
+        brand = await make_brand(await make_merchant(f"{plan.lower()}-methods@entitlements.example.com"), f"{plan} Methods", plan=plan)
+        await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+        response = await platform.get("/api/v1/storefront/auth-methods", headers={"Host": f"{brand.subdomain}.localhost"})
+        methods[plan] = response.json()["data"]
+
+    for plan in ("BASIC", "GROWTH"):  # every plan: guest, email and Google (when configured)
+        assert methods[plan]["guest_checkout"] is True and methods[plan]["email_password"] is True
+    assert methods["BASIC"]["phone_otp"] is False
+    assert methods["GROWTH"]["phone_otp"] is True
