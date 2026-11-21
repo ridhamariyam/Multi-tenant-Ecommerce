@@ -56,10 +56,13 @@ from app.stores.models import Store
 from app.subscriptions.models import (
     BillingWebhookEvent,
     BrandSubscription,
+    CreditPack,
     CustomPlanTerms,
+    PackOrder,
     PlatformAuditEvent,
     PlatformSettings,
     SubscriptionPlan,
+    UsageCounter,
 )
 from app.tenants.models import Tenant, TenantDomain
 from app.users.models import User, UserIdentity
@@ -70,7 +73,10 @@ __all__ = [
     "AiGenerationJob",
     "AiUsageLedger",
     "BillingWebhookEvent",
+    "CreditPack",
     "CustomPlanTerms",
+    "PackOrder",
+    "UsageCounter",
     "PlatformAuditEvent",
     "PlatformSettings",
     "BrandSubscription",

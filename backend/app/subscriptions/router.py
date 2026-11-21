@@ -29,6 +29,7 @@ from app.subscriptions.constants import (
     FEATURE_LABELS,
     FEATURES,
     LIMIT_LABELS,
+    PACKS,
     BillingPeriod,
     Limit,
     SubscriptionStatus,
@@ -92,6 +93,14 @@ class SubscriptionRead(BaseModel):
     setup_fee_paid: bool
 
 
+class PackRead(BaseModel):
+    code: str
+    label: str
+    kind: str  # message | ai_image
+    credits: int
+    price: int  # paise, final
+
+
 class BillingRead(BaseModel):
     plan: PlanRead | None
     # What actually applies (a Custom brand's own terms, trial quotas at zero).
@@ -107,6 +116,9 @@ class BillingRead(BaseModel):
     features: list[FeatureRead]
     plans: list[PlanRead]
     online_billing: bool
+    # Prepaid packs on sale, and unused pack credits by kind (they never expire).
+    packs: list[PackRead]
+    pack_credits: dict[str, int]
 
 
 class CheckoutCreate(BaseModel):
@@ -157,6 +169,9 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     ent = await entitlements.get_entitlements(session, tenant_id)
     used = await entitlements.usage(session, tenant_id)
     settings = await entitlements.platform_settings(session)
+    from app.subscriptions.metering import pack_credits_left
+
+    pack_credits = await pack_credits_left(session, tenant_id)
     now = datetime.now(timezone.utc)
     trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value
     trial_end = sub.current_period_end if trialing else None
@@ -179,6 +194,8 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         features=features_catalogue(),
         plans=[plan_read(p) for p in data["plans"]],
         online_billing=data["online_billing"],
+        packs=[PackRead(code=c, label=p["label"], kind=p["kind"], credits=p["credits"], price=p["price"]) for c, p in PACKS.items()],
+        pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
     )
 
 
@@ -211,6 +228,29 @@ async def confirm(data: CheckoutConfirm, tenant: CurrentTenant, user: BrandManag
 async def cancel(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     await billing.cancel(session, tenant.id)
     return ok(await _billing_read(session, tenant.id), message="Subscription cancelled")
+
+
+class PackConfirm(BaseModel):
+    razorpay_order_id: str = Field(min_length=4, max_length=64)
+    razorpay_payment_id: str = Field(min_length=4, max_length=64)
+    razorpay_signature: str = Field(min_length=16, max_length=200)
+
+
+@router.post("/brand/billing/packs/{code}/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start buying a prepaid pack")
+async def pack_checkout(code: str, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions import packs
+
+    return ok(await packs.start_checkout(session, tenant, code), message="Checkout ready")
+
+
+@router.post("/brand/billing/packs/confirm", response_model=ApiResponse[BillingRead], summary="Confirm a paid pack")
+async def pack_confirm(data: PackConfirm, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions import packs
+
+    await packs.confirm_checkout(
+        session, tenant.id, order_id=data.razorpay_order_id, payment_id=data.razorpay_payment_id, signature=data.razorpay_signature
+    )
+    return ok(await _billing_read(session, tenant.id), message="Pack added")
 
 
 @router.post("/billing/razorpay/webhook", response_model=ApiResponse[dict[str, str]], summary="Razorpay subscription events")
@@ -409,3 +449,36 @@ async def put_platform_settings(
     await session.commit()
     return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent), message="Settings saved")
 
+
+
+class BrandUsageRead(BaseModel):
+    brand_id: UUID
+    brand_name: str
+    plan: str | None
+    status: str | None
+    period: str
+    messages_used: int
+    messages_allowance: int | None
+    ai_images_used: int
+    ai_images_allowance: int | None
+    message_pack_credits: int
+    ai_image_pack_credits: int
+
+
+@router.get("/platform/admin/usage", response_model=ApiResponse[list[BrandUsageRead]], summary="Messages and AI images per brand, this month")
+async def usage_per_brand(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions.metering import pack_credits_left, used_this_period
+
+    period = entitlements.current_period_key()
+    rows = []
+    for tenant in (await session.scalars(select(Tenant).order_by(Tenant.name))).all():
+        ent = await entitlements.get_entitlements(session, tenant.id)
+        used = await used_this_period(session, tenant.id)
+        left = await pack_credits_left(session, tenant.id)
+        rows.append(BrandUsageRead(
+            brand_id=tenant.id, brand_name=tenant.name, plan=ent.plan_code, status=ent.status, period=period,
+            messages_used=used.get("message", 0), messages_allowance=ent.limit(Limit.MESSAGES),
+            ai_images_used=used.get("ai_image", 0), ai_images_allowance=ent.limit(Limit.AI_IMAGES),
+            message_pack_credits=left.get("message", 0), ai_image_pack_credits=left.get("ai_image", 0),
+        ))  # fmt: skip
+    return ok(rows, message="Usage")

@@ -152,7 +152,9 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
     async def count(model, *where) -> int:
         return int(await session.scalar(select(func.count()).select_from(model).where(model.tenant_id == tenant_id, *where)) or 0)
 
-    metered: dict[str, int] = {}  # usage metering arrives with message/AI counters
+    from app.subscriptions.metering import used_this_period
+
+    metered = await used_this_period(session, tenant_id)
     return {
         Limit.PRODUCTS.value: await count(Product, Product.status != CatalogueStatus.ARCHIVED.value),
         Limit.STAFF.value: await count(User, User.role.in_(STAFF_ROLES), User.status == UserStatus.ACTIVE.value),

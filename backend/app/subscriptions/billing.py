@@ -277,10 +277,14 @@ async def handle_webhook(
     if not isinstance(event, dict):
         raise ValidationError("Webhook body is not a JSON object")
     name = str(event.get("event", ""))[:60]
-    if not name.startswith("subscription."):
+    payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
+    is_pack = name in ("payment.captured", "order.paid") and (payment.get("notes") or {}).get("purpose") == "credit_pack"
+    if not name.startswith("subscription.") and not is_pack:
         return "ignored"
     entity = ((event.get("payload") or {}).get("subscription") or {}).get("entity") or {}
     external_id = str(entity["id"])[:200] if entity.get("id") else None
+    if is_pack:
+        external_id = str(payment.get("order_id") or "")[:200] or None
     created = event.get("created_at")
     event_at = datetime.fromtimestamp(int(created), timezone.utc) if isinstance(created, (int, float)) else None
     # Razorpay sends X-Razorpay-Event-Id; a retry repeats it. Without it, the
@@ -316,6 +320,13 @@ async def handle_webhook(
             )
         return outcome
 
+    if is_pack:
+        from app.subscriptions.packs import apply_webhook_payment
+
+        outcome, reason, pack_tenant = await apply_webhook_payment(session, payment)
+        if outcome == "duplicate":
+            outcome, reason = "ignored", "pack already credited for this payment"
+        return await finish(outcome, reason, pack_tenant)
     if not external_id:
         return await finish("ignored", "no subscription id")
     subscription = await session.scalar(

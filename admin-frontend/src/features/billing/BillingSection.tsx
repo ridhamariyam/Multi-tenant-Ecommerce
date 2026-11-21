@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { cancelSubscription, confirmCheckout, getBilling, startCheckout } from "../../api/billing";
-import type { Billing, Plan } from "../../api/billing";
+import { cancelSubscription, confirmCheckout, confirmPack, getBilling, startCheckout, startPackCheckout } from "../../api/billing";
+import type { Billing, Pack, Plan } from "../../api/billing";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import PageHeader from "../../components/common/PageHeader";
@@ -8,7 +8,8 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import { formatMoney } from "../../utils/formatters";
-import { authorizeSubscription } from "./razorpayCheckout";
+import MeteredUsage from "./MeteredUsage";
+import { authorizeSubscription, payOrder } from "./razorpayCheckout";
 import { usePlanState } from "./PlanGate";
 import "./billing.css";
 
@@ -81,6 +82,30 @@ function BillingView({ initial }: { initial: Billing }) {
     if (confirmed?.data) update(confirmed.data);
   }
 
+  async function buyPack(pack: Pack) {
+    const started = await action.run(() => startPackCheckout(pack.code), null, "Could not start the payment");
+    if (!started?.data) return;
+    const c = started.data;
+    let result;
+    try {
+      result = await payOrder(
+        { keyId: c.key_id, orderId: c.order_id, amount: c.amount, description: c.label, email: merchant?.email },
+        (message) => action.setStatus({ type: "error", text: message }),
+      );
+    } catch (e) {
+      action.setStatus({ type: "error", text: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    if (result.kind === "dismissed") {
+      action.setStatus({ type: "error", text: "Payment window closed. Nothing was charged." });
+      return;
+    }
+    const { kind: _kind, ...signed } = result;
+    void _kind;
+    const confirmed = await action.run(() => confirmPack(signed), `${c.label} added.`, "Could not confirm the payment");
+    if (confirmed?.data) update(confirmed.data);
+  }
+
   return (
     <>
       <StatusMessage status={action.status} />
@@ -128,6 +153,8 @@ function BillingView({ initial }: { initial: Billing }) {
           </ConfirmButton>
         )}
       </section>
+
+      {data.packs && <MeteredUsage data={data} busy={action.busy || !data.online_billing} onBuy={buyPack} />}
 
       {!data.online_billing && (
         <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the Ecomme team to change plans.</div>

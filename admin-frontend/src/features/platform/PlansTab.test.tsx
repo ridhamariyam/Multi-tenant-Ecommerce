@@ -54,6 +54,11 @@ function routes() {
     route("PUT", "/platform/admin/settings", (_u, init) => ok(body(init))),
     route("GET", "/platform/admin/brands/b-9/custom-terms", () => ok(null)),
     route("PUT", "/platform/admin/brands/b-9/custom-terms", (_u, init) => ok({ ...PLANS[1], ...body(init) })),
+    route("GET", "/platform/admin/usage", () => ok([{
+      brand_id: "b-9", brand_name: "Big Chain", plan: "GROWTH", status: "ACTIVE", period: "2026-11",
+      messages_used: 812, messages_allowance: 1000, ai_images_used: 3, ai_images_allowance: 10,
+      message_pack_credits: 1000, ai_image_pack_credits: 0,
+    }])),
   );
 }
 
@@ -128,5 +133,20 @@ describe("operator Plans tab", () => {
     expect(await within(form).findByText("Big Chain's quote saved.")).toBeInTheDocument();
     const saved = body(calls.find((c) => c.url.pathname.endsWith("/brands/b-9/custom-terms") && c.init.method === "PUT")!.init);
     expect(saved).toMatchObject({ monthly_price: 1250000, product_limit: 25000, staff_limit: null, note: "Signed 21 Nov" });
+  });
+});
+
+describe("operator Usage tab", () => {
+  it("shows each brand's messages and AI images this month", async () => {
+    routes();
+    renderPlans();
+    await userEvent.click(await screen.findByRole("tab", { name: "Usage" }));
+    const table = await screen.findByRole("region", { name: "Usage this month" });
+
+    const row = within(table).getByText("Big Chain").closest("tr")!;
+    expect(row).toHaveTextContent("GROWTH");
+    expect(row).toHaveTextContent("812 / 1,000");
+    expect(row).toHaveTextContent("3 / 10");
+    expect(row).toHaveTextContent("1,000 / 0");
   });
 });

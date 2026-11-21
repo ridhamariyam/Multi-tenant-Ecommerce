@@ -46,6 +46,7 @@ from app.core.storage import LocalStorage, StorageError, get_storage, private_ke
 from app.media.constants import MediaKind, ReviewStatus, Visibility
 from app.media.models import MediaAsset
 from app.media.service import require_object_storage, store_asset
+from app.subscriptions import metering
 from app.subscriptions.constants import Feature
 from app.subscriptions.service import SubscriptionService
 from app.virtual_models.models import VirtualModel, VirtualModelPose
@@ -262,6 +263,9 @@ class JobService:
             )
 
         credits = credits_for(data.generation_mode, data.resolution, data.num_images)
+        # One AI-image unit per requested image from this month's allowance (then packs);
+        # QUOTA_EXHAUSTED here means nothing is sent to the provider.
+        reservation = await metering.reserve(self.session, self.tenant_id, "ai_image", data.num_images)
         job = AiGenerationJob(
             id=uuid.uuid4(),
             tenant_id=self.tenant_id,
@@ -283,6 +287,7 @@ class JobService:
             idempotency_key=idempotency_key,
             request_hash=fingerprint,
             credits_reserved=credits,
+            usage_reservation=reservation.to_json(),
             timeout_at=_now() + timedelta(seconds=settings.ai_job_timeout_seconds),
         )
         try:
@@ -293,6 +298,7 @@ class JobService:
             await self.session.commit()
         except IntegrityError:
             await self.session.rollback()
+            await metering.release(self.session, reservation)
             if idempotency_key:  # the same key raced us: answer with the winner
                 existing = await self._by_idempotency_key(idempotency_key)
                 if existing is not None:
@@ -300,8 +306,12 @@ class JobService:
             raise
         except Exception:
             await self.session.rollback()
+            await metering.release(self.session, reservation)
             raise
         await self.session.refresh(job)
+        from app.notifications.platform_emails import quota_warnings
+
+        await quota_warnings(self.session, self.tenant_id, "ai_image")
         return job, True
 
     async def _by_idempotency_key(self, key: str) -> AiGenerationJob | None:
@@ -390,6 +400,10 @@ async def _finish(
     if error:
         job.error_code, job.error_message = error[0][:60], error[1][:2000]
     job.credits_charged = charge
+    if status in (JobStatus.FAILED, JobStatus.CANCELLED) and job.usage_reservation:
+        # Nothing was produced: the brand gets its AI-image units back.
+        await metering.release(session, metering.Reservation.from_json(job.tenant_id, job.usage_reservation))
+        job.usage_reservation = None
     await usage_service.lock_brand_credits(session, job.tenant_id)
     await usage_service.settle(session, job.tenant_id, job.id, reserved=job.credits_reserved, charge=charge)
 

@@ -118,6 +118,9 @@ class AiGenerationJob(IdMixin, TenantMixin, TimestampMixin, Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     credits_reserved: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The AI-image units taken from the plan allowance / packs (app.subscriptions.metering),
+    # given back if the job fails or is cancelled.
+    usage_reservation: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     credits_charged: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # What the provider reported billing us (x-fashn-credits-used); not the brand's price.
     provider_credits: Mapped[int | None] = mapped_column(Integer, nullable=True)

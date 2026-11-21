@@ -17,6 +17,7 @@ import {
   getPlatformSettings,
   listPlanFeatures,
   listPlans,
+  platformUsage,
   saveCustomTerms,
   savePlan,
   savePlatformSettings,
@@ -32,8 +33,8 @@ import { useApi } from "../../hooks/useApi";
 import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/platform";
 import "./platform.css";
 
-type Tab = "brands" | "domains" | "plans" | "system";
-const TAB_LABELS: Record<Tab, string> = { brands: "Brands", domains: "Domains", plans: "Plans", system: "System" };
+type Tab = "brands" | "domains" | "plans" | "usage" | "system";
+const TAB_LABELS: Record<Tab, string> = { brands: "Brands", domains: "Domains", plans: "Plans", usage: "Usage", system: "System" };
 
 /**
  * The Ecomme operator console: platform totals, brands (suspend / reinstate)
@@ -62,13 +63,13 @@ export default function PlatformConsole() {
         <h1>Platform</h1>
         <Overview />
         <div className="tabs" role="tablist" aria-label="Platform sections">
-          {(["brands", "domains", "plans", "system"] as Tab[]).map((t) => (
+          {(["brands", "domains", "plans", "usage", "system"] as Tab[]).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
               {TAB_LABELS[t]}
             </button>
           ))}
         </div>
-        {tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : <SystemTab />}
+        {tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
       </main>
     </div>
   );
@@ -599,5 +600,39 @@ function CustomTermsFields({ brand, features, initial }: { brand: PlatformBrand[
       <label>Note (who agreed what, when)<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} /></label>
       <button className="primary" disabled={action.busy}>Save quote</button>
     </form>
+  );
+}
+
+
+const ofAllowance = (used: number, allowance: number | null) =>
+  `${used.toLocaleString("en-IN")} / ${allowance === null ? "∞" : allowance.toLocaleString("en-IN")}`;
+
+/** Messages and AI images each brand used this month, against its allowance, plus unused pack credits. */
+function UsageTab() {
+  const usage = useApi(() => platformUsage(), []);
+  if (usage.error) return <div className="status status-error" role="alert">{usage.error}</div>;
+  if (!usage.data) return <div className="state">Loading…</div>;
+  return (
+    <section aria-label="Usage this month" className="platform-usage">
+      <p className="muted">Period {usage.data[0]?.period ?? "this month"}. Packs are used after the monthly allowance and never expire.</p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Brand</th><th scope="col">Plan</th><th scope="col">Messages</th><th scope="col">AI images</th><th scope="col">Pack credits (msg / AI)</th></tr>
+          </thead>
+          <tbody>
+            {usage.data.map((u) => (
+              <tr key={u.brand_id}>
+                <td>{u.brand_name}</td>
+                <td>{u.plan ?? "—"}{u.status === "TRIALING" ? " (trial)" : ""}</td>
+                <td>{ofAllowance(u.messages_used, u.messages_allowance)}</td>
+                <td>{ofAllowance(u.ai_images_used, u.ai_images_allowance)}</td>
+                <td>{u.message_pack_credits.toLocaleString("en-IN")} / {u.ai_image_pack_credits.toLocaleString("en-IN")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

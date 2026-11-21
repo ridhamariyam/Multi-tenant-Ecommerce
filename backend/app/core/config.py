@@ -97,6 +97,7 @@ class Settings(BaseSettings):
     # MSG91_OTP_TEMPLATE_ID) or "mock" (development/test only; refused in production).
     otp_provider: Literal["msg91", "mock"] | None = None
     msg91_otp_template_id: str = ""
+    otp_mock_code: str = "123456"  # OTP_PROVIDER=mock only
 
     # Google Sheets order export. One platform service account; each brand
     # shares its own spreadsheet with that account's email. The JSON key may

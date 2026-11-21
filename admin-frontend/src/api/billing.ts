@@ -56,6 +56,40 @@ export interface Billing {
   trial_days_left: number | null;
   /** Tax added to plan prices, as a decimal string ("0.00" = prices are final). */
   tax_percent: string;
+  packs: Pack[];
+  /** Unused prepaid credits by kind; they never expire. */
+  pack_credits: { message: number; ai_image: number };
+}
+
+export interface Pack {
+  code: string;
+  label: string;
+  kind: "message" | "ai_image";
+  credits: number;
+  price: number; // paise, final
+}
+
+export interface PackCheckout {
+  order_id: string;
+  key_id: string;
+  amount: number;
+  currency: string;
+  pack_code: string;
+  label: string;
+}
+
+export interface BrandUsage {
+  brand_id: string;
+  brand_name: string;
+  plan: string | null;
+  status: string | null;
+  period: string;
+  messages_used: number;
+  messages_allowance: number | null;
+  ai_images_used: number;
+  ai_images_allowance: number | null;
+  message_pack_credits: number;
+  ai_image_pack_credits: number;
 }
 
 export interface BillingCheckout {
@@ -75,6 +109,11 @@ export const startCheckout = (planCode: string) =>
   request<BillingCheckout>("/brand/billing/checkout", { method: "POST", body: { plan_code: planCode } });
 export const confirmCheckout = (body: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/confirm", { method: "POST", body });
+export const startPackCheckout = (code: string) =>
+  request<PackCheckout>(`/brand/billing/packs/${encodeURIComponent(code)}/checkout`, { method: "POST" });
+export const confirmPack = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+  request<Billing>("/brand/billing/packs/confirm", { method: "POST", body });
+export const platformUsage = () => request<BrandUsage[]>("/platform/admin/usage", { session: "platform" });
 export const cancelSubscription = () => request<Billing>("/brand/billing/cancel", { method: "POST" });
 
 // Platform operators.

@@ -136,7 +136,11 @@ async def sign_in_methods(tenant: CurrentTenant, session: AsyncSession = Depends
     """Guest checkout, email and Google on every plan; phone OTP only when the plan includes it."""
     settings = get_settings()
     ent = await get_entitlements(session, tenant.id)
-    phone = ent.has(Feature.PHONE_OTP) and bool(settings.msg91_auth_key or settings.otp_provider == "mock")
+    from app.auth.otp import get_otp_provider
+    from app.subscriptions.metering import has_room
+
+    # Hidden when the plan lacks it, no provider is set up, or the month's messages (and packs) are used up.
+    phone = ent.has(Feature.PHONE_OTP) and get_otp_provider() is not None and await has_room(session, tenant.id, "message")
     return ok(
         SignInMethods(
             guest_checkout=True,

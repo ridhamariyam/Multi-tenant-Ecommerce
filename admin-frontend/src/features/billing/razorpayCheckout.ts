@@ -55,3 +55,33 @@ export async function authorizeSubscription(
     checkout.open();
   });
 }
+
+export type OrderResult =
+  | { kind: "paid"; razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }
+  | { kind: "dismissed" };
+
+/** Razorpay Checkout for a one-time order (prepaid packs, on the platform's account). */
+export async function payOrder(
+  opts: { keyId: string; orderId: string; amount: number; description: string; email?: string | null },
+  onFailed: (message: string) => void,
+): Promise<OrderResult> {
+  await load();
+  const Razorpay = window.Razorpay;
+  if (!Razorpay) throw new Error("Could not load Razorpay.");
+  return new Promise((resolve) => {
+    const checkout = new Razorpay({
+      key: opts.keyId,
+      order_id: opts.orderId,
+      amount: opts.amount,
+      currency: "INR",
+      name: "Ecomme",
+      description: opts.description,
+      prefill: opts.email ? { email: opts.email } : undefined,
+      modal: { confirm_close: true, ondismiss: () => resolve({ kind: "dismissed" }) },
+      handler: (r: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) =>
+        resolve({ kind: "paid", ...r }),
+    });
+    checkout.on("payment.failed", (r) => onFailed(r.error?.description ?? "The payment did not go through."));
+    checkout.open();
+  });
+}

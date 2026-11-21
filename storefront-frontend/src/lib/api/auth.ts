@@ -46,6 +46,15 @@ export const authApi = {
     return apiRequest<SignInMethods>('/storefront/auth-methods', { cache: 'no-store' });
   },
 
+  /** Phone OTP (Growth+): the server reserves one message before texting the code. */
+  sendOtp(phone: string): Promise<null> {
+    return apiRequest<null>('/auth/otp/send', { method: 'POST', body: { phone }, cache: 'no-store' });
+  },
+
+  verifyOtp(phone: string, code: string): Promise<TokenPair> {
+    return apiRequest<TokenPair>('/auth/otp/verify', { method: 'POST', body: { phone, code }, cache: 'no-store' });
+  },
+
   googleLogin(credential: string): Promise<TokenPair> {
     return apiRequest<TokenPair>('/auth/google/login', {
       method: 'POST',

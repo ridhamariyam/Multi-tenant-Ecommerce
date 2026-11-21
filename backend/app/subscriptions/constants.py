@@ -124,13 +124,13 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     {
         "code": "GROWTH", "name": "Growth", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": SETUP_FEE,
         "product_limit": 1000, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 1000,
-        "monthly_ai_images": 10, "monthly_ai_credits": 20, "store_limit": 1, "sort_order": 1, "is_active": True,
+        "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
         "is_public": True, "features": ALL_FEATURES,
     },
     {
         "code": "PRO", "name": "Pro", "monthly_price": 499900, "yearly_price": 4999000, "setup_fee": SETUP_FEE,
         "product_limit": 10000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 5000,
-        "monthly_ai_images": 50, "monthly_ai_credits": 100, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": ALL_FEATURES,
     },
     # Per-tenant quote: prices, limits and features live in custom_plan_terms.
@@ -160,3 +160,10 @@ PAST_DUE_GRACE_DAYS = 7
 LEGACY_PLAN = "PLATFORM"
 # Plans retired on 2026-11-12; rows are kept (is_active = false) for history.
 RETIRED_PLANS = ("FREE", "STARTER", "FREE_TRIAL")
+
+
+# Prepaid packs (platform's Razorpay account, one-time payments). Prices in paise, final.
+PACKS: dict[str, dict] = {
+    "MESSAGES_1000": {"kind": "message", "credits": 1000, "price": 39900, "label": "1,000 messages"},
+    "AI_IMAGES_50": {"kind": "ai_image", "credits": 50, "price": 99900, "label": "50 AI images"},
+}

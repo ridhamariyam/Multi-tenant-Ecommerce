@@ -113,6 +113,28 @@ export async function signUpWithEmail(name: string, email: string, password: str
   redirect(safeRedirect(next.includes('?') ? `${next}&welcome=1` : `${next}?welcome=1`));
 }
 
+/** Text a sign-in code. QUOTA_EXHAUSTED means the store's messages are used up: sign in another way. */
+export async function sendPhoneCode(phone: string): Promise<AuthFormState & { sent?: boolean; exhausted?: boolean }> {
+  try {
+    await authApi.sendOtp(phone);
+    return { error: null, sent: true };
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'QUOTA_EXHAUSTED') {
+      return { error: 'Phone sign-in is not available right now. Use email or Google, or check out as a guest.', exhausted: true };
+    }
+    return toFormState(error);
+  }
+}
+
+export async function signInWithPhoneCode(phone: string, code: string, next: string): Promise<AuthFormState> {
+  try {
+    await startSession(await authApi.verifyOtp(phone, code));
+  } catch (error) {
+    return toFormState(error);
+  }
+  redirect(safeRedirect(next));
+}
+
 /** Always answers the same way, whether or not the email has an account. */
 export async function requestPasswordReset(email: string): Promise<AuthFormState & { sent?: boolean }> {
   try {

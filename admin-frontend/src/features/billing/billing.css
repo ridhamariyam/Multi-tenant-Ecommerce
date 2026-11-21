@@ -18,3 +18,12 @@
 .plan-banner-paused { background: #fff4f2; border-color: #f0c4bb; }
 .plan-paywall { max-width: 640px; margin: 40px auto; text-align: left; }
 .plan-paywall-actions { display: flex; gap: 10px; margin-top: 16px; }
+.billing-metered { margin-bottom: 18px; display: grid; gap: 16px; }
+.billing-meter { display: grid; gap: 6px; }
+.billing-meter-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 14px; }
+.billing-meter-track { height: 8px; border-radius: 4px; background: var(--surface-2, #ecebe8); overflow: hidden; }
+.billing-meter-track span { display: block; height: 100%; background: var(--accent, #1b7f3b); }
+.billing-meter-warn .billing-meter-track span { background: #c27b00; }
+.billing-meter-full .billing-meter-track span { background: #b42318; }
+.billing-meter-note { margin: 0; font-size: 13px; }
+.billing-meter button { justify-self: start; }

@@ -52,7 +52,10 @@ class AuthService:
         so a forged or replayed token cannot name an account of its choosing.
         """
         phone = await verify_access_token(access_token)
+        return await self.login_with_verified_phone(phone)
 
+    async def login_with_verified_phone(self, phone: str) -> TokenPair:
+        """Sign in (or register) the customer whose number was just proven by OTP."""
         user = await self.users.get_by_phone(tenant_id=self.tenant.id, phone=phone)
 
         if user is None:

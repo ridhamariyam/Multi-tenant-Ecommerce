@@ -205,3 +205,74 @@ class PlatformAuditEvent(IdMixin, Base):
     summary: Mapped[str] = mapped_column(String(500), nullable=False)
     changes: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
+USAGE_KINDS = ("message", "ai_image")
+
+
+class UsageCounter(IdMixin, TenantMixin, TimestampMixin, Base):
+    """What a brand used in one calendar month (period "YYYY-MM") of one kind.
+
+    A new month is a new row, so nothing ever needs resetting. Rows are
+    locked (SELECT ... FOR UPDATE) while a unit is reserved.
+    """
+
+    __tablename__ = "usage_counters"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_usage_counters_tenant_id_id"),
+        UniqueConstraint("tenant_id", "period", "kind", name="uq_usage_counters_tenant_period_kind"),
+        CheckConstraint("kind IN ('message', 'ai_image')", name="kind_valid"),
+        CheckConstraint("period ~ '^[0-9]{4}-[0-9]{2}$'", name="period_valid"),
+        CheckConstraint("allowance_used >= 0 AND pack_used >= 0", name="used_valid"),
+    )
+
+    period: Mapped[str] = mapped_column(String(7), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    # Units taken from the plan's monthly allowance, and from prepaid packs.
+    allowance_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    pack_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+
+
+class CreditPack(IdMixin, TenantMixin, TimestampMixin, Base):
+    """Prepaid units bought on top of the monthly allowance. Never expire; used oldest first."""
+
+    __tablename__ = "credit_packs"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_credit_packs_tenant_id_id"),
+        # One pack per successful payment: a repeated webhook adds nothing.
+        UniqueConstraint("payment_ref", name="uq_credit_packs_payment_ref"),
+        CheckConstraint("kind IN ('message', 'ai_image')", name="kind_valid"),
+        CheckConstraint("credits_total > 0 AND credits_used >= 0 AND credits_used <= credits_total", name="credits_valid"),
+        Index("ix_credit_packs_tenant_kind_purchased", "tenant_id", "kind", "purchased_at"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    pack_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    credits_total: Mapped[int] = mapped_column(Integer, nullable=False)
+    credits_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # paise received
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    payment_ref: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+class PackOrder(IdMixin, TenantMixin, TimestampMixin, Base):
+    """A pack checkout on the platform's Razorpay account, waiting for (or done with) payment."""
+
+    __tablename__ = "pack_orders"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_pack_orders_tenant_id_id"),
+        UniqueConstraint("razorpay_order_id", name="uq_pack_orders_razorpay_order_id"),
+        CheckConstraint("status IN ('CREATED', 'PAID')", name="status_valid"),
+        CheckConstraint("amount > 0", name="amount_valid"),
+    )
+
+    pack_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # paise expected
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default=text("'INR'"))
+    razorpay_order_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="CREATED", server_default=text("'CREATED'"))
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
