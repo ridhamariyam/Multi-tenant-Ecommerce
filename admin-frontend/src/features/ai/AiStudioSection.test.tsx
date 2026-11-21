@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { mockFetch, ok, profile, route } from "../../test/fetchMock";
@@ -28,7 +28,10 @@ describe("AI studio", () => {
     renderApp("/ai-studio");
 
     expect(await screen.findByText("AI credits left")).toBeInTheDocument();
+    // The product and model lists load separately: wait for the options, then choose.
+    await screen.findByRole("option", { name: "Reign Tee" });
     await userEvent.selectOptions(await screen.findByLabelText("Product"), "p-1");
+    await waitFor(() => expect(screen.getByLabelText("Model").querySelector('option[value="m-1"]')).not.toBeNull());
     await userEvent.selectOptions(await screen.findByLabelText("Model"), "m-1");
     expect(screen.getByText(/Costs/)).toHaveTextContent("Costs 2 credits");
     await userEvent.click(screen.getByRole("button", { name: "Generate" }));
