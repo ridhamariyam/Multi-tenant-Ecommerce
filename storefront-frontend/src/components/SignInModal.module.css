@@ -265,3 +265,7 @@
   .overlay, .modal { animation: none; }
   .input, .continue, .close { transition: none; }
 }
+
+/* A brand's own uploaded logo or, without one, its name (BrandLogo). */
+.brandImage { position: relative; z-index: 1; display: block; max-width: 70%; max-height: 96px; object-fit: contain; }
+.brandName { position: relative; z-index: 1; color: var(--cliq-champagne-gold, #e8d9b5); font-size: clamp(26px, 4vw, 40px); font-weight: 600; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; padding: 0 16px; }

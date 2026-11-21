@@ -88,3 +88,34 @@ export async function getBrand(): Promise<StorefrontBrand | null> {
 export async function brandName(): Promise<string> {
   return (await getBrand())?.name ?? FALLBACK_BRAND_NAME;
 }
+
+/** The store's own contact details (CMS site settings); null fields when not set yet. */
+export interface StoreContact {
+  email: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  address: string | null;
+}
+
+const NO_CONTACT: StoreContact = { email: null, phone: null, whatsapp: null, address: null };
+
+/** One request per render, shared like getStorefront(). Never throws: contact is optional chrome. */
+export const getStoreContact = cache(async (): Promise<StoreContact> => {
+  if ((await getStorefront()).status !== 'ok') return NO_CONTACT;
+  try {
+    const site = await apiRequest<{
+      contact_email: string | null;
+      contact_phone: string | null;
+      whatsapp_number: string | null;
+      address: string | null;
+    }>('/storefront/cms/site', { cache: 'no-store' });
+    return {
+      email: site.contact_email || null,
+      phone: site.contact_phone || null,
+      whatsapp: site.whatsapp_number || null,
+      address: site.address || null,
+    };
+  } catch {
+    return NO_CONTACT;
+  }
+});

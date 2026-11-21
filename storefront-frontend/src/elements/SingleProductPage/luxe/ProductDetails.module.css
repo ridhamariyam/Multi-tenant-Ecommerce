@@ -59,7 +59,9 @@
   color: var(--ink);
 }
 .related {
-  padding: 24px 0 72px;
+  /* longhands: keep the side padding from the shared .container */
+  padding-top: 24px;
+  padding-bottom: 72px;
   border-top: 0.5px solid var(--line);
 }
 .relatedGrid {
@@ -715,6 +717,17 @@
 @media (max-width: 749px) {
   .layout {
     padding-top: 16px;
+  }
+  .qty {
+    width: 116px;
+  }
+  .qty button {
+    width: 36px;
+  }
+  .addButton {
+    min-width: 0;
+    padding: 0 14px;
+    white-space: nowrap;
   }
   .relatedGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -34,7 +34,7 @@ function toFormState(error: unknown): AuthFormState {
   }
 
   if (error instanceof ApiUnreachableError) {
-    return { error: 'Could not reach CliQ. Check your connection and try again.' };
+    return { error: 'Could not reach the store. Check your connection and try again.' };
   }
 
   throw error;

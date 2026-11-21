@@ -12,7 +12,7 @@ import type { OrderSummary } from '@/types/orders';
 import MyOrders, { type OrderItemImage, type OrderRow } from './_components/MyOrders';
 
 export const metadata = {
-  title: 'My Orders | CliQ.',
+  title: 'My Orders',
 };
 
 const PAGE_SIZE = 10;

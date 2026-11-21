@@ -28,7 +28,7 @@ function toState(error: unknown): CheckoutState {
   }
 
   if (error instanceof ApiUnreachableError) {
-    return { status: 'error', message: 'Could not reach CliQ. Try again in a moment.' };
+    return { status: 'error', message: 'Could not reach the store. Try again in a moment.' };
   }
 
   throw error;
@@ -265,7 +265,7 @@ export async function previewCheckoutFor(
   } catch (error) {
     if (error instanceof ApiError) return { preview: null, error: error.message };
     if (error instanceof ApiUnreachableError) {
-      return { preview: null, error: 'Could not reach CliQ. Try again in a moment.' };
+      return { preview: null, error: 'Could not reach the store. Try again in a moment.' };
     }
     throw error;
   }

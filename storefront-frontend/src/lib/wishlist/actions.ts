@@ -20,7 +20,7 @@ function toMessage(error: unknown): string {
     return error.message;
   }
 
-  if (error instanceof ApiUnreachableError) return 'Could not reach CliQ. Try again in a moment.';
+  if (error instanceof ApiUnreachableError) return 'Could not reach the store. Try again in a moment.';
 
   throw error;
 }

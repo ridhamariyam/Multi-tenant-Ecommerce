@@ -65,7 +65,7 @@ export class ApiError extends Error {
 /** A network or parsing failure, where the backend never answered. */
 export class ApiUnreachableError extends Error {
   constructor(cause?: unknown) {
-    super('Could not reach the CliQ API.');
+    super('Could not reach the store API.');
     this.name = 'ApiUnreachableError';
     this.cause = cause;
   }

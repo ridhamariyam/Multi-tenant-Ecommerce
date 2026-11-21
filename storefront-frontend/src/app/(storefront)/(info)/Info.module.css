@@ -106,3 +106,12 @@
   color: var(--ink-soft);
   margin: 0;
 }
+
+/* Merchant-written CMS pages rendered from Markdown (policies). */
+.prose { color: var(--ink-soft); font-size: 16px; line-height: 1.8; overflow-wrap: anywhere; }
+.prose h2 { font-size: 20px; font-weight: 600; color: var(--ink); margin: 32px 0 10px; }
+.prose h3 { font-size: 17px; font-weight: 600; color: var(--ink); margin: 24px 0 8px; }
+.prose p { margin: 0 0 16px; }
+.prose ul, .prose ol { margin: 0 0 16px; padding-left: 22px; }
+.prose li { margin-bottom: 6px; }
+.prose a { color: var(--ink); text-decoration: underline; }

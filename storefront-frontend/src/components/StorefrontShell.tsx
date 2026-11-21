@@ -39,22 +39,24 @@ export default function StorefrontShell({
   const path = usePathname();
 
   useEffect(() => {
-    setTimeout(() => {
-      const links = document.querySelectorAll('a[href="#"]');
-      const handleClick = (event: any) => {
-        event.preventDefault();
-      };
-      if (links) {
-        links.forEach(link => {
-          link.addEventListener('click', handleClick);
-        });
-      }
+    // Placeholder "#" links in theme markup must not jump to the top of the page.
+    const handleClick = (event: Event) => event.preventDefault();
+    let links: NodeListOf<Element> | null = null;
+    const timer = window.setTimeout(() => {
+      links = document.querySelectorAll('a[href="#"]');
+      links.forEach(link => link.addEventListener('click', handleClick));
     }, 600);
+    return () => {
+      window.clearTimeout(timer);
+      links?.forEach(link => link.removeEventListener('click', handleClick));
+    };
   }, [path]);
 
   useEffect(() => {
-    setTimeout(() => {
-      const { WOW } = require('wowjs');
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const { WOW } = await import('wowjs');
+      if (cancelled) return;
       const wow = new WOW({
         boxClass: 'wow',
         animateClass: 'animated',
@@ -69,6 +71,10 @@ export default function StorefrontShell({
       });
       wow.init();
     }, 100);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [path]);
 
   return (

@@ -9,7 +9,7 @@ import ShopWishList, { type WishlistProductCardData } from './_components/ShopWi
 export const metadata = {
   title: 'Wishlist',
   robots: NO_INDEX,
-  description: 'Everything you have saved to your CliQ wishlist.',
+  description: 'Everything you have saved to your wishlist.',
 };
 
 export default async function ShopWishListPage() {

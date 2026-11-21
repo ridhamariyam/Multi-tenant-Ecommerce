@@ -17,7 +17,7 @@ const PAGE_SIZE = 24;
 export const metadata: Metadata = {
   title: 'Search',
   robots: NO_INDEX,
-  description: 'Search CliQ products by name, category, brand, or keyword.',
+  description: 'Search products by name, category, brand, or keyword.',
 };
 
 function toSummary(product: ProductStorefront): ProductSummaryStorefront {
@@ -75,7 +75,7 @@ export default async function SearchResultPage({
     }
   }
 
-  const heading = query ? `Search results for “${query}”` : 'Search CliQ';
+  const heading = query ? `Search results for “${query}”` : 'Search the store';
 
   return (
     <main className={styles.page}>

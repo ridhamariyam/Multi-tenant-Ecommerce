@@ -47,7 +47,7 @@ function ProductRow({
             sizes="82px"
           />
         ) : (
-          <span className={styles.noImage}>CliQ.</span>
+          <span className={styles.noImage}>No image</span>
         )}
       </Link>
 
@@ -125,7 +125,7 @@ function Recommendation({ product }: { product: ProductSummaryStorefront }) {
             sizes="72px"
           />
         ) : (
-          <span className={styles.noImage}>CliQ.</span>
+          <span className={styles.noImage}>No image</span>
         )}
       </span>
       <span className={styles.recommendationCopy}>

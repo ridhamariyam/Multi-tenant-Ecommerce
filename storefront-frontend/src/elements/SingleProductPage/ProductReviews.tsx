@@ -72,7 +72,7 @@ async function uploadPhoto(reviewId: string, photo: PendingPhoto, alt: string): 
     if (!response.ok) return { error: payload.message ?? 'Upload failed.' };
     return { image: payload.image };
   } catch {
-    return { error: 'Could not reach CliQ. Check your connection.' };
+    return { error: 'Could not reach the store. Check your connection.' };
   }
 }
 

@@ -18,7 +18,7 @@ function toState(error: unknown): CartActionState {
   }
 
   if (error instanceof ApiUnreachableError) {
-    return { status: 'error', message: 'Could not reach CliQ. Try again in a moment.' };
+    return { status: 'error', message: 'Could not reach the store. Try again in a moment.' };
   }
 
   throw error;

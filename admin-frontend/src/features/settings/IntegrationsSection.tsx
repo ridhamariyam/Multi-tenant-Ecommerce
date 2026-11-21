@@ -10,20 +10,20 @@ import PaymentGatewayPanel from "./PaymentGatewayPanel";
 import "./integrations.css";
 
 const SETUP_STEPS: Record<string, string> = {
-  ccavenue: "Merchant credentials and payment gateway integration are required. Ask the project lead to complete setup.",
+  ccavenue: "Merchant credentials and payment gateway integration are required. Contact CliQ. support to complete setup.",
   shiprocket: "Connect your own Shiprocket API user in Delivery → Shiprocket account.",
-  msg91_customer_otp: "OTP verification is implemented. Ask the project lead to configure the provider account.",
-  msg91_admin_otp: "Admin OTP template and sign-in integration are required. Ask the project lead to complete setup.",
-  email: "Email provider configuration and sending integration are required. Ask the project lead to complete setup.",
+  msg91_customer_otp: "OTP verification is implemented. Contact CliQ. support to configure the provider account.",
+  msg91_admin_otp: "Admin OTP template and sign-in integration are required. Contact CliQ. support to complete setup.",
+  email: "Email provider configuration and sending integration are required. Contact CliQ. support to complete setup.",
   google_sheets: "Add the Google service account key on the server, then connect a sheet above.",
-  whatsapp: "WhatsApp provider configuration and messaging integration are required. Ask the project lead to complete setup.",
+  whatsapp: "WhatsApp provider configuration and messaging integration are required. Contact CliQ. support to complete setup.",
 };
 const IMPLEMENTATION_STEPS: Record<string, string> = {
-  ccavenue: "Merchant credentials are present. Ask the project lead to complete and verify payment gateway integration.",
+  ccavenue: "Merchant credentials are present. Contact CliQ. support to complete and verify payment gateway integration.",
   shiprocket: "Connected. Set your pickup location in Delivery and book a test shipment to verify.",
-  msg91_admin_otp: "Credentials are present. Ask the project lead to complete admin OTP sign-in integration.",
-  email: "Credentials are present. Ask the project lead to complete email sending integration.",
-  whatsapp: "Credentials are present. Ask the project lead to complete messaging integration.",
+  msg91_admin_otp: "Credentials are present. Contact CliQ. support to complete admin OTP sign-in integration.",
+  email: "Credentials are present. Contact CliQ. support to complete email sending integration.",
+  whatsapp: "Credentials are present. Contact CliQ. support to complete messaging integration.",
 };
 
 // The current API reports configuration and implementation, not live provider health.
@@ -35,8 +35,8 @@ function setupStatus(integration: Integration) {
 
 function nextStep(integration: Integration) {
   if (integration.credentials_configured && integration.integrated) return "Provider health cannot be checked here; the sign-in flow is configured.";
-  if (integration.credentials_configured) return IMPLEMENTATION_STEPS[integration.key] ?? "Ask the project lead to complete and verify the provider integration.";
-  return SETUP_STEPS[integration.key] ?? "Ask the project lead to complete this integration's server setup.";
+  if (integration.credentials_configured) return IMPLEMENTATION_STEPS[integration.key] ?? "Contact CliQ. support to complete and verify the provider integration.";
+  return SETUP_STEPS[integration.key] ?? "Contact CliQ. support to complete this integration's server setup.";
 }
 
 // Read-only: credentials live in the backend's environment, never in this app.
@@ -46,7 +46,7 @@ function IntegrationsSection() {
   return (
     <div className="integrations-page">
       <PageHeader title="Integrations" subtitle="External services and their setup progress" />
-      <p className="muted integrations-intro">The project lead configures these services on the server. Status shows setup progress, not a verified live connection.</p>
+      <p className="muted integrations-intro">Shared services are configured by the CliQ. platform; connect your own accounts (Razorpay, Shiprocket) from their settings screens. Status shows setup progress, not a verified live connection.</p>
       <PaymentGatewayPanel canEdit={can(P.settingsManage)} />
       <OrderSheetPanel canEdit={can(P.settingsManage)} />
       <div className="panel integrations-table-panel">

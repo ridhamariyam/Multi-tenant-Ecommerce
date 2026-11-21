@@ -1,0 +1,26 @@
+/**
+ * Console URLs the Next.js server renders (anything else gets a real 404).
+ * The client router in App.tsx owns the screens; this list must cover every
+ * one of its paths so a direct load or refresh works. `serverRoutes.test.ts`
+ * fails when App.tsx gains a route that is missing here.
+ */
+export const SINGLE_SEGMENT_ROUTES = new Set([
+  // public / account
+  "signin", "login", "register", "forgot-password", "reset-password", "brands", "platform",
+  // workspace
+  "profile", "settings", "notifications", "dashboard", "setup", "reports", "analytics",
+  "orders", "customers", "campaigns", "payments", "cod", "coupons", "discounts",
+  "products", "categories", "inventory", "reviews", "ai-studio", "lookbooks",
+  "cms", "banners", "content", "delivery", "gst", "return-reasons", "integrations",
+  "store", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
+]);
+
+const DETAIL_PARENTS = new Set(["orders", "customers", "products"]);
+
+export function isExistingAdminRoute(segments: string[]): boolean {
+  if (segments.length === 0) return true;
+  if (segments.length === 1) return SINGLE_SEGMENT_ROUTES.has(segments[0]);
+  if (segments.length === 2) return DETAIL_PARENTS.has(segments[0]) && Boolean(segments[1]);
+  if (segments.length === 3) return segments[0] === "products" && segments[2] === "edit" && Boolean(segments[1]);
+  return false;
+}

@@ -8,6 +8,9 @@ import {
   signInWithWidgetToken,
 } from '@/lib/auth/actions';
 
+import BrandLogo from '@/components/BrandLogo';
+import { useBrand } from '@/context/BrandContext';
+
 import styles from './SignInModal.module.css';
 
 const DEFAULT_OTP_LENGTH = 6;
@@ -89,6 +92,7 @@ function readError(error: unknown, fallback: string): string {
  * redirects once the account is signed in -- by default the page underneath.
  */
 export default function SignInModal({ next, onClose }: { next: string; onClose: () => void }) {
+  const brand = useBrand();
   const [phone, setPhone] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [otpLength, setOtpLength] = useState(DEFAULT_OTP_LENGTH);
@@ -376,10 +380,16 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
           </button>
 
           <div className={styles.brandPanel}>
-            <div className={styles.brandLockup} role="img" aria-label="CliQ.">
-              <span className={styles.brandSymbol} aria-hidden="true" />
-              <span className={styles.brandWordmark} aria-hidden="true" />
-            </div>
+            <BrandLogo
+              cliqMark={
+                <div className={styles.brandLockup} role="img" aria-label={brand.name}>
+                  <span className={styles.brandSymbol} aria-hidden="true" />
+                  <span className={styles.brandWordmark} aria-hidden="true" />
+                </div>
+              }
+              className={styles.brandImage}
+              textClassName={styles.brandName}
+            />
           </div>
 
           <section className={styles.formPanel}>
@@ -475,7 +485,7 @@ export default function SignInModal({ next, onClose }: { next: string; onClose: 
               )}
 
               <p className={styles.note}>
-                New to CliQ? Your account is created after mobile verification.
+                New to {brand.name}? Your account is created after mobile verification.
               </p>
             </div>
           </section>

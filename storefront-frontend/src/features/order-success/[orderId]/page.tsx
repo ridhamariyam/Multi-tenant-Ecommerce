@@ -6,6 +6,7 @@ import { orderApi } from '@/lib/api/orders';
 import { getAccessToken } from '@/lib/auth/session';
 import { signInUrl } from '@/lib/auth/sign-in-url';
 import type { Order } from '@/types/orders';
+import { brandName } from '@/lib/storefront/brand';
 import OrderSuccess from '../_components/OrderSuccess';
 import OrderLoadError from '@/features/order-details/_components/OrderLoadError';
 
@@ -38,5 +39,5 @@ export default async function OrderSuccessPage({ params }: { params: Promise<{ o
     productImages[id] = image ? { url: image.url, alt_text: image.alt_text } : null;
   });
 
-  return <OrderSuccess order={order} productImages={productImages} />;
+  return <OrderSuccess order={order} productImages={productImages} storeName={await brandName()} />;
 }

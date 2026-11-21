@@ -36,11 +36,31 @@ function HomeFooter() {
       <div className={styles.footerContact}>
         <p className={styles.footerContactQuestion}>Have any questions or concerns?</p>
         <p className={styles.footerContactCopy}>
-          For any assistance, reach out to us at{' '}
-          <a href="mailto:hello@cliq.example" className={styles.footerContactEmail}>
-            hello@cliq.example
-          </a>
-          .
+          {brand.contactEmail ? (
+            <>
+              For any assistance, reach out to us at{' '}
+              <a href={`mailto:${brand.contactEmail}`} className={styles.footerContactEmail}>
+                {brand.contactEmail}
+              </a>
+              .
+            </>
+          ) : brand.contactPhone ? (
+            <>
+              For any assistance, call us on{' '}
+              <a href={`tel:${brand.contactPhone.replace(/\s+/g, '')}`} className={styles.footerContactEmail}>
+                {brand.contactPhone}
+              </a>
+              .
+            </>
+          ) : (
+            <>
+              For any assistance,{' '}
+              <Link href="/contact" className={styles.footerContactEmail}>
+                get in touch with us
+              </Link>
+              .
+            </>
+          )}
         </p>
       </div>
 
@@ -89,7 +109,7 @@ function HomeFooter() {
         <div className={styles.footerLegal}>
           <p className={styles.footerLabel}>Legal</p>
           <Link href="/policies/privacy">Privacy policy</Link>
-          {' / '}
+          <span className={styles.footerLegalSep} aria-hidden="true"> / </span>
           <Link href="/policies/terms">Terms</Link>
         </div>
       </div>

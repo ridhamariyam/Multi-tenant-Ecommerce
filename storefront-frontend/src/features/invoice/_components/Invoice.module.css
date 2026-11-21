@@ -162,3 +162,4 @@
   .invoiceFooter { break-inside: avoid; }
   .sheet * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+.brandText { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }

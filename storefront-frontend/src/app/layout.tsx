@@ -7,7 +7,7 @@ import StoreUnavailable from '@/components/StoreUnavailable';
 import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
 import { DEFAULT_OG_IMAGE, NO_INDEX, siteDescription, siteUrl } from '@/lib/seo';
-import { FALLBACK_BRAND_NAME, getStorefront } from '@/lib/storefront/brand';
+import { FALLBACK_BRAND_NAME, getStoreContact, getStorefront } from '@/lib/storefront/brand';
 
 /**
  * Site-wide defaults for whichever brand this domain serves. A page sets
@@ -62,6 +62,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const state = await getStorefront();
   const brand = state.status === 'ok' ? state.brand : null;
+  const contact = await getStoreContact();
   const palette = {
     ...(brand?.primaryColor ? { '--cliq-midnight-navy': brand.primaryColor } : {}),
     ...(brand?.secondaryColor ? { '--cliq-champagne-gold': brand.secondaryColor } : {}),
@@ -70,6 +71,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-IN">
       <head>
+        {/* App Router root layout: this <head> is shared by every page (the rule targets pages/_document). */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap"
           rel="stylesheet"
@@ -79,7 +82,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {state.status === 'unknown' ? (
           <StoreUnavailable />
         ) : (
-          <BrandProvider brand={brand}>{children}</BrandProvider>
+          <BrandProvider brand={brand} contact={contact}>
+            {children}
+          </BrandProvider>
         )}
       </body>
     </html>

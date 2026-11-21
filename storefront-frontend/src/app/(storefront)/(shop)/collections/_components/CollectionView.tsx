@@ -55,7 +55,7 @@ export async function collectionMetadata(slug: string): Promise<Metadata> {
   // Filtered and sorted views share the collection's canonical URL, so they
   // are not indexed as duplicates of it.
   if (slug === PRODUCTS_COLLECTION_SLUG) {
-    const description = 'Shop every CliQ. collection: streetwear, sneakers and accessories.';
+    const description = 'Shop the full collection.';
     return {
       title: 'Shop',
       description,
@@ -65,7 +65,7 @@ export async function collectionMetadata(slug: string): Promise<Metadata> {
   }
   const category = await findCategory(slug).catch(() => undefined);
   if (!category) return { title: 'Collection' };
-  const description = plainText(category.description) || `Shop the CliQ. ${category.name} collection.`;
+  const description = plainText(category.description) || `Shop the ${category.name} collection.`;
   const path = collectionPath(slug);
   return {
     title: category.name,

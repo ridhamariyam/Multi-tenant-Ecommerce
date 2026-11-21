@@ -7,7 +7,7 @@ import TrackOrderForm from './TrackOrderForm';
 
 export const metadata: Metadata = {
   title: 'Track your order',
-  description: 'Follow your CliQ. order with its order number and the phone number you ordered with.',
+  description: 'Follow your order with its order number and the phone number you ordered with.',
   robots: NO_INDEX,
 };
 

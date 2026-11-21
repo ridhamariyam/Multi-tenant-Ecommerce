@@ -16,7 +16,7 @@ export default function OrderLoadError() {
         </nav>
         <div className={styles.loadError} role="alert">
           <h1 className={styles.loadErrorTitle}>We couldn&apos;t load this order</h1>
-          <p>Something went wrong reaching CliQ. Please try again in a moment.</p>
+          <p>Something went wrong reaching the store. Please try again in a moment.</p>
           <Link href="/account/orders" className={styles.outlineButton}>
             Back to My Orders
           </Link>

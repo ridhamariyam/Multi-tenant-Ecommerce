@@ -490,7 +490,7 @@ export default function Checkout({
         router.push(orderPage);
       })
       .finally(() => setPaying(false));
-  }, [placeState, router]);
+  }, [placeState, router, brand.name, brand.razorpayKeyId]);
 
   async function handleApplyCoupon() {
     const code = couponInput.trim();

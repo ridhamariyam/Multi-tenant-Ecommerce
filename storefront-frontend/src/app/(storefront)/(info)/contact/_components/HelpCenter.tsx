@@ -319,7 +319,7 @@ function OrdersPanel({ state }: { state: HelpOrdersState }) {
     return (
       <div className={styles.empty} role="alert">
         <p className={styles.emptyTitle}>We couldn&apos;t load your orders</p>
-        <p>Something went wrong reaching CliQ. Try again in a moment, or write to the studio with your order number.</p>
+        <p>Something went wrong reaching the store. Try again in a moment, or write to the studio with your order number.</p>
         <div className={styles.emptyActions}>
           <Link href="?view=orders" className={styles.outlineButton}>
             Try again

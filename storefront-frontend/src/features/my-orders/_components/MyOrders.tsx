@@ -166,7 +166,7 @@ export default function MyOrders({ state }: { state: MyOrdersState }) {
               <PackageIcon />
             </span>
             <p className={styles.emptyTitle}>We couldn&apos;t load your orders</p>
-            <p>Something went wrong reaching CliQ. Please try again in a moment.</p>
+            <p>Something went wrong reaching the store. Please try again in a moment.</p>
             <Link href="?" className={styles.outlineButton}>
               Try again
             </Link>

@@ -650,6 +650,10 @@
     padding-bottom: 24px;
   }
 
+  :global(body):has(.mobileBottomNav) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
   .mobileBottomNav {
     display: flex;
     align-items: center;

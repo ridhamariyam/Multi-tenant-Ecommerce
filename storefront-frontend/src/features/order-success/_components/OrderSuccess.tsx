@@ -45,7 +45,15 @@ function ArrowIcon() {
   );
 }
 
-export default function OrderSuccess({ order, productImages }: { order: Order; productImages: OrderProductImages }) {
+export default function OrderSuccess({
+  order,
+  productImages,
+  storeName,
+}: {
+  order: Order;
+  productImages: OrderProductImages;
+  storeName: string;
+}) {
   const pendingPayment = pendingOnlinePayment(order);
   const paymentFailed = order.payment_status === 'FAILED';
   const stopped = ['CANCELLED', 'RETURN_REQUESTED', 'RETURNED', 'REFUNDED'].includes(order.status);
@@ -72,7 +80,7 @@ export default function OrderSuccess({ order, productImages }: { order: Order; p
       : waitingForPayment
         ? 'Your order has been saved, but we have not received payment confirmation yet. Please do not pay again if your account was charged.'
         : confirmed
-          ? 'Thank you for choosing CliQ. We’ll keep you updated as your order moves through delivery.'
+          ? `Thank you for choosing ${storeName}. We’ll keep you updated as your order moves through delivery.`
           : isCashOrder
             ? 'Your Cash on Delivery order has been received and is awaiting order confirmation.'
             : 'Your payment is recorded. The order is awaiting confirmation; check its details for the latest status.';
@@ -113,7 +121,7 @@ export default function OrderSuccess({ order, productImages }: { order: Order; p
                 return (
                   <li className={styles.item} key={item.variant_id}>
                     <div className={styles.imageBox}>
-                      {src ? <Image src={src} alt={image?.alt_text ?? item.product_name} fill sizes="(max-width: 640px) 72px, 88px" /> : <span className={styles.imagePlaceholder}>CliQ.</span>}
+                      {src ? <Image src={src} alt={image?.alt_text ?? item.product_name} fill sizes="(max-width: 640px) 72px, 88px" /> : <span className={styles.imagePlaceholder}>No image</span>}
                     </div>
                     <div className={styles.itemDetails}>
                       <h3>{item.product_name}</h3>

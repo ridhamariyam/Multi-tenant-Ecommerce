@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import { useState } from 'react';
 
+import BrandLogo from '@/components/BrandLogo';
+import { useBrand } from '@/context/BrandContext';
 import { formatDate, formatMoney } from '@/lib/format';
 import { paymentMethodLabel } from '@/lib/payments/online';
 import type { InvoiceRead, Order } from '@/types/orders';
@@ -22,6 +24,7 @@ function filenameFromHeader(header: string | null): string | null {
 }
 
 export default function Invoice({ order, invoice }: { order: Order; invoice: InvoiceRead }) {
+  const brand = useBrand();
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const money = (value: string) => formatMoney(value, invoice.currency);
@@ -72,12 +75,16 @@ export default function Invoice({ order, invoice }: { order: Order; invoice: Inv
       <article className={styles.sheet}>
         <header className={styles.invoiceHeader}>
           <div className={styles.brand}>
-            <Image src="/images/cliq-wordmark.svg" alt="CliQ." width={70} height={30} priority />
+            <BrandLogo
+              cliqMark={<Image src="/images/cliq-wordmark.svg" alt={brand.name} width={70} height={30} priority />}
+              className={styles.brandLogo}
+              textClassName={styles.brandText}
+            />
             {invoice.seller.name && <p>{invoice.seller.name}</p>}
             {invoice.seller.gstin && <p>GSTIN {invoice.seller.gstin}</p>}
           </div>
           <div className={styles.titleBlock}>
-            <p className={styles.eyebrow}>CliQ · TAX INVOICE</p>
+            <p className={styles.eyebrow}>TAX INVOICE</p>
             <h1>Invoice</h1>
             <strong>{invoice.invoice_number}</strong>
           </div>
@@ -180,7 +187,7 @@ export default function Invoice({ order, invoice }: { order: Order; invoice: Inv
         </section>
 
         <footer className={styles.invoiceFooter}>
-          <span>Thank you for shopping with CliQ.</span>
+          <span>Thank you for shopping with {invoice.seller.name ?? brand.name}</span>
           <span>{invoice.invoice_number}</span>
         </footer>
       </article>

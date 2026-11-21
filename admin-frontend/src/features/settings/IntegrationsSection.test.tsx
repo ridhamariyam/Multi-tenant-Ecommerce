@@ -73,7 +73,7 @@ describe("Integrations setup view", () => {
     const msg91 = screen.getByText("MSG91 OTP widget").closest("tr")!;
     expect(within(ccavenue).getByText("Credentials missing")).toBeInTheDocument();
     expect(within(shiprocket).getByText("Configuration incomplete")).toBeInTheDocument();
-    expect(within(shiprocket).getByText(/Courier credentials are present/)).toBeInTheDocument();
+    expect(within(shiprocket).getByText(/Set your pickup location in Delivery/)).toBeInTheDocument();
     expect(within(msg91).getByText("Configured · not verified")).toBeInTheDocument();
     expect(screen.queryByText("Connected")).not.toBeInTheDocument();
     expect(within(ccavenue).getByText("EXAMPLE_SECRET_NAME")).not.toBeVisible();

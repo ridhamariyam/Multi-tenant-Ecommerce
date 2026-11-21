@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import BrandLogo from '@/components/BrandLogo';
@@ -80,31 +81,31 @@ export default function RunwayClient({ initialCount }: { initialCount: number })
   return (
     <>
       <header className="site-header shopify-section-group-header-group">
-        <a href="/" className="brand" aria-label={`${brand.name} home`}>
+        <Link href="/" className="brand" aria-label={`${brand.name} home`}>
           <BrandLogo cliqMark="CliQ." className="brand-logo" />
-        </a>
+        </Link>
         <nav aria-label="Main navigation">
-          <a href="/">Home</a>
-          <a href="/products">Shop</a>
-          <a href="/about">About</a>
+          <Link href="/">Home</Link>
+          <Link href="/products">Shop</Link>
+          <Link href="/about">About</Link>
           {isSignedIn ? (
-            <a href="/account">My Account</a>
+            <Link href="/account">My Account</Link>
           ) : (
             <button type="button" className="nav-signin" onClick={() => openSignIn()}>
               Login
             </button>
           )}
         </nav>
-        <a href="/cart" className="bag-link" aria-label={`Open bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
+        <Link href="/cart" className="bag-link" aria-label={`Open bag, ${count} ${count === 1 ? 'item' : 'items'}`}>
           <svg width="22" height="24" viewBox="0 0 24 26" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
             <path d="M4 8h16l1 16H3L4 8zM8 8V6a4 4 0 0 1 8 0v2" />
           </svg>
           <span data-cart-count>{count}</span>
-        </a>
+        </Link>
       </header>
       <div className={`cliq-toast${toast ? ' is-on' : ''}`} role="status" aria-live="polite">
         {toast}
-        {toast ? <a href="/cart">View bag</a> : null}
+        {toast ? <Link href="/cart">View bag</Link> : null}
       </div>
     </>
   );

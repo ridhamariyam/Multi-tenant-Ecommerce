@@ -10,7 +10,7 @@ import MyProfile from './_components/MyProfile';
 
 export const metadata = {
   title: 'My Profile',
-  description: 'Manage your CliQ profile and saved addresses.',
+  description: 'Manage your profile and saved addresses.',
 };
 
 export default async function MyAccountPage() {

@@ -2447,6 +2447,28 @@
     align-items: center;
     font-size: 12px;
   }
+  /* stack the two links as tap targets instead of wrapping around the slash */
+  .footerLegal {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 18px;
+  }
+  .footerLegal > p { flex-basis: 100%; }
+  .footerLegalSep { display: none; }
+}
+
+/* The logo is absolutely centred; four 36px icons (150px) would slide under
+   it below ~400px, so tighten them to 32px (134px). */
+@media (max-width: 400px) {
+  .homeHeaderRight > a,
+  .homeHeaderRight > div,
+  .homeHeaderRight .headerIconBtn,
+  .homeHeaderRight .headerRoundBtn,
+  .homeHeaderRight > .accountMenu {
+    width: 32px;
+    min-width: 32px;
+    flex-basis: 32px;
+  }
 }
 
 @media (max-width: 350px) {

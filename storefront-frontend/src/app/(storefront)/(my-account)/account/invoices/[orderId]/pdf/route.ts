@@ -33,7 +33,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       cache: 'no-store',
     });
   } catch {
-    return new NextResponse('Could not reach CliQ. Try again in a moment.', { status: 502 });
+    return new NextResponse('Could not reach the store. Try again in a moment.', { status: 502 });
   }
 
   if (upstream.status === 401) {

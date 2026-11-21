@@ -2,19 +2,37 @@
 
 import { createContext, useContext } from 'react';
 
-import type { StorefrontBrand } from '@/lib/storefront/brand';
+import type { StoreContact, StorefrontBrand } from '@/lib/storefront/brand';
 
 export interface BrandView {
   name: string;
   logoUrl: string | null;
   onlinePayments: boolean;
   razorpayKeyId: string | null;
+  /** The store's support email/phone from its site settings (null until the merchant sets them). */
+  contactEmail: string | null;
+  contactPhone: string | null;
 }
 
-const BrandContext = createContext<BrandView>({ name: 'CliQ.', logoUrl: null, onlinePayments: false, razorpayKeyId: null });
+const BrandContext = createContext<BrandView>({
+  name: 'CliQ.',
+  logoUrl: null,
+  onlinePayments: false,
+  razorpayKeyId: null,
+  contactEmail: null,
+  contactPhone: null,
+});
 
 /** The current store's name and logo, for client components (header, footer). */
-export function BrandProvider({ brand, children }: { brand: StorefrontBrand | null; children: React.ReactNode }) {
+export function BrandProvider({
+  brand,
+  contact,
+  children,
+}: {
+  brand: StorefrontBrand | null;
+  contact?: StoreContact;
+  children: React.ReactNode;
+}) {
   return (
     <BrandContext.Provider
       value={{
@@ -22,6 +40,8 @@ export function BrandProvider({ brand, children }: { brand: StorefrontBrand | nu
         logoUrl: brand?.logoUrl ?? null,
         onlinePayments: brand?.onlinePayments ?? false,
         razorpayKeyId: brand?.razorpayKeyId ?? null,
+        contactEmail: contact?.email ?? null,
+        contactPhone: contact?.phone ?? null,
       }}>
       {children}
     </BrandContext.Provider>

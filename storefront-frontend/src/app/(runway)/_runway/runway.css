@@ -336,8 +336,11 @@ runway-section{
 @media (min-width:750px) and (max-width:1099px){
   .rw__grid{grid-template-columns:minmax(0,1fr) min(var(--rw-panel-w),380px)}
   .rw__head{padding:36px 32px 0;flex-direction:column;align-items:flex-start}
-  .rw__controls{padding:6px 22px 26px}
-  .rw__tick[aria-current=true]{flex-basis:130px}
+  .rw__controls{padding:6px 22px 26px;gap:10px}
+  .rw__ticks{gap:4px}
+  .rw__tick{min-width:18px}
+  .rw__tick[aria-current=true]{flex-basis:72px}
+  .rw__tick[aria-current=true] .rw__tick-name{display:none}
 }
 
 /* ---------- Phone ---------- */
@@ -346,7 +349,7 @@ runway-section{
   .cliq .brand{font-size:19px}
   .cliq .site-header nav{gap:14px;font-size:11px}
   .cliq .site-header nav a,.cliq .site-header nav .nav-signin{padding:15px 0}
-  .cliq .site-header nav a:nth-child(2),.cliq .site-header nav a:nth-child(3){display:none}
+  .cliq .site-header nav a:nth-child(1),.cliq .site-header nav a:nth-child(3){display:none}
   .cliq .bag-link{margin-left:8px}
 
   runway-section{--rw-h:var(--rw-h-m);--rw-label:var(--rw-label-m);--rw-chip:var(--rw-chip-m);--rw-ph:var(--rw-ph-m);--rw-pt-size:var(--rw-pt-size-m);--rw-thumb:var(--rw-thumb-m);--rw-panel-pad:20px}

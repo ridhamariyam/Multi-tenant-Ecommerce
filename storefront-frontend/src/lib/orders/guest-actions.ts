@@ -43,7 +43,7 @@ function message(error: unknown): string {
     if (error.isRateLimited) return 'Too many attempts. Please wait a minute and try again.';
     return error.message;
   }
-  if (error instanceof ApiUnreachableError) return 'Could not reach CliQ. Try again in a moment.';
+  if (error instanceof ApiUnreachableError) return 'Could not reach the store. Try again in a moment.';
   throw error;
 }
 

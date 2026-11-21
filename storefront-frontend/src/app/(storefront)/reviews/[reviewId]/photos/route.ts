@@ -63,7 +63,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ image }, { status: 201 });
   } catch (error) {
     if (error instanceof ApiError) return fail(error.status, error.message);
-    if (error instanceof ApiUnreachableError) return fail(502, 'Could not reach CliQ. Try again in a moment.');
+    if (error instanceof ApiUnreachableError) return fail(502, 'Could not reach the store. Try again in a moment.');
     throw error;
   }
 }
