@@ -1,0 +1,134 @@
+"""Plan × gated feature × endpoint: allowed plans get 2xx, the others FEATURE_NOT_IN_PLAN.
+
+Every call goes straight to the API with the brand's own token, the way a
+script (not the console) would: the server is the only gate.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.subscriptions.constants import ALL_FEATURES, Feature, SubscriptionStatus
+from app.subscriptions.models import CustomPlanTerms
+from app.subscriptions.service import SubscriptionService
+
+PERIOD = "start_date=2026-11-01&end_date=2026-11-30"
+
+# feature -> every endpoint that exposes it: (method, path, json body)
+ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
+    Feature.SHIPROCKET: [
+        ("GET", "/api/v1/admin/shipping/provider", None),
+        ("GET", "/api/v1/admin/shipping/provider/account", None),
+    ],
+    Feature.EMAIL_CAMPAIGNS: [
+        ("GET", "/api/v1/admin/marketing/summary", None),
+        ("GET", "/api/v1/admin/marketing/campaigns", None),
+    ],
+    Feature.AI_STUDIO: [
+        ("GET", "/api/v1/admin/ai/credits", None),
+        ("GET", "/api/v1/admin/ai/jobs", None),
+    ],
+    Feature.AUDIT_LOG: [("GET", "/api/v1/admin/audit-logs", None)],
+    Feature.GST_COD_REPORTS: [
+        ("GET", f"/api/v1/admin/gst/report?{PERIOD}", None),
+        ("GET", f"/api/v1/admin/cod/report?{PERIOD}", None),
+    ],
+    Feature.CUSTOMER_TAGS: [("GET", "/api/v1/admin/customers/tags", None)],
+    Feature.SHEETS_EXPORT: [("GET", "/api/v1/admin/integrations/google-sheets", None)],
+    Feature.TEAM_ROLES: [
+        ("POST", "/api/v1/admin/staff",
+         {"name": "Packer", "email": "packer@brand.example.com", "phone": "+919811100001", "password": "Packer-pass-123"}),
+    ],
+    Feature.PHONE_OTP: [("POST", "/api/v1/auth/widget/login", {"access_token": "__msg91__"})],
+}  # fmt: skip
+
+# Every gated (non-Basic) feature has at least one endpoint in the matrix,
+# except the two that only drive background jobs (tested in test_plan_limits.py).
+JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS}
+
+
+def test_every_gated_feature_is_in_the_matrix():
+    gated = {f for f in Feature if f not in (Feature.CUSTOM_DOMAINS, Feature.LOOKBOOKS)}
+    assert gated - JOB_ONLY == set(ENDPOINTS)
+
+
+PLANS = {
+    # plan setup -> features it must allow
+    "TRIAL": set(),
+    "BASIC": set(),
+    "GROWTH": set(ENDPOINTS),
+    "PRO": set(ENDPOINTS),
+    "CUSTOM_ALL": set(ENDPOINTS),
+    "CUSTOM_SHIPROCKET_ONLY": {Feature.SHIPROCKET},
+}
+
+CASES = [
+    pytest.param(plan, feature, i, id=f"{plan}-{feature.value}-{i}")
+    for plan in PLANS
+    for feature, endpoints in ENDPOINTS.items()
+    for i in range(len(endpoints))
+]
+
+
+async def _brand_on(plan: str, platform, session, make_merchant, make_brand):
+    owner = await make_merchant(f"{plan.lower()}@entitlements.example.com")
+    if plan == "TRIAL":
+        return await make_brand(owner, f"{plan} Brand", plan="TRIAL")
+    if plan.startswith("CUSTOM"):
+        brand = await make_brand(owner, f"{plan} Brand", plan="CUSTOM")
+        features = ALL_FEATURES if plan == "CUSTOM_ALL" else {f: f == Feature.SHIPROCKET.value for f in ALL_FEATURES}
+        session.add(CustomPlanTerms(
+            tenant_id=brand.id, monthly_price=900000, yearly_price=9000000, setup_fee=0, product_limit=None,
+            staff_limit=5, published_look_limit=None, monthly_message_quota=100, monthly_ai_images=10, features=features,
+        ))  # fmt: skip
+        await session.commit()
+        return brand
+    return await make_brand(owner, f"{plan} Brand", plan=plan)
+
+
+@pytest.mark.parametrize(("plan", "feature", "index"), CASES)
+async def test_entitlement_matrix(plan, feature, index, platform, session, make_merchant, make_brand, msg91):
+    brand = await _brand_on(plan, platform, session, make_merchant, make_brand)
+    method, path, body = ENDPOINTS[feature][index]
+    headers = dict(brand.headers)
+    if feature is Feature.PHONE_OTP:
+        # Shoppers sign in on the store's own host, without a brand token.
+        await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+        headers = {"Host": f"{brand.subdomain}.localhost"}
+        body = {"access_token": msg91.token_for("+919811122233")}
+
+    response = await platform.request(method, path, json=body, headers=headers)
+
+    if feature in PLANS[plan]:
+        assert 200 <= response.status_code < 300, (plan, path, response.status_code, response.text)
+    else:
+        assert response.status_code == 403, (plan, path, response.text)
+        error = response.json()["error"]
+        assert error["code"] == "FEATURE_NOT_IN_PLAN"
+        detail = error["details"][0]
+        assert detail["reason"] == "feature_not_in_plan" and detail["feature"] == feature.value
+        # The cheapest plan that unlocks it, with its price, for the upgrade card.
+        assert detail["upgrade_plan"] == "GROWTH" and detail["upgrade_monthly_price"] == 199900
+
+
+async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("anon@entitlements.example.com"), "Anon Brand", plan="BASIC")
+    await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+
+    on_store = await platform.get("/api/v1/admin/marketing/campaigns", headers={"Host": f"{brand.subdomain}.localhost"})
+    no_host = await platform.get("/api/v1/admin/marketing/campaigns")
+
+    assert on_store.status_code == 401  # authentication first, never FEATURE_NOT_IN_PLAN
+    assert no_host.status_code == 404
+
+
+async def test_an_upgrade_unlocks_at_once_and_a_downgrade_locks_again(platform, session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("flip@entitlements.example.com"), "Flip Brand", plan="BASIC")
+    path = "/api/v1/admin/shipping/provider/account"
+    assert (await platform.get(path, headers=brand.headers)).status_code == 403
+
+    await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
+    assert (await platform.get(path, headers=brand.headers)).status_code == 200
+
+    await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
+    assert (await platform.get(path, headers=brand.headers)).status_code == 403

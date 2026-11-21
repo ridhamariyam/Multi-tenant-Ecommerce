@@ -53,7 +53,14 @@ from app.search_filter.models import SearchHistory
 from app.shipments.accounts import CourierAccount
 from app.shipments.models import Shipment, ShipmentEvent, ShippingProviderSettings
 from app.stores.models import Store
-from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
+from app.subscriptions.models import (
+    BillingWebhookEvent,
+    BrandSubscription,
+    CustomPlanTerms,
+    PlatformAuditEvent,
+    PlatformSettings,
+    SubscriptionPlan,
+)
 from app.tenants.models import Tenant, TenantDomain
 from app.users.models import User, UserIdentity
 from app.virtual_models.models import VirtualModel, VirtualModelPose
@@ -63,6 +70,9 @@ __all__ = [
     "AiGenerationJob",
     "AiUsageLedger",
     "BillingWebhookEvent",
+    "CustomPlanTerms",
+    "PlatformAuditEvent",
+    "PlatformSettings",
     "BrandSubscription",
     "CourierAccount",
     "Look",

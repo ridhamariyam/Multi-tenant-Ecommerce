@@ -247,7 +247,8 @@ async def check_domain(
         )
         await session.commit()
         await session.refresh(domain)
-    return ok(domain_check_read(domain, result), message="Domain verified" if result.verified else "Not verified")
+    store = await session.scalar(select(Store).where(Store.tenant_id == domain.tenant_id))
+    return ok(domain_check_read(domain, result, store), message="Domain verified" if result.verified else "Not verified")
 
 
 class PlatformOverview(BaseModel):

@@ -16,6 +16,8 @@ from app.core.database import AsyncSessionLocal, dispose_engine
 from app.shipments import shiprocket
 from app.shipments.models import ShippingProviderSettings
 from app.shipments.service import ShipmentService
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
 
 
@@ -35,6 +37,9 @@ async def sync_shipments() -> bool:
 
     for tenant_id in tenant_ids:
         async with AsyncSessionLocal() as session:
+            if not await has_feature(session, tenant_id, Feature.SHIPROCKET):
+                print(f"Tenant {tenant_id}: Shiprocket is not in this brand's plan; skipped.")
+                continue
             await prime(session, tenant_id)
             if not shiprocket.is_configured(tenant_id):
                 print(f"Tenant {tenant_id}: credentials are not configured; skipped.")

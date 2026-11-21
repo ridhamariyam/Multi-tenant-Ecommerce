@@ -72,7 +72,7 @@ export default function PlanGate({ children }: { children: ReactNode }) {
 }
 
 function Paywall({ billing }: { billing: Billing }) {
-  const ended = billing.subscription?.status === "TRIALING" ? "Your 14-day free trial has ended." : "Your subscription has ended.";
+  const ended = billing.subscription?.status === "TRIALING" ? "Your free trial has ended." : "Your subscription has ended.";
   return (
     <section className="panel plan-paywall" aria-labelledby="paywall-title">
       <h2 id="paywall-title">Choose a plan to reopen your store</h2>

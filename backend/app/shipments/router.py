@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
@@ -47,7 +49,8 @@ async def prime_courier(tenant: CurrentTenant, session: AsyncSession = Depends(g
     await accounts.prime(session, tenant.id)
 
 
-PRIMED = [*AUDITED, Depends(prime_courier)]
+# Shiprocket is a Growth-and-above feature; the inbound courier webhook is not gated.
+PRIMED = [*AUDITED, feature_required(Feature.SHIPROCKET), Depends(prime_courier)]
 
 router = APIRouter(
     prefix="/admin/orders/{order_id}/shipments",

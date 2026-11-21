@@ -1,4 +1,9 @@
-"""Plans brands subscribe to. Prices are editable by platform operators."""
+"""Plans, features and limits brands subscribe to.
+
+Prices are integer paise and final (no GST is added while the platform's plan
+tax setting is 0%). Every brand on a list plan pays that plan's list price;
+only Custom brands have per-tenant terms (app.subscriptions.models.CustomPlanTerms).
+"""
 
 from __future__ import annotations
 
@@ -14,42 +19,144 @@ class SubscriptionStatus(str, Enum):
 
 SUBSCRIPTION_STATUSES = tuple(s.value for s in SubscriptionStatus)
 
-FEATURES = ("ai_studio", "lookbooks", "custom_domains", "sheets_export")
+
+class BillingPeriod(str, Enum):
+    MONTHLY = "monthly"
+    YEARLY = "yearly"
+
+
+BILLING_PERIODS = tuple(p.value for p in BillingPeriod)
+
+
+class Feature(str, Enum):
+    """Everything a plan can switch on or off. The API checks these, not the console."""
+
+    # Every plan, Basic included.
+    CUSTOM_DOMAINS = "custom_domains"
+    LOOKBOOKS = "lookbooks"
+    # Growth and above.
+    SHIPROCKET = "shiprocket"
+    EMAIL_CAMPAIGNS = "email_campaigns"
+    ABANDONED_CART_EMAILS = "abandoned_cart_emails"
+    REVIEW_REQUEST_EMAILS = "review_request_emails"
+    PHONE_OTP = "phone_otp"
+    SHEETS_EXPORT = "sheets_export"
+    GST_COD_REPORTS = "gst_cod_reports"
+    CUSTOMER_TAGS = "customer_tags"
+    TEAM_ROLES = "team_roles"
+    AUDIT_LOG = "audit_log"
+    AI_STUDIO = "ai_studio"
+
+
+FEATURES = tuple(f.value for f in Feature)
 FEATURE_LABELS = {
-    "ai_studio": "AI studio",
-    "lookbooks": "Lookbooks",
-    "custom_domains": "Your own domain",
-    "sheets_export": "Google Sheets order export",
+    Feature.CUSTOM_DOMAINS.value: "Your own domain",
+    Feature.LOOKBOOKS.value: "Lookbooks",
+    Feature.SHIPROCKET.value: "Shiprocket shipping",
+    Feature.EMAIL_CAMPAIGNS.value: "Email campaigns",
+    Feature.ABANDONED_CART_EMAILS.value: "Abandoned-cart emails",
+    Feature.REVIEW_REQUEST_EMAILS.value: "Review-request emails",
+    Feature.PHONE_OTP.value: "Phone OTP sign-in",
+    Feature.SHEETS_EXPORT.value: "Google Sheets order export",
+    Feature.GST_COD_REPORTS.value: "GST and COD reports",
+    Feature.CUSTOMER_TAGS.value: "Customer tags",
+    Feature.TEAM_ROLES.value: "Team members and roles",
+    Feature.AUDIT_LOG.value: "Activity log",
+    Feature.AI_STUDIO.value: "AI studio",
+}
+FEATURE_DESCRIPTIONS = {
+    Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecomme.in.",
+    Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
+    Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
+    Feature.EMAIL_CAMPAIGNS.value: "Send email campaigns to customers who opted in.",
+    Feature.ABANDONED_CART_EMAILS.value: "Remind shoppers about the bag they left behind.",
+    Feature.REVIEW_REQUEST_EMAILS.value: "Ask customers for a review after delivery.",
+    Feature.PHONE_OTP.value: "Let shoppers sign in with a one-time code sent to their phone.",
+    Feature.SHEETS_EXPORT.value: "Copy every new order into a Google Sheet automatically.",
+    Feature.GST_COD_REPORTS.value: "GST summaries for filing and cash-on-delivery collection reports.",
+    Feature.CUSTOMER_TAGS.value: "Label customers (VIP, wholesale...) and filter by label.",
+    Feature.TEAM_ROLES.value: "Add staff logins with their own roles and permissions.",
+    Feature.AUDIT_LOG.value: "See who changed what in your store, and when.",
+    Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
+}
+BASIC_FEATURES = frozenset({Feature.CUSTOM_DOMAINS, Feature.LOOKBOOKS})
+
+
+class Limit(str, Enum):
+    PRODUCTS = "products"
+    STAFF = "staff"
+    PUBLISHED_LOOKS = "published_looks"
+    MESSAGES = "messages"  # WhatsApp/SMS per calendar month
+    AI_IMAGES = "ai_images"  # AI try-on images per calendar month
+
+
+LIMIT_LABELS = {
+    Limit.PRODUCTS.value: "products",
+    Limit.STAFF.value: "staff logins",
+    Limit.PUBLISHED_LOOKS.value: "published lookbooks",
+    Limit.MESSAGES.value: "messages a month",
+    Limit.AI_IMAGES.value: "AI images a month",
+}
+# The plan column that holds each limit (None in a column = unlimited).
+LIMIT_COLUMNS = {
+    Limit.PRODUCTS: "product_limit",
+    Limit.STAFF: "staff_limit",
+    Limit.PUBLISHED_LOOKS: "published_look_limit",
+    Limit.MESSAGES: "monthly_message_quota",
+    Limit.AI_IMAGES: "monthly_ai_images",
 }
 
-# monthly_price is in minor units (paise), BEFORE GST: brands are charged
-# monthly_price + PLATFORM_GST_PERCENT (18%). None limit = unlimited.
-# staff_limit counts everyone on the brand's team, the owner included.
+
+def _features(*on: Feature) -> dict[str, bool]:
+    return {f.value: f in on for f in Feature}
+
+
+ALL_FEATURES = _features(*Feature)
+SETUP_FEE = 50000  # ₹500, once, with the first payment
+
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
-        "code": "BASIC", "name": "Basic", "monthly_price": 499900, "monthly_ai_credits": 0,
-        "product_limit": 500, "store_limit": 1, "staff_limit": 3, "sort_order": 0, "is_active": True,
-        "features": {"ai_studio": False, "lookbooks": True, "custom_domains": True, "sheets_export": False},
+        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": SETUP_FEE,
+        "product_limit": 100, "staff_limit": 1, "published_look_limit": 2, "monthly_message_quota": 0,
+        "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
+        "is_public": True, "features": _features(*BASIC_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 899900, "monthly_ai_credits": 200,
-        "product_limit": None, "store_limit": 1, "staff_limit": 10, "sort_order": 1, "is_active": True,
-        "features": {"ai_studio": True, "lookbooks": True, "custom_domains": True, "sheets_export": True},
+        "code": "GROWTH", "name": "Growth", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": SETUP_FEE,
+        "product_limit": 1000, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 1000,
+        "monthly_ai_images": 10, "monthly_ai_credits": 20, "store_limit": 1, "sort_order": 1, "is_active": True,
+        "is_public": True, "features": ALL_FEATURES,
     },
-    # Not offered: the platform operator's own store.
     {
-        "code": "PLATFORM", "name": "Platform (internal)", "monthly_price": 0, "monthly_ai_credits": 1500,
-        "product_limit": None, "store_limit": 1, "staff_limit": None, "sort_order": 9, "is_active": False,
-        "features": {"ai_studio": True, "lookbooks": True, "custom_domains": True, "sheets_export": True},
+        "code": "PRO", "name": "Pro", "monthly_price": 499900, "yearly_price": 4999000, "setup_fee": SETUP_FEE,
+        "product_limit": 10000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 5000,
+        "monthly_ai_images": 50, "monthly_ai_credits": 100, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "is_public": True, "features": ALL_FEATURES,
+    },
+    # Per-tenant quote: prices, limits and features live in custom_plan_terms.
+    {
+        "code": "CUSTOM", "name": "Custom", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
+        "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
+        "is_public": False, "features": ALL_FEATURES,
+    },
+    # Not offered: the platform operator's own (demo) store.
+    {
+        "code": "PLATFORM", "name": "Platform (internal)", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
+        "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 100000,
+        "monthly_ai_images": 1000, "monthly_ai_credits": 1500, "store_limit": 1, "sort_order": 9, "is_active": False,
+        "is_public": False, "features": ALL_FEATURES,
     },
 )  # fmt: skip
 
+PUBLIC_PLAN_CODES = ("BASIC", "GROWTH", "PRO")
+CUSTOM_PLAN = "CUSTOM"
 # Every new brand starts here, on a free trial with no payment details.
 NEW_BRAND_PLAN = "BASIC"
-TRIAL_DAYS = 14
-# A renewal that failed (or a trial whose Razorpay mandate has not been
-# charged yet) keeps the store open this long while Razorpay retries.
+DEFAULT_TRIAL_DAYS = 7  # operators can change it (platform_settings.trial_days)
+# A renewal that failed (or a period paid by hand that ran out) keeps the
+# store open this long before it pauses.
 PAST_DUE_GRACE_DAYS = 7
 LEGACY_PLAN = "PLATFORM"
 # Plans retired on 2026-11-12; rows are kept (is_active = false) for history.
-RETIRED_PLANS = ("FREE", "STARTER", "GROWTH")
+RETIRED_PLANS = ("FREE", "STARTER", "FREE_TRIAL")

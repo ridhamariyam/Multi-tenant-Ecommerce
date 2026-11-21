@@ -46,6 +46,7 @@ from app.core.storage import LocalStorage, StorageError, get_storage, private_ke
 from app.media.constants import MediaKind, ReviewStatus, Visibility
 from app.media.models import MediaAsset
 from app.media.service import require_object_storage, store_asset
+from app.subscriptions.constants import Feature
 from app.subscriptions.service import SubscriptionService
 from app.virtual_models.models import VirtualModel, VirtualModelPose
 from app.virtual_models.service import VirtualModelService
@@ -232,7 +233,7 @@ class JobService:
             if existing is not None:
                 return self._replay(existing, fingerprint), False
 
-        await SubscriptionService(self.session, self.tenant_id).require_feature("ai_studio")
+        await SubscriptionService(self.session, self.tenant_id).require_feature(Feature.AI_STUDIO)
 
         product = await self.session.scalar(
             select(Product).where(Product.tenant_id == self.tenant_id, Product.id == data.product_id)

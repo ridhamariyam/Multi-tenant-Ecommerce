@@ -210,10 +210,10 @@ class ProductService:
 
     async def create(self, data: ProductCreate) -> Product:
         """Create a product together with its images in one transaction."""
+        from app.subscriptions.constants import Limit
         from app.subscriptions.service import SubscriptionService
 
-        plans = SubscriptionService(self.session, self.tenant_id)
-        await plans.check_limit("product_limit", (await plans.usage())["products"])
+        await SubscriptionService(self.session, self.tenant_id).check_limit(Limit.PRODUCTS)
         await self._require_category(data.category_id)
         slug = (
             await self._require_free_slug(data.slug)
@@ -335,6 +335,15 @@ class ProductService:
 
         if changes.get("status") is not None:
             changes["status"] = changes["status"].value
+            if (
+                product.status == CatalogueStatus.ARCHIVED.value
+                and changes["status"] != CatalogueStatus.ARCHIVED.value
+            ):
+                # Restoring an archived product counts against the plan again.
+                from app.subscriptions.constants import Limit
+                from app.subscriptions.service import SubscriptionService
+
+                await SubscriptionService(self.session, self.tenant_id).check_limit(Limit.PRODUCTS)
 
         if changes.get("gender") is not None:
             changes["gender"] = changes["gender"].value

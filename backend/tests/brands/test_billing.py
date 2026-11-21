@@ -1,4 +1,4 @@
-"""Basic/Pro plans, the free Basic trial, pausing, and paying with Razorpay Subscriptions (faked)."""
+"""Basic/Growth/Pro plans, the free Basic trial, pausing, and paying with Razorpay Subscriptions (faked)."""
 
 from __future__ import annotations
 
@@ -83,7 +83,9 @@ async def _expire_trial(session, brand) -> None:
     await session.commit()
 
 
-async def test_a_new_brand_starts_a_14_day_basic_trial(platform, make_merchant, make_brand):
+async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, make_brand):
+    # Requirement 2026-11-21: 7-day trial (was 14), three public plans at final
+    # prices with no GST on top (was Basic ₹4,999 / Pro ₹8,999 + 18% GST).
     brand = await make_brand(await make_merchant("new@brands.example.com"), "New Brand", plan="TRIAL")
     await _publish(platform, brand)
 
@@ -91,12 +93,13 @@ async def test_a_new_brand_starts_a_14_day_basic_trial(platform, make_merchant, 
 
     assert data["plan"]["code"] == "BASIC" and data["subscription"]["status"] == "TRIALING"
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
-    assert data["trial_days_left"] == 14 and data["paused"] is False
-    assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
-    basic, pro = data["plans"]
-    assert (basic["monthly_price"], basic["monthly_price_with_gst"]) == (499900, 589882)
-    assert (pro["monthly_price"], pro["monthly_price_with_gst"]) == (899900, 1061882)
-    assert data["gst_percent"] == 18
+    assert data["trial_days_left"] == 7 and data["paused"] is False
+    assert [p["code"] for p in data["plans"]] == ["BASIC", "GROWTH", "PRO"]
+    basic, growth, pro = data["plans"]
+    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
+    assert (growth["monthly_price"], growth["yearly_price"], growth["setup_fee"]) == (199900, 1999000, 50000)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (499900, 4999000, 50000)
+    assert data["tax_percent"] == "0.00"
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is True
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
 
@@ -166,7 +169,7 @@ async def test_basic_has_no_ai_studio(session, make_merchant, make_brand):
         await SubscriptionService(session, brand.id).require_feature("ai_studio")
 
 
-async def test_paying_during_the_trial_charges_from_its_end_with_gst(
+async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
     brand = await make_brand(await make_merchant("early@brands.example.com"), "Early Brand", plan="TRIAL")
@@ -177,9 +180,10 @@ async def test_paying_during_the_trial_charges_from_its_end_with_gst(
     plan_call = next(c for c in razorpay_billing if c[1] == "/plans")
     create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
 
-    assert plan_call[2]["item"]["amount"] == 589882  # ₹4,999 + 18% GST
-    assert started["amount"] == 589882 and started["amount_before_gst"] == 499900
-    assert create[2]["start_at"] == trial_end and started["trial_days"] in (13, 14)
+    # No tax is added while the platform's plan tax setting is 0% (was +18% GST).
+    assert plan_call[2]["item"]["amount"] == 69900  # Basic, ₹699
+    assert started["amount"] == 69900 and started["amount_before_tax"] == 69900
+    assert create[2]["start_at"] == trial_end and started["trial_days"] in (6, 7)
     assert create[2]["notes"]["tenant_id"] == str(brand.id)
 
     forged = {**_signed("pay_1", started["subscription_id"]), "razorpay_signature": "0" * 64}
@@ -245,7 +249,7 @@ async def test_cancelling_during_the_trial_keeps_the_trial(platform, session, ma
     data = cancelled.json()["data"]
     assert ("POST", f"/subscriptions/{started['subscription_id']}/cancel", {"cancel_at_cycle_end": 0}) in razorpay_billing
     assert data["subscription"]["status"] == "TRIALING" and data["subscription"]["billing_provider"] == "manual"
-    assert data["paused"] is False and data["trial_days_left"] >= 13
+    assert data["paused"] is False and data["trial_days_left"] >= 6  # the 7-day trial runs on
 
 
 async def test_switching_plans_cancels_the_old_subscription(platform, session, make_merchant, make_brand, razorpay_billing):

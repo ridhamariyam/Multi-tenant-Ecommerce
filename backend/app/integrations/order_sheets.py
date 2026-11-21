@@ -207,9 +207,10 @@ class OrderSheetService:
                 )
 
         if is_enabled:
+            from app.subscriptions.constants import Feature
             from app.subscriptions.service import SubscriptionService
 
-            await SubscriptionService(self.session, self.tenant_id).require_feature("sheets_export")
+            await SubscriptionService(self.session, self.tenant_id).require_feature(Feature.SHEETS_EXPORT)
             if spreadsheet_id is None:
                 raise ValidationError(
                     "Add the spreadsheet before turning the export on.",

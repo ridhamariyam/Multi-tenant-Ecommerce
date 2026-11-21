@@ -193,8 +193,16 @@ async def queue_cart_reminders(session: AsyncSession, *, limit: int = 200) -> in
             .limit(limit)
         )
     ).all()
+    from app.subscriptions.constants import Feature
+    from app.subscriptions.entitlements import has_feature
+
     queued = 0
+    allowed: dict = {}
     for cart, name, to in rows:
+        if cart.tenant_id not in allowed:
+            allowed[cart.tenant_id] = await has_feature(session, cart.tenant_id, Feature.ABANDONED_CART_EMAILS)
+        if not allowed[cart.tenant_id]:
+            continue  # not in this brand's plan: no reminder, and the cart is left as it is
         tenant, store, brand = await _brand(session, cart.tenant_id)
         link = f"{store_url(store)}/cart" if store else None
         paragraphs = [

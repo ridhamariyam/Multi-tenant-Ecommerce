@@ -14,6 +14,8 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.notifications.orders import EmailReviewNotifier
 from app.ratings.service import ReviewRequestService
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
 
 
@@ -22,6 +24,8 @@ async def send_review_requests() -> dict[str, int]:
     async with AsyncSessionLocal() as session:
         tenant_ids = (await session.scalars(select(Tenant.id))).all()
         for tenant_id in tenant_ids:
+            if not await has_feature(session, tenant_id, Feature.REVIEW_REQUEST_EMAILS):
+                continue
             result = await ReviewRequestService(session, tenant_id).dispatch_due(EmailReviewNotifier(session))
             totals["sent"] += result["sent"]
             totals["completed"] += result["completed"]

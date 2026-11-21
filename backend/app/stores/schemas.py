@@ -55,6 +55,13 @@ class DomainCreate(BaseModel):
         return value.strip().lower().rstrip(".") if isinstance(value, str) else value
 
 
+class DnsRecordRead(BaseModel):
+    type: str  # TXT, CNAME or A
+    name: str
+    value: str
+    purpose: str
+
+
 class DomainRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,6 +73,9 @@ class DomainRead(BaseModel):
         default=None,
         description="TXT record value to add at _ecomme-verify.<domain> to prove ownership",
     )
+    # Every record the brand must add at its registrar (ownership TXT while
+    # unverified, plus the CNAME or A record that points the domain at us).
+    records: list[DnsRecordRead] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -78,3 +88,12 @@ class DomainCheckRead(BaseModel):
     expected: str
     found: list[str]
     problem: str | None
+    # Does the domain point at the platform (CNAME/A)? Checked once ownership is proven.
+    routing_ok: bool = False
+    routing_found: list[str] = Field(default_factory=list)
+    routing_problem: str | None = None
+    # HTTPS works with a valid certificate (issued on demand after verification).
+    certificate_ready: bool = False
+    # The custom address once it fully works; until then the store stays on its subdomain.
+    live_url: str | None = None
+    store_url: str

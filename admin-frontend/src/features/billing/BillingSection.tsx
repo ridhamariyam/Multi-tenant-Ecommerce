@@ -12,13 +12,6 @@ import { authorizeSubscription } from "./razorpayCheckout";
 import { usePlanState } from "./PlanGate";
 import "./billing.css";
 
-const FEATURE_LABELS: Record<string, string> = {
-  custom_domains: "Your own domain",
-  sheets_export: "Google Sheets order export",
-  ai_studio: "AI studio",
-  lookbooks: "Lookbooks",
-};
-
 const STATUS_TEXT: Record<string, string> = {
   TRIALING: "Free trial",
   ACTIVE: "Active",
@@ -27,7 +20,7 @@ const STATUS_TEXT: Record<string, string> = {
 };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { dateStyle: "medium" });
-const limit = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n} ${unit}`);
+const limit = (n: number | null, unit: string) => (n === null ? `Unlimited ${unit}` : `${n.toLocaleString("en-IN")} ${unit}`);
 const money = (paise: number, currency: string) => formatMoney(paise / 100, currency);
 
 /** The brand's plan, what it uses, and upgrading / cancelling through Razorpay. */
@@ -68,8 +61,8 @@ function BillingView({ initial }: { initial: Billing }) {
           keyId: c.key_id,
           subscriptionId: c.subscription_id,
           description: c.first_charge_at
-            ? `${c.plan_name} — first charge ${date(c.first_charge_at)}, then monthly (incl. GST)`
-            : `${c.plan_name} — monthly (incl. GST)`,
+            ? `${c.plan_name} — first charge ${date(c.first_charge_at)}, then monthly`
+            : `${c.plan_name} — monthly`,
           email: merchant?.email,
         },
         (message) => action.setStatus({ type: "error", text: message }),
@@ -110,8 +103,12 @@ function BillingView({ initial }: { initial: Billing }) {
         )}
         {effective && (
           <dl className="billing-usage">
-            <div><dt>Products</dt><dd>{data.usage.products} / {effective.product_limit ?? "∞"}</dd></div>
-            <div><dt>Team</dt><dd>{data.usage.staff} / {effective.staff_limit ?? "∞"}</dd></div>
+            {data.limits.map((l) => (
+              <div key={l.key}>
+                <dt>{l.label[0].toUpperCase() + l.label.slice(1)}</dt>
+                <dd>{l.used.toLocaleString("en-IN")} / {l.limit === null ? "∞" : l.limit.toLocaleString("en-IN")}</dd>
+              </div>
+            ))}
           </dl>
         )}
         {paid && !sub?.cancel_at_period_end && (
@@ -148,17 +145,19 @@ function BillingView({ initial }: { initial: Billing }) {
             <section key={plan.code} className={`panel billing-plan ${isCurrent ? "is-current" : ""}`} aria-label={plan.name}>
               <h3>{plan.name}</h3>
               <p className="billing-price">
-                {money(plan.monthly_price, plan.currency)}<span className="billing-per">/month + GST</span>
+                {money(plan.monthly_price, plan.currency)}<span className="billing-per">/month</span>
               </p>
               <p className="muted billing-gross">
-                {money(plan.monthly_price_with_gst, plan.currency)}/month incl. {data.gst_percent}% GST
+                or {money(plan.yearly_price, plan.currency)}/year · {money(plan.setup_fee, plan.currency)} one-time setup
               </p>
               <ul>
                 <li>{limit(plan.product_limit, "products")}</li>
-                <li>{limit(plan.staff_limit, plan.staff_limit === 1 ? "team member" : "team members")}</li>
-                {plan.monthly_ai_credits > 0 && <li>{plan.monthly_ai_credits} AI credits a month</li>}
-                {Object.entries(FEATURE_LABELS).map(([key, label]) => (
-                  <li key={key} className={plan.features[key] ? "" : "billing-missing"}>{plan.features[key] ? "✓" : "—"} {label}</li>
+                <li>{limit(plan.staff_limit, plan.staff_limit === 1 ? "staff login" : "staff logins")}</li>
+                <li>{limit(plan.published_look_limit, "published lookbooks")}</li>
+                <li>{plan.monthly_message_quota.toLocaleString("en-IN")} WhatsApp/SMS messages a month</li>
+                <li>{plan.monthly_ai_images.toLocaleString("en-IN")} AI try-on images a month</li>
+                {data.features.map((f) => (
+                  <li key={f.key} className={plan.features[f.key] ? "" : "billing-missing"}>{plan.features[f.key] ? "✓" : "—"} {f.label}</li>
                 ))}
               </ul>
               {isCurrent && !payable && <span className="badge badge-ok">Your plan</span>}
@@ -172,9 +171,12 @@ function BillingView({ initial }: { initial: Billing }) {
         })}
       </div>
       <p className="muted billing-note">
-        Prices are before {data.gst_percent}% GST. Every brand starts with a 14-day free trial of Basic, no payment
-        details needed; if you choose a plan during the trial, the first charge is on the day the trial ends. Plans renew
-        monthly by UPI AutoPay or card until you cancel. No annual plans or setup fees.
+        {Number(data.tax_percent) > 0
+          ? `Plan prices are before ${Number(data.tax_percent)}% tax. `
+          : "Prices are final: no tax is added. "}
+        Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial,
+        the first charge is on the day the trial ends. The one-time setup fee is charged with your first payment only.
+        Plans renew until you cancel. Your store always keeps its brandname.ecomme.in address.
       </p>
     </>
   );

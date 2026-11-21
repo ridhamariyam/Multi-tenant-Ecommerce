@@ -29,6 +29,7 @@ from app.core.error_codes import BrandErrorCode, MerchantErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.slugs import slugify, with_suffix
 from app.merchants.models import MerchantAccount
+from app.subscriptions.constants import Feature, Limit
 from app.subscriptions.service import SubscriptionService, start_trial
 from app.stores.models import Store
 from app.stores.service import check_subdomain_available, store_read
@@ -283,7 +284,9 @@ class BrandService:
         if existing is not None and existing.status == MemberStatus.ACTIVE.value:
             raise ConflictError("Already a member", error_code=BrandErrorCode.ALREADY_MEMBER)
         plans = SubscriptionService(self.session, brand_id)
-        await plans.check_limit("staff_limit", (await plans.usage())["staff"])
+        # The limit first: on Basic (owner only) the message is "upgrade for more logins".
+        await plans.check_limit(Limit.STAFF)
+        await plans.require_feature(Feature.TEAM_ROLES)
 
         user_role, permissions = admin_user_for_role(data.role)
         if existing is not None:
@@ -322,6 +325,11 @@ class BrandService:
                 error_code=BrandErrorCode.OWNER_IMMUTABLE,
             )
         user = await self.session.get(User, member.user_id)
+        plans = SubscriptionService(self.session, brand_id)
+        if data.role is not None and data.role != member.role:
+            await plans.require_feature(Feature.TEAM_ROLES)
+        if data.status == MemberStatus.ACTIVE.value and member.status != MemberStatus.ACTIVE.value:
+            await plans.check_limit(Limit.STAFF)
         if data.role is not None:
             member.role = data.role
             self._apply_role(user, *admin_user_for_role(data.role))

@@ -214,14 +214,64 @@ function DomainsPanel({ target }: { target: string }) {
   );
 }
 
+const TWO_LEVEL_SUFFIXES = new Set(["co.in", "net.in", "org.in", "firm.in", "gen.in", "ind.in", "co.uk", "com.au"]);
+
+/** What to type in a registrar's "Host" box: the part before the bare domain ("@" for the bare domain itself). */
+export function hostLabel(name: string, domain: string): string {
+  const labels = domain.split(".");
+  const suffix = TWO_LEVEL_SUFFIXES.has(labels.slice(-2).join(".")) ? 3 : 2;
+  const apex = labels.slice(-suffix).join(".");
+  if (name === apex) return "@";
+  return name.endsWith(`.${apex}`) ? name.slice(0, -(apex.length + 1)) : name;
+}
+
+const REGISTRARS: { name: string; steps: string }[] = [
+  {
+    name: "GoDaddy",
+    steps:
+      "Sign in, open My Products, and next to your domain choose DNS. Press Add New Record, pick the Type, put the Host in the Name box and the Value in the Value (or Points to) box, then Save.",
+  },
+  {
+    name: "Hostinger",
+    steps:
+      "Sign in to hPanel, open Domains and choose Manage next to your domain. Open DNS / Nameservers, then DNS records. Pick the Type, fill Name and the value (Target or Points to), then Add Record.",
+  },
+  {
+    name: "BigRock",
+    steps:
+      "Sign in, open Manage Orders → List/Search Orders and click your domain. Choose DNS Management → Manage DNS. Open the tab for the record type (A, CNAME or TXT), press Add Record, fill the Host name and value, then Add.",
+  },
+];
+
+interface CheckResult {
+  verified: boolean;
+  routing_ok: boolean;
+  certificate_ready: boolean;
+  problem: string | null;
+  routing_problem: string | null;
+  live_url: string | null;
+}
+
 function DomainRow({ domain, target, onChanged }: { domain: StoreDomain; target: string; onChanged: () => void }) {
   const action = useAction();
+  const [check, setCheck] = useState<CheckResult | null>(null);
   const verified = !!domain.verified_at;
+  const records = domain.records?.length
+    ? domain.records
+    : [
+        { type: "CNAME" as const, name: domain.domain, value: target, purpose: "Points your domain at your store" },
+        ...(domain.verification_record
+          ? [{ type: "TXT" as const, name: `_ecomme-verify.${domain.domain}`, value: domain.verification_record, purpose: "Proves you own the domain" }]
+          : []),
+      ];
+  const live = check?.live_url ?? null;
   return (
     <li className="store-domain">
       <div className="store-domain-head">
         <strong>{domain.domain}</strong>
-        <span className={`badge ${verified ? "badge-ok" : "badge-warn"}`}>{verified ? "Connected" : "Waiting for verification"}</span>
+        <span className={`badge ${live ? "badge-ok" : verified ? "badge-info" : "badge-warn"}`}>
+          {live ? "Live" : verified ? "Verified" : "Waiting for verification"}
+        </span>
         {domain.is_primary && <span className="badge badge-info">Primary</span>}
         <ConfirmButton
           className="danger store-domain-remove"
@@ -235,41 +285,76 @@ function DomainRow({ domain, target, onChanged }: { domain: StoreDomain; target:
           Remove
         </ConfirmButton>
       </div>
-      {!verified && (
-        <ol className="store-dns">
-          <li>
-            At your domain provider, add a <strong>CNAME</strong> record for <code>{domain.domain}</code> pointing to{" "}
-            <code>{target}</code>.
+      <p className="muted">
+        Add these records where you bought the domain. Your store keeps working at your Ecomme address the whole time; the
+        new address goes live once all three checks below are green.
+      </p>
+      <div className="store-dns-table-wrap">
+        <table className="store-dns-table">
+          <thead>
+            <tr><th scope="col">Type</th><th scope="col">Host / Name</th><th scope="col">Value</th><th scope="col">Why</th></tr>
+          </thead>
+          <tbody>
+            {records.map((r) => (
+              <tr key={`${r.type}-${r.name}-${r.value}`}>
+                <td><strong>{r.type}</strong></td>
+                <td><code>{hostLabel(r.name, domain.domain)}</code></td>
+                <td><code className="store-dns-value">{r.value}</code></td>
+                <td>{r.purpose}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted">
+        Most providers want only the Host part shown above; if yours asks for the full name, use{" "}
+        {records.map((r, i) => <span key={r.name + r.type}>{i > 0 && ", "}<code>{r.name}</code></span>)}. Changes can take up
+        to 48 hours to appear.
+      </p>
+      <details className="store-registrars">
+        <summary>Where do I add these? (GoDaddy, Hostinger, BigRock)</summary>
+        <dl>
+          {REGISTRARS.map((r) => (
+            <div key={r.name}><dt>{r.name}</dt><dd>{r.steps}</dd></div>
+          ))}
+        </dl>
+      </details>
+      <button
+        type="button"
+        className="store-domain-check"
+        disabled={action.busy}
+        onClick={async () => {
+          const result = await action.run(() => checkDomain(domain.id), null, "Could not check DNS");
+          if (!result) return;
+          const d = result.data;
+          setCheck({
+            verified: d.verified,
+            routing_ok: !!d.routing_ok,
+            certificate_ready: !!d.certificate_ready,
+            problem: d.problem,
+            routing_problem: d.routing_problem ?? null,
+            live_url: d.live_url ?? null,
+          });
+          if (d.verified && !verified) onChanged();
+        }}
+      >
+        Check now
+      </button>
+      {check && (
+        <ul className="store-domain-checks" aria-label={`Checks for ${domain.domain}`}>
+          <li className={check.verified ? "ok" : "todo"}>
+            {check.verified ? "✓" : "✗"} Ownership (TXT record){!check.verified && check.problem ? ` — ${check.problem}` : ""}
           </li>
-          {domain.verification_record && (
-            <li>
-              Add a <strong>TXT</strong> record at <code>_ecomme-verify.{domain.domain}</code> with the value{" "}
-              <code className="store-dns-value">{domain.verification_record}</code>
-            </li>
-          )}
-          <li>
-            Then press <strong>Check now</strong>. DNS changes can take up to 48 hours to appear.
+          <li className={check.routing_ok ? "ok" : "todo"}>
+            {check.routing_ok ? "✓" : "✗"} Points to your store
+            {!check.routing_ok && (check.verified ? (check.routing_problem ? ` — ${check.routing_problem}` : "") : " — checked after ownership")}
           </li>
-        </ol>
-      )}
-      {!verified && (
-        <button
-          type="button"
-          className="store-domain-check"
-          disabled={action.busy}
-          onClick={async () => {
-            const result = await action.run(() => checkDomain(domain.id), null, "Could not check DNS");
-            if (!result) return;
-            if (result.data.verified) {
-              action.setStatus({ type: "success", text: `${domain.domain} is connected.` });
-              onChanged();
-            } else {
-              action.setStatus({ type: "error", text: result.data.problem ?? "Not verified yet." });
-            }
-          }}
-        >
-          Check now
-        </button>
+          <li className={check.certificate_ready ? "ok" : "todo"}>
+            {check.certificate_ready ? "✓" : "✗"} Secure (HTTPS) certificate
+            {!check.certificate_ready && check.routing_ok ? " — being issued; check again in a few minutes" : ""}
+          </li>
+          {check.live_url && <li className="ok">Your store is live at <a href={check.live_url} target="_blank" rel="noreferrer">{check.live_url}</a></li>}
+        </ul>
       )}
       <StatusMessage status={action.status} />
     </li>

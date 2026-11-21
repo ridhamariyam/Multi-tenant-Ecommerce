@@ -6,6 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.addresses.schemas import AddressRead
 from app.audit.service import record_activity
 from app.auth.dependencies import require_permission
@@ -50,7 +52,12 @@ async def list_customers(
     )
 
 
-@router.get("/tags", response_model=ApiResponse[list[str]], summary="Customer tags in use")
+@router.get(
+    "/tags",
+    dependencies=[feature_required(Feature.CUSTOMER_TAGS)],
+    response_model=ApiResponse[list[str]],
+    summary="Customer tags in use",
+)
 async def list_customer_tags(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(can_view),
@@ -101,6 +108,7 @@ async def customer_orders(
 
 @router.put(
     "/{customer_id}/tags",
+    dependencies=[feature_required(Feature.CUSTOMER_TAGS)],
     response_model=ApiResponse[list[str]],
     summary="Replace a customer's tags",
 )

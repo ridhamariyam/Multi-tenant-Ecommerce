@@ -11,8 +11,17 @@ import {
   reinstateBrand,
   suspendBrand,
 } from "../../api/platform";
-import { assignPlan, listPlans, savePlan } from "../../api/billing";
-import type { Plan } from "../../api/billing";
+import {
+  assignPlan,
+  getCustomTerms,
+  getPlatformSettings,
+  listPlanFeatures,
+  listPlans,
+  saveCustomTerms,
+  savePlan,
+  savePlatformSettings,
+} from "../../api/billing";
+import type { FeatureInfo, Plan, PlanTerms, PlatformSettings } from "../../api/billing";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Modal from "../../components/common/Modal";
@@ -355,31 +364,115 @@ function PlanPicker({ brandId, brandName, current, onChanged }: { brandId: strin
   );
 }
 
-/** Prices and limits of each plan. A price change applies to new subscriptions. */
+const rupees = (paise: number) => String(paise / 100);
+const paise = (rupeeText: string) => Math.round(Number(rupeeText || "0") * 100);
+const countOrNull = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
+const count = (v: string) => Math.max(0, Math.round(Number(v || "0")));
+
+interface TermsForm {
+  monthly: string;
+  yearly: string;
+  setup: string;
+  products: string;
+  staff: string;
+  looks: string;
+  messages: string;
+  images: string;
+  features: Record<string, boolean>;
+}
+
+const termsForm = (p: PlanTerms): TermsForm => ({
+  monthly: rupees(p.monthly_price),
+  yearly: rupees(p.yearly_price),
+  setup: rupees(p.setup_fee),
+  products: p.product_limit === null ? "" : String(p.product_limit),
+  staff: p.staff_limit === null ? "" : String(p.staff_limit),
+  looks: p.published_look_limit === null ? "" : String(p.published_look_limit),
+  messages: String(p.monthly_message_quota),
+  images: String(p.monthly_ai_images),
+  features: p.features,
+});
+
+const termsBody = (f: TermsForm): PlanTerms => ({
+  monthly_price: paise(f.monthly),
+  yearly_price: paise(f.yearly),
+  setup_fee: paise(f.setup),
+  product_limit: countOrNull(f.products),
+  staff_limit: countOrNull(f.staff),
+  published_look_limit: countOrNull(f.looks),
+  monthly_message_quota: count(f.messages),
+  monthly_ai_images: count(f.images),
+  features: f.features,
+});
+
+/** Price, limit and feature fields shared by the plan editor and the Custom quote editor. */
+function TermsFields({ id, form, setForm, features }: { id: string; form: TermsForm; setForm: (f: TermsForm) => void; features: FeatureInfo[] }) {
+  const field = (key: keyof TermsForm, label: string, mode: "decimal" | "numeric" = "numeric") => (
+    <label>
+      {label}
+      <input
+        inputMode={mode}
+        aria-label={`${label} (${id})`}
+        value={form[key] as string}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+      />
+    </label>
+  );
+  return (
+    <>
+      <div className="platform-plan-grid">
+        {field("monthly", "Monthly price ₹", "decimal")}
+        {field("yearly", "Yearly price ₹", "decimal")}
+        {field("setup", "Setup fee ₹ (once)", "decimal")}
+        {field("products", "Products (empty = unlimited)")}
+        {field("staff", "Staff logins incl. owner (empty = unlimited)")}
+        {field("looks", "Published lookbooks (empty = unlimited)")}
+        {field("messages", "WhatsApp/SMS messages a month")}
+        {field("images", "AI try-on images a month")}
+      </div>
+      <fieldset className="platform-plan-flags">
+        <legend>Features</legend>
+        {features.map((f) => (
+          <label key={f.key} className="check" title={f.description}>
+            <input
+              type="checkbox"
+              checked={!!form.features[f.key]}
+              onChange={(e) => setForm({ ...form, features: { ...form.features, [f.key]: e.target.checked } })}
+            />{" "}
+            {f.label}
+          </label>
+        ))}
+      </fieldset>
+    </>
+  );
+}
+
+/** Plans, platform settings (trial length, plan tax) and per-brand Custom quotes. Every change is audited. */
 function PlansTab() {
   const plans = useApi(() => listPlans(), []);
-  if (plans.error) return <div className="status status-error" role="alert">{plans.error}</div>;
-  if (!plans.data) return <div className="state">Loading…</div>;
+  const features = useApi(() => listPlanFeatures(), []);
+  if (plans.error || features.error) return <div className="status status-error" role="alert">{plans.error ?? features.error}</div>;
+  if (!plans.data || !features.data) return <div className="state">Loading…</div>;
   return (
     <section aria-label="Plans" className="platform-plans">
-      <p className="muted">A new price applies to new subscriptions; brands already paying keep their price until they change plan.</p>
-      {plans.data.map((p) => <PlanEditor key={p.code} plan={p} />)}
+      <SettingsEditor />
+      <p className="muted">
+        Prices are in rupees and final unless a plan tax is set. A new price applies to new subscriptions; brands already
+        paying keep their price until they change plan. Custom is never on the public price list: set each Custom brand's
+        quote below.
+      </p>
+      {plans.data.map((p) => <PlanEditor key={p.code} plan={p} features={features.data!} />)}
+      <CustomTermsEditor features={features.data} />
     </section>
   );
 }
 
-function PlanEditor({ plan }: { plan: Plan }) {
-  const [form, setForm] = useState({
-    name: plan.name,
-    price: String(plan.monthly_price / 100),
-    credits: String(plan.monthly_ai_credits),
-    products: plan.product_limit === null ? "" : String(plan.product_limit),
-    staff: plan.staff_limit === null ? "" : String(plan.staff_limit),
-    is_active: plan.is_active,
-    features: plan.features,
-  });
+function PlanEditor({ plan, features }: { plan: Plan; features: FeatureInfo[] }) {
+  const [name, setName] = useState(plan.name);
+  const [flags, setFlags] = useState({ is_active: plan.is_active, is_public: plan.is_public });
+  const [terms, setTerms] = useState(termsForm(plan));
   const action = useAction();
-  const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.round(Number(v))));
+  const custom = plan.code === "CUSTOM";
   return (
     <form
       className="panel platform-plan-form"
@@ -387,16 +480,8 @@ function PlanEditor({ plan }: { plan: Plan }) {
       onSubmit={async (e) => {
         e.preventDefault();
         await action.run(
-          () => savePlan(plan.code, {
-            name: form.name.trim(),
-            monthly_price: Math.round(Number(form.price) * 100),
-            monthly_ai_credits: num(form.credits) ?? 0,
-            product_limit: num(form.products),
-            staff_limit: num(form.staff),
-            is_active: form.is_active,
-            features: form.features,
-          }),
-          `${form.name} saved.`,
+          () => savePlan(plan.code, { name: name.trim(), ...flags, ...termsBody(terms) }),
+          `${name} saved.`,
           "Could not save",
         );
       }}
@@ -404,21 +489,115 @@ function PlanEditor({ plan }: { plan: Plan }) {
       <h3>{plan.code}</h3>
       <StatusMessage status={action.status} />
       <div className="platform-plan-grid">
-        <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Price ₹/month, before GST<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></label>
-        <label>AI credits/month<input inputMode="numeric" value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })} /></label>
-        <label>Products (empty = unlimited)<input inputMode="numeric" value={form.products} onChange={(e) => setForm({ ...form, products: e.target.value })} /></label>
-        <label>Team members (empty = unlimited)<input inputMode="numeric" value={form.staff} onChange={(e) => setForm({ ...form, staff: e.target.value })} /></label>
+        <label>Name<input aria-label={`Name (${plan.code})`} value={name} onChange={(e) => setName(e.target.value)} /></label>
       </div>
+      {custom ? (
+        <p className="muted">Custom's own numbers are only a fallback: each Custom brand's quote below is what applies.</p>
+      ) : null}
+      <TermsFields id={plan.code} form={terms} setForm={setTerms} features={features} />
       <div className="platform-plan-flags">
-        {Object.keys(form.features).map((f) => (
-          <label key={f} className="check">
-            <input type="checkbox" checked={!!form.features[f]} onChange={(e) => setForm({ ...form, features: { ...form.features, [f]: e.target.checked } })} /> {f.replace(/_/g, " ")}
-          </label>
-        ))}
-        <label className="check"><input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} /> Offered to brands</label>
+        <label className="check"><input type="checkbox" checked={flags.is_active} onChange={(e) => setFlags({ ...flags, is_active: e.target.checked })} /> Can be assigned</label>
+        <label className="check">
+          <input type="checkbox" checked={flags.is_public} disabled={custom} onChange={(e) => setFlags({ ...flags, is_public: e.target.checked })} /> On the public price list
+        </label>
       </div>
       <button className="primary" disabled={action.busy}>Save {plan.code}</button>
+    </form>
+  );
+}
+
+function SettingsEditor() {
+  const settings = useApi(() => getPlatformSettings(), []);
+  if (!settings.data) return settings.error ? <div className="status status-error">{settings.error}</div> : null;
+  return <SettingsForm initial={settings.data} />;
+}
+
+function SettingsForm({ initial }: { initial: PlatformSettings }) {
+  const [form, setForm] = useState({ trial: String(initial.trial_days), tax: String(Number(initial.plan_tax_percent)) });
+  const action = useAction();
+  return (
+    <form
+      className="panel platform-plan-form"
+      aria-label="Platform settings"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await action.run(
+          () => savePlatformSettings({ trial_days: count(form.trial), plan_tax_percent: form.tax.trim() || "0" }),
+          "Settings saved.",
+          "Could not save",
+        );
+      }}
+    >
+      <h3>Trial and tax</h3>
+      <StatusMessage status={action.status} />
+      <div className="platform-plan-grid">
+        <label>Free trial (days)<input inputMode="numeric" value={form.trial} onChange={(e) => setForm({ ...form, trial: e.target.value })} /></label>
+        <label>Tax on plan prices (%)<input inputMode="decimal" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></label>
+      </div>
+      <p className="muted">0% means plan prices are final and receipts show no tax lines. New brands get the trial length set here.</p>
+      <button className="primary" disabled={action.busy}>Save settings</button>
+    </form>
+  );
+}
+
+const EMPTY_TERMS = (features: FeatureInfo[]): PlanTerms => ({
+  monthly_price: 0, yearly_price: 0, setup_fee: 0, product_limit: null, staff_limit: null, published_look_limit: null,
+  monthly_message_quota: 0, monthly_ai_images: 0, features: Object.fromEntries(features.map((f) => [f.key, true])),
+});
+
+/** A Custom brand's own prices, limits and features. Audited; applies at once. */
+function CustomTermsEditor({ features }: { features: FeatureInfo[] }) {
+  const [search, setSearch] = useState("");
+  const [brand, setBrand] = useState<PlatformBrand["brand"] | null>(null);
+  const found = useApi(
+    () =>
+      search.trim().length >= 2
+        ? platformBrands({ search: search.trim(), page_size: 8 })
+        : Promise.resolve({ success: true, message: "", data: [] as PlatformBrand[], meta: null }),
+    [search],
+  );
+  return (
+    <section className="panel platform-plan-form" aria-label="Custom quotes">
+      <h3>Custom quotes</h3>
+      <label>
+        Find a brand
+        <input value={search} placeholder="Brand name or address" onChange={(e) => { setSearch(e.target.value); setBrand(null); }} />
+      </label>
+      {!brand && (found.data ?? []).length > 0 && (
+        <ul className="platform-brand-picks">
+          {(found.data ?? []).map((b) => (
+            <li key={b.brand.id}><button type="button" className="btn" onClick={() => setBrand(b.brand)}>{b.brand.name}</button></li>
+          ))}
+        </ul>
+      )}
+      {brand && <CustomTermsForm key={brand.id} brand={brand} features={features} />}
+    </section>
+  );
+}
+
+function CustomTermsForm({ brand, features }: { brand: PlatformBrand["brand"]; features: FeatureInfo[] }) {
+  const existing = useApi(() => getCustomTerms(brand.id), [brand.id]);
+  if (existing.loading) return <div className="state">Loading…</div>;
+  return <CustomTermsFields brand={brand} features={features} initial={existing.data ?? EMPTY_TERMS(features)} />;
+}
+
+function CustomTermsFields({ brand, features, initial }: { brand: PlatformBrand["brand"]; features: FeatureInfo[]; initial: PlanTerms }) {
+  const [terms, setTerms] = useState(termsForm(initial));
+  const [note, setNote] = useState("");
+  const action = useAction();
+  return (
+    <form
+      aria-label={`Custom quote for ${brand.name}`}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await action.run(() => saveCustomTerms(brand.id, { ...termsBody(terms), note: note.trim() || null }), `${brand.name}'s quote saved.`, "Could not save");
+      }}
+    >
+      <p className="muted">Quote for <strong>{brand.name}</strong>. Put the brand on the Custom plan (Brands tab) for it to apply.</p>
+      <StatusMessage status={action.status} />
+      <TermsFields id={`custom ${brand.name}`} form={terms} setForm={setTerms} features={features} />
+      <label>Note (who agreed what, when)<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} /></label>
+      <button className="primary" disabled={action.busy}>Save quote</button>
     </form>
   );
 }

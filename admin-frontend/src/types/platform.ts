@@ -74,12 +74,21 @@ export interface Member {
   created_at: string;
 }
 
+export interface DnsRecord {
+  type: "TXT" | "CNAME" | "A";
+  name: string;
+  value: string;
+  purpose: string;
+}
+
 export interface StoreDomain {
   id: string;
   domain: string;
   is_primary: boolean;
   verified_at: string | null;
   verification_record: string | null;
+  /** Everything to add at the registrar: ownership TXT (until verified) and the CNAME/A that points here. */
+  records?: DnsRecord[];
   created_at: string;
 }
 
@@ -96,6 +105,13 @@ export interface DomainCheck {
   expected: string;
   found: string[];
   problem: string | null;
+  routing_ok?: boolean;
+  routing_found?: string[];
+  routing_problem?: string | null;
+  certificate_ready?: boolean;
+  /** The custom address once it fully works; until then the store stays on its subdomain. */
+  live_url?: string | null;
+  store_url?: string;
 }
 
 export interface PlatformBrand {

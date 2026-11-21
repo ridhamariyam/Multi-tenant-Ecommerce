@@ -19,6 +19,8 @@ from app.core.database import AsyncSessionLocal, dispose_engine
 from app.integrations import google_sheets
 from app.integrations.models import OrderSheetSettings
 from app.integrations.order_sheets import OrderSheetService
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
 
 
@@ -43,6 +45,9 @@ async def sync_order_sheets() -> bool:
     succeeded = True
     for tenant_id in tenant_ids:
         async with AsyncSessionLocal() as session:
+            if not await has_feature(session, tenant_id, Feature.SHEETS_EXPORT):
+                print(f"Tenant {tenant_id}: Google Sheets export is not in this brand's plan; skipped.")
+                continue
             try:
                 result = await OrderSheetService(session, tenant_id).sync()
             except Exception as exc:

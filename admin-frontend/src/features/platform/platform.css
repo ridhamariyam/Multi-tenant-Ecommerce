@@ -30,3 +30,7 @@
 .platform-plan-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .platform-plan-flags { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
 .platform-plan-form button { align-self: flex-start; }
+
+.platform-plan-flags fieldset, fieldset.platform-plan-flags { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+fieldset.platform-plan-flags legend { font-weight: 600; margin-bottom: 4px; width: 100%; }
+.platform-brand-picks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }

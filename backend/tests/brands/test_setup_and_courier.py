@@ -98,7 +98,16 @@ async def test_the_setup_checklist_tracks_what_is_missing(platform, session, mak
     assert items["payments"]["path"] == "/integrations" and items["shiprocket"]["done"] is False
     assert items["delivery"]["done"] is True  # new brands get working defaults to review
 
-    await platform.put(ACCOUNT, json={"api_email": "s@ship.example", "api_password": "pass-s"}, headers=brand.headers)
+    # Shiprocket is Growth-and-above (requirement 2026-11-21): refused on the Basic trial...
+    refused = await platform.put(ACCOUNT, json={"api_email": "s@ship.example", "api_password": "pass-s"}, headers=brand.headers)
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
+    # ...and connects once the brand is on Growth.
+    from app.subscriptions.constants import SubscriptionStatus
+    from app.subscriptions.service import SubscriptionService
+
+    await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
+    connected = await platform.put(ACCOUNT, json={"api_email": "s@ship.example", "api_password": "pass-s"}, headers=brand.headers)
+    assert connected.status_code == 200, connected.text
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     items = {i["key"]: i for i in (await platform.get(SETUP, headers=brand.headers)).json()["data"]["items"]}
     assert items["shiprocket"]["done"] is True and items["publish"]["done"] is True

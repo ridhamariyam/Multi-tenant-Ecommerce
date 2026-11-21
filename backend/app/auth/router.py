@@ -19,6 +19,8 @@ from app.auth.schemas import (
 from app.auth.security import hash_refresh_token
 from app.auth.service import AuthService
 from app.core import rate_limit
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import require_feature
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.request_context import client_ip
@@ -81,6 +83,8 @@ async def widget_login(
     it attests to into a session.
     """
     settings = get_settings()
+    # Phone OTP is a Growth-and-above feature; Google, email and guest checkout work on every plan.
+    await require_feature(session, tenant.id, Feature.PHONE_OTP)
 
     # Throttled on the token rather than a phone number, since the number is
     # not known until MSG91 has answered, and anything the caller claimed

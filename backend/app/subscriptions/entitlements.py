@@ -1,0 +1,254 @@
+"""What a brand's plan lets it do, checked on the server for every gated call.
+
+    await require_feature(session, tenant_id, Feature.SHIPROCKET)
+    await check_limit(session, tenant_id, Limit.PRODUCTS)
+
+Errors carry stable codes and a details entry the console turns into an
+upgrade card:
+
+- FEATURE_NOT_IN_PLAN: {"reason": "feature_not_in_plan", "feature", "plan",
+  "upgrade_plan", "upgrade_plan_name", "upgrade_monthly_price"}
+- PLAN_LIMIT_REACHED: {"reason": "plan_limit_reached", "limit", "max",
+  "current", "plan", "upgrade_plan", ...}
+
+`upgrade_plan` is the cheapest public plan that would allow it (None if none does).
+
+A brand with no subscription row (tenants that predate plans, and the test
+suite's legacy tenants) is unrestricted. A brand on trial has the trial
+plan's limits and features, but no messages and no AI images.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from fastapi import Depends
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.constants import STAFF_ROLES, UserStatus
+from app.auth.dependencies import CurrentUser
+from app.core.database import get_db
+from app.core.error_codes import BillingErrorCode
+from app.core.exceptions import PermissionDeniedError
+from app.subscriptions.constants import (
+    CUSTOM_PLAN,
+    DEFAULT_TRIAL_DAYS,
+    FEATURE_LABELS,
+    LIMIT_COLUMNS,
+    LIMIT_LABELS,
+    Feature,
+    Limit,
+    SubscriptionStatus,
+)
+from app.subscriptions.models import BrandSubscription, CustomPlanTerms, PlatformSettings, SubscriptionPlan
+from app.tenants.resolver import CurrentTenant
+
+METERED = (Limit.MESSAGES, Limit.AI_IMAGES)
+
+
+@dataclass(frozen=True)
+class Entitlements:
+    plan_code: str | None
+    plan_name: str | None
+    status: str | None
+    billing_period: str
+    features: frozenset[str] = field(default_factory=frozenset)
+    limits: dict[str, int | None] = field(default_factory=dict)
+    monthly_price: int = 0
+    yearly_price: int = 0
+    setup_fee: int = 0
+    unrestricted: bool = False
+
+    @property
+    def trialing(self) -> bool:
+        return self.status == SubscriptionStatus.TRIALING.value
+
+    def has(self, feature: Feature | str) -> bool:
+        return self.unrestricted or str(getattr(feature, "value", feature)) in self.features
+
+    def limit(self, limit: Limit) -> int | None:
+        """The cap (None = unlimited)."""
+        return None if self.unrestricted else self.limits.get(limit.value)
+
+    def price(self, billing_period: str) -> int:
+        return self.yearly_price if billing_period == "yearly" else self.monthly_price
+
+
+UNRESTRICTED = Entitlements(plan_code=None, plan_name=None, status=None, billing_period="monthly", unrestricted=True)
+
+
+async def platform_settings(session: AsyncSession) -> PlatformSettings:
+    """The single settings row (created with defaults when missing, e.g. in tests)."""
+    row = await session.get(PlatformSettings, 1)
+    if row is None:
+        row = PlatformSettings(id=1, trial_days=DEFAULT_TRIAL_DAYS, plan_tax_percent=Decimal("0.00"))
+        session.add(row)
+        await session.flush()
+    return row
+
+
+def terms_source(plan: SubscriptionPlan, custom: CustomPlanTerms | None):
+    """Where prices, limits and features come from: the Custom quote, else the plan."""
+    return custom if plan.code == CUSTOM_PLAN and custom is not None else plan
+
+
+def _entitlements(sub: BrandSubscription, plan: SubscriptionPlan, custom: CustomPlanTerms | None) -> Entitlements:
+    source = terms_source(plan, custom)
+    limits: dict[str, int | None] = {limit.value: getattr(source, column) for limit, column in LIMIT_COLUMNS.items()}
+    if sub.status == SubscriptionStatus.TRIALING.value:
+        # A trial gets no messages and no AI images, whatever the plan.
+        for limit in METERED:
+            limits[limit.value] = 0
+    return Entitlements(
+        plan_code=plan.code,
+        plan_name=plan.name,
+        status=sub.status,
+        billing_period=sub.billing_period,
+        features=frozenset(k for k, on in (source.features or {}).items() if on),
+        limits=limits,
+        monthly_price=source.monthly_price,
+        yearly_price=source.yearly_price,
+        setup_fee=source.setup_fee,
+    )
+
+
+async def get_entitlements(session: AsyncSession, tenant_id: uuid.UUID) -> Entitlements:
+    row = (
+        await session.execute(
+            select(BrandSubscription, SubscriptionPlan)
+            .join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id)
+            .where(BrandSubscription.tenant_id == tenant_id)
+        )
+    ).one_or_none()
+    if row is None:
+        return UNRESTRICTED
+    sub, plan = row
+    custom = None
+    if plan.code == CUSTOM_PLAN:
+        custom = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == tenant_id))
+    return _entitlements(sub, plan, custom)
+
+
+async def has_feature(session: AsyncSession, tenant_id: uuid.UUID, feature: Feature) -> bool:
+    """For background jobs: whether this brand's plan includes `feature` right now."""
+    return (await get_entitlements(session, tenant_id)).has(feature)
+
+
+def current_period_key(now: datetime | None = None) -> str:
+    return (now or datetime.now(timezone.utc)).strftime("%Y-%m")
+
+
+async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
+    """Current use of every limit (messages/AI images: this calendar month)."""
+    from app.catalogue.constants import CatalogueStatus
+    from app.catalogue.models import Product
+    from app.looks.models import Look
+    from app.users.models import User
+
+    async def count(model, *where) -> int:
+        return int(await session.scalar(select(func.count()).select_from(model).where(model.tenant_id == tenant_id, *where)) or 0)
+
+    metered: dict[str, int] = {}  # usage metering arrives with message/AI counters
+    return {
+        Limit.PRODUCTS.value: await count(Product, Product.status != CatalogueStatus.ARCHIVED.value),
+        Limit.STAFF.value: await count(User, User.role.in_(STAFF_ROLES), User.status == UserStatus.ACTIVE.value),
+        Limit.PUBLISHED_LOOKS.value: await count(Look, Look.status == "PUBLISHED"),
+        Limit.MESSAGES.value: metered.get("message", 0),
+        Limit.AI_IMAGES.value: metered.get("ai_image", 0),
+    }
+
+
+async def public_plans(session: AsyncSession) -> list[SubscriptionPlan]:
+    from app.subscriptions.service import ensure_default_plans
+
+    await ensure_default_plans(session)  # a no-op once the migration has seeded them
+    return list(
+        (
+            await session.scalars(
+                select(SubscriptionPlan)
+                .where(SubscriptionPlan.is_active.is_(True), SubscriptionPlan.is_public.is_(True))
+                .order_by(SubscriptionPlan.monthly_price, SubscriptionPlan.sort_order)
+            )
+        ).all()
+    )
+
+
+async def cheapest_plan_for(
+    session: AsyncSession, *, feature: Feature | None = None, limit: Limit | None = None, needed: int = 0
+) -> SubscriptionPlan | None:
+    """The cheapest public plan that has `feature`, or allows `needed` of `limit`."""
+    for plan in await public_plans(session):
+        if feature is not None and not (plan.features or {}).get(feature.value):
+            continue
+        if limit is not None:
+            cap = getattr(plan, LIMIT_COLUMNS[limit])
+            if cap is not None and cap < needed:
+                continue
+        return plan
+    return None
+
+
+def _upgrade(plan: SubscriptionPlan | None) -> dict:
+    return {
+        "upgrade_plan": plan.code if plan else None,
+        "upgrade_plan_name": plan.name if plan else None,
+        "upgrade_monthly_price": plan.monthly_price if plan else None,
+    }
+
+
+async def require_feature(session: AsyncSession, tenant_id: uuid.UUID, feature: Feature | str) -> Entitlements:
+    feature = Feature(feature)
+    ent = await get_entitlements(session, tenant_id)
+    if ent.has(feature):
+        return ent
+    target = await cheapest_plan_for(session, feature=feature)
+    label = FEATURE_LABELS.get(feature.value, feature.value)
+    suffix = f" Upgrade to {target.name} to use it." if target else " Contact us to add it."
+    raise PermissionDeniedError(
+        f"{label} is not included in your {ent.plan_name} plan.{suffix}",
+        error_code=BillingErrorCode.FEATURE_NOT_IN_PLAN,
+        details=[{"reason": "feature_not_in_plan", "feature": feature.value, "plan": ent.plan_code, **_upgrade(target)}],
+    )
+
+
+async def check_limit(
+    session: AsyncSession, tenant_id: uuid.UUID, limit: Limit, *, current: int | None = None, adding: int = 1
+) -> Entitlements:
+    """Refuse when `current + adding` would go over the plan's cap for `limit`."""
+    ent = await get_entitlements(session, tenant_id)
+    cap = ent.limit(limit)
+    if cap is None:
+        return ent
+    if current is None:
+        current = (await usage(session, tenant_id))[limit.value]
+    if current + adding <= cap:
+        return ent
+    target = await cheapest_plan_for(session, limit=limit, needed=current + adding)
+    label = LIMIT_LABELS[limit.value]
+    suffix = f" Upgrade to {target.name} for more." if target else ""
+    raise PermissionDeniedError(
+        f"Your {ent.plan_name} plan allows {cap} {label}; you have {current}.{suffix}",
+        error_code=BillingErrorCode.PLAN_LIMIT_REACHED,
+        details=[{
+            "reason": "plan_limit_reached", "limit": limit.value, "max": cap, "current": current,
+            "plan": ent.plan_code, **_upgrade(target),
+        }],
+    )  # fmt: skip
+
+
+def feature_required(feature: Feature):
+    """A route dependency: the signed-in user's brand must have `feature`.
+
+    Authentication runs first (CurrentUser), so an anonymous caller gets 401,
+    never a hint about the brand's plan.
+    """
+
+    async def gate(tenant: CurrentTenant, user: CurrentUser, session: AsyncSession = Depends(get_db)) -> None:
+        await require_feature(session, tenant.id, feature)
+
+    gate.__name__ = f"requires_{feature.value}"
+    return Depends(gate)

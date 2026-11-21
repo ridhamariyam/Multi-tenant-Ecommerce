@@ -21,13 +21,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.constants import LedgerEntry
 from app.ai.models import AiUsageLedger
 from app.core.error_codes import BillingErrorCode
-from app.core.exceptions import NotFoundError, PermissionDeniedError
+from app.core.exceptions import NotFoundError
+from app.subscriptions import entitlements
 from app.subscriptions.constants import (
     DEFAULT_PLANS,
-    FEATURE_LABELS,
     NEW_BRAND_PLAN,
     PAST_DUE_GRACE_DAYS,
-    TRIAL_DAYS,
+    BillingPeriod,
+    Feature,
+    Limit,
     SubscriptionStatus,
 )
 from app.subscriptions.models import BrandSubscription, SubscriptionPlan
@@ -38,6 +40,13 @@ def _add_month(moment: datetime) -> datetime:
     year, month = (moment.year + 1, 1) if moment.month == 12 else (moment.year, moment.month + 1)
     day = min(moment.day, 28)
     return moment.replace(year=year, month=month, day=day)
+
+
+def add_period(moment: datetime, billing_period: str) -> datetime:
+    """The end of one paid period starting at `moment` (a month or a year)."""
+    if billing_period == BillingPeriod.YEARLY.value:
+        return moment.replace(year=moment.year + 1, day=min(moment.day, 28))
+    return _add_month(moment)
 
 
 async def ensure_default_plans(session: AsyncSession) -> None:
@@ -60,27 +69,32 @@ async def plan_by_code(session: AsyncSession, code: str) -> SubscriptionPlan:
     return plan
 
 
-def gross_amount(price: int) -> int:
-    """A plan price (paise, before GST) plus platform GST, rounded half up."""
-    from app.core.config import get_settings
+async def with_plan_tax(session: AsyncSession, price: int) -> tuple[int, int]:
+    """(tax, total) in paise for a plan price, using the platform's plan tax setting.
 
-    percent = get_settings().platform_gst_percent
-    return (price * (100 + percent) + 50) // 100
+    Prices are final while the setting is 0%; tax is rounded half up.
+    """
+    from decimal import ROUND_HALF_UP, Decimal
+
+    percent = (await entitlements.platform_settings(session)).plan_tax_percent
+    tax = int((Decimal(price) * Decimal(percent) / Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return tax, price + tax
 
 
 async def start_trial(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
-    """A new brand's subscription: Basic, free for TRIAL_DAYS, no payment details.
+    """A new brand's subscription: Basic, free for the platform's trial days, no payment details.
 
     Added to the caller's transaction. The trial is used up once given.
     """
     plan = await plan_by_code(session, NEW_BRAND_PLAN)
+    trial_days = (await entitlements.platform_settings(session)).trial_days
     now = datetime.now(timezone.utc)
     subscription = BrandSubscription(
         tenant_id=tenant_id,
         plan_id=plan.id,
         status=SubscriptionStatus.TRIALING.value,
         current_period_start=now,
-        current_period_end=now + timedelta(days=TRIAL_DAYS),
+        current_period_end=now + timedelta(days=max(trial_days, 1)),
         trial_used=True,
     )
     session.add(subscription)
@@ -136,7 +150,7 @@ class SubscriptionService:
             rolled = False
             while subscription.current_period_end <= now:
                 subscription.current_period_start = subscription.current_period_end
-                subscription.current_period_end = _add_month(subscription.current_period_start)
+                subscription.current_period_end = add_period(subscription.current_period_start, subscription.billing_period)
                 rolled = True
             await grant_allowance(self.session, self.tenant_id, plan, subscription.current_period_start)
             if rolled:
@@ -158,65 +172,41 @@ class SubscriptionService:
         )
         return row is not None and lapsed(row)
 
-    async def require_feature(self, feature: str) -> None:
-        plan = await self.effective_plan()
-        if plan is None or plan.features.get(feature, False):
-            return
-        label = FEATURE_LABELS.get(feature, feature)
-        raise PermissionDeniedError(
-            f"{label} is not included in the {plan.name} plan. Upgrade in Plan & billing.",
-            error_code=BillingErrorCode.FEATURE_NOT_IN_PLAN,
-        )
+    async def require_feature(self, feature: Feature) -> None:
+        await entitlements.require_feature(self.session, self.tenant_id, feature)
 
-    async def check_limit(self, limit_name: str, current_count: int) -> None:
-        """Refuse adding one more of something when the plan's limit is reached."""
-        plan = await self.effective_plan()
-        if plan is None:
-            return
-        limit = getattr(plan, limit_name)
-        if limit is not None and current_count >= limit:
-            label = {"product_limit": "products", "staff_limit": "team members", "store_limit": "stores"}.get(
-                limit_name, limit_name
-            )
-            raise PermissionDeniedError(
-                f"The {plan.name} plan allows {limit} {label}. Upgrade in Plan & billing to add more.",
-                error_code=BillingErrorCode.PLAN_LIMIT_REACHED,
-            )
+    async def check_limit(self, limit: Limit, *, adding: int = 1) -> None:
+        """Refuse adding `adding` more of something when the plan's cap would be passed."""
+        await entitlements.check_limit(self.session, self.tenant_id, limit, adding=adding)
 
     async def usage(self) -> dict[str, int]:
-        from app.brands.constants import MemberStatus
-        from app.brands.models import BrandMember
-        from app.catalogue.constants import CatalogueStatus
-        from app.catalogue.models import Product
+        return await entitlements.usage(self.session, self.tenant_id)
 
-        return {
-            "products": await count_rows(
-                self.session, Product, self.tenant_id, Product.status != CatalogueStatus.ARCHIVED.value
-            ),
-            "staff": await count_rows(
-                self.session, BrandMember, self.tenant_id, BrandMember.status == MemberStatus.ACTIVE.value
-            ),
-        }
-
-    async def change_plan(self, plan_code: str, status: SubscriptionStatus) -> BrandSubscription:
+    async def change_plan(
+        self, plan_code: str, status: SubscriptionStatus, billing_period: str | None = None
+    ) -> BrandSubscription:
         plan = await plan_by_code(self.session, plan_code)
         now = datetime.now(timezone.utc)
         subscription = await self.session.scalar(
             select(BrandSubscription).where(BrandSubscription.tenant_id == self.tenant_id)
         )
         if subscription is None:
+            period = billing_period or BillingPeriod.MONTHLY.value
             subscription = BrandSubscription(
-                tenant_id=self.tenant_id, plan_id=plan.id, status=status.value,
-                current_period_start=now, current_period_end=_add_month(now),
+                tenant_id=self.tenant_id, plan_id=plan.id, status=status.value, billing_period=period,
+                current_period_start=now, current_period_end=add_period(now, period),
             )  # fmt: skip
             self.session.add(subscription)
         else:
+            if billing_period:
+                subscription.billing_period = billing_period
             if subscription.plan_id != plan.id:
                 subscription.current_period_start = now
-                subscription.current_period_end = _add_month(now)
+                subscription.current_period_end = add_period(now, subscription.billing_period)
             subscription.plan_id = plan.id
             subscription.status = status.value
         await self.session.flush()
+        await apply_plan_limits(self.session, self.tenant_id)
         if status in {SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING}:
             await grant_allowance(self.session, self.tenant_id, plan, subscription.current_period_start)
         await self.session.commit()
@@ -242,6 +232,34 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
         # never made): pause after the grace period rather than stay open forever.
         return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
     return False
+
+
+async def apply_plan_limits(session: AsyncSession, tenant_id: uuid.UUID) -> list[uuid.UUID]:
+    """Bring a brand within its (new) plan without deleting anything.
+
+    Products over the limit stay live (only adding more is refused); custom
+    domains keep working; locked features are refused by their endpoints.
+    Published lookbooks over the limit are hidden (back to draft), newest
+    first, so the oldest allowed number stay published. Returns the hidden ids.
+    """
+    from app.looks.models import Look
+
+    cap = (await entitlements.get_entitlements(session, tenant_id)).limit(Limit.PUBLISHED_LOOKS)
+    if cap is None:
+        return []
+    published = (
+        await session.scalars(
+            select(Look)
+            .where(Look.tenant_id == tenant_id, Look.status == "PUBLISHED")
+            .order_by(Look.published_at.desc(), Look.created_at.desc())
+        )
+    ).all()
+    excess = published[: max(len(published) - cap, 0)]
+    for look in excess:
+        look.status, look.published_at = "DRAFT", None
+    if excess:
+        await session.flush()
+    return [look.id for look in excess]
 
 
 async def count_rows(session: AsyncSession, model, tenant_id: uuid.UUID, *where) -> int:

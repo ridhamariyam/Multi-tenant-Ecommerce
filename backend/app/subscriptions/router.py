@@ -4,65 +4,107 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import record_platform_action
 from app.brands.dependencies import BrandManager
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import PlatformAdmin
-from app.subscriptions import billing
-from app.subscriptions.constants import FEATURES, SubscriptionStatus
-from app.subscriptions.models import SubscriptionPlan
-from app.subscriptions.service import SubscriptionService, gross_amount, lapsed, plan_by_code
+from app.subscriptions import billing, entitlements
+from app.subscriptions.audit import record_platform_event
+from app.subscriptions.constants import (
+    BILLING_PERIODS,
+    CUSTOM_PLAN,
+    FEATURE_DESCRIPTIONS,
+    FEATURE_LABELS,
+    FEATURES,
+    LIMIT_LABELS,
+    BillingPeriod,
+    Limit,
+    SubscriptionStatus,
+)
+from app.subscriptions.models import CustomPlanTerms, SubscriptionPlan
+from app.subscriptions.service import (
+    SubscriptionService,
+    apply_plan_limits,
+    ensure_default_plans,
+    lapsed,
+    plan_by_code,
+    with_plan_tax,
+)
 from app.tenants.models import Tenant
 from app.tenants.resolver import CurrentTenant
 
 router = APIRouter(tags=["Billing"])
 
+MAX_PRICE = 100_000_000  # ₹10 lakh in paise
+
 
 class PlanRead(BaseModel):
     code: str
     name: str
-    monthly_price: int  # paise, before GST
-    monthly_price_with_gst: int  # paise, what Razorpay charges
+    monthly_price: int  # paise, final unless the platform adds plan tax
+    yearly_price: int
+    setup_fee: int  # once, with the first payment
     currency: str
-    monthly_ai_credits: int
     product_limit: int | None
     staff_limit: int | None
+    published_look_limit: int | None
+    monthly_message_quota: int
+    monthly_ai_images: int
     features: dict[str, bool]
     is_active: bool
+    is_public: bool
+
+
+class FeatureRead(BaseModel):
+    key: str
+    label: str
+    description: str
+
+
+class LimitUsage(BaseModel):
+    key: str
+    label: str
+    used: int
+    limit: int | None  # None = unlimited
 
 
 class SubscriptionRead(BaseModel):
     status: str
     billing_provider: str
+    billing_period: str
     current_period_start: datetime
     current_period_end: datetime
     cancel_at_period_end: bool
     trial_used: bool
     lapsed: bool
+    setup_fee_paid: bool
 
 
 class BillingRead(BaseModel):
     plan: PlanRead | None
+    # What actually applies (a Custom brand's own terms, trial quotas at zero).
     effective_plan: PlanRead | None
     subscription: SubscriptionRead | None
     # The storefront is closed to the public until the brand pays.
     paused: bool
     trial_ends_at: datetime | None
     trial_days_left: int | None
-    gst_percent: int
+    tax_percent: Decimal
     usage: dict[str, int]
+    limits: list[LimitUsage]
+    features: list[FeatureRead]
     plans: list[PlanRead]
     online_billing: bool
 
@@ -77,40 +119,73 @@ class CheckoutConfirm(BaseModel):
     razorpay_signature: str = Field(min_length=16, max_length=200)
 
 
-def plan_read(plan: SubscriptionPlan | None) -> PlanRead | None:
+def plan_read(plan: SubscriptionPlan | CustomPlanTerms | None, *, base: SubscriptionPlan | None = None) -> PlanRead | None:
+    """A plan row, or a Custom brand's terms shown under the Custom plan's name."""
     if plan is None:
         return None
+    meta = base or plan
     return PlanRead(
-        code=plan.code, name=plan.name, monthly_price=plan.monthly_price,
-        monthly_price_with_gst=gross_amount(plan.monthly_price), currency=plan.currency,
-        monthly_ai_credits=plan.monthly_ai_credits, product_limit=plan.product_limit,
-        staff_limit=plan.staff_limit, features={f: bool(plan.features.get(f)) for f in FEATURES},
-        is_active=plan.is_active,
+        code=meta.code, name=meta.name, monthly_price=plan.monthly_price, yearly_price=plan.yearly_price,
+        setup_fee=plan.setup_fee, currency=getattr(meta, "currency", "INR"), product_limit=plan.product_limit,
+        staff_limit=plan.staff_limit, published_look_limit=plan.published_look_limit,
+        monthly_message_quota=plan.monthly_message_quota, monthly_ai_images=plan.monthly_ai_images,
+        features={f: bool((plan.features or {}).get(f)) for f in FEATURES},
+        is_active=meta.is_active, is_public=meta.is_public,
     )  # fmt: skip
+
+
+def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | None) -> PlanRead | None:
+    if plan is None or ent.unrestricted:
+        return None
+    return PlanRead(
+        code=plan.code, name=plan.name, monthly_price=ent.monthly_price, yearly_price=ent.yearly_price,
+        setup_fee=ent.setup_fee, currency=plan.currency,
+        product_limit=ent.limit(Limit.PRODUCTS), staff_limit=ent.limit(Limit.STAFF),
+        published_look_limit=ent.limit(Limit.PUBLISHED_LOOKS),
+        monthly_message_quota=ent.limit(Limit.MESSAGES) or 0, monthly_ai_images=ent.limit(Limit.AI_IMAGES) or 0,
+        features={f: ent.has(f) for f in FEATURES}, is_active=plan.is_active, is_public=plan.is_public,
+    )  # fmt: skip
+
+
+def features_catalogue() -> list[FeatureRead]:
+    return [FeatureRead(key=f, label=FEATURE_LABELS[f], description=FEATURE_DESCRIPTIONS[f]) for f in FEATURES]
 
 
 async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     data = await billing.overview(session, tenant_id)
     sub = data["subscription"]
+    ent = await entitlements.get_entitlements(session, tenant_id)
+    used = await entitlements.usage(session, tenant_id)
+    settings = await entitlements.platform_settings(session)
     now = datetime.now(timezone.utc)
     trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value
     trial_end = sub.current_period_end if trialing else None
+    await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
         trial_ends_at=trial_end,
         trial_days_left=max(0, math.ceil((trial_end - now).total_seconds() / 86400)) if trial_end else None,
-        gst_percent=get_settings().platform_gst_percent,
+        tax_percent=settings.plan_tax_percent,
         plan=plan_read(data["plan"]),
-        effective_plan=plan_read(data["effective_plan"]),
+        effective_plan=_effective_read(ent, data["plan"]),
         subscription=SubscriptionRead(
-            status=sub.status, billing_provider=sub.billing_provider,
+            status=sub.status, billing_provider=sub.billing_provider, billing_period=sub.billing_period,
             current_period_start=sub.current_period_start, current_period_end=sub.current_period_end,
             cancel_at_period_end=sub.cancel_at_period_end, trial_used=sub.trial_used, lapsed=lapsed(sub),
+            setup_fee_paid=sub.setup_fee_paid_at is not None,
         ) if sub else None,  # fmt: skip
-        usage=data["usage"],
+        usage=used,
+        limits=[LimitUsage(key=l.value, label=LIMIT_LABELS[l.value], used=used[l.value], limit=ent.limit(l)) for l in Limit],
+        features=features_catalogue(),
         plans=[plan_read(p) for p in data["plans"]],
         online_billing=data["online_billing"],
     )
+
+
+@router.get("/plans", response_model=ApiResponse[list[PlanRead]], summary="The public price list")
+async def price_list(session: AsyncSession = Depends(get_db)):
+    """Basic, Growth and Pro. Custom is quoted per brand and never listed."""
+    return ok([plan_read(p) for p in await entitlements.public_plans(session)], message="Plans")
 
 
 @router.get("/brand/billing", response_model=ApiResponse[BillingRead], summary="This brand's plan, usage and plans")
@@ -152,36 +227,106 @@ async def webhook(
 # ------------------------------------------------------------ platform operators
 
 
-class PlanUpdate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    monthly_price: int = Field(ge=0, le=100_000_000)
-    monthly_ai_credits: int = Field(ge=0, le=1_000_000)
-    product_limit: int | None = Field(default=None, ge=0)
-    staff_limit: int | None = Field(default=None, ge=1)
+class Terms(BaseModel):
+    """Prices (paise), limits (None = unlimited) and features: a plan's or a Custom brand's."""
+
+    monthly_price: int = Field(ge=0, le=MAX_PRICE)
+    yearly_price: int = Field(ge=0, le=MAX_PRICE)
+    setup_fee: int = Field(ge=0, le=MAX_PRICE)
+    product_limit: int | None = Field(default=None, ge=0, le=10_000_000)
+    staff_limit: int | None = Field(default=None, ge=1, le=10_000)
+    published_look_limit: int | None = Field(default=None, ge=0, le=100_000)
+    monthly_message_quota: int = Field(ge=0, le=10_000_000)
+    monthly_ai_images: int = Field(ge=0, le=1_000_000)
     features: dict[str, bool]
+
+    @field_validator("features")
+    @classmethod
+    def _known(cls, value: dict[str, bool]) -> dict[str, bool]:
+        unknown = set(value) - set(FEATURES)
+        if unknown:
+            raise ValueError(f"Unknown features: {', '.join(sorted(unknown))}")
+        return {f: bool(value.get(f)) for f in FEATURES}
+
+
+class PlanUpdate(Terms):
+    name: str = Field(min_length=1, max_length=100)
     is_active: bool
+    is_public: bool
+
+
+class CustomTermsWrite(Terms):
+    note: str | None = Field(default=None, max_length=2000)
 
 
 class AssignPlan(BaseModel):
     plan_code: str = Field(min_length=2, max_length=30)
+    billing_period: str = Field(default=BillingPeriod.MONTHLY.value)
+
+    @field_validator("billing_period")
+    @classmethod
+    def _period(cls, value: str) -> str:
+        if value not in BILLING_PERIODS:
+            raise ValueError("billing_period must be monthly or yearly")
+        return value
+
+
+class PlatformSettingsRead(BaseModel):
+    trial_days: int
+    plan_tax_percent: Decimal
+
+
+class PlatformSettingsWrite(BaseModel):
+    trial_days: int = Field(ge=1, le=90)
+    plan_tax_percent: Decimal = Field(ge=0, le=28, decimal_places=2)
+
+
+TERM_FIELDS = (
+    "monthly_price", "yearly_price", "setup_fee", "product_limit", "staff_limit", "published_look_limit",
+    "monthly_message_quota", "monthly_ai_images", "features",
+)  # fmt: skip
+
+
+def _diff(row: Any, data: dict[str, Any]) -> dict[str, Any]:
+    return {k: {"from": getattr(row, k, None), "to": v} for k, v in data.items() if getattr(row, k, None) != v}
+
+
+async def _tenant(session: AsyncSession, brand_id: UUID) -> Tenant:
+    tenant = await session.get(Tenant, brand_id)
+    if tenant is None:
+        raise NotFoundError("Brand not found", error_code=BrandErrorCode.NOT_FOUND)
+    return tenant
 
 
 @router.get("/platform/admin/plans", response_model=ApiResponse[list[PlanRead]], summary="Every plan")
 async def list_plans(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    await ensure_default_plans(session)
     plans = (await session.scalars(select(SubscriptionPlan).order_by(SubscriptionPlan.sort_order))).all()
     return ok([plan_read(p) for p in plans], message="Plans")
 
 
+@router.get("/platform/admin/features", response_model=ApiResponse[list[FeatureRead]], summary="Every plan feature")
+async def list_features(admin: PlatformAdmin):
+    return ok(features_catalogue(), message="Features")
+
+
 @router.put("/platform/admin/plans/{code}", response_model=ApiResponse[PlanRead], summary="Edit a plan")
-async def update_plan(code: str, data: PlanUpdate, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+async def update_plan(
+    code: str, data: PlanUpdate, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
     plan = await plan_by_code(session, code)
-    if data.monthly_price != plan.monthly_price:
+    if plan.code == CUSTOM_PLAN and data.is_public:
+        raise ValidationError("The Custom plan is quoted per brand and is never on the public price list.")
+    values = data.model_dump()
+    changes = _diff(plan, values)
+    if "monthly_price" in changes or "yearly_price" in changes:
         # Razorpay plans have a fixed amount: the next checkout creates a new one.
-        # Brands already subscribed keep their current price until they change plan.
         plan.razorpay_plan_id = None
-    plan.name, plan.monthly_price, plan.monthly_ai_credits = data.name, data.monthly_price, data.monthly_ai_credits
-    plan.product_limit, plan.staff_limit, plan.is_active = data.product_limit, data.staff_limit, data.is_active
-    plan.features = {f: bool(data.features.get(f)) for f in FEATURES}
+    for key, value in values.items():
+        setattr(plan, key, value)
+    await record_platform_event(
+        session, admin.email, "plan.updated", "plan", plan.code, f"Plan {plan.name} edited", changes, request=request
+    )
     await session.commit()
     return ok(plan_read(plan), message="Plan saved")
 
@@ -190,14 +335,77 @@ async def update_plan(code: str, data: PlanUpdate, admin: PlatformAdmin, session
 async def assign_plan(
     brand_id: UUID, data: AssignPlan, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
 ):
-    tenant = await session.get(Tenant, brand_id)
-    if tenant is None:
-        raise NotFoundError("Brand not found", error_code=BrandErrorCode.NOT_FOUND)
+    await _tenant(session, brand_id)
     plan = await plan_by_code(session, data.plan_code)
-    await SubscriptionService(session, brand_id).change_plan(plan.code, SubscriptionStatus.ACTIVE)
-    await record_platform_action(
-        session, brand_id, admin.email, "plan.assigned", "subscription", brand_id,
-        summary=f"Plan set to {plan.name} by the platform team", request=request,
+    await SubscriptionService(session, brand_id).change_plan(plan.code, SubscriptionStatus.ACTIVE, data.billing_period)
+    summary = f"Plan set to {plan.name} ({data.billing_period}) by the platform team"
+    await record_platform_action(session, brand_id, admin.email, "plan.assigned", "subscription", brand_id, summary=summary, request=request)
+    await record_platform_event(
+        session, admin.email, "plan.assigned", "brand", str(brand_id), summary,
+        {"plan": plan.code, "billing_period": data.billing_period}, tenant_id=brand_id, request=request,
     )  # fmt: skip
     await session.commit()
     return ok(plan_read(plan), message="Plan assigned")
+
+
+@router.get(
+    "/platform/admin/brands/{brand_id}/custom-terms",
+    response_model=ApiResponse[PlanRead | None],
+    summary="A brand's Custom plan quote",
+)
+async def get_custom_terms(brand_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    await _tenant(session, brand_id)
+    terms = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == brand_id))
+    base = await plan_by_code(session, CUSTOM_PLAN)
+    return ok(plan_read(terms, base=base) if terms else None, message="Custom terms")
+
+
+@router.put(
+    "/platform/admin/brands/{brand_id}/custom-terms",
+    response_model=ApiResponse[PlanRead],
+    summary="Set a brand's Custom plan prices, limits and features",
+)
+async def put_custom_terms(
+    brand_id: UUID, data: CustomTermsWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    tenant = await _tenant(session, brand_id)
+    values = data.model_dump()
+    terms = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == brand_id))
+    changes = _diff(terms, values) if terms else {k: {"from": None, "to": v} for k, v in values.items()}
+    if terms is None:
+        terms = CustomPlanTerms(tenant_id=brand_id, **values)
+        session.add(terms)
+    else:
+        for key, value in values.items():
+            setattr(terms, key, value)
+    terms.updated_by = admin.email
+    await session.flush()
+    # A lower lookbook cap applies at once (data is kept, extra looks are hidden).
+    await apply_plan_limits(session, brand_id)
+    summary = f"Custom plan terms for {tenant.name} changed"
+    await record_platform_action(session, brand_id, admin.email, "plan.custom_terms", "subscription", brand_id, summary=summary, request=request)
+    await record_platform_event(
+        session, admin.email, "plan.custom_terms", "brand", str(brand_id), summary, changes, tenant_id=brand_id, request=request
+    )
+    await session.commit()
+    return ok(plan_read(terms, base=await plan_by_code(session, CUSTOM_PLAN)), message="Custom terms saved")
+
+
+@router.get("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Trial length and plan tax")
+async def get_platform_settings(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    row = await entitlements.platform_settings(session)
+    await session.commit()
+    return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent), message="Settings")
+
+
+@router.put("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Change trial length and plan tax")
+async def put_platform_settings(
+    data: PlatformSettingsWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    row = await entitlements.platform_settings(session)
+    changes = _diff(row, data.model_dump())
+    row.trial_days, row.plan_tax_percent, row.updated_by = data.trial_days, data.plan_tax_percent, admin.email
+    await record_platform_event(session, admin.email, "settings.updated", "settings", "1", "Platform settings changed", changes, request=request)
+    await session.commit()
+    return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent), message="Settings saved")
+

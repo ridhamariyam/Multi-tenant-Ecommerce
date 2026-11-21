@@ -160,3 +160,44 @@ async def test_the_owner_cannot_be_demoted_or_removed(platform, session, brand_a
     )
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "BRAND_OWNER_IMMUTABLE"
+
+
+# ---------------------------------------------------------------- tables added for Ecomme plans
+
+NEW_TENANT_TABLES = ("custom_plan_terms",)
+
+
+def test_new_tenant_tables_have_a_composite_tenant_key():
+    """Each tenant-owned table added since the Ecomme plans work is keyed (tenant_id, id)."""
+    from app.models.registry import Base
+
+    for name in NEW_TENANT_TABLES:
+        table = Base.metadata.tables[name]
+        uniques = {tuple(c.name for c in u.columns) for u in table.constraints if u.__class__.__name__ == "UniqueConstraint"}
+        assert ("tenant_id", "id") in uniques, name
+        assert table.c.tenant_id.nullable is False, name
+
+
+async def test_a_custom_quote_never_reaches_another_brand(platform, session, brand_a, brand_b):
+    from app.subscriptions.constants import ALL_FEATURES, SubscriptionStatus
+    from app.subscriptions.models import CustomPlanTerms
+    from app.subscriptions.service import SubscriptionService
+
+    session.add(CustomPlanTerms(
+        tenant_id=brand_a.id, monthly_price=777700, yearly_price=7777000, setup_fee=0, product_limit=3,
+        staff_limit=2, published_look_limit=1, monthly_message_quota=9, monthly_ai_images=9, features=ALL_FEATURES,
+    ))  # fmt: skip
+    await session.commit()
+    await SubscriptionService(session, brand_a.id).change_plan("CUSTOM", SubscriptionStatus.ACTIVE)
+    await SubscriptionService(session, brand_b.id).change_plan("CUSTOM", SubscriptionStatus.ACTIVE)  # B has no quote of its own
+
+    a = (await platform.get("/api/v1/brand/billing", headers=brand_a.headers)).json()["data"]
+    b = (await platform.get("/api/v1/brand/billing", headers=brand_b.headers)).json()["data"]
+    as_b = await platform.get(f"/api/v1/platform/admin/brands/{brand_a.id}/custom-terms", headers=brand_b.headers)
+
+    assert a["effective_plan"]["monthly_price"] == 777700 and a["effective_plan"]["product_limit"] == 3
+    assert b["effective_plan"]["monthly_price"] != 777700 and b["effective_plan"]["product_limit"] != 3
+    assert as_b.status_code in (401, 403)
+    # B's product limit is not A's 3: four products are fine.
+    for i in range(4):
+        await create_product(platform, brand_b, f"B piece {i}")

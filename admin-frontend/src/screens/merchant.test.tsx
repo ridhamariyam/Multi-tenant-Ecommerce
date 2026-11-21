@@ -213,18 +213,33 @@ describe("password reset", () => {
   });
 });
 
-const PLAN = (code: string, name: string, price: number, products: number | null, ai: boolean) => ({
-  code, name, monthly_price: price, monthly_price_with_gst: Math.round(price * 1.18), currency: "INR",
-  monthly_ai_credits: ai ? 200 : 0, product_limit: products, staff_limit: ai ? 10 : 3,
-  features: { custom_domains: true, sheets_export: ai, ai_studio: ai, lookbooks: true }, is_active: true,
+// Requirement 2026-11-21: Basic ₹699 / Growth ₹1,999 / Pro ₹4,999, yearly = 10 months, ₹500 setup fee,
+// prices final (no GST added while the plan tax setting is 0%), 7-day trial.
+const ALL = ["custom_domains", "lookbooks", "shiprocket", "email_campaigns", "abandoned_cart_emails", "review_request_emails",
+  "phone_otp", "sheets_export", "gst_cod_reports", "customer_tags", "team_roles", "audit_log", "ai_studio"];
+const PLAN = (code: string, name: string, price: number, products: number | null, full: boolean) => ({
+  code, name, monthly_price: price, yearly_price: price * 10, setup_fee: 50000, currency: "INR",
+  product_limit: products, staff_limit: full ? 10 : 1, published_look_limit: full ? null : 2,
+  monthly_message_quota: full ? 5000 : 0, monthly_ai_images: full ? 50 : 0,
+  features: Object.fromEntries(ALL.map((f) => [f, full || f === "custom_domains" || f === "lookbooks"])),
+  is_active: true, is_public: true,
 });
-const BASIC = PLAN("BASIC", "Basic", 499900, 500, false);
-const PRO = PLAN("PRO", "Pro", 899900, null, true);
-const TRIAL = { status: "TRIALING", billing_provider: "manual", current_period_start: "2026-11-11T00:00:00Z", current_period_end: "2026-11-25T00:00:00Z", cancel_at_period_end: false, trial_used: true, lapsed: false };
+const BASIC = PLAN("BASIC", "Basic", 69900, 100, false);
+const PRO = PLAN("PRO", "Pro", 499900, 10000, true);
+const TRIAL = { status: "TRIALING", billing_provider: "manual", billing_period: "monthly", setup_fee_paid: false, current_period_start: "2026-11-18T00:00:00Z", current_period_end: "2026-11-25T00:00:00Z", cancel_at_period_end: false, trial_used: true, lapsed: false };
+const LIMITS = (plan: typeof BASIC) => [
+  { key: "products", label: "products", used: 3, limit: plan.product_limit },
+  { key: "staff", label: "staff logins", used: 1, limit: plan.staff_limit },
+  { key: "published_looks", label: "published lookbooks", used: 1, limit: plan.published_look_limit },
+  { key: "messages", label: "messages a month", used: 0, limit: 0 },
+  { key: "ai_images", label: "AI images a month", used: 0, limit: 0 },
+];
+const FEATURE_INFO = ALL.map((key) => ({ key, label: key.replace(/_/g, " "), description: "" }));
 const billing = (plan = BASIC, extra: Record<string, unknown> = {}) => ({
   plan, effective_plan: plan, subscription: TRIAL,
-  usage: { products: 3, staff: 1 }, plans: [BASIC, PRO], online_billing: true,
-  paused: false, trial_ends_at: TRIAL.current_period_end, trial_days_left: 9, gst_percent: 18, ...extra,
+  usage: { products: 3, staff: 1, published_looks: 1, messages: 0, ai_images: 0 }, limits: LIMITS(plan), features: FEATURE_INFO,
+  plans: [BASIC, PRO], online_billing: true,
+  paused: false, trial_ends_at: TRIAL.current_period_end, trial_days_left: 6, tax_percent: "0.00", ...extra,
 });
 
 function signInBrand() {
@@ -234,7 +249,7 @@ function signInBrand() {
 }
 
 describe("plan & billing", () => {
-  it("shows the Basic trial, prices with GST, and pays for Pro through Razorpay", async () => {
+  it("shows the Basic trial, final prices, and pays for Pro through Razorpay", async () => {
     signInBrand();
     const opened: Record<string, unknown>[] = [];
     (window as unknown as { Razorpay: unknown }).Razorpay = class {
@@ -248,18 +263,21 @@ describe("plan & billing", () => {
       route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
       route("GET", "/auth/me", () => ok(ADMIN)),
       route("GET", "/brand/billing", () => ok(billing())),
-      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "PRO", plan_name: "Pro", amount: 1061882, amount_before_gst: 899900, currency: "INR", trial_days: 9, first_charge_at: "2026-11-25T00:00:00Z" })),
+      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "PRO", plan_name: "Pro", amount: 499900, amount_before_tax: 499900, currency: "INR", trial_days: 9, first_charge_at: "2026-11-25T00:00:00Z" })),
       route("POST", "/brand/billing/confirm", () => ok(billing(PRO, { subscription: { ...TRIAL, billing_provider: "razorpay" } }))),
       route("GET", /\/api\/v1\/admin\//, () => ok([])),
     );
     renderAt("/billing");
 
     expect(await screen.findByRole("heading", { name: "Current plan: Basic" })).toBeInTheDocument();
-    expect(screen.getAllByText(/9 days left/).length).toBe(2); // banner + plan summary
-    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 500");
+    expect(screen.getAllByText(/6 days left/).length).toBe(2); // banner + plan summary
+    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 100");
+    expect(screen.getByText("Published lookbooks").nextSibling).toHaveTextContent("1 / 2");
     const basic = screen.getByRole("region", { name: "Basic" });
-    expect(basic).toHaveTextContent(/4,?999\.00\/month \+ GST/);
-    expect(within(basic).getByText(/5,?898\.82\/month incl\. 18% GST/)).toBeInTheDocument();
+    expect(basic).toHaveTextContent(/699\.00\/month/);
+    expect(basic).not.toHaveTextContent(/GST/);
+    expect(within(basic).getByText("or INR 6990.00/year · INR 500.00 one-time setup")).toBeInTheDocument();
+    expect(screen.getByText(/Prices are final: no tax is added/)).toBeInTheDocument();
     expect(within(basic).getByRole("button", { name: "Pay for Basic" })).toBeInTheDocument();
     const pro = screen.getByRole("region", { name: "Pro" });
     await userEvent.click(within(pro).getByRole("button", { name: "Choose Pro" }));
@@ -286,7 +304,7 @@ describe("plan & billing", () => {
     renderAt("/products");
 
     expect(await screen.findByRole("heading", { name: "Choose a plan to reopen your store" })).toBeInTheDocument();
-    expect(screen.getByText(/14-day free trial has ended/)).toBeInTheDocument();
+    expect(screen.getByText(/Your free trial has ended/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", expect.stringContaining("/billing"));
     await userEvent.click(screen.getByRole("link", { name: "Orders" }));
     expect(await screen.findByText(/Your store is paused/)).toBeInTheDocument();

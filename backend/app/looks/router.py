@@ -26,6 +26,8 @@ from app.core.responses import ApiResponse, ok
 from app.core.slugs import slugify
 from app.core.storage import get_storage
 from app.looks.home import shoppable_looks
+from app.subscriptions.constants import Limit
+from app.subscriptions.entitlements import check_limit
 from app.looks.models import Look, LookItem
 from app.media.constants import MediaKind, Visibility
 from app.media.models import MediaAsset
@@ -176,6 +178,9 @@ async def publish_look(look_id: UUID, data: Publish, tenant: CurrentTenant, sess
         pins = await session.scalar(select(LookItem.id).where(LookItem.tenant_id == look.tenant_id, LookItem.look_id == look.id))
         if look.cover_asset_id is None or pins is None:
             raise ConflictError("Add a cover image and at least one product before publishing.")
+        if look.status != "PUBLISHED":
+            # Drafts and hidden looks don't count; publishing one more must fit the plan.
+            await check_limit(session, look.tenant_id, Limit.PUBLISHED_LOOKS)
         look.status, look.published_at = "PUBLISHED", datetime.now(timezone.utc)
     else:
         look.status, look.published_at = "DRAFT", None

@@ -72,8 +72,9 @@ async def publish_store(
 async def list_domains(
     tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[list[DomainRead]]:
-    domains = await StoreService(session, tenant).list_domains()
-    return ok([domain_read(d) for d in domains], message="Domains")
+    service = StoreService(session, tenant)
+    store = await service.get()
+    return ok([domain_read(d, store) for d in await service.list_domains()], message="Domains")
 
 
 @router.post(
@@ -88,13 +89,15 @@ async def add_domain(
     user: BrandManager,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[DomainRead]:
-    return ok(domain_read(await StoreService(session, tenant).add_domain(data)), message="Domain added")
+    service = StoreService(session, tenant)
+    domain = await service.add_domain(data)
+    return ok(domain_read(domain, await service.get()), message="Domain added")
 
 
 @router.post(
     "/domains/{domain_id}/check",
     response_model=ApiResponse[DomainCheckRead],
-    summary="Look up the domain's TXT record and verify it when it matches",
+    summary="Check ownership (TXT), routing (CNAME/A) and HTTPS for a domain",
 )
 async def check_domain(
     domain_id: UUID,
@@ -103,13 +106,18 @@ async def check_domain(
     request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[DomainCheckRead]:
-    domain, result, newly_verified = await StoreService(session, tenant).check_domain(domain_id)
+    service = StoreService(session, tenant)
+    domain, result, newly_verified, routing, certificate = await service.check_domain(domain_id)
     if newly_verified:
         await record_activity(
             session, user, "domain.verified", "domain", domain.id,
             summary=f"Verified {domain.domain} by DNS", request=request,
         )
-    return ok(domain_check_read(domain, result), message="Domain verified" if result.verified else "Not verified yet")
+    store = await service.get()
+    return ok(
+        domain_check_read(domain, result, store, routing, certificate),
+        message="Domain verified" if result.verified else "Not verified yet",
+    )
 
 
 @router.delete("/domains/{domain_id}", response_model=ApiResponse[None], summary="Remove a domain")

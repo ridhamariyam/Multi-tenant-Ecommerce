@@ -5,8 +5,8 @@ console asks for a checkout (a Razorpay subscription is created; if the trial
 is still running, its first charge is at the trial's end) → the owner
 authorises it in Razorpay Checkout → the signed result is verified here and
 the plan switches → Razorpay webhooks keep the status right from then on
-(renewals, failed charges, cancellation). Prices are before GST; Razorpay
-charges price + PLATFORM_GST_PERCENT. Brands' own Razorpay accounts are never
+(renewals, failed charges, cancellation). Plan prices are final; Razorpay
+charges price + the platform's plan tax setting (0% by default). Brands' own Razorpay accounts are never
 used. A subscription that ends leaves the brand paused (CANCELLED), not deleted.
 """
 
@@ -36,7 +36,14 @@ from app.core.exceptions import (
 from app.payments import razorpay
 from app.subscriptions.constants import SubscriptionStatus
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
-from app.subscriptions.service import SubscriptionService, _add_month, grant_allowance, gross_amount, plan_by_code
+from app.subscriptions.service import (
+    SubscriptionService,
+    add_period,
+    apply_plan_limits,
+    grant_allowance,
+    plan_by_code,
+    with_plan_tax,
+)
 from app.tenants.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -77,18 +84,15 @@ async def _call(method: str, path: str, body: dict | None = None) -> dict[str, A
 async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan) -> str:
     if plan.razorpay_plan_id:
         return plan.razorpay_plan_id
+    _, amount = await with_plan_tax(session, plan.monthly_price)
     created = await _call(
         "POST",
         "/plans",
         {
             "period": "monthly",
             "interval": 1,
-            "item": {
-                "name": f"Ecomme {plan.name}",
-                "amount": gross_amount(plan.monthly_price),
-                "currency": plan.currency,
-            },
-            "notes": {"plan_code": plan.code, "price_before_gst": str(plan.monthly_price)},
+            "item": {"name": f"Ecomme {plan.name}", "amount": amount, "currency": plan.currency},
+            "notes": {"plan_code": plan.code, "price_before_tax": str(plan.monthly_price)},
         },
     )
     plan.razorpay_plan_id = str(created["id"])
@@ -133,13 +137,14 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str) 
     # The new subscription replaces the stored id only once it is authorised.
     pending_id = str(created["id"])
     await session.commit()
+    _, amount = await with_plan_tax(session, plan.monthly_price)
     return {
         "subscription_id": pending_id,
         "key_id": _creds().key_id,
         "plan_code": plan.code,
         "plan_name": plan.name,
-        "amount": gross_amount(plan.monthly_price),
-        "amount_before_gst": plan.monthly_price,
+        "amount": amount,
+        "amount_before_tax": plan.monthly_price,
         "currency": plan.currency,
         "trial_days": max(0, (trial_end - now).days) if trial_end else 0,
         "first_charge_at": trial_end,
@@ -185,8 +190,9 @@ async def confirm_checkout(
     else:
         subscription.status = SubscriptionStatus.ACTIVE.value
         subscription.trial_used = True
-        subscription.current_period_end = _add_month(now)
+        subscription.current_period_end = add_period(now, subscription.billing_period)
     await session.flush()
+    await apply_plan_limits(session, tenant_id)
     await grant_allowance(session, tenant_id, plan, subscription.current_period_start)
     await session.commit()
 
@@ -359,21 +365,14 @@ async def handle_webhook(
 
 
 async def overview(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+    from app.subscriptions.entitlements import public_plans
+
     service = SubscriptionService(session, tenant_id)
     current = await service.current()
-    effective = await service.effective_plan()
-    plans = (
-        await session.scalars(
-            select(SubscriptionPlan).where(SubscriptionPlan.is_active.is_(True)).order_by(SubscriptionPlan.sort_order)
-        )
-    ).all()
-    await session.commit()
     subscription, plan = current if current else (None, None)
     return {
         "subscription": subscription,
         "plan": plan,
-        "effective_plan": effective,
-        "usage": await service.usage(),
-        "plans": list(plans),
+        "plans": await public_plans(session),
         "online_billing": razorpay.env_credentials() is not None,
     }

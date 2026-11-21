@@ -6,6 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
@@ -130,6 +132,7 @@ async def remove_from_blacklist(
 
 @router.get(
     "/report",
+    dependencies=[feature_required(Feature.GST_COD_REPORTS)],
     response_model=ApiResponse[CodReportRead],
     summary="COD orders, delivery rate and money collected for a date range",
 )

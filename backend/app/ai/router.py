@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.ai.constants import CREDITS_PER_IMAGE, MAX_IMAGES_PER_JOB
 from app.ai.models import AiGenerationJob, AiUsageLedger
 from app.ai.providers.registry import get_provider
@@ -36,7 +38,7 @@ from app.media.service import asset_url, require_object_storage, store_asset
 from app.tenants.resolver import CurrentTenant
 from app.users.models import User
 
-router = APIRouter(prefix="/admin/ai", tags=["Admin-AI"], dependencies=AUDITED)
+router = APIRouter(prefix="/admin/ai", tags=["Admin-AI"], dependencies=[*AUDITED, feature_required(Feature.AI_STUDIO)])
 webhook_router = APIRouter(tags=["AI webhooks"])
 
 CanView = Depends(require_permission(Permission.CATALOGUE_VIEW, legacy_staff=True))

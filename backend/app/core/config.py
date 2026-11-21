@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     # <subdomain>.<platform_root_domain>; "localhost" works in development
     # because browsers resolve *.localhost to the loopback address.
     platform_root_domain: str = "localhost"
+    # What a brand's own domain must point at. Subdomains (shop.yourbrand.com)
+    # use a CNAME to PLATFORM_CNAME_TARGET (default: the brand's own
+    # <subdomain>.<root>); bare domains (yourbrand.com) need A records to
+    # PLATFORM_INGRESS_IPS (comma-separated). Shown to merchants in the console.
+    platform_cname_target: str = ""
+    platform_ingress_ips: str = ""
     # How a store's public address is shown to merchants. {subdomain} and
     # {root} are filled in; production would be "https://{subdomain}.{root}".
     storefront_url_template: str = "http://{subdomain}.{root}:3000"

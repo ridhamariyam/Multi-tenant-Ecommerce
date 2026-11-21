@@ -4,8 +4,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature, Limit
+from app.subscriptions.entitlements import check_limit, feature_required
+from app.auth.constants import UserStatus
 from app.auth.dependencies import require_admin
 from app.auth.permissions import PERMISSION_DESCRIPTIONS
 from app.core.database import get_db
@@ -56,6 +60,7 @@ async def list_staff(
 
 @admin_router.post(
     "",
+    dependencies=[feature_required(Feature.TEAM_ROLES)],
     response_model=ApiResponse[StaffRead],
     status_code=status.HTTP_201_CREATED,
     summary="Create an individual staff or admin login",
@@ -66,6 +71,7 @@ async def create_staff_account(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_admin),
 ) -> ApiResponse[StaffRead]:
+    await check_limit(session, user.tenant_id, Limit.STAFF)
     member = await StaffService(session, user).create(data, request)
     return ok(staff_read(member), message="Staff account created")
 
@@ -83,6 +89,7 @@ async def get_staff(
 
 @admin_router.patch(
     "/{staff_id}",
+    dependencies=[feature_required(Feature.TEAM_ROLES)],
     response_model=ApiResponse[StaffRead],
     summary="Change a staff member's name, role, permissions or status",
 )
@@ -93,6 +100,11 @@ async def update_staff(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_admin),
 ) -> ApiResponse[StaffRead]:
+    if data.status is not None and str(getattr(data.status, "value", data.status)) == UserStatus.ACTIVE.value:
+        current = await session.scalar(select(User.status).where(User.tenant_id == user.tenant_id, User.id == staff_id))
+        if current is not None and current != UserStatus.ACTIVE.value:
+            # Turning a login back on counts against the plan's staff limit.
+            await check_limit(session, user.tenant_id, Limit.STAFF)
     member = await StaffService(session, user).update(staff_id, data, request)
     return ok(staff_read(member), message="Staff account updated")
 

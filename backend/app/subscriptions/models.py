@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -12,7 +13,9 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -20,7 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TenantMixin, TimestampMixin
-from app.subscriptions.constants import SUBSCRIPTION_STATUSES
+from app.subscriptions.constants import BILLING_PERIODS, DEFAULT_TRIAL_DAYS, SUBSCRIPTION_STATUSES
 
 
 class SubscriptionPlan(IdMixin, TimestampMixin, Base):
@@ -30,18 +33,29 @@ class SubscriptionPlan(IdMixin, TimestampMixin, Base):
         UniqueConstraint("code", name="uq_subscription_plans_code"),
         CheckConstraint("monthly_price >= 0", name="price_valid"),
         CheckConstraint("monthly_ai_credits >= 0", name="credits_valid"),
+        CheckConstraint("yearly_price >= 0 AND setup_fee >= 0", name="prices_valid"),
+        CheckConstraint("monthly_message_quota >= 0 AND monthly_ai_images >= 0", name="quotas_valid"),
     )
 
     code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    monthly_price: Mapped[int] = mapped_column(Integer, nullable=False)  # minor units
+    monthly_price: Mapped[int] = mapped_column(Integer, nullable=False)  # paise, final
+    yearly_price: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # Charged once, with a brand's first payment.
+    setup_fee: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default=text("'INR'"))
     monthly_ai_credits: Mapped[int] = mapped_column(Integer, nullable=False)
     product_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     store_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     staff_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    monthly_message_quota: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    monthly_ai_images: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     features: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    # Assignable (by checkout or the operator).
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    # Shown on the public price list (Custom is assignable but not listed).
+    is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     # The Razorpay plan for this price on the platform's account (created on
     # first checkout; cleared when the price changes, since Razorpay plans are fixed).
@@ -58,6 +72,10 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
             name="status_valid",
         ),
         CheckConstraint("current_period_end > current_period_start", name="period_valid"),
+        CheckConstraint(
+            "billing_period IN (" + ", ".join(f"'{p}'" for p in BILLING_PERIODS) + ")",
+            name="billing_period_valid",
+        ),
         Index("ix_brand_subscriptions_external_id", "external_subscription_id"),
     )
 
@@ -65,6 +83,11 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("subscription_plans.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[str] = mapped_column(String(12), nullable=False)
+    billing_period: Mapped[str] = mapped_column(
+        String(7), nullable=False, default="monthly", server_default=text("'monthly'")
+    )
+    # When the one-time setup fee was received (it is charged with the first payment only).
+    setup_fee_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     current_period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # "manual" until a billing provider is connected: no money moves.
@@ -108,3 +131,77 @@ class BillingWebhookEvent(IdMixin, Base):
     outcome: Mapped[str] = mapped_column(String(12), nullable=False)
     reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+
+
+class CustomPlanTerms(IdMixin, TenantMixin, TimestampMixin, Base):
+    """A Custom-plan brand's own quote: prices, limits and features.
+
+    Used only while the brand is on the CUSTOM plan; every change is audited.
+    None in a limit = unlimited.
+    """
+
+    __tablename__ = "custom_plan_terms"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", name="uq_custom_plan_terms_tenant_id"),
+        UniqueConstraint("tenant_id", "id", name="uq_custom_plan_terms_tenant_id_id"),
+        CheckConstraint(
+            "monthly_price >= 0 AND yearly_price >= 0 AND setup_fee >= 0", name="prices_valid"
+        ),
+        CheckConstraint("monthly_message_quota >= 0 AND monthly_ai_images >= 0", name="quotas_valid"),
+    )
+
+    monthly_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    yearly_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    setup_fee: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    staff_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    monthly_message_quota: Mapped[int] = mapped_column(Integer, nullable=False)
+    monthly_ai_images: Mapped[int] = mapped_column(Integer, nullable=False)
+    features: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class PlatformSettings(Base):
+    """Platform-wide settings the operator edits in the console. Exactly one row (id = 1)."""
+
+    __tablename__ = "platform_settings"
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("trial_days >= 0 AND trial_days <= 90", name="trial_days_valid"),
+        CheckConstraint("plan_tax_percent >= 0 AND plan_tax_percent <= 28", name="plan_tax_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    trial_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=DEFAULT_TRIAL_DAYS, server_default=text(str(DEFAULT_TRIAL_DAYS))
+    )
+    # Tax added on top of plan prices. 0 = prices are final (no GST lines on receipts).
+    plan_tax_percent: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("0.00"), server_default=text("0")
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class PlatformAuditEvent(IdMixin, Base):
+    """Operator actions that are not one brand's business (plans, settings, partners).
+
+    Actions on a single brand also go to that brand's own audit log.
+    """
+
+    __tablename__ = "platform_audit_events"
+
+    __table_args__ = (Index("ix_platform_audit_events_created_at", "created_at"),)
+
+    actor_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    action: Mapped[str] = mapped_column(String(80), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    changes: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))

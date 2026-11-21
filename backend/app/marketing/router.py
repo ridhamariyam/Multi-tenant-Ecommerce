@@ -12,6 +12,8 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
@@ -22,7 +24,9 @@ from app.marketing.models import EmailCampaign
 from app.tenants.resolver import CurrentTenant
 from app.users.models import User
 
-router = APIRouter(prefix="/admin/marketing", tags=["Admin-Marketing"], dependencies=AUDITED)
+router = APIRouter(
+    prefix="/admin/marketing", tags=["Admin-Marketing"], dependencies=[*AUDITED, feature_required(Feature.EMAIL_CAMPAIGNS)]
+)
 public_router = APIRouter(prefix="/storefront", tags=["Storefront-Marketing"])
 
 CanView = Depends(require_permission(Permission.CUSTOMERS_VIEW, legacy_staff=True))

@@ -6,6 +6,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
@@ -405,6 +407,7 @@ async def approve_tax_rate_configuration(
 
 @gst_router.get(
     "/report",
+    dependencies=[feature_required(Feature.GST_COD_REPORTS)],
     response_model=ApiResponse[GstReportRead],
     summary="Taxable value and CGST/SGST/IGST for a date range",
 )

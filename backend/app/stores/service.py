@@ -18,9 +18,10 @@ from app.core.config import get_settings
 from app.core.error_codes import StoreErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.stores.constants import RESERVED_SUBDOMAINS
-from app.stores.dns_check import DnsCheck, check_ownership, record_name, record_value
+from app.stores import dns_check
+from app.stores.dns_check import DnsCheck, RoutingCheck, check_ownership, record_name, record_value
 from app.stores.models import Store
-from app.stores.schemas import DomainCheckRead, DomainCreate, DomainRead, StoreRead, StoreUpdate
+from app.stores.schemas import DnsRecordRead, DomainCheckRead, DomainCreate, DomainRead, StoreRead, StoreUpdate
 from app.tenants.models import Tenant, TenantDomain
 
 
@@ -47,29 +48,63 @@ def store_read(store: Store) -> StoreRead:
     )
 
 
-def domain_check_read(domain: TenantDomain, result: DnsCheck) -> DomainCheckRead:
+def cname_target(store: Store | None) -> str:
+    """What a brand's own (sub)domain should CNAME to."""
+    settings = get_settings()
+    if settings.platform_cname_target.strip():
+        return settings.platform_cname_target.strip().lower().rstrip(".")
+    root = settings.platform_root_domain.strip().lower()
+    return f"{store.subdomain}.{root}" if store else root
+
+
+def ingress_ips() -> list[str]:
+    return [ip.strip() for ip in get_settings().platform_ingress_ips.split(",") if ip.strip()]
+
+
+def domain_check_read(
+    domain: TenantDomain,
+    result: DnsCheck,
+    store: Store | None,
+    routing: RoutingCheck | None = None,
+    certificate: bool = False,
+) -> DomainCheckRead:
+    live = bool(domain.verified_at and routing and routing.ok and certificate)
     return DomainCheckRead(
-        domain=domain_read(domain),
+        domain=domain_read(domain, store),
         verified=result.verified,
         record_name=result.record_name,
         expected=result.expected,
         found=result.found,
         problem=result.problem,
+        routing_ok=bool(routing and routing.ok),
+        routing_found=routing.found if routing else [],
+        routing_problem=routing.problem if routing else None,
+        certificate_ready=certificate,
+        live_url=f"https://{domain.domain}" if live else None,
+        store_url=store_url(store) if store else "",
     )
 
 
-def domain_read(domain: TenantDomain) -> DomainRead:
+def domain_read(domain: TenantDomain, store: Store | None = None) -> DomainRead:
     record = (
         record_value(domain.verification_token)
         if domain.verified_at is None and domain.verification_token
         else None
     )
+    records = []
+    if record:
+        records.append(DnsRecordRead(type="TXT", name=record_name(domain.domain), value=record, purpose="Proves you own the domain"))
+    records += [
+        DnsRecordRead(type=r.type, name=r.name, value=r.value, purpose=r.purpose)
+        for r in dns_check.routing_records(domain.domain, cname_target(store), ingress_ips())
+    ]
     return DomainRead(
         id=domain.id,
         domain=domain.domain,
         is_primary=domain.is_primary,
         verified_at=domain.verified_at,
         verification_record=record,
+        records=records,
         created_at=domain.created_at,
     )
 
@@ -132,9 +167,10 @@ class StoreService:
         )
 
     async def add_domain(self, data: DomainCreate) -> TenantDomain:
+        from app.subscriptions.constants import Feature
         from app.subscriptions.service import SubscriptionService
 
-        await SubscriptionService(self.session, self.tenant.id).require_feature("custom_domains")
+        await SubscriptionService(self.session, self.tenant.id).require_feature(Feature.CUSTOM_DOMAINS)
         root = get_settings().platform_root_domain.lower()
         if data.domain == root or data.domain.endswith(f".{root}"):
             raise ValidationError(
@@ -164,10 +200,14 @@ class StoreService:
         await self.session.refresh(domain)
         return domain
 
-    async def check_domain(self, domain_id: UUID) -> tuple[TenantDomain, DnsCheck, bool]:
-        """Look up the TXT record; a match verifies the domain (it then starts serving).
+    async def check_domain(
+        self, domain_id: UUID
+    ) -> tuple[TenantDomain, DnsCheck, bool, RoutingCheck | None, bool]:
+        """One click: ownership (TXT), then routing (CNAME/A), then the HTTPS certificate.
 
-        Returns the domain, the lookup, and whether this check is what verified it.
+        A TXT match verifies the domain (it then starts serving). Returns the
+        domain, the TXT lookup, whether this check verified it, the routing
+        lookup (None until verified) and whether HTTPS already works.
         """
         domain = await self.session.scalar(
             select(TenantDomain).where(
@@ -176,14 +216,23 @@ class StoreService:
         )
         if domain is None:
             raise NotFoundError("Domain not found", error_code=StoreErrorCode.DOMAIN_NOT_FOUND)
+        newly = False
         if domain.verified_at is not None:
-            return domain, DnsCheck(True, record_name(domain.domain), "", []), False
-        result = await check_ownership(domain.domain, domain.verification_token)
-        if result.verified:
-            domain.verified_at = datetime.now(timezone.utc)
-            await self.session.commit()
-            await self.session.refresh(domain)
-        return domain, result, result.verified
+            result = DnsCheck(True, record_name(domain.domain), "", [])
+        else:
+            result = await check_ownership(domain.domain, domain.verification_token)
+            if result.verified:
+                domain.verified_at = datetime.now(timezone.utc)
+                await self.session.commit()
+                await self.session.refresh(domain)
+                newly = True
+        routing, certificate = None, False
+        if domain.verified_at is not None:
+            store = await self.session.scalar(select(Store).where(Store.tenant_id == self.tenant.id))
+            routing = await dns_check.check_routing(domain.domain, cname_target(store), ingress_ips())
+            if routing.ok:
+                certificate = await dns_check.certificate_ready(domain.domain)
+        return domain, result, newly, routing, certificate
 
     async def remove_domain(self, domain_id: UUID) -> None:
         domain = await self.session.scalar(

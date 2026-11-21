@@ -10,6 +10,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
 from app.core.config import get_settings
@@ -166,6 +168,7 @@ async def _sheet_read(service: OrderSheetService, settings: OrderSheetSettings) 
 
 @router.get(
     "/google-sheets",
+    dependencies=[feature_required(Feature.SHEETS_EXPORT)],
     response_model=ApiResponse[OrderSheetSettingsRead],
     summary="Google Sheets order export for this store",
 )
@@ -180,6 +183,7 @@ async def get_order_sheet(
 
 @router.put(
     "/google-sheets",
+    dependencies=[feature_required(Feature.SHEETS_EXPORT)],
     response_model=ApiResponse[OrderSheetSettingsRead],
     summary="Connect a spreadsheet and turn the order export on or off",
 )
@@ -200,6 +204,7 @@ async def update_order_sheet(
 
 @router.post(
     "/google-sheets/sync",
+    dependencies=[feature_required(Feature.SHEETS_EXPORT)],
     response_model=ApiResponse[OrderSheetSyncRead],
     summary="Write orders waiting for the sheet now, instead of on the next worker run",
 )
