@@ -9,3 +9,7 @@ htmlcov/
 .env
 *.log
 .git/
+# Never bake local data into an image: DB dumps, secrets, test accounts, uploads.
+var/
+.env.*
+!.env.example

@@ -4,10 +4,11 @@ __pycache__/
 .venv/
 venv/
 
+# Every env file holds (or once held) real secrets; only the templates are tracked.
 .env
-.env.bak
-.env.*.bak
-.env.bak.*
+.env*
+!.env.example
+!.env.production.example
 
 .pytest_cache/
 .coverage
