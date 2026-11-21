@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" width="360" height="640" role="img" aria-label="Sample look 6">
+<title>Sample look 6</title>
+<ellipse cx="180" cy="78" rx="30" ry="36" fill="#d8d2ca"/>
+<rect x="168" y="108" width="24" height="20" fill="#d8d2ca"/>
+<path d="M150 112 Q180 70 210 112 L214 150 L146 150 Z" fill="#8b8f94"/>
+<path d="M120 140 Q180 118 240 140 L278 330 L254 336 L232 200 L236 352 L124 352 L128 200 L106 336 L82 330 Z" fill="#8b8f94"/>
+<path d="M162 128 Q180 140 198 128 L196 142 Q180 152 164 142 Z" fill="#1f2933"/>
+<circle cx="94" cy="344" r="12" fill="#d8d2ca"/><circle cx="266" cy="344" r="12" fill="#d8d2ca"/>
+<path d="M126 350 L234 350 L226 590 L190 590 L182 400 L178 400 L170 590 L134 590 Z" fill="#26282b"/>
+<path d="M128 588 L172 588 L176 616 L112 616 Q112 598 128 588 Z" fill="#1f2933"/>
+<path d="M188 588 L232 588 Q248 598 248 616 L184 616 Z" fill="#1f2933"/>
+<rect x="110" y="614" width="68" height="6" rx="3" fill="#f4f1ec"/><rect x="182" y="614" width="68" height="6" rx="3" fill="#f4f1ec"/>
+</svg>

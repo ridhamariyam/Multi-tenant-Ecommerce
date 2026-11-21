@@ -195,7 +195,7 @@ function DomainsPanel({ target }: { target: string }) {
   return (
     <section className="panel store-panel" aria-labelledby="domains-title">
       <h3 id="domains-title">Custom domains</h3>
-      <p className="muted">Use your own address (for example shop.yourbrand.com) as well as your CliQ. address.</p>
+      <p className="muted">Use your own address (for example shop.yourbrand.com) as well as your Ecomme address.</p>
       <form className="store-domain-add" onSubmit={add} noValidate>
         <Field label="Domain" error={error}>
           <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="shop.yourbrand.com" maxLength={253} inputMode="url" />
@@ -243,7 +243,7 @@ function DomainRow({ domain, target, onChanged }: { domain: StoreDomain; target:
           </li>
           {domain.verification_record && (
             <li>
-              Add a <strong>TXT</strong> record at <code>_cliq-verify.{domain.domain}</code> with the value{" "}
+              Add a <strong>TXT</strong> record at <code>_ecomme-verify.{domain.domain}</code> with the value{" "}
               <code className="store-dns-value">{domain.verification_record}</code>
             </li>
           )}

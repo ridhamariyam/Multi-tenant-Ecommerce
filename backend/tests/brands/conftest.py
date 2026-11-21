@@ -122,3 +122,50 @@ async def create_product(client: AsyncClient, brand: Brand, name: str, *, active
     )
     assert product.status_code == 201, product.text
     return product.json()["data"]
+
+
+async def create_sellable_product(client: AsyncClient, brand: Brand, name: str, *, stock: int = 5, price: str = "999.00") -> dict:
+    """An ACTIVE product with one ACTIVE variant holding `stock` units. Returns the product (with "variant_id")."""
+    product = await create_product(client, brand, name)
+    sku = "".join(ch for ch in name.upper() if ch.isalnum())[:20] + f"-{abs(hash(name)) % 10000}"
+    variant = await client.post(
+        f"/api/v1/catalogue/products/{product['id']}/variants",
+        json={"sku": sku, "name": "Free size", "price": price, "status": "ACTIVE", "initial_quantity": stock},
+        headers=brand.headers,
+    )
+    assert variant.status_code == 201, variant.text
+    return {**product, "variant_id": variant.json()["data"]["id"]}
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (60, 90), (200, 180, 160)).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def upload_cover(client: AsyncClient, brand: Brand) -> str:
+    response = await client.post(
+        "/api/v1/catalogue/images/upload", files={"file": ("cover.png", _png(), "image/png")}, headers=brand.headers
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["data"]["url"]
+
+
+async def create_look(client: AsyncClient, brand: Brand, title: str, product_ids: list[str], *, publish: bool = True):
+    """A look with a cover and one pin per product. Returns the publish response when publishing."""
+    pins = [{"product_id": pid, "x": 0.5, "y": round(0.1 + 0.1 * i, 2)} for i, pid in enumerate(product_ids)]
+    created = await client.post(
+        "/api/v1/admin/looks",
+        json={"title": title, "cover_url": await upload_cover(client, brand), "pins": pins},
+        headers=brand.headers,
+    )
+    assert created.status_code == 201, created.text
+    if not publish:
+        return created
+    return await client.post(
+        f"/api/v1/admin/looks/{created.json()['data']['id']}/publish", json={"published": True}, headers=brand.headers
+    )

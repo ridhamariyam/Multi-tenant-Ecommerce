@@ -1,5 +1,5 @@
 /**
- * Wire types for the CliQ API.
+ * Wire types for the Ecomme API.
  *
  * Field names mirror the backend's snake_case exactly so a schema and its
  * type can be compared line by line. Money is a string, not a number: the

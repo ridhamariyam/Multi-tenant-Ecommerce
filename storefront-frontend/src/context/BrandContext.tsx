@@ -15,7 +15,7 @@ export interface BrandView {
 }
 
 const BrandContext = createContext<BrandView>({
-  name: 'CliQ.',
+  name: 'Ecomme',
   logoUrl: null,
   onlinePayments: false,
   razorpayKeyId: null,
@@ -36,7 +36,7 @@ export function BrandProvider({
   return (
     <BrandContext.Provider
       value={{
-        name: brand?.name ?? 'CliQ.',
+        name: brand?.name ?? 'Ecomme',
         logoUrl: brand?.logoUrl ?? null,
         onlinePayments: brand?.onlinePayments ?? false,
         razorpayKeyId: brand?.razorpayKeyId ?? null,
@@ -52,5 +52,5 @@ export function useBrand(): BrandView {
   return useContext(BrandContext);
 }
 
-/** The built-in CliQ. wordmark, drawn with CSS rather than as an image. */
+/** The legacy CliQ. demo store logo path (tenant data): drawn as its CSS lockup rather than as an image. */
 export const CLIQ_WORDMARK = '/images/cliq-wordmark.svg';

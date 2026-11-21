@@ -3,8 +3,8 @@ import "../index.css";
 import "../screens/admin.css";
 
 export const metadata: Metadata = {
-  title: "CliQ. Admin",
-  description: "CliQ. store administration",
+  title: "Ecomme Admin",
+  description: "Ecomme store administration",
 };
 
 export const viewport = {

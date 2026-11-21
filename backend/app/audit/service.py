@@ -86,12 +86,12 @@ async def record_platform_action(
     changes: Any = None,
     request: Request | None = None,
 ) -> AuditLog:
-    """A CliQ. platform operator acting on a brand, written to that brand's own
+    """An Ecomme platform operator acting on a brand, written to that brand's own
     activity log so the brand can see it. The caller commits."""
     entry = AuditLog(
         tenant_id=tenant_id,
         actor_id=None,  # platform accounts are not users of the brand
-        actor_name=f"CliQ. platform ({admin_email})"[:255],
+        actor_name=f"Ecomme platform ({admin_email})"[:255],
         actor_role=PLATFORM_ROLE,
         action=action,
         entity_type=entity_type,

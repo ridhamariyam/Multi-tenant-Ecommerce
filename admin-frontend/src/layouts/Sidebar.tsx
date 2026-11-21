@@ -10,7 +10,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const { can, isAdmin, brandId } = useAuth();
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
-      <div className="brand"><span className="brand-name">CliQ.</span><span className="brand-caption">LIMITLESS STYLE</span><span className="brand-workspace">Admin workspace</span></div>
+      <div className="brand"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span><span className="brand-workspace">Admin workspace</span></div>
       <button type="button" className="sidebar-close" onClick={onNavigate} aria-label="Close menu">×</button>
       <BrandSwitcher onNavigate={onNavigate} />
       <div className="sidebar-navigation">

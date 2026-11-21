@@ -15,7 +15,7 @@ const STATUS: Record<string, string> = {
 };
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
-/** Put products on CliQ's virtual models; results are reviewed before they reach the store. */
+/** Put products on Ecomme's virtual models; results are reviewed before they reach the store. */
 export default function AiStudioSection() {
   const credits = useApi(aiCredits, []);
   const jobs = useApi(listAiJobs, []);

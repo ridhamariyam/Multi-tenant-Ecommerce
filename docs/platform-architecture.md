@@ -1,6 +1,6 @@
 # Multi-brand platform: audit, architecture and progress
 
-This document tracks the evolution of the CliQ. store into a multi-brand AI
+This document tracks the evolution of the Ecomme store into a multi-brand AI
 fashion commerce platform. It starts with the audit of the existing code
 (Phase 1), records the decisions taken, and describes what each finished phase
 added. Phases not marked done have not been built yet.

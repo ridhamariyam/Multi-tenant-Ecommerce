@@ -1,4 +1,4 @@
-# CliQ. production reverse proxy.
+# Ecomme production reverse proxy.
 #
 #   app.<root>       merchant console + platform admin (admin-frontend)
 #   api.<root>       API: payment/courier webhooks and /media files

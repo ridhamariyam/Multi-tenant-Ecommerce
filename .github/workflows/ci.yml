@@ -1,4 +1,4 @@
-# CliQ. CI: tests and builds only. It never deploys; production deploys are
+# Ecomme CI: tests and builds only. It never deploys; production deploys are
 # a manual, approved step (docs/railway.md).
 name: ci
 

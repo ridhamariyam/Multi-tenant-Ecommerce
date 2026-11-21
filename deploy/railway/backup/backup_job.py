@@ -1,4 +1,4 @@
-"""CliQ. nightly backup for Railway (run as a cron service; exits when done).
+"""Ecomme nightly backup for Railway (run as a cron service; exits when done).
 
 1. pg_dump the database (custom format) and check the archive reads back.
 2. Upload it to the backup bucket (separate storage from the database and
@@ -166,5 +166,5 @@ if __name__ == "__main__":
         main()
     except Exception as exc:  # noqa: BLE001
         log("failed", error=f"{type(exc).__name__}: {str(exc)[:300]}")
-        alert(f"CliQ. backup FAILED: {type(exc).__name__}: {str(exc)[:200]}")
+        alert(f"Ecomme backup FAILED: {type(exc).__name__}: {str(exc)[:200]}")
         sys.exit(1)

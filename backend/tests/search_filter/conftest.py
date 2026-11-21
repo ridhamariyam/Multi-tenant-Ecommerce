@@ -41,7 +41,7 @@ async def search_test_catalogue(client, admin_headers):
         {
             "name": "Running Sneaker",
             "price": "1499.00",
-            "brand": "Nike",
+            "brand": "Northpeak",
             "gender": "MEN",
             "options": [
                 {"name": "Color", "value": "Black"},
@@ -51,7 +51,7 @@ async def search_test_catalogue(client, admin_headers):
         {
             "name": "Cotton T-Shirt",
             "price": "499.00",
-            "brand": "Puma",
+            "brand": "Sprintline",
             "gender": "WOMEN",
             "options": [
                 {"name": "Color", "value": "White"},
@@ -61,7 +61,7 @@ async def search_test_catalogue(client, admin_headers):
         {
             "name": "Formal Shirt",
             "price": "999.00",
-            "brand": "Adidas",
+            "brand": "Fieldform",
             "gender": "UNISEX",
             "options": [
                 {"name": "Color", "value": "Blue"},
@@ -131,19 +131,19 @@ async def search_token_matching_catalogue(client, admin_headers):
     product_data = [
         {
             "name": "Women's Maxi Dress",
-            "brand": "Zara",
+            "brand": "Linenhouse",
             "short_description": "Elegant women's dress for evening wear",
             "gender": "WOMEN",
         },
         {
             "name": "Women's Casual Tops",
-            "brand": "Zara",
+            "brand": "Linenhouse",
             "short_description": "Comfortable women's tops for daily wear",
             "gender": "WOMEN",
         },
         {
             "name": "Men's Casual T-Shirt",
-            "brand": "Zara",
+            "brand": "Linenhouse",
             "short_description": "Everyday men's clothes essential",
             "gender": "MEN",
         },

@@ -25,6 +25,7 @@ from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
 from app.marketing import router as marketing
 from app.ai import router as ai_studio
+from app.looks import home as looks_home
 from app.looks import router as looks
 from app.payments import router as payments
 from app.pricing import router as pricing
@@ -77,6 +78,7 @@ for router in (
     ai_studio.webhook_router,
     looks.router,
     looks.public_router,
+    looks_home.router,
     payments.admin_router,
     pricing.shipping_router,
     pricing.tax_router,

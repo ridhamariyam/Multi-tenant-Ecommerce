@@ -162,7 +162,7 @@ def check() -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="CliQ. periodic jobs")
+    parser = argparse.ArgumentParser(description="Ecomme periodic jobs")
     parser.add_argument("--check", action="store_true", help="healthcheck: is the loop alive?")
     args = parser.parse_args()
     if args.check:

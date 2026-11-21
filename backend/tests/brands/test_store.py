@@ -75,7 +75,7 @@ async def test_a_custom_domain_serves_only_after_verification(platform, make_mer
     assert added.status_code == 201, added.text
     domain = added.json()["data"]
     assert domain["domain"] == "shop.alpha-brand.com"
-    assert domain["verified_at"] is None and domain["verification_record"].startswith("cliq-verify=")
+    assert domain["verified_at"] is None and domain["verification_record"].startswith("ecomme-verify=")
 
     host = at("shop.alpha-brand.com")
     assert (await platform.get(STOREFRONT_PRODUCTS, headers=host)).status_code == 404

@@ -1,4 +1,4 @@
-"""The reverse proxy only gets certificates for hosts CliQ. actually serves."""
+"""The reverse proxy only gets certificates for hosts Ecomme actually serves."""
 
 from __future__ import annotations
 

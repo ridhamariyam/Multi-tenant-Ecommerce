@@ -35,7 +35,7 @@ export default function BillingSection() {
   const billing = useApi(getBilling, []);
   return (
     <div className="billing-page">
-      <PageHeader title="Plan & billing" subtitle="Your plan, its limits, and payments to CliQ." />
+      <PageHeader title="Plan & billing" subtitle="Your plan, its limits, and payments to Ecomme" />
       {billing.error && <div className="status status-error" role="alert">{billing.error}</div>}
       {!billing.data && !billing.error && <div className="state">Loading…</div>}
       {billing.data && <BillingView initial={billing.data} />}
@@ -133,7 +133,7 @@ function BillingView({ initial }: { initial: Billing }) {
       </section>
 
       {!data.online_billing && (
-        <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the CliQ team to change plans.</div>
+        <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the Ecomme team to change plans.</div>
       )}
 
       <div className="billing-plans">

@@ -38,7 +38,7 @@ async def request_reset(session: AsyncSession, address: str) -> None:
     link = f"{get_settings().console_base_url}/reset-password?token={quote(token)}"
     paragraphs = [
         f"Hi {account.name or 'there'},",
-        "Someone (hopefully you) asked to reset the password for your CliQ merchant account.",
+        "Someone (hopefully you) asked to reset the password for your Ecomme merchant account.",
         "The link works once, for one hour. If you did not ask, ignore this email: your password stays the same.",
     ]
     await email.enqueue(

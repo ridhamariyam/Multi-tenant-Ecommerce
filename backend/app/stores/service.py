@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.error_codes import StoreErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.stores.constants import RESERVED_SUBDOMAINS
-from app.stores.dns_check import DnsCheck, check_ownership
+from app.stores.dns_check import DnsCheck, check_ownership, record_name, record_value
 from app.stores.models import Store
 from app.stores.schemas import DomainCheckRead, DomainCreate, DomainRead, StoreRead, StoreUpdate
 from app.tenants.models import Tenant, TenantDomain
@@ -60,7 +60,7 @@ def domain_check_read(domain: TenantDomain, result: DnsCheck) -> DomainCheckRead
 
 def domain_read(domain: TenantDomain) -> DomainRead:
     record = (
-        f"cliq-verify={domain.verification_token}"
+        record_value(domain.verification_token)
         if domain.verified_at is None and domain.verification_token
         else None
     )
@@ -177,7 +177,7 @@ class StoreService:
         if domain is None:
             raise NotFoundError("Domain not found", error_code=StoreErrorCode.DOMAIN_NOT_FOUND)
         if domain.verified_at is not None:
-            return domain, DnsCheck(True, f"_cliq-verify.{domain.domain}", "", []), False
+            return domain, DnsCheck(True, record_name(domain.domain), "", []), False
         result = await check_ownership(domain.domain, domain.verification_token)
         if result.verified:
             domain.verified_at = datetime.now(timezone.utc)

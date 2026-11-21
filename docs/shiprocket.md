@@ -122,7 +122,7 @@ for terminal shipments, allowing order synchronization to be retried.
    AWB, official status, tracking link, provider estimate when supplied, and scans
    on their existing order-details page.
 6. Cancel an eligible courier booking before changing the delivery address,
-   editing manual tracking details, or cancelling the CliQ. order. Courier
+   editing manual tracking details, or cancelling the store order. Courier
    cancellation leaves the order and payment unchanged. A new booking gets a
    new reference and attempt number.
 
@@ -243,7 +243,7 @@ Known limits:
 - One parcel per order, domestic India, one active provider per tenant. Split
   fulfilment, international shipping, automatic COD remittance reconciliation,
   and customer return-pickup booking are outside this implementation.
-- Returns follow existing CliQ. rules. No new refund, paid notification or reverse
+- Returns follow the store's existing rules. No new refund, paid notification or reverse
   logistics service is introduced. Paid RTO orders may require manual resolution
   when the existing refund workflow refuses the order transition.
 - Credentials are server environment secrets, not an administrator-editable

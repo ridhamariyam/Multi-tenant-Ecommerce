@@ -1,27 +1,31 @@
-"""Seed the CliQ. dummy catalogue used by the "Try the Look" runway homepage.
+"""Seed the platform demo store's sample catalogue used by the runway homepage.
 
-Eight placeholder products built from the runway's product cut-outs. Each
-image is downloaded once and stored in this store's own media storage, so
-the storefront serves it from the API host like any staff upload.
+Eight placeholder products drawn locally (app.commands.demo_images): plain
+garment shapes marked SAMPLE, never photos of real or third-party products.
+They are stored in this store's own media storage like any staff upload.
+The built-in runway looks (storefront `_runway/config.ts`) pin these slugs;
+only the platform's own demo store (PLATFORM plan) shows those looks.
 
 Idempotent: a product whose slug already exists is left untouched. Never
 runs in production.
 
-    docker cp backend/app/commands/seed_cliq_demo.py tws_ec2_api:/app/app/commands/
-    docker exec tws_ec2_api python -m app.commands.seed_cliq_demo
+    docker exec tws_ec2_api python -m app.commands.seed_demo_store
+
+`--refresh-images` also replaces the pictures of sample products that already
+exist (e.g. ones seeded before the placeholders, which showed third-party
+products). It deletes those products' current image rows: back up first.
 """
 
 from __future__ import annotations
 
 import asyncio
-import urllib.request
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.catalogue.constants import CatalogueStatus
-from app.catalogue.models import Category, Product
+from app.catalogue.models import Category, Product, ProductImage
 from app.catalogue.schemas import (
     CategoryCreate,
     ProductCreate,
@@ -31,20 +35,16 @@ from app.catalogue.schemas import (
 )
 from app.catalogue.service import CategoryService, ProductService, VariantService
 from app.catalogue.uploads import store_image
+from app.commands import demo_images
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.stores.models import Store
 from app.tenants.models import Tenant
 
-CLIQ_DESCRIPTION = (
-    "Complete looks, styled head to toe. Shop CliQ. streetwear, sneakers and accessories "
-    "with cash on delivery across India."
+DEMO_DESCRIPTION = (
+    "Complete looks, styled head to toe. A sample store showing what an Ecomme "
+    "storefront can do: lookbooks, sizes, cash on delivery and online payment."
 )
-# Drawn by the storefront as the CliQ. lockup (see BrandLogo).
-CLIQ_WORDMARK = "/images/cliq-wordmark.svg"
-
-BRAND = "CliQ."
-ASSETS = "https://reel-ref-try-the-look.vercel.app/assets/"
+BRAND = "Ecomme Sample"
 APPAREL_SIZES = ["S", "M", "L", "XL"]
 SHOE_SIZES = ["40", "41", "42", "43", "44", "45", "46"]
 STOCK_PER_SIZE = 25
@@ -57,7 +57,7 @@ class DemoProduct:
     category: str
     blurb: str
     price: str
-    image: str
+    picture: tuple[str, str]  # demo_images shape and colour
     sizes: list[str]
     sku: str
     featured: bool = False
@@ -66,28 +66,28 @@ class DemoProduct:
 PRODUCTS: list[DemoProduct] = [
     DemoProduct("dune-low-sneaker", "Dune Low Sneaker", "Footwear",
                 "Low-top sneaker in sand and cream with tonal panels.", "6999.00",
-                "source-tatum-5-orbit-copy.webp", SHOE_SIZES, "DUNE-LOW", True),
+                ("shoe", "#c8b89a"), SHOE_SIZES, "DUNE-LOW", True),
     DemoProduct("court-classic-sneaker", "Court Classic Sneaker", "Footwear",
-                "White leather court sneaker with a printed overlay and contrast collar.", "7499.00",
-                "source-tatum-5-orbit.webp", SHOE_SIZES, "COURT-CLASSIC", True),
+                "White court sneaker with a clean cupsole and contrast collar.", "7499.00",
+                ("shoe", "#d9d4cc"), SHOE_SIZES, "COURT-CLASSIC", True),
     DemoProduct("noir-leather-sneaker", "Noir Leather Sneaker", "Footwear",
                 "All-black leather low-top on a clean white sole.", "6499.00",
-                "source-air-jordan-12-retro-copy.webp", SHOE_SIZES, "NOIR-LEATHER"),
+                ("shoe", "#1f2933"), SHOE_SIZES, "NOIR-LEATHER"),
     DemoProduct("reign-graphic-tee", "Reign Graphic Tee", "Tops",
-                "Heavyweight black jersey tee with a rib collar and chest graphic.", "1499.00",
-                "source-tshirt.webp", APPAREL_SIZES, "REIGN-TEE", True),
+                "Heavyweight black jersey tee with a rib collar.", "1499.00",
+                ("tee", "#1f2933"), APPAREL_SIZES, "REIGN-TEE", True),
     DemoProduct("sand-crew-sweatshirt", "Sand Crew Sweatshirt", "Tops",
                 "Brushed-back crew sweatshirt in warm sand.", "2499.00",
-                "source-sweatshirt.webp", APPAREL_SIZES, "SAND-CREW"),
+                ("sweatshirt", "#c2a878"), APPAREL_SIZES, "SAND-CREW"),
     DemoProduct("varsity-hoodie", "Varsity Hoodie", "Outerwear",
-                "Bottle-green hoodie with cream varsity lettering.", "2999.00",
-                "source-sweatshirt-plus.webp", APPAREL_SIZES, "VARSITY-HOOD"),
+                "Bottle-green hoodie in brushed fleece.", "2999.00",
+                ("hoodie", "#2f5d50"), APPAREL_SIZES, "VARSITY-HOOD"),
     DemoProduct("statement-hoodie", "Statement Hoodie", "Outerwear",
-                "Heather-grey hoodie with a bold slogan print.", "2799.00",
-                "source-hoodie.webp", APPAREL_SIZES, "STATEMENT-HOOD"),
+                "Heather-grey hoodie with a kangaroo pocket.", "2799.00",
+                ("hoodie", "#8b8f94"), APPAREL_SIZES, "STATEMENT-HOOD"),
     DemoProduct("star-graphic-hoodie", "Star Graphic Hoodie", "Outerwear",
-                "Black hoodie with a soft grey star graphic.", "2799.00",
-                "source-hoodie-black.webp", APPAREL_SIZES, "STAR-HOOD", True),
+                "Black hoodie in heavyweight loopback cotton.", "2799.00",
+                ("hoodie", "#26282b"), APPAREL_SIZES, "STAR-HOOD", True),
 ]
 
 CATEGORY_DESCRIPTIONS = {
@@ -97,15 +97,9 @@ CATEGORY_DESCRIPTIONS = {
 }
 
 
-def _download(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "cliq-seed/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - fixed https host
-        return response.read()
-
-
-async def seed_cliq_demo() -> None:
+async def seed_demo_store(*, refresh_images: bool = False) -> None:
     if get_settings().is_production:
-        raise RuntimeError("The CliQ. dummy catalogue is never seeded in production")
+        raise RuntimeError("The demo catalogue is never seeded in production")
 
     async with AsyncSessionLocal() as session:
         slug = get_settings().seed_tenant_slug
@@ -113,12 +107,10 @@ async def seed_cliq_demo() -> None:
         if tenant is None:
             raise RuntimeError(f"No brand with slug {slug!r}; run app.commands.bootstrap first")
 
-        # The CliQ. identity the storefront reads from /storefront/resolve.
+        # What the storefront reads from /storefront/resolve. No logo: the store
+        # name is shown as text until the operator uploads one.
         if not tenant.description:
-            tenant.description = CLIQ_DESCRIPTION
-        store = await session.scalar(select(Store).where(Store.tenant_id == tenant.id))
-        if store is not None and not store.logo_url:
-            store.logo_url = CLIQ_WORDMARK
+            tenant.description = DEMO_DESCRIPTION
         await session.commit()
 
         categories = {
@@ -147,17 +139,21 @@ async def seed_cliq_demo() -> None:
         created = 0
         for demo in PRODUCTS:
             if demo.slug in existing:
-                print(f"skip   {demo.slug} (already exists)")
+                if refresh_images:
+                    await _replace_images(session, tenant.id, demo)
+                    print(f"images {demo.slug} (replaced with the placeholder)")
+                else:
+                    print(f"skip   {demo.slug} (already exists)")
                 continue
 
-            image_url = await store_image(tenant.id, "image/webp", _download(ASSETS + demo.image))
+            image_url = await store_image(tenant.id, "image/png", demo_images.render(*demo.picture))
             product = await products.create(
                 ProductCreate(
                     category_id=categories[demo.category].id,
                     name=demo.name,
                     slug=demo.slug,
                     short_description=demo.blurb,
-                    description=f"{demo.blurb} Placeholder product for the CliQ. runway.",
+                    description=f"{demo.blurb} Sample product for the demo store's runway.",
                     brand=BRAND,
                     status=CatalogueStatus.ACTIVE,
                     is_featured=demo.featured,
@@ -170,7 +166,7 @@ async def seed_cliq_demo() -> None:
                 await variants.create(
                     product.id,
                     VariantCreate(
-                        sku=f"CLIQ-{demo.sku}-{size}",
+                        sku=f"DEMO-{demo.sku}-{size}",
                         name=size,
                         price=Decimal(demo.price),
                         status=CatalogueStatus.ACTIVE,
@@ -186,8 +182,18 @@ async def seed_cliq_demo() -> None:
     print(f"Done: {created} created, {len(PRODUCTS) - created} skipped.")
 
 
+async def _replace_images(session, tenant_id, demo: DemoProduct) -> None:
+    product = await session.scalar(select(Product).where(Product.tenant_id == tenant_id, Product.slug == demo.slug))
+    url = await store_image(tenant_id, "image/png", demo_images.render(*demo.picture))
+    await session.execute(delete(ProductImage).where(ProductImage.tenant_id == tenant_id, ProductImage.product_id == product.id))
+    session.add(ProductImage(tenant_id=tenant_id, product_id=product.id, url=url, alt_text=demo.name, sort_order=0, is_primary=True))
+    await session.commit()
+
+
 def main() -> None:
-    asyncio.run(seed_cliq_demo())
+    import sys
+
+    asyncio.run(seed_demo_store(refresh_images="--refresh-images" in sys.argv[1:]))
 
 
 if __name__ == "__main__":

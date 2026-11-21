@@ -54,12 +54,12 @@ function Login() {
     <div className="login-page">
       <main className="login-brand">
         <form className="login-card form" onSubmit={submit} noValidate>
-          <div className="login-wordmark"><span className="brand-name">CliQ.</span><span className="brand-caption">LIMITLESS STYLE</span></div>
+          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
           <div className="login-heading">
             <h2>Sign in</h2>
             <p className="muted">
               {mode === "merchant"
-                ? "One account for every brand you run on CliQ."
+                ? "One account for every brand you run on Ecomme"
                 : "Use the email or phone and password your store gave you."}
             </p>
           </div>
@@ -91,7 +91,7 @@ function Login() {
           </button>
           {mode === "merchant" && (
             <p className="login-footnote muted">
-              New to CliQ? <Link to="/register">Create a merchant account</Link>
+              New to Ecomme? <Link to="/register">Create a merchant account</Link>
               {" · "}
               <Link to="/forgot-password">Forgot password?</Link>
             </p>

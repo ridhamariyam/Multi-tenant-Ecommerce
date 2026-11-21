@@ -1,4 +1,4 @@
-# CliQ. storefront — production image (Next.js standalone server).
+# Ecomme storefront — production image (Next.js standalone server).
 #
 # NEXT_PUBLIC_* values and the /api/v1 proxy target are compiled into the
 # build, so they are build arguments. Server-side settings (API_INTERNAL_URL)

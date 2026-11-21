@@ -25,6 +25,7 @@ from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.core.slugs import slugify
 from app.core.storage import get_storage
+from app.looks.home import shoppable_looks
 from app.looks.models import Look, LookItem
 from app.media.constants import MediaKind, Visibility
 from app.media.models import MediaAsset
@@ -192,5 +193,6 @@ async def archive_look(look_id: UUID, tenant: CurrentTenant, session: AsyncSessi
 
 @public_router.get("", response_model=ApiResponse[list[LookRead]], summary="Published looks")
 async def published_looks(tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
-    looks = (await session.scalars(select(Look).where(Look.tenant_id == tenant.id, Look.status == "PUBLISHED").order_by(Look.sort_order, Look.published_at.desc()).limit(12))).all()
+    # The same looks the home page counts: a look whose every pin is sold out is skipped.
+    looks = (await shoppable_looks(session, tenant.id))[:12]
     return ok([await _read(session, look) for look in looks], message="Looks")

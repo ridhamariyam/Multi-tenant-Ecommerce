@@ -1,5 +1,5 @@
 #!/bin/sh
-# Dump the CliQ. database (custom format, compressed) and prune old dumps.
+# Dump the Ecomme database (custom format, compressed) and prune old dumps.
 #
 #   backup.sh          one dump now
 #   backup.sh --loop   one dump every BACKUP_INTERVAL_SECONDS, forever

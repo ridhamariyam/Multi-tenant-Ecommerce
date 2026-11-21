@@ -46,7 +46,7 @@ function setup(inventory = stock) {
   return { ...mocked, user: userEvent.setup() };
 }
 
-describe("CliQ. dashboard", () => {
+describe("Ecomme dashboard", () => {
   beforeEach(() => auth.can.mockReturnValue(true));
 
   it("opens Overview with four purposeful tabs, real metrics and a visible revenue graph", async () => {

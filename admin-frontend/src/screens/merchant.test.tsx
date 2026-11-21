@@ -125,7 +125,7 @@ describe("merchant accounts", () => {
       route("GET", "/brand/domains", () => ok(domains)),
       route("POST", "/brand/domains", (_url, init) => {
         const body = JSON.parse(String(init.body));
-        const created = { id: "d-1", domain: body.domain, is_primary: false, verified_at: null, verification_record: "cliq-verify=abc123", created_at: "2026-11-11T10:00:00Z" };
+        const created = { id: "d-1", domain: body.domain, is_primary: false, verified_at: null, verification_record: "ecomme-verify=abc123", created_at: "2026-11-11T10:00:00Z" };
         domains.push(created);
         return ok(created);
       }),
@@ -140,7 +140,7 @@ describe("merchant accounts", () => {
     await userEvent.type(screen.getByLabelText("Domain"), "https://Shop.Northwind.example/");
     await userEvent.click(screen.getByRole("button", { name: "Add domain" }));
 
-    expect(await screen.findByText("cliq-verify=abc123")).toBeInTheDocument();
+    expect(await screen.findByText("ecomme-verify=abc123")).toBeInTheDocument();
     expect(screen.getByText("northwind.localhost")).toBeInTheDocument();
     const add = calls.find((c) => c.url.pathname === "/api/v1/brand/domains" && c.init.method === "POST")!;
     expect(JSON.parse(String(add.init.body))).toEqual({ domain: "shop.northwind.example", is_primary: false });

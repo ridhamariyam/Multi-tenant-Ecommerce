@@ -84,7 +84,7 @@ async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan) ->
             "period": "monthly",
             "interval": 1,
             "item": {
-                "name": f"CliQ {plan.name} (incl. GST)",
+                "name": f"Ecomme {plan.name}",
                 "amount": gross_amount(plan.monthly_price),
                 "currency": plan.currency,
             },

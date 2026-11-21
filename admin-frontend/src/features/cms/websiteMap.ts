@@ -1,4 +1,4 @@
-// The CliQ website, area by area, and where each part is managed.
+// The store's website, area by area, and where each part is managed.
 //
 // "cms" parts are edited in a tab of this section. "storefront" parts are pages
 // designed and built in the storefront itself: they are listed here so the
@@ -59,7 +59,7 @@ export const WEBSITE_MAP: WebsiteArea[] = [
   {
     area: "Header",
     parts: [
-      { name: "Logo", path: null, managedBy: { cms: "site" }, note: "Without a logo the website shows the name “CliQ.”." },
+      { name: "Logo", path: null, managedBy: { cms: "site" }, note: "Without a logo the website shows the store name." },
       { name: "Navigation menu", path: null, managedBy: { cms: "navigation" }, note: "The website shows its built-in links until a header menu is set up." },
     ],
   },

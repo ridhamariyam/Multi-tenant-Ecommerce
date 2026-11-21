@@ -34,7 +34,7 @@ function OrderSheetForm({ initial, canEdit }: { initial: OrderSheetSettings; can
 
       {!ready ? (
         <div className="notice" role="status">
-          Google Sheets is not set up on the server yet. Contact CliQ. support to add a Google service account key
+          Google Sheets is not set up on the server yet. Contact Ecomme support to add a Google service account key
           (<code>GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON</code>).
         </div>
       ) : (

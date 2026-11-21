@@ -76,7 +76,7 @@ describe("platform console", () => {
 
   it("checks a pending domain's DNS and explains a mismatch", async () => {
     const domain = {
-      domain: { id: "d-1", domain: "shop.northwind.example", is_primary: false, verified_at: null, verification_record: "cliq-verify=abc", created_at: "2026-11-11T00:00:00Z" },
+      domain: { id: "d-1", domain: "shop.northwind.example", is_primary: false, verified_at: null, verification_record: "ecomme-verify=abc", created_at: "2026-11-11T00:00:00Z" },
       brand_id: "b-1", brand_name: "Northwind", store_subdomain: "northwind",
     };
     mockFetch(
@@ -88,8 +88,8 @@ describe("platform console", () => {
         return pageOf([domain]);
       }),
       route("POST", "/platform/admin/domains/d-1/check", () => ok({
-        domain: domain.domain, verified: false, record_name: "_cliq-verify.shop.northwind.example",
-        expected: "cliq-verify=abc", found: ["cliq-verify=wrong"], problem: "A TXT record exists but does not contain the expected value.",
+        domain: domain.domain, verified: false, record_name: "_ecomme-verify.shop.northwind.example",
+        expected: "ecomme-verify=abc", found: ["ecomme-verify=wrong"], problem: "A TXT record exists but does not contain the expected value.",
       })),
     );
     renderAt("/platform");
@@ -99,7 +99,7 @@ describe("platform console", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Check DNS" }));
 
     expect(await within(row).findByText(/does not contain the expected value/)).toBeInTheDocument();
-    expect(within(row).getByText("cliq-verify=wrong")).toBeInTheDocument();
+    expect(within(row).getByText("ecomme-verify=wrong")).toBeInTheDocument();
     expect(within(row).getByText("Pending")).toBeInTheDocument();
   });
 

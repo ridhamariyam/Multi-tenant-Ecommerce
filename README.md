@@ -1,6 +1,6 @@
-# CliQ. E-Commerce Platform
+# Ecomme E-Commerce Platform
 
-A full-stack commerce platform for **CliQ.**, a streetwear brand selling sneakers, tees and hoodies. It comprises a customer storefront, a staff admin panel and a multi-tenant REST API, with payments, phone sign-in, GST-aware checkout and courier fulfilment built in.
+**Ecomme** is a multi-brand e-commerce platform: each brand gets its own storefront at `brandname.ecomme.in` (or its own domain), a merchant console, and a plan (Basic, Growth, Pro or Custom). It comprises a customer storefront, a merchant and operator console and a multi-tenant REST API, with payments, customer sign-in, GST-aware checkout, lookbooks and courier fulfilment built in.
 
 ## Contents
 
@@ -74,7 +74,7 @@ backend/.venv/bin/pip install -r backend/requirements-dev.txt
 # 3. Start PostgreSQL, Redis and the API, and apply migrations
 make dev
 
-# 4. Create the CliQ. tenant, its domain and the admin user
+# 4. Create the Ecomme tenant, its domain and the admin user
 docker compose exec api python -m app.commands.bootstrap
 ```
 

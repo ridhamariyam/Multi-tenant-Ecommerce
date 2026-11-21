@@ -39,7 +39,7 @@ async def _add_domain(platform, brand, domain="shop.alpha.example"):
 
 async def test_a_matching_txt_record_verifies_the_domain(platform, session, brand_a, dns_records):
     domain = await _add_domain(platform, brand_a)
-    dns_records["_cliq-verify.shop.alpha.example"] = ["v=spf1 -all", domain["verification_record"]]
+    dns_records["_ecomme-verify.shop.alpha.example"] = ["v=spf1 -all", domain["verification_record"]]
 
     response = await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand_a.headers)
 
@@ -56,18 +56,29 @@ async def test_a_missing_or_wrong_record_does_not_verify(platform, brand_a, dns_
     domain = await _add_domain(platform, brand_a)
 
     missing = (await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand_a.headers)).json()["data"]
-    dns_records["_cliq-verify.shop.alpha.example"] = ["cliq-verify=someone-elses-token"]
+    dns_records["_ecomme-verify.shop.alpha.example"] = ["ecomme-verify=someone-elses-token"]
     wrong = (await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand_a.headers)).json()["data"]
 
     assert missing["verified"] is False and "not found yet" in missing["problem"]
     assert wrong["verified"] is False and "does not contain" in wrong["problem"]
-    assert wrong["found"] == ["cliq-verify=someone-elses-token"]
+    assert wrong["found"] == ["ecomme-verify=someone-elses-token"]
     assert wrong["domain"]["verified_at"] is None
+
+
+async def test_a_record_made_under_the_old_platform_name_still_verifies(platform, brand_a, dns_records):
+    """Merchants who added `_cliq-verify` before the rename to Ecomme are not stranded."""
+    domain = await _add_domain(platform, brand_a)
+    token = domain["verification_record"].removeprefix("ecomme-verify=")
+    dns_records["_cliq-verify.shop.alpha.example"] = [f"cliq-verify={token}"]
+
+    body = (await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand_a.headers)).json()["data"]
+
+    assert body["verified"] is True and body["domain"]["verified_at"] is not None
 
 
 async def test_a_dns_timeout_is_reported_not_treated_as_success(platform, brand_a, dns_records):
     domain = await _add_domain(platform, brand_a)
-    dns_records["_cliq-verify.shop.alpha.example"] = dns.exception.Timeout()
+    dns_records["_ecomme-verify.shop.alpha.example"] = dns.exception.Timeout()
 
     body = (await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand_a.headers)).json()["data"]
 
@@ -109,7 +120,7 @@ async def test_brand_owners_cannot_use_operator_endpoints(platform, brand_a):
 async def test_operator_dns_check_verifies_and_is_audited(platform, session, make_merchant, brand_a, dns_records):
     admin = await make_merchant("ops@cliq.example.com", platform_admin=True)
     domain = await _add_domain(platform, brand_a)
-    dns_records["_cliq-verify.shop.alpha.example"] = [domain["verification_record"]]
+    dns_records["_ecomme-verify.shop.alpha.example"] = [domain["verification_record"]]
 
     response = await platform.post(f"{ADMIN}/domains/{domain['id']}/check", headers=admin.headers)
 

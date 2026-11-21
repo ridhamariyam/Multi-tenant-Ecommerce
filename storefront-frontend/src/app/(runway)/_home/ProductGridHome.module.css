@@ -1,0 +1,9 @@
+.intro {
+  padding-top: 32px;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+  padding: 32px 0 48px;
+}

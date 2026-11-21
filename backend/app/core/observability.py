@@ -156,7 +156,7 @@ async def send_alert(key: str, text: str) -> bool:
         first = True
     if not first:
         return False
-    message = f"[CliQ {settings.environment}] {text}"
+    message = f"[Ecomme {settings.environment}] {text}"
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             response = await client.post(

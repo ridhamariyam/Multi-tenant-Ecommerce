@@ -1,5 +1,8 @@
 """Prove a brand controls a custom domain: the TXT record at
-`_cliq-verify.<domain>` must contain `cliq-verify=<token>`.
+`_ecomme-verify.<domain>` must contain `ecomme-verify=<token>`.
+
+Records made before the platform was renamed (CliQ -> Ecomme) still count:
+`_cliq-verify.<domain>` holding `cliq-verify=<token>` (or the new value).
 
 Only a DNS query is made (no HTTP request to the domain), so this cannot be
 used to reach internal services. Lookups time out quickly and a failure is
@@ -14,7 +17,10 @@ import dns.asyncresolver
 import dns.exception
 import dns.resolver
 
-VERIFY_PREFIX = "_cliq-verify"
+VERIFY_PREFIX = "_ecomme-verify"
+VERIFY_VALUE_PREFIX = "ecomme-verify="
+LEGACY_VERIFY_PREFIX = "_cliq-verify"
+LEGACY_VERIFY_VALUE_PREFIX = "cliq-verify="
 LOOKUP_TIMEOUT_SECONDS = 5.0
 
 
@@ -38,13 +44,26 @@ async def lookup_txt(name: str) -> list[str]:
     return [b"".join(rdata.strings).decode("utf-8", "replace") for rdata in answer]
 
 
+def record_name(domain: str) -> str:
+    return f"{VERIFY_PREFIX}.{domain}"
+
+
+def record_value(token: str) -> str:
+    return f"{VERIFY_VALUE_PREFIX}{token}"
+
+
 async def check_ownership(domain: str, token: str | None) -> DnsCheck:
-    name = f"{VERIFY_PREFIX}.{domain}"
-    expected = f"cliq-verify={token}" if token else ""
+    name = record_name(domain)
+    expected = record_value(token) if token else ""
     if not token:
         return DnsCheck(False, name, expected, problem="This domain has no verification token.")
     try:
         found = await lookup_txt(name)
+        if expected not in (value.strip() for value in found):
+            # A record added under the platform's old name still proves ownership.
+            legacy = await lookup_txt(f"{LEGACY_VERIFY_PREFIX}.{domain}")
+            if {expected, f"{LEGACY_VERIFY_VALUE_PREFIX}{token}"} & {value.strip() for value in legacy}:
+                return DnsCheck(True, name, expected, found + legacy)
     except (dns.exception.Timeout, dns.resolver.NoNameservers):
         return DnsCheck(False, name, expected, problem="DNS did not answer. Try again in a few minutes.")
     except dns.exception.DNSException:

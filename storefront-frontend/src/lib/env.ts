@@ -1,5 +1,5 @@
 /**
- * Where the CliQ API is, read lazily and validated.
+ * Where the Ecomme API is, read lazily and validated.
  *
  * Resolved at call time rather than at module load so a missing variable
  * surfaces as a clear runtime error on the request that needed it, instead
@@ -21,7 +21,7 @@ export function serverApiUrl(): string {
 
   if (!url) {
     throw new Error(
-      'NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local and point it at the CliQ API.',
+      'NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local and point it at the Ecomme API.',
     );
   }
 

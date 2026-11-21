@@ -80,13 +80,13 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
         <div className="panel">
           <h3>Logo</h3>
           <div className="grid-2">
-            <MediaPicker label="Logo picture" hint="Without a logo, the website shows the name “CliQ.” in text." value={f.logo_url ?? ""} onChange={(v) => setF((prev) => ({ ...prev, logo_url: v || null }))} onUploadingChange={setUploading} />
+            <MediaPicker label="Logo picture" hint="Without a logo, the website shows your store name in text." value={f.logo_url ?? ""} onChange={(v) => setF((prev) => ({ ...prev, logo_url: v || null }))} onUploadingChange={setUploading} />
             <div className="form">
-              <Field label="Logo description" hint="Read out by screen readers, e.g. “CliQ.”"><input value={f.logo_alt ?? ""} onChange={set("logo_alt")} maxLength={255} /></Field>
+              <Field label="Logo description" hint="Read out by screen readers, e.g. your store name"><input value={f.logo_alt ?? ""} onChange={set("logo_alt")} maxLength={255} /></Field>
               <div>
                 <span className="field-label">How it looks in the header</span>
                 <div className="preview-box" style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 64 }}>
-                  {f.logo_url ? <img src={mediaUrl(f.logo_url)} alt={f.logo_alt ?? ""} style={{ maxHeight: 40, maxWidth: 200 }} /> : <strong style={{ letterSpacing: "0.2em" }}>CliQ.</strong>}
+                  {f.logo_url ? <img src={mediaUrl(f.logo_url)} alt={f.logo_alt ?? ""} style={{ maxHeight: 40, maxWidth: 200 }} /> : <strong style={{ letterSpacing: "0.2em" }}>Ecomme</strong>}
                 </div>
               </div>
             </div>
@@ -96,7 +96,7 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
           <h3>Footer text</h3>
           <div className="form-grid">
             <Field label="Tagline" hint="The short line under the name in the footer" wide><textarea value={f.tagline ?? ""} onChange={set("tagline")} maxLength={500} rows={2} /></Field>
-            <Field label="Copyright line" hint="e.g. © 2026 CliQ. All rights reserved."><input value={f.copyright_text ?? ""} onChange={set("copyright_text")} maxLength={255} /></Field>
+            <Field label="Copyright line" hint="e.g. © 2026 Your Brand. All rights reserved."><input value={f.copyright_text ?? ""} onChange={set("copyright_text")} maxLength={255} /></Field>
           </div>
         </div>
         <div className="panel">
@@ -117,7 +117,7 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
                 <input
                   value={f.social_links[network] ?? ""}
                   onChange={(e) => setF((prev) => ({ ...prev, social_links: { ...prev.social_links, [network]: e.target.value } }))}
-                  placeholder={`https://${network === "x" ? "x" : network}.com/cliq`}
+                  placeholder={`https://${network === "x" ? "x" : network}.com/yourbrand`}
                   maxLength={500}
                 />
               </Field>

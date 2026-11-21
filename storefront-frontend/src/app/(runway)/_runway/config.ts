@@ -24,8 +24,8 @@ export interface RunwayLookConfig {
   pieces: RunwayPieceConfig[];
 }
 
-const ASSETS = 'https://reel-ref-try-the-look.vercel.app/assets/';
-const model = (n: number) => ({ src: `${ASSETS}model-${n}-640.webp`, srcLarge: `${ASSETS}original-look-${n}.webp` });
+/* Plain mannequin drawings shipped with the app (public/images/demo): never photos of real people or products. */
+const model = (n: number) => ({ src: `/images/demo/look-${n}.svg`, srcLarge: `/images/demo/look-${n}.svg` });
 
 /** Default pin spots for pieces 1–3: top, middle, lower. */
 export const DEFAULT_PINS: [number, number][] = [
@@ -35,8 +35,9 @@ export const DEFAULT_PINS: [number, number][] = [
 ];
 
 /*
- * Dummy CliQ. catalogue (backend/app/commands/seed_cliq_demo.py). Swap the
- * slugs as real products are added, e.g. { slug: 'boxy-tee', tag: 'New' }.
+ * The platform demo store's sample catalogue (backend/app/commands/seed_demo_store.py).
+ * Only that store shows these looks (/storefront/home says so); every other
+ * brand shows its own published lookbooks or, with none, a product grid.
  * Pins: outer layer on the chest, tee at the collar, shoes at the feet.
  */
 const LAYER: [number, number] = [50, 36];
@@ -51,32 +52,39 @@ export const RUNWAY_LOOKS: RunwayLookConfig[] = [
   },
   {
     name: 'Gallery Opening',
-    model: model(5),
+    model: model(2),
     pieces: [{ slug: 'star-graphic-hoodie', pin: LAYER, tag: 'New' }, { slug: 'reign-graphic-tee', pin: TEE }, { slug: 'court-classic-sneaker', pin: SHOES }],
   },
   {
-    name: 'Gallery Opening',
-    model: model(4),
+    name: 'Weekend Green',
+    model: model(3),
     pieces: [{ slug: 'varsity-hoodie', pin: LAYER }, { slug: 'reign-graphic-tee', pin: TEE }, { slug: 'court-classic-sneaker', pin: SHOES, tag: 'New' }],
   },
   {
     name: 'Studio Day',
-    model: model(6),
+    model: model(4),
     pieces: [{ slug: 'star-graphic-hoodie', pin: LAYER }, { slug: 'reign-graphic-tee', pin: TEE }, { slug: 'dune-low-sneaker', pin: SHOES }],
   },
   {
-    name: 'Studio Day',
-    model: model(3),
+    name: 'Sand & Stone',
+    model: model(5),
     pieces: [{ slug: 'sand-crew-sweatshirt', pin: LAYER }, { slug: 'reign-graphic-tee', pin: TEE }, { slug: 'court-classic-sneaker', pin: SHOES }],
   },
   {
-    name: 'Studio Day',
-    model: model(2),
+    name: 'Monochrome',
+    model: model(6),
     pieces: [{ slug: 'statement-hoodie', pin: LAYER }, { slug: 'reign-graphic-tee', pin: TEE }, { slug: 'noir-leather-sneaker', pin: SHOES }],
   },
 ];
 
 export const RUNWAY_COPY = {
   title: 'Try the Look.',
-  subtitle: 'Six looks, styled head to toe. Tap a pin to see the piece.',
 };
+
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+
+/** "Two looks, styled head to toe…" for the looks actually shown (mirrors the API's looks_subtitle). */
+export function looksSubtitle(count: number): string {
+  const number = count >= 0 && count < NUMBER_WORDS.length ? NUMBER_WORDS[count] : String(count);
+  return `${number} ${count === 1 ? 'look' : 'looks'}, styled head to toe. Tap a pin to see the piece.`;
+}

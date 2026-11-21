@@ -126,7 +126,7 @@ function NotificationDialog({ onClose, trigger, children }: { onClose: () => voi
 
 function NotificationHeading({ titleId, onClose, onRefresh, loading = false }: { titleId: string; onClose: () => void; onRefresh?: () => void; loading?: boolean }) {
   return <div className="notification-heading">
-    <div><span className="notification-eyebrow">CliQ. WORKSPACE</span><h2 id={titleId}>Notifications</h2></div>
+    <div><span className="notification-eyebrow">ECOMME WORKSPACE</span><h2 id={titleId}>Notifications</h2></div>
     <div className="notification-heading-actions">
       {onRefresh && <button type="button" className="notification-refresh" aria-label="Refresh notifications" title={loading ? "Refreshing notifications…" : "Refresh notifications"} aria-busy={loading} disabled={loading} onClick={onRefresh}>
         <svg className={loading ? "refresh-spinning" : undefined} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5 M4 17v-5h5 M6 7a7 7 0 0 1 12-1l2 6 M18 17a7 7 0 0 1-12 1l-2-6" /></svg>

@@ -13,12 +13,12 @@ async def test_global_search_returns_matching_products(client, search_auth, sear
 
 
 async def test_global_search_by_brand(client, search_auth, search_test_catalogue):
-    response = await client.get(SEARCH, params={"q": "Puma"}, headers=search_auth)
+    response = await client.get(SEARCH, params={"q": "Sprintline"}, headers=search_auth)
 
     assert response.status_code == 200, response.text
     body = response.json()["data"]
     assert len(body) == 1
-    assert body[0]["brand"] == "Puma"
+    assert body[0]["brand"] == "Sprintline"
 
 
 async def test_global_search_by_category_name(client, search_auth, search_test_catalogue):
@@ -218,12 +218,12 @@ async def test_size_filter_uses_its_own_query_param(client, search_auth, search_
 
 
 async def test_brand_filter_is_case_insensitive(client, search_auth, search_test_catalogue):
-    response = await client.get(SEARCH, params={"brand": "nike"}, headers=search_auth)
+    response = await client.get(SEARCH, params={"brand": "northpeak"}, headers=search_auth)
 
     assert response.status_code == 200, response.text
     body = response.json()["data"]
     assert len(body) == 1
-    assert body[0]["brand"] == "Nike"
+    assert body[0]["brand"] == "Northpeak"
 
 
 async def test_gender_color_size_filters_are_case_insensitive(client, search_auth, search_test_catalogue):
@@ -365,16 +365,16 @@ async def test_search_history_records_and_returns_recent_searches(
     client, search_auth, search_test_catalogue
 ):
     await client.get(SEARCH, params={"q": "Running"}, headers=search_auth)
-    await client.get(SEARCH, params={"q": "Puma"}, headers=search_auth)
+    await client.get(SEARCH, params={"q": "Sprintline"}, headers=search_auth)
 
     response = await client.get(HISTORY, headers=search_auth)
 
     assert response.status_code == 200, response.text
     history = response.json()["data"]
     assert "Running" in history
-    assert "Puma" in history
+    assert "Sprintline" in history
     # Most recent search first.
-    assert history.index("Puma") < history.index("Running")
+    assert history.index("Sprintline") < history.index("Running")
 
 
 async def test_search_history_requires_authentication(client, search_test_catalogue):

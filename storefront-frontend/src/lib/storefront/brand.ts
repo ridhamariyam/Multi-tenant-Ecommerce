@@ -52,7 +52,7 @@ interface ResolveResponse {
 }
 
 /** Name used only when the API is down, so a page can still say something. */
-export const FALLBACK_BRAND_NAME = 'CliQ.';
+export const FALLBACK_BRAND_NAME = 'Ecomme';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {

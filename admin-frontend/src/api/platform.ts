@@ -58,7 +58,7 @@ export const removeDomain = (domainId: string) =>
 export const checkDomain = (domainId: string) =>
   request<DomainCheck>(`/brand/domains/${encodeURIComponent(domainId)}/check`, { method: "POST" });
 
-// CliQ. platform operators (merchant accounts with is_platform_admin).
+// Ecomme platform operators (merchant accounts with is_platform_admin).
 export const platformOverview = () => request<PlatformOverview>("/platform/admin/overview", { session: "platform" });
 export const platformBrands = (query: { page?: number; page_size?: number; search?: string; status?: string }) =>
   request<PlatformBrand[]>("/platform/admin/brands", { query, session: "platform" });

@@ -49,7 +49,7 @@ function Brands() {
   return (
     <div className="brands-page">
       <header className="brands-header">
-        <div className="login-wordmark"><span className="brand-name">CliQ.</span><span className="brand-caption">LIMITLESS STYLE</span></div>
+        <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
         <div className="brands-account">
           {merchant.is_platform_admin && <Link to="/platform">Platform admin</Link>}
           <span className="muted">{merchant.name ?? merchant.email}</span>
@@ -58,7 +58,7 @@ function Brands() {
       </header>
 
       <main className="brands-main">
-        <h1>{firstRun ? (welcome ? "Welcome to CliQ." : "Create your first brand") : "Your brands"}</h1>
+        <h1>{firstRun ? (welcome ? "Welcome to Ecomme" : "Create your first brand") : "Your brands"}</h1>
         <p className="muted">
           {firstRun
             ? "A brand gets its own store, products, orders, customers and team. You can add more brands later."

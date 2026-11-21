@@ -33,7 +33,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: { label: 'Go to your account', href: '/account' },
     questions: [
       {
-        q: 'How do I sign in to my CliQ account?',
+        q: 'How do I sign in to my account?',
         a: [
           'Select the account icon in the header and enter your mobile number. We send a one-time code by SMS; enter it to sign in.',
           'You can also continue with Google. There is no password to remember either way.',
@@ -69,7 +69,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     link: { label: 'Go to My Orders', href: '/account/orders' },
     questions: [
       {
-        q: 'What is the CliQ returns policy?',
+        q: 'What is the returns policy?',
         a: [
           'Unworn items with tags intact can be returned within 14 days of delivery.',
           'Please keep the original packaging. Items that have been worn, washed or altered cannot be accepted.',

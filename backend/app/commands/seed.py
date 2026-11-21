@@ -17,6 +17,8 @@ from app.catalogue.schemas import (
     VariantOptionValue,
 )
 from app.catalogue.service import CategoryService, ProductService, VariantService
+from app.catalogue.uploads import store_image
+from app.commands import demo_images
 from app.commands.bootstrap import bootstrap_tenant
 from app.commands.seed_offers import seed_demo_offers
 from app.core.config import get_settings
@@ -38,7 +40,7 @@ CATEGORIES: list[tuple[str, str]] = [
     ("Accessories", "Belts, sunglasses and small leather goods."),
 ]
 
-PRODUCT_BRAND = "CliQ."
+PRODUCT_BRAND = "Ecomme"
 
 PRODUCTS: list[tuple[str, str, str, str, str, bool]] = [
     (
@@ -152,8 +154,22 @@ PRODUCTION_REFUSAL = (
 DEMO_EMAIL_DOMAIN = "example.com"
 
 
-def _image_url(seed: str, index: int) -> str:
-    return f"https://picsum.photos/seed/{seed.lower()}-{index}/800/1000"
+# Each category's placeholder drawing and colour (app.commands.demo_images):
+# generated locally, so demo stores never show third-party photos or brands.
+CATEGORY_PICTURES: dict[str, tuple[str, str]] = {
+    "Dresses": ("dress", "#8a3b4a"), "Tops": ("tee", "#3d4f7a"), "Bottoms": ("trouser", "#4b5563"),
+    "Outerwear": ("jacket", "#6b5b3e"), "Footwear": ("shoe", "#7c6a55"), "Bags": ("bag", "#5b4636"),
+    "Jewellery": ("bag", "#a08348"), "Scarves & Wraps": ("dress", "#2f5d50"),
+    "Loungewear": ("sweatshirt", "#9a8c7a"), "Accessories": ("bag", "#1f2933"),
+}  # fmt: skip
+
+
+async def _image_urls(tenant: Tenant, category: str) -> tuple[str, str]:
+    """Two stored placeholder pictures (front, detail) for a product in `category`."""
+    kind, colour = CATEGORY_PICTURES.get(category, ("tee", "#4b5563"))
+    front = await store_image(tenant.id, "image/png", demo_images.render(kind, colour))
+    detail = await store_image(tenant.id, "image/png", demo_images.render(kind, colour, label="SAMPLE · DETAIL"))
+    return front, detail
 
 
 async def _count(session, model) -> int:
@@ -196,7 +212,7 @@ async def seed_demo(session: AsyncSession, tenant: Tenant) -> None:
         if name in existing_products:
             continue
 
-        seed_key = sku.lower()
+        front_url, detail_url = await _image_urls(tenant, category_name)
         existing_products[name] = await products_service.create(
             ProductCreate(
                 category_id=by_name[category_name].id,
@@ -213,13 +229,13 @@ async def seed_demo(session: AsyncSession, tenant: Tenant) -> None:
                 seo_description=blurb,
                 images=[
                     ProductImageCreate(
-                        url=_image_url(seed_key, 1),
+                        url=front_url,
                         alt_text=f"{name}, front view",
                         sort_order=0,
                         is_primary=True,
                     ),
                     ProductImageCreate(
-                        url=_image_url(seed_key, 2),
+                        url=detail_url,
                         alt_text=f"{name}, detail view",
                         sort_order=1,
                         is_primary=False,

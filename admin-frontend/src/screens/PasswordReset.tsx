@@ -10,7 +10,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
     <div className="login-page">
       <main className="login-brand">
         <div className="login-card form">
-          <div className="login-wordmark"><span className="brand-name">CliQ.</span><span className="brand-caption">LIMITLESS STYLE</span></div>
+          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
           <div className="login-heading">
             <h2>{title}</h2>
             {subtitle && <p className="muted">{subtitle}</p>}

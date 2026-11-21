@@ -213,7 +213,7 @@ class Settings(BaseSettings):
     # Run tasks inline instead of through the broker (tests).
     celery_task_always_eager: bool = False
 
-    seed_tenant_name: str = "CliQ."
+    seed_tenant_name: str = "Ecomme"
     seed_tenant_slug: str = "zeen"
     seed_tenant_currency: str = DEFAULT_CURRENCY
     seed_tenant_domain: str = "localhost"
@@ -263,7 +263,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("email_from_address", "smtp_from_email"),
     )
     email_from_name: str = Field(
-        default="CliQ.",
+        default="Ecomme",
         validation_alias=AliasChoices("email_from_name", "smtp_from_name"),
     )
     email_max_attempts: int = Field(default=6, ge=1, le=20)

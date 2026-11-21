@@ -1,4 +1,4 @@
-# CliQ. admin / merchant console — production image (Next.js standalone server).
+# Ecomme admin / merchant console — production image (Next.js standalone server).
 # NEXT_PUBLIC_* values and the /api/v1 proxy target are compiled in: build args.
 
 FROM node:20-alpine AS deps

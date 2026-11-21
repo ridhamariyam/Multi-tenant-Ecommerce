@@ -194,7 +194,7 @@ describe("Products listing", () => {
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Product status" })).toHaveValue(""));
   });
 
-  it("uses a CliQ. dialog for unsaved detail changes, tabs and navigation", async () => {
+  it("uses an in-app dialog for unsaved detail changes, tabs and navigation", async () => {
     const existing = product("p1");
     mockFetch(me, categories,
       route("GET", "/catalogue/products/p1", () => ok(existing)),

@@ -1,4 +1,4 @@
-# CliQ. nightly backup job for Railway (cron service). Client tools match
+# Ecomme nightly backup job for Railway (cron service). Client tools match
 # Railway's Postgres major version (18).
 FROM postgres:18
 RUN apt-get update \

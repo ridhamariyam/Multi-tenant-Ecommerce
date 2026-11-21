@@ -1,11 +1,11 @@
-# CliQ. ingress on Railway.
+# Ecomme ingress on Railway.
 #
 # Railway's edge terminates TLS and forwards plain HTTP to this service on
 # $PORT; Caddy only routes. It is the ONLY public service: the API, MinIO,
 # Postgres and Redis are reachable on Railway's private network only.
 #
 #   $APP_HOST        merchant console + platform admin (admin service)
-#   any other host   a storefront: the CliQ. store's Railway host now, and
+#   any other host   a storefront: the Ecomme store's Railway host now, and
 #                    later <brand>.<root> / verified custom domains
 #
 # On every storefront host the same paths as api.<root>/media.<root> in the

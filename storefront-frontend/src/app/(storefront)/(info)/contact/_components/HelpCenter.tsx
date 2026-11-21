@@ -234,7 +234,7 @@ function QueryMenu({ view }: { view: HelpView }) {
           scroll={false}
           aria-current={view === 'write' ? 'page' : undefined}
           className={styles.asideNoteLink}>
-          Write to the CliQ studio
+          Write to us
         </Link>
       </p>
     </aside>
@@ -461,7 +461,7 @@ function TopicDetail({ topic, openIndex }: { topic: HelpTopic; openIndex: number
 function WritePanel() {
   return (
     <div>
-      <h2 className={styles.panelTitle}>Write to the CliQ studio</h2>
+      <h2 className={styles.panelTitle}>Write to us</h2>
       <p className={styles.topicSummary}>
         For help with an order, sizing, returns or anything else, reach out and a member of the team will get back to
         you within one business day. Include your order number if your question is about an order.

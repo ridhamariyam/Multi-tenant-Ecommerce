@@ -8,7 +8,7 @@ import ContextualGuidance from "../components/guidance/ContextualGuidance";
 export function Profile() {
   const { user } = useAuth();
   return <>
-    <PageHeader title="Profile" subtitle="Your CliQ workspace account" />
+    <PageHeader title="Profile" subtitle="Your Ecomme workspace account" />
     <div className="panel account-panel"><dl className="account-fields">
       <div><dt>Name</dt><dd>{user?.name || "—"}</dd></div>
       <div><dt>Email</dt><dd>{user?.email || "—"}</dd></div>
@@ -28,7 +28,7 @@ export function Settings() {
     { label: "Integrations", to: "/integrations", permission: P.settingsView },
   ].filter((item) => can(item.permission));
   return <>
-    <PageHeader title="Settings" subtitle="Manage your CliQ workspace" />
+    <PageHeader title="Settings" subtitle="Manage your Ecomme workspace" />
     <div className="panel account-panel"><div className="account-settings-links">
       <Link to="/profile">Your profile <span aria-hidden="true">↗</span></Link>
       {destinations.map((item) => <Link key={item.to} to={item.to}>{item.label}<span aria-hidden="true">↗</span></Link>)}

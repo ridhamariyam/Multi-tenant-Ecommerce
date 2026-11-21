@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api/client';
 import type { Tenant, TokenPair, UserProfile } from '@/types/auth';
 
 export const authApi = {
-  /** Exchange the MSG91 widget's verified token for a CliQ session. */
+  /** Exchange the MSG91 widget's verified token for an Ecomme session. */
   widgetLogin(accessToken: string): Promise<TokenPair> {
     return apiRequest<TokenPair>('/auth/widget/login', {
       method: 'POST',

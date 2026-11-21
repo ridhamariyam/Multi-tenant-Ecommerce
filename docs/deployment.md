@@ -1,4 +1,4 @@
-# Deploying CliQ.
+# Deploying Ecomme
 
 One server runs the whole platform with Docker Compose. Everything below has
 been exercised end to end on a laptop with `PLATFORM_ROOT_DOMAIN=localhost`

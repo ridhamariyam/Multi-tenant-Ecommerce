@@ -1,4 +1,4 @@
-# CliQ. on Railway — runbook (deployed 2026-11-12)
+# Ecomme on Railway — runbook (deployed 2026-11-12)
 
 Project **cliq** (`0d95c676-d518-4a10-a691-53c063624125`), environment
 **production**, workspace plan **Hobby**. Deployed from commit `5745f2b`
@@ -6,7 +6,7 @@ Project **cliq** (`0d95c676-d518-4a10-a691-53c063624125`), environment
 
 | URL | What |
 |---|---|
-| https://caddy-production-e45f33ac.up.railway.app | CliQ. storefront (+ webhooks, `/health/ready`, `/cliq-media/*`) |
+| https://caddy-production-e45f33ac.up.railway.app | Ecomme storefront (+ webhooks, `/health/ready`, `/cliq-media/*`) |
 | https://console-production-5a5a53ed.up.railway.app/admin/ | Merchant console + platform operator console (`/admin/platform`) |
 
 ## 1. Architecture

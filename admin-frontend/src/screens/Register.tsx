@@ -60,7 +60,7 @@ function Register() {
     <div className="login-page">
       <main className="login-brand">
         <form className="login-card form" onSubmit={submit} noValidate>
-          <div className="login-wordmark"><span className="brand-name">CliQ.</span><span className="brand-caption">LIMITLESS STYLE</span></div>
+          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
           <div className="login-heading">
             <h2>Create your merchant account</h2>
             <p className="muted">Then create your first brand and its store.</p>

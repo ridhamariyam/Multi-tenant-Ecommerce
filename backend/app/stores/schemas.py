@@ -64,7 +64,7 @@ class DomainRead(BaseModel):
     verified_at: datetime | None
     verification_record: str | None = Field(
         default=None,
-        description="TXT record to add at _cliq-verify.<domain> to prove ownership",
+        description="TXT record value to add at _ecomme-verify.<domain> to prove ownership",
     )
     created_at: datetime
 

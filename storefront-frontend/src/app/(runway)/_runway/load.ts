@@ -125,10 +125,14 @@ async function brandLooks(): Promise<RunwayLookConfig[]> {
     });
 }
 
-export async function loadRunwayLooks(): Promise<RunwayLook[]> {
-  const own = await brandLooks();
-  // A brand's own lookbooks win; the built-in looks only fill in until it has some.
-  const configured = own.length ? own : RUNWAY_LOOKS;
+/**
+ * The runway's looks. `demo` (decided by the API's /storefront/home) is true
+ * only for the platform's own demo store, which shows the built-in sample
+ * looks; every other store shows its own published lookbooks.
+ */
+export async function loadRunwayLooks(demo: boolean): Promise<RunwayLook[]> {
+  const own = demo ? [] : await brandLooks();
+  const configured = demo ? RUNWAY_LOOKS : own;
   const slugs = [...new Set(configured.flatMap(l => l.pieces.map(p => p.slug)))];
   const fetched = await Promise.all(
     slugs.map(slug => catalogueApi.getProductBySlug(slug).then(p => [slug, p] as const, () => [slug, null] as const)),

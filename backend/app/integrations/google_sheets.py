@@ -154,7 +154,7 @@ class SheetsClient:
             raise SheetsError("Could not reach Google Sheets. Try again shortly.") from exc
 
         if response.status_code in (401, 403):
-            email = service_account_email() or "the CliQ service account"
+            email = service_account_email() or "the Ecomme service account"
             raise SheetsError(
                 f"No access to this spreadsheet. Share it with {email} as an Editor.",
                 kind="access_denied",
