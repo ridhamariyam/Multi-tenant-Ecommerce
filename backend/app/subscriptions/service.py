@@ -227,6 +227,10 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
             # Paid for during the trial: Razorpay charges at its end; allow for retries.
             return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
         return subscription.current_period_end <= now
+    if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "offline":
+        # Paid by a recorded (manual) payment: once the paid period is over and
+        # nothing new was recorded within the grace period, the store pauses.
+        return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
     if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "razorpay":
         # A paid period that ended with no renewal reported (webhook lost or charge
         # never made): pause after the grace period rather than stay open forever.

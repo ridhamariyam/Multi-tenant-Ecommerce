@@ -81,30 +81,48 @@ async def _call(method: str, path: str, body: dict | None = None) -> dict[str, A
     return payload
 
 
-async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan) -> str:
-    if plan.razorpay_plan_id:
-        return plan.razorpay_plan_id
-    _, amount = await with_plan_tax(session, plan.monthly_price)
+async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan, billing_period: str = "monthly") -> str:
+    """The Razorpay plan for this plan's list price per period (created on first use)."""
+    yearly = billing_period == "yearly"
+    existing = plan.razorpay_yearly_plan_id if yearly else plan.razorpay_plan_id
+    if existing:
+        return existing
+    price = plan.yearly_price if yearly else plan.monthly_price
+    _, amount = await with_plan_tax(session, price)
     created = await _call(
         "POST",
         "/plans",
         {
-            "period": "monthly",
+            "period": "yearly" if yearly else "monthly",
             "interval": 1,
-            "item": {"name": f"Ecomme {plan.name}", "amount": amount, "currency": plan.currency},
-            "notes": {"plan_code": plan.code, "price_before_tax": str(plan.monthly_price)},
+            "item": {"name": f"Ecomme {plan.name} ({billing_period})", "amount": amount, "currency": plan.currency},
+            "notes": {"plan_code": plan.code, "billing_period": billing_period, "price_before_tax": str(price)},
         },
     )
-    plan.razorpay_plan_id = str(created["id"])
+    if yearly:
+        plan.razorpay_yearly_plan_id = str(created["id"])
+    else:
+        plan.razorpay_plan_id = str(created["id"])
     await session.commit()
-    return plan.razorpay_plan_id
+    return str(created["id"])
 
 
-async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str) -> dict[str, Any]:
-    """Create the Razorpay subscription the owner will authorise in Checkout."""
+async def start_checkout(
+    session: AsyncSession, tenant: Tenant, plan_code: str, billing_period: str = "monthly"
+) -> dict[str, Any]:
+    """Create the Razorpay subscription the owner will authorise in Checkout.
+
+    The brand pays the plan's list price. The first charge also carries the
+    one-time setup fee (a Razorpay add-on) unless it was already paid.
+    """
+    from app.subscriptions.payments import quote
+
     plan = await plan_by_code(session, plan_code)
-    if not plan.is_active or plan.monthly_price <= 0:
-        raise ValidationError("Choose one of the paid plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
+    if not plan.is_active or not plan.is_public or plan.monthly_price <= 0:
+        # Custom quotes are billed by payment link and recorded by the platform team.
+        raise ValidationError("Choose one of the listed plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
+    if billing_period not in ("monthly", "yearly"):
+        raise ValidationError("Choose monthly or yearly billing.")
     subscription = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant.id))
     if subscription is None:
         raise ConflictError("This brand has no subscription record.")
@@ -115,7 +133,8 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str) 
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
 
-    razorpay_plan_id = await ensure_razorpay_plan(session, plan)
+    razorpay_plan_id = await ensure_razorpay_plan(session, plan, billing_period)
+    due = await quote(session, tenant.id, plan.code, billing_period)
     now = datetime.now(timezone.utc)
     # Paying during the free trial: the first charge waits for the trial's end.
     trial_end = (
@@ -128,8 +147,12 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str) 
         "total_count": TOTAL_CYCLES,
         "quantity": 1,
         "customer_notify": 1,
-        "notes": {"tenant_id": str(tenant.id), "plan_code": plan.code},
+        "notes": {"tenant_id": str(tenant.id), "plan_code": plan.code, "billing_period": billing_period},
     }
+    _, recurring = await with_plan_tax(session, due.subscription_amount)
+    if due.setup_fee:
+        _, setup_with_tax = await with_plan_tax(session, due.setup_fee)
+        body["addons"] = [{"item": {"name": "One-time setup fee", "amount": setup_with_tax, "currency": plan.currency}}]
     if trial_end is not None:
         body["start_at"] = int(trial_end.timestamp())
     created = await _call("POST", "/subscriptions", body)
@@ -137,14 +160,18 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str) 
     # The new subscription replaces the stored id only once it is authorised.
     pending_id = str(created["id"])
     await session.commit()
-    _, amount = await with_plan_tax(session, plan.monthly_price)
     return {
         "subscription_id": pending_id,
         "key_id": _creds().key_id,
         "plan_code": plan.code,
         "plan_name": plan.name,
-        "amount": amount,
-        "amount_before_tax": plan.monthly_price,
+        # The plan's price per period (what every renewal charges)...
+        "amount": recurring,
+        "amount_before_tax": due.subscription_amount,
+        # ...and the first charge, which also carries the one-time setup fee unless already paid.
+        "setup_fee": due.setup_fee,
+        "first_charge": due.total,
+        "billing_period": billing_period,
         "currency": plan.currency,
         "trial_days": max(0, (trial_end - now).days) if trial_end else 0,
         "first_charge_at": trial_end,
@@ -177,6 +204,7 @@ async def confirm_checkout(
     subscription.plan_id = plan.id
     subscription.pending_plan_id = None
     subscription.billing_provider = "razorpay"
+    subscription.billing_period = (remote.get("notes") or {}).get("billing_period") or "monthly"
     if subscription.external_subscription_id != subscription_id:
         subscription.provider_event_at = None  # ordering is per Razorpay subscription
     subscription.external_subscription_id = subscription_id
@@ -361,6 +389,17 @@ async def handle_webhook(
         if start and end and end > start:
             subscription.current_period_start, subscription.current_period_end = start, end
         await session.flush()
+        payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
+        if name == "subscription.charged" and payment.get("id") and int(payment.get("amount") or 0) > 0 and plan is not None:
+            # Money actually received: into the payment ledger (once per payment id).
+            from app.subscriptions.payments import record_payment
+
+            await record_payment(
+                session, subscription.tenant_id, plan_code=plan.code, billing_period=subscription.billing_period,
+                amount=int(payment["amount"]), paid_at=event_at or datetime.now(timezone.utc),
+                reference=str(payment["id"]), provider="razorpay", activate=False,
+                period_start=subscription.current_period_start, period_end=subscription.current_period_end,
+            )  # fmt: skip
         if plan is not None:
             # Unique per plan and period: a retried charge grants nothing twice.
             await grant_allowance(session, subscription.tenant_id, plan, subscription.current_period_start)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import enum
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -11,6 +12,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -60,6 +62,7 @@ class SubscriptionPlan(IdMixin, TimestampMixin, Base):
     # The Razorpay plan for this price on the platform's account (created on
     # first checkout; cleared when the price changes, since Razorpay plans are fixed).
     razorpay_plan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    razorpay_yearly_plan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -276,3 +279,99 @@ class PackOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="CREATED", server_default=text("'CREATED'"))
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+PAYMENT_PROVIDERS = ("razorpay", "manual")
+
+
+class PaymentKind(str, enum.Enum):
+    PLAN = "plan"  # a plan period (plus the setup fee on the brand's first payment)
+    SETUP_FEE = "setup_fee"  # the one-time setup fee paid on its own
+    PACK = "pack"  # a prepaid credit pack
+    DOMAIN_SERVICE = "domain_service"  # "set it up for me" domain service
+
+
+PAYMENT_KINDS = tuple(k.value for k in PaymentKind)
+
+
+class PlanPayment(IdMixin, TenantMixin, TimestampMixin, Base):
+    """A payment the platform actually received from a brand, split into what it paid for.
+
+    subscription_amount + setup_fee_amount + charge_amount + tax_amount = amount.
+    Only kind "plan" has a subscription_amount (and a plan and period); setup
+    fees, packs and domain services are never part of it (partner commissions
+    and referral rewards are computed from plan payments only). Never deleted:
+    refunds are separate rows.
+    """
+
+    __tablename__ = "plan_payments"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_plan_payments_tenant_id_id"),
+        UniqueConstraint("provider", "reference", name="uq_plan_payments_provider_reference"),
+        CheckConstraint("provider IN ('razorpay', 'manual')", name="provider_valid"),
+        CheckConstraint("billing_period IN ('monthly', 'yearly')", name="billing_period_valid"),
+        CheckConstraint("kind IN (" + ", ".join(f"'{k}'" for k in PAYMENT_KINDS) + ")", name="kind_valid"),
+        CheckConstraint(
+            "amount > 0 AND subscription_amount >= 0 AND setup_fee_amount >= 0 AND charge_amount >= 0 AND tax_amount >= 0"
+            " AND amount = subscription_amount + setup_fee_amount + charge_amount + tax_amount",
+            name="amounts_valid",
+        ),
+        CheckConstraint(
+            "(kind = 'plan' AND charge_amount = 0 AND plan_code IS NOT NULL AND billing_period IS NOT NULL"
+            " AND period_start IS NOT NULL AND period_end IS NOT NULL)"
+            " OR (kind = 'setup_fee' AND subscription_amount = 0 AND charge_amount = 0)"
+            " OR (kind IN ('pack', 'domain_service') AND subscription_amount = 0 AND setup_fee_amount = 0)",
+            name="kind_parts_valid",
+        ),
+        CheckConstraint("period_end > period_start", name="period_valid"),
+        Index("ix_plan_payments_tenant_paid_at", "tenant_id", "paid_at"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(15), nullable=False, default=PaymentKind.PLAN.value, server_default=text("'plan'"))
+    # Plan payments only.
+    plan_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    billing_period: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # paise received
+    subscription_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    setup_fee_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # A pack's or a domain service's price (before tax).
+    charge_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    tax_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    provider: Mapped[str] = mapped_column(String(10), nullable=False)
+    # Razorpay payment id, or what the operator typed (payment-link id, UPI ref).
+    reference: Mapped[str] = mapped_column(String(100), nullable=False)
+    paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    receipt_number: Mapped[str] = mapped_column(String(30), nullable=False)
+    recorded_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class PlanRefund(IdMixin, TenantMixin, TimestampMixin, Base):
+    """Money given back for a plan payment (subscription part only; setup fees are not refundable)."""
+
+    __tablename__ = "plan_refunds"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_plan_refunds_tenant_id_id"),
+        CheckConstraint("amount > 0", name="amount_valid"),
+        ForeignKeyConstraint(
+            ["tenant_id", "payment_id"],
+            ["plan_payments.tenant_id", "plan_payments.id"],
+            name="fk_plan_refunds_tenant_payment_plan_payments",
+            ondelete="RESTRICT",
+        ),
+        Index("ix_plan_refunds_tenant_payment", "tenant_id", "payment_id"),
+    )
+
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # paise, out of subscription_amount
+    refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    # Recorded after the 14-day refund window (an operator decision, flagged).
+    outside_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    recorded_by: Mapped[str] = mapped_column(String(255), nullable=False)
+

@@ -1,0 +1,309 @@
+"""Plan payments: what a brand owes, what it paid, refunds.
+
+- Every brand pays its plan's list price (a Custom brand: its own quote).
+  There are no discounts or launch prices.
+- The one-time setup fee is due with the brand's first payment only.
+- Tax: the platform's plan tax setting (0% by default: prices are final).
+- Two ways in: Razorpay Subscriptions (recorded from the charge webhook) and
+  manual payments an operator records (payment link, UPI, bank transfer),
+  until Subscriptions are proven live. A manual payment activates or extends
+  the plan by one period; it lapses like any other (7 days after the period
+  ends unpaid the store pauses; nothing is deleted).
+- Refunds: the subscription part is refundable within 14 days of payment;
+  the setup fee never is. Refunds after the window need an explicit
+  operator override and are flagged.
+- Every payment has a kind: plan, setup_fee, pack or domain_service. Only
+  plan payments carry a subscription amount, extend a plan or are refunded
+  here; one-time charges are recorded with record_charge.
+"""
+
+from __future__ import annotations
+
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.error_codes import BillingErrorCode
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.subscriptions import entitlements
+from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
+from app.subscriptions.models import (
+    BrandSubscription,
+    CustomPlanTerms,
+    PaymentKind,
+    PlanPayment,
+    PlanRefund,
+    SubscriptionPlan,
+)
+from app.subscriptions.service import add_period, apply_plan_limits, grant_allowance, plan_by_code
+
+REFUND_WINDOW = timedelta(days=14)
+OFFLINE = "offline"  # billing_provider of a plan paid by recorded (manual) payments
+
+
+@dataclass(frozen=True)
+class Quote:
+    plan_code: str
+    billing_period: str
+    subscription_amount: int
+    setup_fee: int
+    tax: int
+
+    @property
+    def total(self) -> int:
+        return self.subscription_amount + self.setup_fee + self.tax
+
+
+def _tax(amount: int, percent: Decimal) -> int:
+    return int((Decimal(amount) * percent / Decimal(100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _tax_inside(amount: int, percent: Decimal) -> int:
+    """The tax part of a tax-inclusive amount (0 while the rate is 0%)."""
+    return amount - int((Decimal(amount) * 100 / (100 + percent)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+async def has_paid_before(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether the brand has made a plan (or setup fee) payment: packs and domain services do not count."""
+    return bool(
+        await session.scalar(
+            select(func.count())
+            .select_from(PlanPayment)
+            .where(
+                PlanPayment.tenant_id == tenant_id,
+                PlanPayment.kind.in_((PaymentKind.PLAN.value, PaymentKind.SETUP_FEE.value)),
+            )
+        )
+    )
+
+
+async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: SubscriptionPlan, billing_period: str) -> tuple[int, int]:
+    """(period price, setup fee) for this brand: the list price, or its Custom quote."""
+    source = plan
+    if plan.code == CUSTOM_PLAN:
+        source = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == tenant_id))
+        if source is None:
+            raise ValidationError("This brand has no Custom quote yet.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
+    price = source.yearly_price if billing_period == "yearly" else source.monthly_price
+    return price, source.setup_fee
+
+
+async def quote(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, billing_period: str) -> Quote:
+    plan = await plan_by_code(session, plan_code)
+    price, setup = await plan_price(session, tenant_id, plan, billing_period)
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
+    first = not await has_paid_before(session, tenant_id) and not (sub and sub.setup_fee_paid_at)
+    setup_due = setup if first else 0
+    percent = (await entitlements.platform_settings(session)).plan_tax_percent
+    return Quote(plan.code, billing_period, price, setup_due, _tax(price + setup_due, percent))
+
+
+def receipt_number(paid_at: datetime) -> str:
+    return f"ECM-{paid_at:%Y%m%d}-{secrets.token_hex(3).upper()}"
+
+
+async def record_payment(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    *,
+    plan_code: str,
+    billing_period: str,
+    amount: int,
+    paid_at: datetime,
+    reference: str,
+    provider: str,
+    recorded_by: str | None = None,
+    note: str | None = None,
+    setup_fee_amount: int | None = None,
+    period_start: datetime | None = None,
+    period_end: datetime | None = None,
+    activate: bool = True,
+) -> PlanPayment:
+    """Record money received and (for manual payments) put the brand on the plan it paid for.
+
+    Splits the amount: tax at the platform rate, the setup fee on the first
+    payment, the rest is the subscription. Idempotent per (provider, reference).
+    Does not commit.
+    """
+    if amount <= 0:
+        raise ValidationError("The amount must be more than zero.")
+    existing = await session.scalar(
+        select(PlanPayment).where(PlanPayment.provider == provider, PlanPayment.reference == reference)
+    )
+    if existing is not None:
+        return _same_payment(existing, tenant_id)
+    plan = await plan_by_code(session, plan_code)
+    expected = await quote(session, tenant_id, plan.code, billing_period)
+    percent = (await entitlements.platform_settings(session)).plan_tax_percent
+    tax = _tax_inside(amount, percent)
+    setup = expected.setup_fee if setup_fee_amount is None else setup_fee_amount
+    setup = min(setup, amount - tax)
+    subscription_amount = amount - tax - setup
+    if subscription_amount < 0 or setup < 0:
+        raise ValidationError("The amounts do not add up.")
+
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update())
+    if period_start is None:
+        extend = (
+            sub is not None and sub.plan_id == plan.id and sub.status == SubscriptionStatus.ACTIVE.value
+            and sub.billing_period == billing_period and sub.current_period_end > paid_at
+            and sub.billing_provider in (OFFLINE, "razorpay")
+        )  # fmt: skip
+        period_start = sub.current_period_end if extend else paid_at
+    period_end = period_end or add_period(period_start, billing_period)
+
+    payment = PlanPayment(
+        tenant_id=tenant_id, kind=PaymentKind.PLAN.value, plan_code=plan.code, billing_period=billing_period, period_start=period_start,
+        period_end=period_end, amount=amount, subscription_amount=subscription_amount, setup_fee_amount=setup,
+        tax_amount=tax, provider=provider, reference=reference[:100], paid_at=paid_at,
+        receipt_number=receipt_number(paid_at), recorded_by=recorded_by, note=note,
+    )  # fmt: skip
+    session.add(payment)
+    if sub is not None and setup > 0 and sub.setup_fee_paid_at is None:
+        sub.setup_fee_paid_at = paid_at
+    if activate:
+        if sub is None:
+            sub = BrandSubscription(
+                tenant_id=tenant_id, plan_id=plan.id, status=SubscriptionStatus.ACTIVE.value,
+                current_period_start=period_start, current_period_end=period_end, billing_period=billing_period,
+            )  # fmt: skip
+            session.add(sub)
+        sub.plan_id = plan.id
+        sub.status = SubscriptionStatus.ACTIVE.value
+        sub.billing_period = billing_period
+        sub.billing_provider = OFFLINE
+        sub.external_subscription_id = None
+        sub.provider_event_at = None
+        sub.cancel_at_period_end = False
+        sub.past_due_since = None
+        sub.trial_used = True
+        sub.current_period_start, sub.current_period_end = period_start, period_end
+        if setup > 0 and sub.setup_fee_paid_at is None:
+            sub.setup_fee_paid_at = paid_at
+    await session.flush()
+    if activate:
+        await apply_plan_limits(session, tenant_id)
+        await grant_allowance(session, tenant_id, plan, period_start)
+    return payment
+
+
+def _same_payment(existing: PlanPayment, tenant_id: uuid.UUID) -> PlanPayment:
+    if existing.tenant_id != tenant_id:
+        raise ConflictError("That payment reference is already recorded for another brand.")
+    return existing
+
+
+async def record_charge(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    *,
+    kind: PaymentKind,
+    amount: int,
+    paid_at: datetime,
+    reference: str,
+    provider: str,
+    recorded_by: str | None = None,
+    note: str | None = None,
+) -> PlanPayment:
+    """Record a one-time charge received (setup fee, pack, domain service). Does not commit.
+
+    The amount is tax-inclusive at the platform rate. Never a plan payment: it
+    extends no plan and carries no subscription amount. Idempotent per
+    (provider, reference).
+    """
+    if kind == PaymentKind.PLAN:
+        raise ValueError("Plan payments are recorded with record_payment")
+    if amount <= 0:
+        raise ValidationError("The amount must be more than zero.")
+    existing = await session.scalar(
+        select(PlanPayment).where(PlanPayment.provider == provider, PlanPayment.reference == reference)
+    )
+    if existing is not None:
+        return _same_payment(existing, tenant_id)
+    percent = (await entitlements.platform_settings(session)).plan_tax_percent
+    tax = _tax_inside(amount, percent)
+    payment = PlanPayment(
+        tenant_id=tenant_id, kind=kind.value, amount=amount, tax_amount=tax,
+        setup_fee_amount=amount - tax if kind == PaymentKind.SETUP_FEE else 0,
+        charge_amount=0 if kind == PaymentKind.SETUP_FEE else amount - tax,
+        provider=provider, reference=reference[:100], paid_at=paid_at, receipt_number=receipt_number(paid_at),
+        recorded_by=recorded_by, note=note,
+    )  # fmt: skip
+    session.add(payment)
+    if kind == PaymentKind.SETUP_FEE:
+        sub = await session.scalar(
+            select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update()
+        )
+        if sub is not None and sub.setup_fee_paid_at is None:
+            sub.setup_fee_paid_at = paid_at
+    await session.flush()
+    return payment
+
+
+async def refunded_so_far(session: AsyncSession, payment: PlanPayment) -> int:
+    return int(
+        await session.scalar(
+            select(func.coalesce(func.sum(PlanRefund.amount), 0)).where(
+                PlanRefund.tenant_id == payment.tenant_id, PlanRefund.payment_id == payment.id
+            )
+        )
+        or 0
+    )
+
+
+async def record_refund(
+    session: AsyncSession,
+    payment_id: uuid.UUID,
+    *,
+    amount: int,
+    reason: str,
+    recorded_by: str,
+    reference: str | None = None,
+    refunded_at: datetime | None = None,
+    outside_window: bool = False,
+) -> PlanRefund:
+    """Refund part or all of a payment's subscription amount. Does not commit."""
+    payment = await session.scalar(select(PlanPayment).where(PlanPayment.id == payment_id).with_for_update())
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    if payment.kind != PaymentKind.PLAN.value:
+        raise ValidationError(
+            "Only plan payments are refunded here. The setup fee is not refundable.",
+            details=[{"field": "payment_id", "message": "Not a plan payment"}],
+        )
+    refunded_at = refunded_at or datetime.now(timezone.utc)
+    late = refunded_at - payment.paid_at > REFUND_WINDOW
+    if late and not outside_window:
+        raise ValidationError(
+            "This payment is more than 14 days old, outside the refund window. "
+            "Record it anyway only if the platform agreed to an exception.",
+            details=[{"field": "outside_window", "message": "Refund window has passed"}],
+        )
+    refundable = payment.subscription_amount - await refunded_so_far(session, payment)
+    if amount <= 0 or amount > refundable:
+        raise ValidationError(
+            f"At most {refundable / 100:.2f} can be refunded: the subscription part, less earlier refunds. "
+            "The setup fee is not refundable.",
+            details=[{"field": "amount", "message": "More than the refundable amount"}],
+        )
+    refund = PlanRefund(
+        tenant_id=payment.tenant_id, payment_id=payment.id, amount=amount, refunded_at=refunded_at,
+        reference=reference, reason=reason[:500], outside_window=late, recorded_by=recorded_by,
+    )  # fmt: skip
+    session.add(refund)
+    await session.flush()
+    return refund
+
+
+async def history(session: AsyncSession, tenant_id: uuid.UUID) -> list[tuple[PlanPayment, int]]:
+    rows = (
+        await session.scalars(
+            select(PlanPayment).where(PlanPayment.tenant_id == tenant_id).order_by(PlanPayment.paid_at.desc())
+        )
+    ).all()
+    return [(p, await refunded_so_far(session, p)) for p in rows]

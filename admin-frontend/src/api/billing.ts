@@ -97,8 +97,11 @@ export interface BillingCheckout {
   key_id: string;
   plan_code: string;
   plan_name: string;
-  amount: number; // what is charged (incl. any plan tax)
+  amount: number; // the plan's price per period (incl. any plan tax)
   amount_before_tax: number;
+  setup_fee?: number; // one-time, on the first payment only (0 once paid)
+  first_charge?: number; // amount + setup_fee
+  billing_period?: "monthly" | "yearly";
   currency: string;
   trial_days: number;
   first_charge_at: string | null;

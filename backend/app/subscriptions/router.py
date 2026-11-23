@@ -101,6 +101,38 @@ class PackRead(BaseModel):
     price: int  # paise, final
 
 
+class PaymentRead(BaseModel):
+    id: UUID
+    kind: str  # plan | setup_fee | pack | domain_service
+    receipt_number: str
+    # Plan payments only.
+    plan_code: str | None
+    billing_period: str | None
+    period_start: datetime | None
+    period_end: datetime | None
+    amount: int
+    subscription_amount: int
+    setup_fee_amount: int
+    charge_amount: int
+    tax_amount: int
+    refunded: int
+    provider: str
+    reference: str
+    paid_at: datetime
+    # Plan payments only: the subscription part is refundable until then.
+    refundable_until: datetime | None
+
+
+class NextPaymentRead(BaseModel):
+    plan_code: str
+    billing_period: str
+    subscription_amount: int
+    setup_fee: int  # only on the first payment
+    tax: int
+    total: int
+    due_at: datetime | None
+
+
 class BillingRead(BaseModel):
     plan: PlanRead | None
     # What actually applies (a Custom brand's own terms, trial quotas at zero).
@@ -119,10 +151,14 @@ class BillingRead(BaseModel):
     # Prepaid packs on sale, and unused pack credits by kind (they never expire).
     packs: list[PackRead]
     pack_credits: dict[str, int]
+    payments: list[PaymentRead]
+    # What the next charge will be at the list price (None for internal plans).
+    next_payment: NextPaymentRead | None
 
 
 class CheckoutCreate(BaseModel):
     plan_code: str = Field(min_length=2, max_length=30)
+    billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
 
 
 class CheckoutConfirm(BaseModel):
@@ -172,6 +208,20 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     from app.subscriptions.metering import pack_credits_left
 
     pack_credits = await pack_credits_left(session, tenant_id)
+    from app.subscriptions.payments import REFUND_WINDOW, history, quote
+
+    paid = await history(session, tenant_id)
+    plan_row = data["plan"]
+    next_payment = None
+    if sub is not None and plan_row is not None and plan_row.code not in ("PLATFORM",):
+        try:
+            q = await quote(session, tenant_id, plan_row.code, sub.billing_period)
+            next_payment = NextPaymentRead(
+                plan_code=q.plan_code, billing_period=q.billing_period, subscription_amount=q.subscription_amount,
+                setup_fee=q.setup_fee, tax=q.tax, total=q.total, due_at=sub.current_period_end,
+            )  # fmt: skip
+        except (ValidationError, NotFoundError):  # a Custom brand without a quote yet
+            next_payment = None
     now = datetime.now(timezone.utc)
     trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value
     trial_end = sub.current_period_end if trialing else None
@@ -196,7 +246,20 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         online_billing=data["online_billing"],
         packs=[PackRead(code=c, label=p["label"], kind=p["kind"], credits=p["credits"], price=p["price"]) for c, p in PACKS.items()],
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
+        payments=[_payment_read(p, refunded, REFUND_WINDOW) for p, refunded in paid],
+        next_payment=next_payment,
     )
+
+
+def _payment_read(p, refunded: int, window) -> PaymentRead:
+    return PaymentRead(
+        id=p.id, kind=p.kind, receipt_number=p.receipt_number, plan_code=p.plan_code, billing_period=p.billing_period,
+        period_start=p.period_start, period_end=p.period_end, amount=p.amount,
+        subscription_amount=p.subscription_amount, setup_fee_amount=p.setup_fee_amount,
+        charge_amount=p.charge_amount, tax_amount=p.tax_amount,
+        refunded=refunded, provider=p.provider, reference=p.reference, paid_at=p.paid_at,
+        refundable_until=p.paid_at + window if p.kind == "plan" else None,
+    )  # fmt: skip
 
 
 @router.get("/plans", response_model=ApiResponse[list[PlanRead]], summary="The public price list")
@@ -212,7 +275,7 @@ async def get_billing(tenant: CurrentTenant, user: BrandManager, session: AsyncS
 
 @router.post("/brand/billing/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying for a plan")
 async def checkout(data: CheckoutCreate, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
-    return ok(await billing.start_checkout(session, tenant, data.plan_code), message="Checkout ready")
+    return ok(await billing.start_checkout(session, tenant, data.plan_code, data.billing_period), message="Checkout ready")
 
 
 @router.post("/brand/billing/confirm", response_model=ApiResponse[BillingRead], summary="Confirm an authorised subscription")
@@ -228,6 +291,31 @@ async def confirm(data: CheckoutConfirm, tenant: CurrentTenant, user: BrandManag
 async def cancel(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     await billing.cancel(session, tenant.id)
     return ok(await _billing_read(session, tenant.id), message="Subscription cancelled")
+
+
+@router.get("/brand/billing/payments/{payment_id}/receipt", summary="A plan payment's receipt (PDF)")
+async def payment_receipt(payment_id: UUID, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from fastapi.responses import Response
+
+    from app.subscriptions.models import PlanPayment, PlanRefund
+    from app.subscriptions.receipts import build_receipt
+
+    payment = await session.scalar(select(PlanPayment).where(PlanPayment.tenant_id == tenant.id, PlanPayment.id == payment_id))
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    plan = (
+        await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == payment.plan_code))
+        if payment.plan_code
+        else None
+    )
+    refunds = (
+        await session.scalars(select(PlanRefund).where(PlanRefund.tenant_id == tenant.id, PlanRefund.payment_id == payment.id).order_by(PlanRefund.refunded_at))
+    ).all()
+    pdf = build_receipt(payment, tenant.name, plan.name if plan else payment.plan_code, [(f"{r.refunded_at:%d %b %Y}", r.amount) for r in refunds])
+    return Response(
+        content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="receipt-{payment.receipt_number}.pdf"', "Cache-Control": "private, no-store"},
+    )  # fmt: skip
 
 
 class PackConfirm(BaseModel):
@@ -482,3 +570,96 @@ async def usage_per_brand(admin: PlatformAdmin, session: AsyncSession = Depends(
             message_pack_credits=left.get("message", 0), ai_image_pack_credits=left.get("ai_image", 0),
         ))  # fmt: skip
     return ok(rows, message="Usage")
+
+
+
+class ManualPaymentWrite(BaseModel):
+    # "setup_fee": the one-time setup fee paid on its own (plan_code is then ignored).
+    # Packs and domain services are recorded by their own flows.
+    kind: str = Field(default="plan", pattern="^(plan|setup_fee)$")
+    plan_code: str = Field(min_length=2, max_length=30)
+    billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
+    amount: int = Field(gt=0, le=MAX_PRICE)  # paise received
+    paid_at: datetime
+    reference: str = Field(min_length=3, max_length=100)  # Razorpay payment-link id, UPI ref...
+    # None: the setup fee is taken out of the first payment automatically.
+    setup_fee_amount: int | None = Field(default=None, ge=0, le=MAX_PRICE)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class RefundWrite(BaseModel):
+    amount: int = Field(gt=0, le=MAX_PRICE)
+    reason: str = Field(min_length=3, max_length=500)
+    reference: str | None = Field(default=None, max_length=100)
+    # Required to record a refund after the 14-day window (an exception the platform agreed to).
+    outside_window: bool = False
+
+
+@router.get("/platform/admin/brands/{brand_id}/payments", response_model=ApiResponse[list[PaymentRead]], summary="A brand's plan payments")
+async def brand_payments(brand_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions.payments import REFUND_WINDOW, history
+
+    await _tenant(session, brand_id)
+    return ok([_payment_read(p, r, REFUND_WINDOW) for p, r in await history(session, brand_id)], message="Payments")
+
+
+@router.post(
+    "/platform/admin/brands/{brand_id}/payments",
+    response_model=ApiResponse[PaymentRead],
+    status_code=201,
+    summary="Record a plan payment received outside Razorpay Subscriptions (activates or extends the plan)",
+)
+async def record_manual_payment(
+    brand_id: UUID, data: ManualPaymentWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    from app.subscriptions.models import PaymentKind
+    from app.subscriptions.payments import REFUND_WINDOW, record_charge, record_payment
+
+    tenant = await _tenant(session, brand_id)
+    paid_at = data.paid_at if data.paid_at.tzinfo else data.paid_at.replace(tzinfo=timezone.utc)
+    if data.kind == PaymentKind.SETUP_FEE.value:
+        payment = await record_charge(
+            session, brand_id, kind=PaymentKind.SETUP_FEE, amount=data.amount, paid_at=paid_at,
+            reference=data.reference, provider="manual", recorded_by=admin.email, note=data.note,
+        )  # fmt: skip
+        what = "setup fee"
+    else:
+        payment = await record_payment(
+            session, brand_id, plan_code=data.plan_code, billing_period=data.billing_period, amount=data.amount,
+            paid_at=paid_at, reference=data.reference, provider="manual", recorded_by=admin.email, note=data.note,
+            setup_fee_amount=data.setup_fee_amount,
+        )  # fmt: skip
+        what = f"{payment.plan_code}, {payment.billing_period}"
+    summary = f"Payment {payment.receipt_number} of Rs {payment.amount / 100:.2f} recorded for {tenant.name} ({what})"
+    await record_platform_action(session, brand_id, admin.email, "billing.payment_recorded", "payment", payment.id, summary=summary, request=request)
+    await record_platform_event(
+        session, admin.email, "billing.payment_recorded", "payment", str(payment.id), summary,
+        {"kind": payment.kind, "amount": payment.amount, "subscription_amount": payment.subscription_amount, "setup_fee_amount": payment.setup_fee_amount,
+         "reference": payment.reference, "paid_at": payment.paid_at, "period_end": payment.period_end},
+        tenant_id=brand_id, request=request,
+    )  # fmt: skip
+    await session.commit()
+    return ok(_payment_read(payment, 0, REFUND_WINDOW), message="Payment recorded")
+
+
+@router.post("/platform/admin/payments/{payment_id}/refunds", response_model=ApiResponse[PaymentRead], status_code=201, summary="Record a refund")
+async def record_refund_endpoint(
+    payment_id: UUID, data: RefundWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    from app.subscriptions.models import PlanPayment
+    from app.subscriptions.payments import REFUND_WINDOW, record_refund, refunded_so_far
+
+    refund = await record_refund(
+        session, payment_id, amount=data.amount, reason=data.reason, recorded_by=admin.email,
+        reference=data.reference, outside_window=data.outside_window,
+    )  # fmt: skip
+    payment = await session.get(PlanPayment, payment_id)
+    summary = f"Refund of Rs {refund.amount / 100:.2f} on {payment.receipt_number}" + (" (outside the 14-day window)" if refund.outside_window else "")
+    await record_platform_action(session, payment.tenant_id, admin.email, "billing.refund_recorded", "payment", payment.id, summary=summary, request=request)
+    await record_platform_event(
+        session, admin.email, "billing.refund_recorded", "payment", str(payment.id), summary,
+        {"amount": refund.amount, "reason": refund.reason, "outside_window": refund.outside_window},
+        tenant_id=payment.tenant_id, request=request,
+    )  # fmt: skip
+    await session.commit()
+    return ok(_payment_read(payment, await refunded_so_far(session, payment), REFUND_WINDOW), message="Refund recorded")
