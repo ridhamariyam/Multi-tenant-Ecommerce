@@ -17,11 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.error_codes import StoreErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
-from app.stores.constants import RESERVED_SUBDOMAINS
+from app.stores.constants import CLASSIC_THEME, RESERVED_SUBDOMAINS
 from app.stores import dns_check
 from app.stores.dns_check import DnsCheck, RoutingCheck, check_ownership, record_name, record_value
 from app.stores.models import Store
 from app.stores.schemas import DnsRecordRead, DomainCheckRead, DomainCreate, DomainRead, StoreRead, StoreUpdate
+from app.subscriptions.constants import Feature
 from app.tenants.models import Tenant, TenantDomain
 
 
@@ -137,6 +138,8 @@ class StoreService:
     async def update(self, data: StoreUpdate) -> Store:
         store = await self.get()
         changes = data.model_dump(exclude_unset=True)
+        if "theme" in changes and changes["theme"] not in (store.theme, CLASSIC_THEME):
+            await self._require_feature(Feature.THEME_TEMPLATES_ALL)
         if "subdomain" in changes and changes["subdomain"] != store.subdomain:
             await check_subdomain_available(
                 self.session, changes["subdomain"], tenant_id=self.tenant.id
@@ -166,11 +169,15 @@ class StoreService:
             )
         )
 
-    async def add_domain(self, data: DomainCreate) -> TenantDomain:
-        from app.subscriptions.constants import Feature
+    async def _require_feature(self, feature: Feature) -> None:
         from app.subscriptions.service import SubscriptionService
 
-        await SubscriptionService(self.session, self.tenant.id).require_feature(Feature.CUSTOM_DOMAINS)
+        await SubscriptionService(self.session, self.tenant.id).require_feature(feature)
+
+    async def add_domain(self, data: DomainCreate) -> TenantDomain:
+        # Adding needs the plan; a domain the brand already has keeps verifying
+        # and serving after a downgrade (check_domain is not gated).
+        await self._require_feature(Feature.CUSTOM_DOMAINS)
         root = get_settings().platform_root_domain.lower()
         if data.domain == root or data.domain.endswith(f".{root}"):
             raise ValidationError(

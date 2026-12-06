@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { addDomain, checkDomain, getStore, listDomains, publishStore, removeDomain, updateStore } from "../../api/platform";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Field from "../../components/common/Field";
@@ -7,15 +8,30 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { Store, StoreDomain } from "../../types/platform";
+import type { Billing } from "../../api/billing";
+import { usePlanState } from "../billing/PlanGate";
 import "./store.css";
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+/** Classic is every plan's template (and Basic's only one); the rest need "Every store template". */
+export const CLASSIC = "classic";
 const THEMES = [
-  { value: "street", label: "Street — bold retail, product-led (Basic default)" },
+  { value: CLASSIC, label: "Classic — clean and simple (every plan)" },
+  { value: "street", label: "Street — bold retail, product-led" },
   { value: "runway", label: "Runway — editorial, image-led" },
   { value: "minimal", label: "Minimal — clean product grid" },
 ];
+
+/**
+ * Whether the brand's plan includes `feature`. Unknown (billing not loaded,
+ * staff without billing access, or a brand with no plan) counts as yes: the
+ * server is the gate, this only explains it ahead of time.
+ */
+export function planAllows(billing: Billing | null, feature: string): boolean {
+  const plan = billing?.effective_plan;
+  return !plan || Boolean(plan.features[feature]);
+}
 
 /** The open brand's storefront: name, look, address, publishing and custom domains. */
 export default function StoreSection() {
@@ -97,6 +113,10 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const action = useAction();
+  const { billing } = usePlanState();
+  const allTemplates = planAllows(billing, "theme_templates_all");
+  // A store keeps the template it already has after a downgrade; only switching is locked.
+  const selectable = (value: string) => allTemplates || value === CLASSIC || value === store.theme;
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [key]: e.target.value });
 
@@ -146,9 +166,18 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
           <Field label="Store address" hint="Changing it breaks links shoppers saved to the old address.">
             <input value={form.subdomain} onChange={set("subdomain")} maxLength={63} />
           </Field>
-          <Field label="Theme">
+          <Field
+            label="Template"
+            hint={allTemplates ? undefined : store.theme === CLASSIC
+              ? "Your plan includes the Classic template. Upgrade to Growth to choose another."
+              : "Your store keeps its current template. Upgrade to Growth to switch to another one."}
+          >
             <select value={form.theme} onChange={set("theme")}>
-              {THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {THEMES.map((t) => (
+                <option key={t.value} value={t.value} disabled={!selectable(t.value)}>
+                  {selectable(t.value) ? t.label : `${t.label} — Upgrade`}
+                </option>
+              ))}
             </select>
           </Field>
           {colour("primary_color", "Primary colour", "Header text, buttons and links.")}
@@ -174,6 +203,8 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
 
 function DomainsPanel({ target }: { target: string }) {
   const domains = useApi(listDomains, []);
+  const { billing } = usePlanState();
+  const canAdd = planAllows(billing, "custom_domains");
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const action = useAction();
@@ -197,12 +228,19 @@ function DomainsPanel({ target }: { target: string }) {
     <section className="panel store-panel" aria-labelledby="domains-title">
       <h3 id="domains-title">Custom domains</h3>
       <p className="muted">Use your own address (for example shop.yourbrand.com) as well as your Ecomme address.</p>
-      <form className="store-domain-add" onSubmit={add} noValidate>
-        <Field label="Domain" error={error}>
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="shop.yourbrand.com" maxLength={253} inputMode="url" />
-        </Field>
-        <button className="primary" disabled={action.busy}>Add domain</button>
-      </form>
+      {canAdd ? (
+        <form className="store-domain-add" onSubmit={add} noValidate>
+          <Field label="Domain" error={error}>
+            <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="shop.yourbrand.com" maxLength={253} inputMode="url" />
+          </Field>
+          <button className="primary" disabled={action.busy}>Add domain</button>
+        </form>
+      ) : (
+        <div className="store-upgrade" role="note">
+          <span>Your own domain is included from the Growth plan. Your store stays at your Ecomme address.</span>
+          <Link className="btn primary" to="/billing">Upgrade</Link>
+        </div>
+      )}
       <StatusMessage status={action.status} />
       {domains.error && <div className="status status-error" role="alert">{domains.error}</div>}
       {domains.data && domains.data.length === 0 && <p className="muted">No custom domains yet.</p>}

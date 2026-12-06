@@ -32,9 +32,11 @@ class Feature(str, Enum):
     """Everything a plan can switch on or off. The API checks these, not the console."""
 
     # Every plan, Basic included.
-    CUSTOM_DOMAINS = "custom_domains"
     LOOKBOOKS = "lookbooks"
     # Growth and above.
+    CUSTOM_DOMAINS = "custom_domains"
+    THEME_TEMPLATES_ALL = "theme_templates_all"
+    THEME_EDITOR = "theme_editor"
     SHIPROCKET = "shiprocket"
     EMAIL_CAMPAIGNS = "email_campaigns"
     ABANDONED_CART_EMAILS = "abandoned_cart_emails"
@@ -46,6 +48,10 @@ class Feature(str, Enum):
     TEAM_ROLES = "team_roles"
     AUDIT_LOG = "audit_log"
     AI_STUDIO = "ai_studio"
+    # Pro and above.
+    THEME_ADVANCED_SECTIONS = "theme_advanced_sections"
+    THEME_CUSTOM_CSS = "theme_custom_css"
+    PRIORITY_SUPPORT = "priority_support"
 
 
 FEATURES = tuple(f.value for f in Feature)
@@ -63,6 +69,11 @@ FEATURE_LABELS = {
     Feature.TEAM_ROLES.value: "Team members and roles",
     Feature.AUDIT_LOG.value: "Activity log",
     Feature.AI_STUDIO.value: "AI studio",
+    Feature.THEME_TEMPLATES_ALL.value: "Every store template",
+    Feature.THEME_EDITOR.value: "Theme editor",
+    Feature.THEME_ADVANCED_SECTIONS.value: "Advanced store sections",
+    Feature.THEME_CUSTOM_CSS.value: "Custom CSS",
+    Feature.PRIORITY_SUPPORT.value: "Priority support",
 }
 FEATURE_DESCRIPTIONS = {
     Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecomme.in.",
@@ -78,8 +89,17 @@ FEATURE_DESCRIPTIONS = {
     Feature.TEAM_ROLES.value: "Add staff logins with their own roles and permissions.",
     Feature.AUDIT_LOG.value: "See who changed what in your store, and when.",
     Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
+    Feature.THEME_TEMPLATES_ALL.value: "Choose any of the store templates, not only Classic.",
+    Feature.THEME_EDITOR.value: "Add, remove, reorder and restyle your store's sections, with a live preview.",
+    Feature.THEME_ADVANCED_SECTIONS.value: "Lookbook, video and size-chart sections on your store pages.",
+    Feature.THEME_CUSTOM_CSS.value: "Add your own CSS on top of your store's theme.",
+    Feature.PRIORITY_SUPPORT.value: "Your help requests go to the front of our queue.",
 }
-BASIC_FEATURES = frozenset({Feature.CUSTOM_DOMAINS, Feature.LOOKBOOKS})
+# Basic: one fixed template (Classic) on the brand's subdomain. A Basic store
+# still sets its logo, colours, banners, announcement bar and WhatsApp number.
+BASIC_FEATURES = frozenset({Feature.LOOKBOOKS})
+PRO_ONLY_FEATURES = frozenset({Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT})
+GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES
 
 
 class Limit(str, Enum):
@@ -125,7 +145,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
         "code": "GROWTH", "name": "Growth", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": SETUP_FEE,
         "product_limit": 1000, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 1000,
         "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
-        "is_public": True, "features": ALL_FEATURES,
+        "is_public": True, "features": _features(*GROWTH_FEATURES),
     },
     {
         "code": "PRO", "name": "Pro", "monthly_price": 499900, "yearly_price": 4999000, "setup_fee": SETUP_FEE,

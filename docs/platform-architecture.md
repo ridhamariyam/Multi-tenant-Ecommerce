@@ -259,3 +259,37 @@ Tests: `backend/scripts/test.sh` starts a throwaway MinIO next to Postgres and R
 - The existing per-store admin login (`/admin/auth/login` on a store's host) still works for
   logins that predate memberships. It does not see memberships, so it is a compatibility
   path, not the recommended one.
+
+## 8. Plans and what they include
+
+Source of truth: `backend/app/subscriptions/constants.py` (`DEFAULT_PLANS`, `Feature`, `Limit`);
+operators edit prices, limits and features in the operator console (Plans), and a Custom
+brand's quote in its Custom terms. Prices are integer paise, final while the plan tax
+setting is 0%. Yearly = 10 × monthly. A ₹500 setup fee is charged once, with the first payment.
+
+| | Basic | Growth | Pro | Custom |
+|---|---|---|---|---|
+| Monthly | ₹699 | ₹1,999 | ₹4,999 | Quoted |
+| Templates | Classic only | All | All + advanced sections (lookbook, video, size chart) | Bespoke |
+| Theme editor | No: logo, colours, banners, announcement bar, WhatsApp number | Yes | Yes + custom CSS | Yes |
+| Own domain | No (subdomain only) | Yes | Yes | Yes |
+| Products / staff | 100 / 1 | 1,000 / 3 | 10,000 / 10 | Per deal |
+| Messages / AI images a month | 0 / 0 | 1,000 / 10 | 5,000 / 50 | Per deal |
+| Other features | Lookbooks (2 published) | Everything else (Shiprocket, OTP, campaigns, Sheets, reports, tags, team roles, activity log, AI studio) | Everything + priority support | Per deal |
+
+Feature keys added for this: `theme_templates_all`, `theme_editor` (Growth and above),
+`theme_advanced_sections`, `theme_custom_css`, `priority_support` (Pro and above).
+`custom_domains` moved from every plan to Growth and above.
+
+**Enforcement is on the server** (`require_feature` / `check_limit`, error `FEATURE_NOT_IN_PLAN`
+or `PLAN_LIMIT_REACHED` with the cheapest plan that allows it). The console reads the brand's
+effective features from `GET /brand/billing` (`effective_plan.features`) only to explain locks
+ahead of time.
+
+**Downgrades never break a live store.**
+- Theme: a store keeps the template it has. `PUT /brand/store` may keep it or switch to
+  Classic; switching to any other template needs `theme_templates_all`. The console shows
+  "Upgrade to Growth to switch". (The theme editor, Phase 2, locks editing the same way.)
+- Domains: a domain the brand already has keeps verifying and serving and can be removed;
+  adding one needs `custom_domains`.
+- Limits: existing products/staff/looks are never removed; only adding more is refused.

@@ -35,3 +35,7 @@
 .store-domain-checks { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; }
 .store-domain-checks .ok { color: var(--success, #1b7f3b); }
 .store-domain-checks .todo { color: var(--warning, #9a5b00); }
+
+/* A plan-locked control: what the plan includes, and the way to more. */
+.store-upgrade { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border: 1px dashed var(--border, #d6d9e0); border-radius: 8px; }

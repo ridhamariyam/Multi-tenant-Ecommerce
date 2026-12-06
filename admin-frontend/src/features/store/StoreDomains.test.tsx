@@ -23,14 +23,23 @@ const DOMAIN = {
 };
 const ADMIN = profile({ role: "ADMIN", permissions: ["dashboard.view", "settings.view", "settings.manage"] });
 
-function renderStore(check: () => unknown) {
+/** Just what the store screen reads from /brand/billing: the brand's effective features. */
+const billingOn = (features: Record<string, boolean>) => ({
+  plan: null, subscription: null, paused: false, trial_days_left: null,
+  effective_plan: { code: "X", name: "X", features },
+});
+const BASIC = billingOn({ lookbooks: true, custom_domains: false, theme_templates_all: false });
+const GROWTH = billingOn({ lookbooks: true, custom_domains: true, theme_templates_all: true });
+
+function renderStore(check: () => unknown, billing?: unknown, store = STORE) {
   savePlatformTokens("platform-access", "platform-refresh");
   saveTokens("brand-access", null);
   setBrandId("brand-1");
   mockFetch(
     route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
     route("GET", "/auth/me", () => ok(ADMIN)),
-    route("GET", "/brand/store", () => ok(STORE)),
+    route("GET", "/brand/store", () => ok(store)),
+    ...(billing ? [route("GET", "/brand/billing", () => ok(billing))] : []),
     route("GET", "/brand/domains", () => ok([DOMAIN])),
     route("POST", "/brand/domains/d-1/check", () => ok(check())),
     route("GET", /\/api\/v1\/admin\//, () => ok([])),
@@ -88,6 +97,40 @@ describe("custom domain setup", () => {
     await userEvent.click(within(row).getByRole("button", { name: "Check now" }));
 
     expect(await within(row).findByRole("link", { name: "https://shop.northwind.co.in" })).toHaveAttribute("href", "https://shop.northwind.co.in");
+  });
+});
+
+describe("plan gates on the store screen", () => {
+  const options = async () => {
+    const select = await screen.findByLabelText("Template");
+    return within(select).getAllByRole("option") as HTMLOptionElement[];
+  };
+
+  it("Basic: Classic only, and no new domain, but an existing one stays listed", async () => {
+    renderStore(() => null, BASIC, { ...STORE, theme: "classic" });
+
+    await screen.findByText(/included from the Growth plan/);
+    const opts = await options();
+    expect(opts.filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic"]);
+    expect(opts.find((o) => o.value === "street")!.textContent).toMatch(/Upgrade$/);
+    expect(screen.queryByRole("button", { name: "Add domain" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/billing");
+    expect(await screen.findByText("shop.northwind.co.in", { selector: "strong" })).toBeInTheDocument();
+  });
+
+  it("after a downgrade the store keeps its template; only switching is locked", async () => {
+    renderStore(() => null, BASIC, { ...STORE, theme: "runway" });
+
+    await screen.findByText(/keeps its current template/);
+    expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "runway"]);
+  });
+
+  it("Growth: every template and the domain form", async () => {
+    renderStore(() => null, GROWTH);
+
+    await screen.findByRole("button", { name: "Add domain" });
+    expect((await options()).every((o) => !o.disabled)).toBe(true);
+    expect(screen.queryByText(/Upgrade to Growth/)).toBeNull();
   });
 });
 

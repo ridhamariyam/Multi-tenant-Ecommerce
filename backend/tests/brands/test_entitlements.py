@@ -40,16 +40,34 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
          {"name": "Packer", "email": "packer@brand.example.com", "phone": "+919811100001", "password": "Packer-pass-123"}),
     ],
     Feature.PHONE_OTP: [("POST", "/api/v1/auth/widget/login", {"access_token": "__msg91__"})],
+    # The body's domain is made unique per brand in the test.
+    Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
+    Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "street"})],
 }  # fmt: skip
 
 # Every gated (non-Basic) feature has at least one endpoint in the matrix,
-# except the two that only drive background jobs (tested in test_plan_limits.py).
+# except the two that only drive background jobs (tested in test_plan_limits.py)
+# and the ones the theme editor and support queue will expose; those join the
+# matrix with their endpoints.
 JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS}
+NO_ENDPOINT_YET = {
+    Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
+}  # fmt: skip
 
 
 def test_every_gated_feature_is_in_the_matrix():
-    gated = {f for f in Feature if f not in (Feature.CUSTOM_DOMAINS, Feature.LOOKBOOKS)}
-    assert gated - JOB_ONLY == set(ENDPOINTS)
+    gated = {f for f in Feature if f is not Feature.LOOKBOOKS}
+    assert gated - JOB_ONLY - NO_ENDPOINT_YET == set(ENDPOINTS)
+
+
+def test_each_plan_has_its_features():
+    from app.subscriptions.constants import DEFAULT_PLANS
+
+    on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
+    pro_only = {Feature.THEME_ADVANCED_SECTIONS.value, Feature.THEME_CUSTOM_CSS.value, Feature.PRIORITY_SUPPORT.value}
+    assert on["BASIC"] == {Feature.LOOKBOOKS.value}
+    assert on["GROWTH"] == {f.value for f in Feature} - pro_only
+    assert on["PRO"] == on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
 
 
 PLANS = {
@@ -96,6 +114,8 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
         await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
         headers = {"Host": f"{brand.subdomain}.localhost"}
         body = {"access_token": msg91.token_for("+919811122233")}
+    if feature is Feature.CUSTOM_DOMAINS:
+        body = {"domain": f"shop.{brand.subdomain}.example"}
 
     response = await platform.request(method, path, json=body, headers=headers)
 
