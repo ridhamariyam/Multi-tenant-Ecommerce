@@ -91,12 +91,14 @@ FEATURE_DESCRIPTIONS = {
     Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
     Feature.THEME_TEMPLATES_ALL.value: "Choose any of the store templates, not only Classic.",
     Feature.THEME_EDITOR.value: "Add, remove, reorder and restyle your store's sections, with a live preview.",
-    Feature.THEME_ADVANCED_SECTIONS.value: "Lookbook, video and size-chart sections on your store pages.",
+    Feature.THEME_ADVANCED_SECTIONS.value: "Video and size-chart sections on your store pages.",
     Feature.THEME_CUSTOM_CSS.value: "Add your own CSS on top of your store's theme.",
     Feature.PRIORITY_SUPPORT.value: "Your help requests go to the front of our queue.",
 }
 # Basic: one fixed template (Classic) on the brand's subdomain. A Basic store
 # still sets its logo, colours, banners, announcement bar and WhatsApp number.
+# Lookbooks are on every plan, limited by count (Limit.PUBLISHED_LOOKS); the
+# lookbook section is not an advanced section.
 BASIC_FEATURES = frozenset({Feature.LOOKBOOKS})
 PRO_ONLY_FEATURES = frozenset({Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT})
 GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES

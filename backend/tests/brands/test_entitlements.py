@@ -70,6 +70,17 @@ def test_each_plan_has_its_features():
     assert on["PRO"] == on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
 
 
+def test_lookbooks_are_on_every_plan_and_limited_only_by_count():
+    from app.subscriptions.constants import DEFAULT_PLANS, FEATURE_DESCRIPTIONS, PRO_ONLY_FEATURES
+
+    plans = {p["code"]: p for p in DEFAULT_PLANS}
+    assert all(p["features"][Feature.LOOKBOOKS.value] for p in plans.values())
+    assert {c: plans[c]["published_look_limit"] for c in ("BASIC", "GROWTH", "PRO")} == {"BASIC": 2, "GROWTH": 10, "PRO": None}
+    # The Pro-only sections are video and size chart; the lookbook section is not one of them.
+    assert Feature.LOOKBOOKS not in PRO_ONLY_FEATURES
+    assert "ookbook" not in FEATURE_DESCRIPTIONS[Feature.THEME_ADVANCED_SECTIONS.value]
+
+
 PLANS = {
     # plan setup -> features it must allow
     "TRIAL": set(),

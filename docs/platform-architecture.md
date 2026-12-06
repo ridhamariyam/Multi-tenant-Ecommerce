@@ -270,16 +270,21 @@ setting is 0%. Yearly = 10 × monthly. A ₹500 setup fee is charged once, with 
 | | Basic | Growth | Pro | Custom |
 |---|---|---|---|---|
 | Monthly | ₹699 | ₹1,999 | ₹4,999 | Quoted |
-| Templates | Classic only | All | All + advanced sections (lookbook, video, size chart) | Bespoke |
+| Templates | Classic only | All | All + advanced sections (video, size chart) | Bespoke |
 | Theme editor | No: logo, colours, banners, announcement bar, WhatsApp number | Yes | Yes + custom CSS | Yes |
 | Own domain | No (subdomain only) | Yes | Yes | Yes |
 | Products / staff | 100 / 1 | 1,000 / 3 | 10,000 / 10 | Per deal |
 | Messages / AI images a month | 0 / 0 | 1,000 / 10 | 5,000 / 50 | Per deal |
-| Other features | Lookbooks (2 published) | Everything else (Shiprocket, OTP, campaigns, Sheets, reports, tags, team roles, activity log, AI studio) | Everything + priority support | Per deal |
+| Lookbooks (published) | 2 | 10 | Unlimited | Per deal |
+| Other features | — | Everything else (Shiprocket, OTP, campaigns, Sheets, reports, tags, team roles, activity log, AI studio) | Everything + priority support | Per deal |
 
 Feature keys added for this: `theme_templates_all`, `theme_editor` (Growth and above),
 `theme_advanced_sections`, `theme_custom_css`, `priority_support` (Pro and above).
 `custom_domains` moved from every plan to Growth and above.
+
+Lookbooks are on every plan and limited only by count (`published_look_limit`). The lookbook
+section is an ordinary section, not an advanced one, and the Classic template includes it by
+default so a Basic store shows its lookbooks. Only video and size chart are Pro-only sections.
 
 **Enforcement is on the server** (`require_feature` / `check_limit`, error `FEATURE_NOT_IN_PLAN`
 or `PLAN_LIMIT_REACHED` with the cheapest plan that allows it). The console reads the brand's
