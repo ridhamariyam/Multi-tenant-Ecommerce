@@ -8,6 +8,8 @@ import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
 import { DEFAULT_OG_IMAGE, NO_INDEX, siteDescription, siteUrl } from '@/lib/seo';
 import { FALLBACK_BRAND_NAME, getStoreContact, getStorefront } from '@/lib/storefront/brand';
+import { getNavCategories } from '@/lib/storefront/nav';
+import { isStreetTheme } from '@/lib/storefront/theme';
 
 /**
  * Site-wide defaults for whichever brand this domain serves. A page sets
@@ -62,7 +64,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const state = await getStorefront();
   const brand = state.status === 'ok' ? state.brand : null;
-  const contact = await getStoreContact();
+  const street = isStreetTheme(brand?.theme);
+  const [contact, navCategories] = await Promise.all([getStoreContact(), street ? getNavCategories() : []]);
   const palette = {
     ...(brand?.primaryColor ? { '--cliq-midnight-navy': brand.primaryColor } : {}),
     ...(brand?.secondaryColor ? { '--cliq-champagne-gold': brand.secondaryColor } : {}),
@@ -74,15 +77,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {/* App Router root layout: this <head> is shared by every page (the rule targets pages/_document). */}
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body style={palette}>
+      <body style={palette} data-theme={brand?.theme}>
         {state.status === 'unknown' ? (
           <StoreUnavailable />
         ) : (
-          <BrandProvider brand={brand} contact={contact}>
+          <BrandProvider brand={brand} contact={contact} navCategories={navCategories}>
             {children}
           </BrandProvider>
         )}

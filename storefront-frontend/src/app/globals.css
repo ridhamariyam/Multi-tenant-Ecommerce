@@ -51,3 +51,11 @@ button {
 .page-wraper {
   min-height: 100vh;
 }
+
+/* Street theme (Basic plan default): plain white page behind every route.
+   !important because the shell's ivory background is set with :has(). */
+html:has(body[data-theme='street']),
+body[data-theme='street'],
+body[data-theme='street'] .page-wraper {
+  background-color: #ffffff !important;
+}

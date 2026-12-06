@@ -6,6 +6,8 @@ import { useCallback, useState } from 'react';
 import { toast } from 'react-toastify';
 
 import { BagIcon, HeartIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import StreetProductCard from '@/components/street/StreetProductCard';
+import { useIsStreetTheme } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatPriceRange } from '@/lib/format';
@@ -35,7 +37,12 @@ interface Props {
  * values are plain color words, and an unrecognized one keeps the outlined
  * empty dot rather than an invented color.
  */
-export default function CollectionCard({ product, colors, priority = false, wishlistItem }: Props) {
+export default function CollectionCard(props: Props) {
+  // The street theme (Basic plan default) draws its own card; every other theme the luxe one.
+  return useIsStreetTheme() ? <StreetProductCard {...props} /> : <LuxeCollectionCard {...props} />;
+}
+
+function LuxeCollectionCard({ product, colors, priority = false, wishlistItem }: Props) {
   const { isProductSaved, toggleProduct, removeItem, pending } = useWishlist();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const closeQuickAdd = useCallback(() => setQuickAddOpen(false), []);

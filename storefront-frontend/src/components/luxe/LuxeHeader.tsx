@@ -15,7 +15,8 @@ import HeaderSearch from '@/components/luxe/HeaderSearch';
 import LuxeAccountNav from '@/components/luxe/LuxeAccountNav';
 import LuxeWishlistButton from '@/components/luxe/LuxeWishlistButton';
 import BrandLogo from '@/components/BrandLogo';
-import { useBrand } from '@/context/BrandContext';
+import StreetHeader from '@/components/street/StreetHeader';
+import { useBrand, useIsStreetTheme } from '@/context/BrandContext';
 import { useCart } from '@/context/CartContext';
 
 const NAV_LINKS = [
@@ -131,5 +132,6 @@ function HomeHeader() {
  * The home page itself gets the editorial variant above.
  */
 export default function LuxeHeader() {
-  return <HomeHeader />;
+  // The street theme (Basic plan default) has its own chrome.
+  return useIsStreetTheme() ? <StreetHeader /> : <HomeHeader />;
 }

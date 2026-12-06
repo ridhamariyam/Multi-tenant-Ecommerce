@@ -51,6 +51,15 @@ interface ResolveResponse {
   payments?: { online: boolean; razorpay_key_id: string | null };
 }
 
+/**
+ * Local preview of a theme without changing the store: `DEV_THEME_OVERRIDE=street npm run dev`.
+ * Ignored in production builds.
+ */
+function devThemeOverride(): string | null {
+  if (process.env.NODE_ENV === 'production') return null;
+  return process.env.DEV_THEME_OVERRIDE?.trim() || null;
+}
+
 /** Name used only when the API is down, so a page can still say something. */
 export const FALLBACK_BRAND_NAME = 'Ecomme';
 
@@ -68,7 +77,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         primaryColor: store.primary_color,
         secondaryColor: store.secondary_color,
         currency: brand.currency,
-        theme: store.theme,
+        theme: devThemeOverride() ?? store.theme,
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
       },

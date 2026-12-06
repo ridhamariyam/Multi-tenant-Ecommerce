@@ -7,7 +7,10 @@ import { apiRequest } from '@/lib/api/client';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { absoluteUrl, DEFAULT_OG_IMAGE, JsonLd } from '@/lib/seo';
+import StreetHome from '@/components/street/StreetHome';
+import { loadStreetHome } from '@/components/street/loadStreetHome';
 import { brandName, getBrand } from '@/lib/storefront/brand';
+import { isStreetTheme } from '@/lib/storefront/theme';
 import { EMPTY_WISHLIST, getWishlist } from '@/lib/wishlist/read';
 import type { Cart } from '@/types/cart';
 import type { ProductSummaryStorefront } from '@/types/catalogue';
@@ -31,7 +34,7 @@ const loadHome = () => apiRequest<StorefrontHome>('/storefront/home', { cache: '
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, home, brand] = await Promise.all([brandName(), loadHome(), getBrand()]);
-  const runway = home?.layout === 'looks' || home?.layout === 'demo_looks';
+  const runway = !isStreetTheme(brand?.theme) && (home?.layout === 'looks' || home?.layout === 'demo_looks');
   const title = runway ? `${name} — Try the Look` : name;
   const description = runway
     ? 'Complete looks, styled head to toe. Explore the runway, tap a pin to see each piece, and add the whole look to your bag.'
@@ -52,6 +55,28 @@ export default async function RunwayHome() {
   // API unreachable: the catalogue page has its own error handling.
   if (!home) redirect('/products');
 
+  // The street theme (Basic plan default) always shows its product-led home.
+  const brand = await getBrand();
+  if (isStreetTheme(brand?.theme)) {
+    const [data, cart, user, wishlist] = await Promise.all([
+      loadStreetHome(),
+      getCart().catch(() => null),
+      getCurrentUser().catch(() => null),
+      getWishlist().catch(() => EMPTY_WISHLIST),
+    ]);
+    return (
+      <StreetHome
+        storeName={brand?.name ?? (await brandName())}
+        description={brand?.description ?? null}
+        featured={home.products}
+        data={data}
+        user={user}
+        cart={cart ?? EMPTY_CART}
+        wishlist={wishlist}
+      />
+    );
+  }
+
   const [looks, cart, user] = await Promise.all([
     home.layout === 'products' ? Promise.resolve([]) : loadRunwayLooks(home.layout === 'demo_looks'),
     getCart().catch(() => null),
@@ -60,7 +85,7 @@ export default async function RunwayHome() {
 
   // No lookbook to show (or every look's products went missing): a product grid home.
   if (looks.length === 0) {
-    const [brand, wishlist] = await Promise.all([getBrand(), getWishlist().catch(() => EMPTY_WISHLIST)]);
+    const wishlist = await getWishlist().catch(() => EMPTY_WISHLIST);
     return (
       <ProductGridHome
         storeName={brand?.name ?? (await brandName())}

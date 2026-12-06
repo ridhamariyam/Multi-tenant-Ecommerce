@@ -4,7 +4,8 @@ import Link from 'next/link';
 
 import styles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
 import BrandLogo from '@/components/BrandLogo';
-import { useBrand } from '@/context/BrandContext';
+import StreetFooter from '@/components/street/StreetFooter';
+import { useBrand, useIsStreetTheme } from '@/context/BrandContext';
 
 const SHOP_LINKS = [
   { label: 'New Arrivals', href: '/products' },
@@ -119,5 +120,6 @@ function HomeFooter() {
 
 /** The CliQ footer, shared by every page in the luxe design system. See LuxeHeader for why it's a copy, not an import, of the Home page's own markup. */
 export default function LuxeFooter() {
-  return <HomeFooter />;
+  // The street theme (Basic plan default) has its own chrome.
+  return useIsStreetTheme() ? <StreetFooter /> : <HomeFooter />;
 }

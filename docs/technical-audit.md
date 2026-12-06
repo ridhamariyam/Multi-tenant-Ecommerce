@@ -442,3 +442,26 @@ verified on the rehearsal stack:
 3. **Container logs grew without limit** (about 2–3 GB/day at the load-test rate). Every service is now capped at 5 × 20 MB.
 4. **The documented restore command could not run** (`$POSTGRES_USER` was expanded by the host shell, and the
    AI worker was left running). Corrected and verified: dump → restore → same row counts.
+
+### Self-serve SaaS build — Phase 0 preflight (2026-12-06)
+
+- **Street theme committed.** Store theme `street` (bold, product-led retail look; `components/street/`,
+  `lib/storefront/theme.ts`, `lib/storefront/nav.ts`) is a third value of `stores.theme` and the default for
+  new stores (migration `a7c9e1f3b5d7`, revises `f2b4d6e8a0c3`). Existing stores keep their theme. Phase 2
+  of the self-serve build replaces hard-coded themes with a JSON theme engine and ports Street into it as a preset.
+  Local preview without touching data: `DEV_THEME_OVERRIDE=street npm run dev` (ignored in production builds).
+- **Single Alembic head:** `a7c9e1f3b5d7`.
+- **Green baseline:** backend 1,950 passed (run per folder), console Vitest 246 passed, both frontends
+  type-check and lint clean.
+- **Secrets scan (working tree and full git history).** One leak: `.env.bak.1794430544`, added in `45f9f94`
+  (2026-11-12) and untracked in `f89501b`; it is still in history on `main`, `feat/ecomme-plans`,
+  `feat/street-theme` and `origin/main`. It held the database password and URL, `JWT_SECRET`,
+  `JWT_REFRESH_SECRET`, `SEED_ADMIN_PASSWORD`, `MSG91_AUTH_KEY`, sandbox and production Razorpay key
+  id/secret, `NEXT_PUBLIC_MSG91_TOKEN_AUTH`, `SHIPROCKET_EMAIL`/`SHIPROCKET_PASSWORD`, S3 access keys and
+  `SMTP_USERNAME`/`SMTP_PASSWORD`. Every one of them must be treated as compromised and rotated; removing
+  the file from history needs a history rewrite and force-push (owner's decision). Nothing else matched
+  (Razorpay, AWS, GitHub, OpenAI/Anthropic, Slack, Google API keys, private keys, Resend, Google service
+  accounts): the `rzp_*` strings in code are test fixtures and placeholders. The `.env.example` files hold
+  placeholders only; `tws_dev_password` in `docker-compose.yml`/`.env.example` is the local-only dev default.
+  `.gitignore` ignores `.env*` except the two templates (and `.env*.local`, `.env.production`, `.env.staging`,
+  `.env.prodtest`).

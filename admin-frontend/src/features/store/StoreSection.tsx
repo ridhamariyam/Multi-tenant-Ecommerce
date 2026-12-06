@@ -12,6 +12,7 @@ import "./store.css";
 const COLOR = /^#[0-9a-fA-F]{6}$/;
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const THEMES = [
+  { value: "street", label: "Street — bold retail, product-led (Basic default)" },
   { value: "runway", label: "Runway — editorial, image-led" },
   { value: "minimal", label: "Minimal — clean product grid" },
 ];

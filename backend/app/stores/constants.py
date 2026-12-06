@@ -1,6 +1,8 @@
-STORE_THEMES = ("runway", "minimal")
+STORE_THEMES = ("runway", "minimal", "street")
 
-DEFAULT_THEME = "runway"
+# New brands start on the Basic plan (see subscriptions.service.start_trial),
+# so this is the Basic plan's look: a bold, sporty retail storefront.
+DEFAULT_THEME = "street"
 
 # Subdomains no brand may claim: platform hosts and common infrastructure names.
 RESERVED_SUBDOMAINS = frozenset(
