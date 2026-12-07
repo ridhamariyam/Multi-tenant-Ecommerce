@@ -38,6 +38,7 @@ from app.search_filter import router as search_filter
 from app.shipments import router as shipments
 from app.stores import router as stores
 from app.stores import storefront as stores_storefront
+from app.themes import router as themes
 from app.users import router as users
 from app.virtual_models import router as virtual_models
 from app.wishlist import router as wishlist
@@ -57,6 +58,7 @@ for router in (
     platform_system.router,
     stores.router,
     stores_storefront.router,
+    themes.router,
     virtual_models.router,
     virtual_models.admin_router,
     users.admin_router,

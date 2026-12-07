@@ -19,8 +19,9 @@ export const CLASSIC = "classic";
 const THEMES = [
   { value: CLASSIC, label: "Classic — clean and simple (every plan)" },
   { value: "street", label: "Street — bold retail, product-led" },
-  { value: "runway", label: "Runway — editorial, image-led" },
-  { value: "minimal", label: "Minimal — clean product grid" },
+  { value: "modern", label: "Modern — clean product grid" },
+  { value: "luxe", label: "Luxe — editorial, image-led" },
+  { value: "ethnic", label: "Ethnic — boutique and bridal wear" },
 ];
 
 /**

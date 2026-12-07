@@ -13,7 +13,7 @@ const ACCOUNT = {
 };
 const SESSION = { access_token: "platform-access", refresh_token: "platform-refresh", token_type: "bearer", expires_in: 900, account: ACCOUNT };
 const STORE = {
-  id: "store-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "runway",
+  id: "store-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "luxe",
   logo_url: null, favicon_url: null, primary_color: "#123456", secondary_color: null, published: false, published_at: null,
 };
 const BRAND = {

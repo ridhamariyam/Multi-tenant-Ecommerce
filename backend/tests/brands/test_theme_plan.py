@@ -35,7 +35,7 @@ async def test_a_new_store_starts_on_classic(plan, platform, make_merchant, make
 async def test_basic_keeps_classic_but_can_restyle_it(plan, platform, make_merchant, make_brand):
     brand = await make_brand(await make_merchant(f"{plan.lower()}@themes.example.com"), f"{plan} Themes", plan=plan)
 
-    for theme in ("street", "runway", "minimal"):
+    for theme in ("street", "modern", "luxe", "ethnic", "runway", "minimal"):
         _refused(await platform.put(STORE, json={"theme": theme}, headers=brand.headers))
 
     # Logo and colours are every plan's; so is (re)choosing Classic.
@@ -51,9 +51,18 @@ async def test_basic_keeps_classic_but_can_restyle_it(plan, platform, make_merch
 async def test_growth_and_above_choose_any_template(plan, platform, make_merchant, make_brand):
     brand = await make_brand(await make_merchant(f"{plan.lower()}@themes.example.com"), f"{plan} Themes", plan=plan)
 
-    for theme in ("street", "runway", "minimal", "classic"):
+    for theme in ("street", "modern", "luxe", "ethnic", "classic"):
         changed = await platform.put(STORE, json={"theme": theme}, headers=brand.headers)
         assert changed.status_code == 200 and changed.json()["data"]["theme"] == theme
+
+
+async def test_theme_names_from_before_the_engine_map_to_templates(platform, make_merchant, make_brand):
+    """runway and minimal drew the luxe storefront; old clients may still send them."""
+    brand = await make_brand(await make_merchant("legacy@themes.example.com"), "Legacy Themes", plan="GROWTH")
+
+    for old, template in (("runway", "luxe"), ("minimal", "modern")):
+        changed = await platform.put(STORE, json={"theme": old}, headers=brand.headers)
+        assert changed.status_code == 200 and changed.json()["data"]["theme"] == template
 
 
 async def test_a_downgrade_keeps_the_live_theme_but_locks_switching(platform, session, make_merchant, make_brand):
@@ -70,7 +79,7 @@ async def test_a_downgrade_keeps_the_live_theme_but_locks_switching(platform, se
     kept = await platform.put(STORE, json={"name": "Renamed", "theme": "street"}, headers=brand.headers)
     assert kept.status_code == 200 and kept.json()["data"]["theme"] == "street"
     # Another template is refused; Classic is allowed, and then there's no way back.
-    _refused(await platform.put(STORE, json={"theme": "runway"}, headers=brand.headers))
+    _refused(await platform.put(STORE, json={"theme": "luxe"}, headers=brand.headers))
     assert (await platform.put(STORE, json={"theme": "classic"}, headers=brand.headers)).status_code == 200
     _refused(await platform.put(STORE, json={"theme": "street"}, headers=brand.headers))
 

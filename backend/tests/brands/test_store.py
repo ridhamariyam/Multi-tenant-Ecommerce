@@ -15,12 +15,12 @@ def at(host: str) -> dict[str, str]:
 async def test_the_owner_configures_the_store(platform, brand_a):
     response = await platform.put(
         STORE,
-        json={"name": "Alpha Store", "primary_color": "#112233", "theme": "minimal"},
+        json={"name": "Alpha Store", "primary_color": "#112233", "theme": "modern"},
         headers=brand_a.headers,
     )
     assert response.status_code == 200, response.text
     store = response.json()["data"]
-    assert store["primary_color"] == "#112233" and store["theme"] == "minimal"
+    assert store["primary_color"] == "#112233" and store["theme"] == "modern"
     assert store["url"] == f"http://{brand_a.subdomain}.localhost:3000"
 
 

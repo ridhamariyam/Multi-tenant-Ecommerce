@@ -11,9 +11,11 @@ import StreetHome from '@/components/street/StreetHome';
 import { loadStreetHome } from '@/components/street/loadStreetHome';
 import { brandName, getBrand } from '@/lib/storefront/brand';
 import { isStreetTheme } from '@/lib/storefront/theme';
+import { fallbackTheme } from '@/lib/storefront/themeFallback';
 import { EMPTY_WISHLIST, getWishlist } from '@/lib/wishlist/read';
 import type { Cart } from '@/types/cart';
 import type { ProductSummaryStorefront } from '@/types/catalogue';
+import type { ThemeDocument, ThemeSection } from '@/types/theme';
 
 import ProductGridHome from './_home/ProductGridHome';
 import RunwayClient from './_runway/RunwayClient';
@@ -30,11 +32,24 @@ interface StorefrontHome {
 
 const EMPTY_CART: Cart = { id: 'guest', items: [], subtotal: '0.00', item_count: 0 };
 
+/** Sections the luxe storefront draws itself; every other type is a Street block. */
+const LUXE_SECTIONS = new Set<ThemeSection['type']>(['lookbook', 'product_grid']);
+
+function enabledSections(theme: ThemeDocument): ThemeSection[] {
+  return theme.sections.filter(section => section.enabled);
+}
+
+/** The runway lookbook leads the page when it is the theme's first section. */
+function leadsWithLookbook(sections: ThemeSection[]): boolean {
+  return sections[0]?.type === 'lookbook';
+}
+
 const loadHome = () => apiRequest<StorefrontHome>('/storefront/home', { cache: 'no-store' }).catch(() => null);
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, home, brand] = await Promise.all([brandName(), loadHome(), getBrand()]);
-  const runway = !isStreetTheme(brand?.theme) && (home?.layout === 'looks' || home?.layout === 'demo_looks');
+  const sections = enabledSections(brand?.themeDocument ?? fallbackTheme(null));
+  const runway = leadsWithLookbook(sections) && (home?.layout === 'looks' || home?.layout === 'demo_looks');
   const title = runway ? `${name} — Try the Look` : name;
   const description = runway
     ? 'Complete looks, styled head to toe. Explore the runway, tap a pin to see each piece, and add the whole look to your bag.'
@@ -55,9 +70,14 @@ export default async function RunwayHome() {
   // API unreachable: the catalogue page has its own error handling.
   if (!home) redirect('/products');
 
-  // The street theme (Basic plan default) always shows its product-led home.
+  // The published theme decides the page: its enabled sections, in order.
   const brand = await getBrand();
-  if (isStreetTheme(brand?.theme)) {
+  const theme = brand?.themeDocument ?? fallbackTheme(brand?.theme);
+  const sections = enabledSections(theme);
+  const storeName = brand?.name ?? (await brandName());
+
+  // Street blocks (hero, carousels, banners...): the Street home draws them.
+  if (isStreetTheme(theme.template) || sections.some(section => !LUXE_SECTIONS.has(section.type))) {
     const [data, cart, user, wishlist] = await Promise.all([
       loadStreetHome(),
       getCart().catch(() => null),
@@ -66,10 +86,11 @@ export default async function RunwayHome() {
     ]);
     return (
       <StreetHome
-        storeName={brand?.name ?? (await brandName())}
+        storeName={storeName}
         description={brand?.description ?? null}
         featured={home.products}
         data={data}
+        sections={sections}
         user={user}
         cart={cart ?? EMPTY_CART}
         wishlist={wishlist}
@@ -77,20 +98,22 @@ export default async function RunwayHome() {
     );
   }
 
+  const lookbook = leadsWithLookbook(sections) && home.layout !== 'products';
   const [looks, cart, user] = await Promise.all([
-    home.layout === 'products' ? Promise.resolve([]) : loadRunwayLooks(home.layout === 'demo_looks'),
+    lookbook ? loadRunwayLooks(home.layout === 'demo_looks') : Promise.resolve([]),
     getCart().catch(() => null),
     getCurrentUser().catch(() => null),
   ]);
 
-  // No lookbook to show (or every look's products went missing): a product grid home.
+  // No lookbook to show (or every look's products went missing): the product grid, if the theme has one.
   if (looks.length === 0) {
+    const grid = sections.find(section => section.type === 'product_grid');
     const wishlist = await getWishlist().catch(() => EMPTY_WISHLIST);
     return (
       <ProductGridHome
-        storeName={brand?.name ?? (await brandName())}
-        description={brand?.description ?? null}
-        products={home.products}
+        storeName={grid?.settings.heading ?? storeName}
+        description={grid && !grid.settings.show_description ? null : (brand?.description ?? null)}
+        products={grid ? home.products : []}
         user={user}
         cart={cart ?? EMPTY_CART}
         wishlist={wishlist}
@@ -99,7 +122,7 @@ export default async function RunwayHome() {
   }
 
   const first = looks[0]?.model.src;
-  const [homeUrl, storeName] = await Promise.all([absoluteUrl('/'), brandName()]);
+  const homeUrl = await absoluteUrl('/');
 
   return (
     <div className="cliq">

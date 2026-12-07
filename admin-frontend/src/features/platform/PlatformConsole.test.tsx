@@ -17,7 +17,7 @@ const brandRow = (status = "ACTIVE", reason: string | null = null) => ({
     id: "b-1", name: "Northwind", slug: "northwind", description: null, logo_url: null, contact_email: null, phone: null,
     currency: "INR", status, owner_account_id: "acc-1", created_at: "2026-11-11T00:00:00Z", updated_at: "2026-11-11T00:00:00Z",
   },
-  store: { id: "s-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "runway", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null },
+  store: { id: "s-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "luxe", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null },
   member_count: 2,
   suspended_at: status === "ACTIVE" ? null : "2026-11-11T10:00:00Z",
   suspension_reason: reason,

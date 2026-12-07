@@ -10,7 +10,7 @@ import { hostLabel } from "./StoreSection";
 
 const ACCOUNT = { id: "acc-1", email: "owner@northwind.example", name: "Nora", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-11-11T00:00:00Z" };
 const STORE = {
-  id: "store-1", name: "Northwind", subdomain: "northwind", url: "https://northwind.ecomme.in", theme: "runway",
+  id: "store-1", name: "Northwind", subdomain: "northwind", url: "https://northwind.ecomme.in", theme: "luxe",
   logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: "2026-11-11T00:00:00Z",
 };
 const DOMAIN = {
@@ -119,10 +119,10 @@ describe("plan gates on the store screen", () => {
   });
 
   it("after a downgrade the store keeps its template; only switching is locked", async () => {
-    renderStore(() => null, BASIC, { ...STORE, theme: "runway" });
+    renderStore(() => null, BASIC, { ...STORE, theme: "luxe" });
 
     await screen.findByText(/keeps its current template/);
-    expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "runway"]);
+    expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "luxe"]);
   });
 
   it("Growth: every template and the domain form", async () => {

@@ -135,10 +135,13 @@ class StoreService:
             raise NotFoundError("This brand has no store yet", error_code=StoreErrorCode.NOT_FOUND)
         return store
 
-    async def update(self, data: StoreUpdate) -> Store:
+    async def update(self, data: StoreUpdate, user_id: UUID | None = None) -> Store:
+        from app.themes.service import ThemeService
+
         store = await self.get()
         changes = data.model_dump(exclude_unset=True)
-        if "theme" in changes and changes["theme"] not in (store.theme, CLASSIC_THEME):
+        theme = changes.pop("theme", None)
+        if theme is not None and theme not in (store.theme, CLASSIC_THEME):
             await self._require_feature(Feature.THEME_TEMPLATES_ALL)
         if "subdomain" in changes and changes["subdomain"] != store.subdomain:
             await check_subdomain_available(
@@ -146,6 +149,9 @@ class StoreService:
             )
         for field, value in changes.items():
             setattr(store, field, value)
+        if theme is not None:
+            # Publishes the template's preset as a new theme version and sets store.theme.
+            await ThemeService(self.session, self.tenant).apply_template(store, theme, user_id)
         await self._commit_unique()
         await self.session.refresh(store)
         return store

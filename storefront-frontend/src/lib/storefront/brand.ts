@@ -2,6 +2,8 @@ import { cache } from 'react';
 
 import { apiRequest } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
+import { fallbackTheme } from '@/lib/storefront/themeFallback';
+import type { ThemeDocument } from '@/types/theme';
 
 /**
  * Which brand's store this request is for, from `GET /storefront/resolve`.
@@ -24,7 +26,10 @@ export interface StorefrontBrand {
   primaryColor: string | null;
   secondaryColor: string | null;
   currency: string;
+  /** The published theme's template (stores.theme). */
   theme: string;
+  /** The published theme: design tokens and the home page's sections. */
+  themeDocument: ThemeDocument;
   /** The brand's own Razorpay account is connected (online payment offered). */
   onlinePayments: boolean;
   /** Public Razorpay key id for Checkout; null when online payment is off. */
@@ -49,6 +54,8 @@ interface ResolveResponse {
     secondary_color: string | null;
   };
   payments?: { online: boolean; razorpay_key_id: string | null };
+  /** Absent from an API older than the theme engine. */
+  theme?: ThemeDocument;
 }
 
 /**
@@ -65,7 +72,11 @@ export const FALLBACK_BRAND_NAME = 'Ecomme';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {
-    const { brand, store, payments } = await apiRequest<ResolveResponse>('/storefront/resolve', { cache: 'no-store' });
+    const { brand, store, payments, theme } = await apiRequest<ResolveResponse>('/storefront/resolve', {
+      cache: 'no-store',
+    });
+    const override = devThemeOverride();
+    const themeDocument = override ? fallbackTheme(override) : (theme ?? fallbackTheme(store.theme));
     return {
       status: 'ok',
       brand: {
@@ -77,7 +88,8 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         primaryColor: store.primary_color,
         secondaryColor: store.secondary_color,
         currency: brand.currency,
-        theme: devThemeOverride() ?? store.theme,
+        theme: themeDocument.template,
+        themeDocument,
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
       },

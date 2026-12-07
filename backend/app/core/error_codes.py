@@ -174,6 +174,11 @@ class StoreErrorCode(ErrorCode):
     NOT_PUBLISHABLE = "STORE_NOT_PUBLISHABLE"
 
 
+class ThemeErrorCode(ErrorCode):
+    NO_DRAFT = "THEME_NO_DRAFT"
+    VERSION_NOT_FOUND = "THEME_VERSION_NOT_FOUND"
+
+
 class VirtualModelErrorCode(ErrorCode):
     NOT_FOUND = "VIRTUAL_MODEL_NOT_FOUND"
     INACTIVE = "VIRTUAL_MODEL_INACTIVE"

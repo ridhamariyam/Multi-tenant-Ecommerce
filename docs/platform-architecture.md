@@ -108,7 +108,11 @@ brand_members
   unique (tenant_id, account_id), unique (tenant_id, user_id), one active OWNER per brand
 stores
   id, tenant_id (unique: one store per brand), name, subdomain (unique, DNS label),
-  theme, logo_url, favicon_url, primary_color, secondary_color, published, published_at
+  theme (= the published template), logo_url, favicon_url, primary_color, secondary_color, published, published_at
+store_themes  (one per brand)  template, published (JSON), published_version, published_at,
+  draft (JSON, nullable), draft_updated_at, draft_updated_by_user_id
+store_theme_versions  (tenant_id, version) unique; template, document (JSON), source
+  migration | created | publish | template; never changed after it is written
 tenant_domains (= store domains)  + verified_at, is_primary (one per brand), verification_token
 ```
 
@@ -294,7 +298,36 @@ ahead of time.
 **Downgrades never break a live store.**
 - Theme: a store keeps the template it has. `PUT /brand/store` may keep it or switch to
   Classic; switching to any other template needs `theme_templates_all`. The console shows
-  "Upgrade to Growth to switch". (The theme editor, Phase 2, locks editing the same way.)
+  "Upgrade to Growth to switch". The published theme document is kept as it is; saving a
+  draft, publishing and restoring need `theme_editor`, and a draft is re-checked on publish
+  (a downgrade between the two refuses it). Discarding a draft is always allowed.
 - Domains: a domain the brand already has keeps verifying and serving and can be removed;
   adding one needs `custom_domains`.
 - Limits: existing products/staff/looks are never removed; only adding more is refused.
+
+
+## Store themes (theme engine)
+
+A store's look is **data**: `app/themes/schemas.py` (`ThemeDocument`) with design tokens
+(colours, fonts, radius, spacing) and an ordered list of typed sections, each with closed
+settings (unknown keys are refused; links must be a store path or `https://`). The storefront
+mirrors it in `src/types/theme.ts`.
+
+- **Templates** are presets of the one engine (`app/themes/presets.py`): classic, modern, luxe,
+  street, ethnic. Phase 2a ported the two existing looks without visual change: classic, modern,
+  luxe and ethnic draw the luxe storefront (runway lookbook first, else the product grid); street
+  draws the Street home, one section per block. Phase 2b gives each template its own design.
+  Legacy `stores.theme` values `runway` and `minimal` became `luxe` and `modern` (migration
+  `c9e1f3a5b7d9`); `PUT /brand/store` still accepts the old names.
+- **Published, draft, history.** `store_themes` holds what shoppers see and an optional draft.
+  Every publish appends a `store_theme_versions` row; restoring copies an old version into the
+  draft. A store without a row (created before the engine, or a test store) gets its template's
+  preset as version 1 on first read.
+- **API** (`/brand/theme`, brand managers, every write in the activity log): `GET` (published,
+  draft, `editable`), `PUT /draft`, `POST /draft/template`, `DELETE /draft`, `POST /publish`,
+  `GET /versions`, `POST /versions/{n}/restore`. Choosing a template in store settings
+  (`PUT /brand/store` with `theme`) publishes that template's preset as a new version.
+- **Storefront.** `GET /storefront/resolve` returns the published document as `theme` (cache
+  headers unchanged; the storefront fetches it `no-store`). The home page draws the enabled
+  sections in order. If the API sends no document (an older API during a deploy, or
+  `DEV_THEME_OVERRIDE`), `lib/storefront/themeFallback.ts` holds copies of the presets.

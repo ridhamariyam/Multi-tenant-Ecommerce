@@ -164,7 +164,7 @@ async def test_the_owner_cannot_be_demoted_or_removed(platform, session, brand_a
 
 # ---------------------------------------------------------------- tables added for Ecomme plans
 
-NEW_TENANT_TABLES = ("custom_plan_terms", "customer_auth_tokens", "usage_counters", "credit_packs", "pack_orders", "plan_payments", "plan_refunds")
+NEW_TENANT_TABLES = ("custom_plan_terms", "customer_auth_tokens", "usage_counters", "credit_packs", "pack_orders", "plan_payments", "plan_refunds", "store_themes", "store_theme_versions")
 
 
 def test_new_tenant_tables_have_a_composite_tenant_key():

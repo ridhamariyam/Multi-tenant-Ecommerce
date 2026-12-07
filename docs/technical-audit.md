@@ -465,3 +465,19 @@ verified on the rehearsal stack:
   placeholders only; `tws_dev_password` in `docker-compose.yml`/`.env.example` is the local-only dev default.
   `.gitignore` ignores `.env*` except the two templates (and `.env*.local`, `.env.production`, `.env.staging`,
   `.env.prodtest`).
+
+
+### Self-serve SaaS build — Phase 2a theme engine (2026-12-07)
+
+- Theme JSON schema (`app/themes/schemas.py`, `storefront/src/types/theme.ts`), presets for the five
+  templates, `store_themes` + `store_theme_versions` (migration `c9e1f3a5b7d9`, single head; verified on a
+  throwaway database: upgrade, `alembic check`, downgrade, upgrade), service and `/brand/theme` API, the
+  published document in `/storefront/resolve`, and a section-driven home page (Street split into sections).
+- Every existing store was migrated to version 1 of its current look. Dev database backed up first to
+  `backend/var/backups/db-before-self-serve-phase2a-20261207-205445.dump`; previous dev API image tagged
+  `tws-api-rollback:before-self-serve-phase2a`. Both dev stores (`runway`) are now `luxe`, version 1.
+- **No visual change, proven:** before (HEAD storefront) and after (new storefront, migrated API)
+  screenshots of the Zeen home, listing and product pages and the Northwind home at 390px and 1440px are
+  pixel-identical; the same pages drawn as Street differ only in the rotating announcement bar caught at
+  a different moment of its fade.
+- `JSONB` columns that may be empty use `none_as_null=True`; otherwise SQLAlchemy writes JSON `null`.

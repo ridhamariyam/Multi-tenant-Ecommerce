@@ -18,7 +18,7 @@ async def _publish(platform, brand, **settings):
 
 
 async def test_each_subdomain_resolves_to_its_own_brand(platform, brand_a, brand_b):
-    await _publish(platform, brand_a, primary_color="#112233", theme="minimal")
+    await _publish(platform, brand_a, primary_color="#112233", theme="modern")
     await _publish(platform, brand_b, primary_color="#445566")
 
     a = await platform.get(RESOLVE, headers=at(f"{brand_a.subdomain}.localhost"))
@@ -27,7 +27,7 @@ async def test_each_subdomain_resolves_to_its_own_brand(platform, brand_a, brand
     assert a.status_code == 200 and b.status_code == 200
     assert a.json()["data"]["brand"]["name"] == "Brand Alpha"
     assert a.json()["data"]["store"]["primary_color"] == "#112233"
-    assert a.json()["data"]["store"]["theme"] == "minimal"
+    assert a.json()["data"]["store"]["theme"] == "modern"
     assert a.json()["data"]["preview"] is False
     assert b.json()["data"]["brand"]["name"] == "Brand Beta"
     assert b.json()["data"]["store"]["subdomain"] == brand_b.subdomain

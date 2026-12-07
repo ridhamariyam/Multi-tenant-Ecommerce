@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.stores.constants import STORE_THEMES
+from app.stores.constants import LEGACY_THEME_NAMES, STORE_THEMES
 from app.stores.models import COLOR_PATTERN, SUBDOMAIN_PATTERN
 
 Theme = Literal[STORE_THEMES]  # type: ignore[valid-type]
@@ -39,6 +39,12 @@ class StoreUpdate(BaseModel):
     favicon_url: str | None = Field(default=None, max_length=2048)
     primary_color: str | None = Field(default=None, pattern=COLOR_PATTERN)
     secondary_color: str | None = Field(default=None, pattern=COLOR_PATTERN)
+
+    @field_validator("theme", mode="before")
+    @classmethod
+    def _legacy_theme(cls, value: object) -> object:
+        # "runway" and "minimal" became the luxe and modern templates.
+        return LEGACY_THEME_NAMES.get(value, value) if isinstance(value, str) else value
 
 
 class StorePublish(BaseModel):

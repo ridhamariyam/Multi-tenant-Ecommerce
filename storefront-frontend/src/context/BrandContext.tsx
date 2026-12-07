@@ -13,7 +13,7 @@ export interface BrandView {
   /** The store's support email/phone from its site settings (null until the merchant sets them). */
   contactEmail: string | null;
   contactPhone: string | null;
-  /** The store's theme ('classic', 'street', 'runway', 'minimal'); null when the API is unreachable. */
+  /** The published theme's template ('classic', 'modern', 'luxe', 'street', 'ethnic'); null when the API is unreachable. */
   theme: string | null;
   /** Top-level categories for theme navigation (only loaded for themes that show them). */
   navCategories: NavCategory[];

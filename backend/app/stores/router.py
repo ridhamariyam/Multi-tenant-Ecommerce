@@ -52,7 +52,7 @@ async def update_store(
     user: BrandManager,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[StoreRead]:
-    return ok(store_read(await StoreService(session, tenant).update(data)), message="Store updated")
+    return ok(store_read(await StoreService(session, tenant).update(data, user.id)), message="Store updated")
 
 
 @router.post(

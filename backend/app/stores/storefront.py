@@ -7,6 +7,8 @@ staff previewing an unpublished store, their token), never from a parameter.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,7 @@ from app.core.responses import ApiResponse, ok
 from app.payments import gateway
 from app.stores.service import StoreService, store_url
 from app.tenants.resolver import CurrentTenant
+from app.themes.service import published_document
 
 router = APIRouter(prefix="/storefront", tags=["Storefront-Store"])
 
@@ -49,6 +52,8 @@ class StorefrontResolveRead(BaseModel):
     store: StorefrontStoreRead
     payments: StorefrontPaymentsRead
     preview: bool  # True when the store is unpublished and a staff member is viewing it
+    # The published theme document (app.themes.schemas.ThemeDocument); the storefront draws it.
+    theme: dict[str, Any]
 
 
 @router.get(
@@ -66,6 +71,7 @@ async def resolve_storefront(
     )
     response.headers["Vary"] = "Host, Authorization"
     key_id = await gateway.public_key_id(session, tenant.id)
+    theme = await published_document(session, tenant, store)
     return ok(
         StorefrontResolveRead(
             brand=StorefrontBrandRead(
@@ -87,6 +93,7 @@ async def resolve_storefront(
             ),
             payments=StorefrontPaymentsRead(online=key_id is not None, razorpay_key_id=key_id),
             preview=not store.published,
+            theme=theme,
         ),
         message="Storefront",
     )

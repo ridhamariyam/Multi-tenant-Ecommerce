@@ -67,6 +67,7 @@ from app.subscriptions.models import (
     UsageCounter,
 )
 from app.tenants.models import Tenant, TenantDomain
+from app.themes.models import StoreTheme, StoreThemeVersion
 from app.users.models import User, UserIdentity
 from app.virtual_models.models import VirtualModel, VirtualModelPose
 from app.wishlist.models import Wishlist, WishlistItem
@@ -152,6 +153,8 @@ __all__ = [
     "ShippingSettings",
     "TaxSettings",
     "TaxRateConfiguration",
+    "StoreTheme",
+    "StoreThemeVersion",
     "Tenant",
     "TenantDomain",
     "User",
