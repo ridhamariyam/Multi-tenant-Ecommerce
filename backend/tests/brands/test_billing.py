@@ -97,8 +97,8 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert [p["code"] for p in data["plans"]] == ["BASIC", "GROWTH", "PRO"]
     basic, growth, pro = data["plans"]
     assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
-    assert (growth["monthly_price"], growth["yearly_price"], growth["setup_fee"]) == (199900, 1999000, 50000)
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (499900, 4999000, 50000)
+    assert (growth["monthly_price"], growth["yearly_price"], growth["setup_fee"]) == (149900, 1499000, 50000)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (299900, 2999000, 50000)
     assert data["tax_percent"] == "0.00"
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is True
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
@@ -300,3 +300,20 @@ async def test_operators_edit_prices_and_assign_plans(platform, session, make_me
     assert assigned.status_code == 200
     assert (await platform.get(BILLING, headers=brand.headers)).json()["data"]["plan"]["code"] == "PRO"
     assert owner_try.status_code == 403
+
+
+async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, make_merchant, make_brand):
+    # Requirement 2026-12-08 (launch catalogue): products 50/500/5,000, orders a
+    # month 100/1,000/unlimited (soft), messages 0/500/2,000.
+    brand = await make_brand(await make_merchant("catalogue@brands.example.com"), "Catalogue Co", plan="BASIC")
+
+    data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+
+    basic, growth, pro = data["plans"]
+    assert [p["product_limit"] for p in (basic, growth, pro)] == [50, 500, 5000]
+    assert [p["monthly_order_limit"] for p in (basic, growth, pro)] == [100, 1000, None]
+    assert [p["monthly_message_quota"] for p in (basic, growth, pro)] == [0, 500, 2000]
+    orders = next(l for l in data["limits"] if l["key"] == "orders")
+    assert orders == {"key": "orders", "label": "orders a month", "used": 0, "limit": 100, "soft": True}
+    assert all(not l["soft"] for l in data["limits"] if l["key"] != "orders")
+    assert data["order_limit"] is None

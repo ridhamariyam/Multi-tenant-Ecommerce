@@ -31,6 +31,7 @@ import type { DeliveryAddress, Order, OrderStatus } from "../../types/order";
 import { NEXT_STATUSES, SHIPPING_LABEL_STATUSES } from "../../types/order";
 import { emptyToNull, formatDate, formatMoney, label } from "../../utils/formatters";
 import "../detail-pages.css";
+import { useFlag } from "../../flags/FlagsContext";
 
 const ADDRESS_EDITABLE: OrderStatus[] = ["PENDING", "CONFIRMED", "PROCESSING", "PACKED"];
 const SHIPPING_STATUSES: OrderStatus[] = ["SHIPPED", "OUT_FOR_DELIVERY"];
@@ -54,6 +55,7 @@ function OrderDetail() {
   if (!o) return <div className="state">Loading…</div>;
 
   const canManage = can(P.ordersManage);
+  const shiprocket = useFlag("shiprocket"); // parked: manual courier + tracking fields stay
   const currency = o.currency;
   const advance = o.payments.find((p) => p.purpose === "ADVANCE" && p.status === "PENDING");
 
@@ -128,7 +130,7 @@ function OrderDetail() {
         </div>
       </div>
 
-      <ShipmentPanel orderId={o.id} currency={currency} canManage={canManage} onDone={reload} />
+      {shiprocket && <ShipmentPanel orderId={o.id} currency={currency} canManage={canManage} onDone={reload} />}
 
       <div className="panel order-detail-items detail-table-panel">
         <h3>Items</h3>

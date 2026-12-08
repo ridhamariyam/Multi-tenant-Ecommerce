@@ -76,7 +76,7 @@ async def test_editing_a_plan_is_audited(platform, session, make_merchant):
 
     assert saved.status_code == 200 and saved.json()["data"]["monthly_message_quota"] == 1500
     event = await session.scalar(select(PlatformAuditEvent).where(PlatformAuditEvent.action == "plan.updated"))
-    assert event.entity_id == "GROWTH" and event.changes == {"monthly_message_quota": {"from": 1000, "to": 1500}}
+    assert event.entity_id == "GROWTH" and event.changes == {"monthly_message_quota": {"from": 500, "to": 1500}}
 
 
 async def test_the_trial_length_and_plan_tax_are_platform_settings(platform, session, make_merchant, make_brand):

@@ -1,3 +1,4 @@
+import type { PlatformFlag } from "./api/flags";
 import { P } from "./auth/permissions";
 
 export interface NavItem {
@@ -7,6 +8,8 @@ export interface NavItem {
   adminOnly?: boolean;
   /** Only with a merchant account and a brand open. */
   brandOnly?: boolean;
+  /** Hidden while this platform feature flag is off (parked features). */
+  flag?: PlatformFlag;
 }
 
 // Sidebar structure. Each screen's route in App.tsx uses the same permission.
@@ -36,7 +39,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/categories", label: "Categories", permission: P.catalogueView },
       { path: "/inventory", label: "Inventory", permission: P.catalogueView },
       { path: "/reviews", label: "Reviews", permission: P.reviewsView },
-      { path: "/ai-studio", label: "AI studio", permission: P.catalogueView, brandOnly: true },
+      { path: "/ai-studio", label: "AI studio", permission: P.catalogueView, brandOnly: true, flag: "ai_studio" },
       { path: "/lookbooks", label: "Lookbooks", permission: P.catalogueView },
     ],
   },

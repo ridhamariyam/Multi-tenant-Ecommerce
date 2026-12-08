@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { AuthProvider } from "./auth/AuthContext";
+import { FlagsProvider, useFlag } from "./flags/FlagsContext";
 import { RequireAuth, RequireBrand, RequirePermission } from "./auth/Guards";
 import { P } from "./auth/permissions";
 import AdminLayout from "./layouts/AdminLayout";
@@ -46,6 +47,7 @@ const guard = (permission: string | null, element: ReactNode) => (
 );
 
 export function AppRoutes() {
+  const aiStudio = useFlag("ai_studio");
   return (
     <Routes>
       <Route path="/signin" element={<Login />} />
@@ -102,7 +104,7 @@ export function AppRoutes() {
         <Route path="setup" element={<RequireBrand><SetupSection /></RequireBrand>} />
         <Route path="campaigns" element={guard(P.customersView, <CampaignsSection />)} />
         <Route path="lookbooks" element={guard(P.catalogueView, <LooksSection />)} />
-        <Route path="ai-studio" element={<RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand>} />
+        <Route path="ai-studio" element={aiStudio ? <RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand> : <Navigate to="/" replace />} />
         <Route path="audit-logs" element={guard(P.audit, <AuditLogSection />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
@@ -112,11 +114,13 @@ export function AppRoutes() {
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter basename="/admin">
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <FlagsProvider>
+      <AuthProvider>
+        <BrowserRouter basename="/admin">
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </FlagsProvider>
   );
 }
 

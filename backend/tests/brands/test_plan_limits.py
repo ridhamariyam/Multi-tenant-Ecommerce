@@ -22,7 +22,7 @@ from tests.brands.conftest import create_look, create_product, create_sellable_p
 
 PRODUCTS = "/api/v1/catalogue/products"
 
-PRODUCT_LIMITS = {"BASIC": 100, "GROWTH": 1000, "PRO": 10000, "CUSTOM": 7}
+PRODUCT_LIMITS = {"BASIC": 50, "GROWTH": 500, "PRO": 5000, "CUSTOM": 7}
 STAFF_LIMITS = {"BASIC": 1, "GROWTH": 3, "PRO": 10, "CUSTOM": 2}
 LOOK_LIMITS = {"BASIC": 2, "GROWTH": 10, "CUSTOM": 3}
 
@@ -189,7 +189,7 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     brand = await _brand("GROWTH", session, make_merchant, make_brand, "downgrade")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     product = await _fill_looks(platform, session, brand, 4)  # Filler 0 (oldest) .. Filler 3 (newest)
-    await _fill_products(session, brand.id, 150)  # over Basic's 100
+    await _fill_products(session, brand.id, 80)  # over Basic's 50
     domain = (await platform.post("/api/v1/brand/domains", json={"domain": "shop.downgrade.example"}, headers=brand.headers)).json()["data"]
     from app.tenants.models import TenantDomain
 
@@ -203,7 +203,7 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     assert sorted(published) == ["Filler 0", "Filler 1"]  # the newest two were hidden, nothing deleted
     assert len((await session.scalars(select(Look).where(Look.tenant_id == brand.id))).all()) == 5
     products = (await platform.get(f"{PRODUCTS}?page_size=1", headers=brand.headers)).json()
-    assert products["meta"]["total_items"] >= 151  # every product kept
+    assert products["meta"]["total_items"] >= 81  # every product kept
     assert (await _add_product(platform, brand, "New after downgrade")).status_code == 403
     assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 403
     assert (await platform.get("/api/v1/admin/marketing/campaigns", headers=brand.headers)).status_code == 403
@@ -240,7 +240,7 @@ async def test_a_trial_gets_no_messages_or_ai_images(session, make_merchant, mak
     paid = await get_entitlements(session, growth.id)
 
     assert (on_trial.limit(Limit.MESSAGES), on_trial.limit(Limit.AI_IMAGES)) == (0, 0)
-    assert (paid.limit(Limit.MESSAGES), paid.limit(Limit.AI_IMAGES)) == (1000, 10)
+    assert (paid.limit(Limit.MESSAGES), paid.limit(Limit.AI_IMAGES)) == (500, 10)
 
 
 async def test_create_product_helper_still_works_on_basic(platform, session, make_merchant, make_brand):

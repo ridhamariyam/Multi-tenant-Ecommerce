@@ -13,6 +13,8 @@ export interface Plan {
   published_look_limit: number | null;
   monthly_message_quota: number;
   monthly_ai_images: number;
+  /** Soft: orders over it are still accepted; null = unlimited. */
+  monthly_order_limit: number | null;
   features: Record<string, boolean>;
   is_active: boolean;
   is_public: boolean;
@@ -25,10 +27,21 @@ export interface FeatureInfo {
 }
 
 export interface LimitUsage {
-  key: "products" | "staff" | "published_looks" | "messages" | "ai_images";
+  key: "products" | "staff" | "published_looks" | "messages" | "ai_images" | "orders";
   label: string;
   used: number;
   limit: number | null;
+  /** Never enforced: going over shows an upgrade banner instead. */
+  soft: boolean;
+}
+
+/** The brand took more orders this month than its plan includes (all were accepted). */
+export interface OrderLimitNotice {
+  used: number;
+  limit: number;
+  plan_name: string | null;
+  upgrade_plan: string | null;
+  upgrade_plan_name: string | null;
 }
 
 export interface Billing {
@@ -59,6 +72,7 @@ export interface Billing {
   packs: Pack[];
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
+  order_limit?: OrderLimitNotice | null;
 }
 
 export interface Pack {
@@ -123,7 +137,7 @@ export const cancelSubscription = () => request<Billing>("/brand/billing/cancel"
 export type PlanTerms = Pick<
   Plan,
   | "monthly_price" | "yearly_price" | "setup_fee" | "product_limit" | "staff_limit" | "published_look_limit"
-  | "monthly_message_quota" | "monthly_ai_images" | "features"
+  | "monthly_message_quota" | "monthly_ai_images" | "monthly_order_limit" | "features"
 >;
 export interface PlatformSettings {
   trial_days: number;

@@ -110,6 +110,7 @@ class Limit(str, Enum):
     PUBLISHED_LOOKS = "published_looks"
     MESSAGES = "messages"  # WhatsApp/SMS per calendar month
     AI_IMAGES = "ai_images"  # AI try-on images per calendar month
+    ORDERS = "orders"  # shopper orders per calendar month: a SOFT limit (see SOFT_LIMITS)
 
 
 LIMIT_LABELS = {
@@ -118,7 +119,12 @@ LIMIT_LABELS = {
     Limit.PUBLISHED_LOOKS.value: "published lookbooks",
     Limit.MESSAGES.value: "messages a month",
     Limit.AI_IMAGES.value: "AI images a month",
+    Limit.ORDERS.value: "orders a month",
 }
+# Soft limits are never enforced: going over one never refuses anything (a
+# shopper's order is always accepted). The merchant sees an upgrade banner and
+# gets one email a month instead (app.subscriptions.order_limit).
+SOFT_LIMITS = frozenset({Limit.ORDERS})
 # The plan column that holds each limit (None in a column = unlimited).
 LIMIT_COLUMNS = {
     Limit.PRODUCTS: "product_limit",
@@ -126,6 +132,7 @@ LIMIT_COLUMNS = {
     Limit.PUBLISHED_LOOKS: "published_look_limit",
     Limit.MESSAGES: "monthly_message_quota",
     Limit.AI_IMAGES: "monthly_ai_images",
+    Limit.ORDERS: "monthly_order_limit",
 }
 
 
@@ -139,34 +146,34 @@ SETUP_FEE = 50000  # ₹500, once, with the first payment
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
         "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": SETUP_FEE,
-        "product_limit": 100, "staff_limit": 1, "published_look_limit": 2, "monthly_message_quota": 0,
-        "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
+        "product_limit": 50, "staff_limit": 1, "published_look_limit": 2, "monthly_message_quota": 0,
+        "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },
     {
-        "code": "GROWTH", "name": "Growth", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": SETUP_FEE,
-        "product_limit": 1000, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 1000,
-        "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
+        "code": "GROWTH", "name": "Growth", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": SETUP_FEE,
+        "product_limit": 500, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 500,
+        "monthly_order_limit": 1000, "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
         "is_public": True, "features": _features(*GROWTH_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 499900, "yearly_price": 4999000, "setup_fee": SETUP_FEE,
-        "product_limit": 10000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 5000,
-        "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "code": "PRO", "name": "Pro", "monthly_price": 299900, "yearly_price": 2999000, "setup_fee": SETUP_FEE,
+        "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 2000,
+        "monthly_order_limit": None, "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": ALL_FEATURES,
     },
     # Per-tenant quote: prices, limits and features live in custom_plan_terms.
     {
         "code": "CUSTOM", "name": "Custom", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
         "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 0,
-        "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
+        "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
         "is_public": False, "features": ALL_FEATURES,
     },
     # Not offered: the platform operator's own (demo) store.
     {
         "code": "PLATFORM", "name": "Platform (internal)", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
         "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 100000,
-        "monthly_ai_images": 1000, "monthly_ai_credits": 1500, "store_limit": 1, "sort_order": 9, "is_active": False,
+        "monthly_order_limit": None, "monthly_ai_images": 1000, "monthly_ai_credits": 1500, "store_limit": 1, "sort_order": 9, "is_active": False,
         "is_public": False, "features": ALL_FEATURES,
     },
 )  # fmt: skip

@@ -60,6 +60,16 @@ export default function PlanGate({ children }: { children: ReactNode }) {
           {pathname !== "/billing" && <Link className="btn primary" to="/billing">Choose a plan</Link>}
         </div>
       )}
+      {billing && !billing.paused && billing.order_limit && (
+        <div className="plan-banner" role="status">
+          <span>
+            You&apos;ve crossed {billing.order_limit.limit.toLocaleString("en-IN")} orders this month
+            {billing.order_limit.upgrade_plan_name ? `: upgrade to ${billing.order_limit.upgrade_plan_name}` : ""}. Every
+            order is still being accepted.
+          </span>
+          {pathname !== "/billing" && <Link className="btn primary" to="/billing">See plans</Link>}
+        </div>
+      )}
       {billing?.paused && open && pathname !== "/billing" && (
         <div className="plan-banner plan-banner-paused" role="alert">
           <span>Your store is paused: shoppers can't see it or order.</span>

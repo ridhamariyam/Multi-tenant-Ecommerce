@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../../App";
+import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
 import { AuthProvider } from "../../auth/AuthContext";
 import { mockFetch, ok, profile, route } from "../../test/fetchMock";
 import { savePlatformTokens, saveTokens, setBrandId } from "../../utils/storage";
@@ -47,7 +48,7 @@ function renderStore(check: () => unknown, billing?: unknown, store = STORE) {
   render(
     <AuthProvider>
       <MemoryRouter initialEntries={["/store"]}>
-        <AppRoutes />
+        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>,
   );

@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AppRoutes } from "../App";
+import { ALL_ON, FlagsProvider } from "../flags/FlagsContext";
 import { AuthProvider } from "../auth/AuthContext";
 import { saveTokens } from "../utils/storage";
 
@@ -10,7 +11,7 @@ export function renderApp(path: string) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
+        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>
   );

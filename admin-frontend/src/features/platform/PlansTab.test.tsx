@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../../App";
+import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
 import { AuthProvider } from "../../auth/AuthContext";
 import { mockFetch, ok, route } from "../../test/fetchMock";
 import { savePlatformTokens } from "../../utils/storage";
@@ -15,7 +16,7 @@ const FEATURES = [
 ];
 const plan = (code: string, name: string, monthly: number, extra: Record<string, unknown> = {}) => ({
   code, name, monthly_price: monthly, yearly_price: monthly * 10, setup_fee: 50000, currency: "INR",
-  product_limit: 100, staff_limit: 1, published_look_limit: 2, monthly_message_quota: 0, monthly_ai_images: 0,
+  product_limit: 50, staff_limit: 1, published_look_limit: 2, monthly_message_quota: 0, monthly_ai_images: 0, monthly_order_limit: 100,
   features: { custom_domains: true, lookbooks: true, shiprocket: false, ai_studio: false },
   is_active: true, is_public: true, ...extra,
 });
@@ -36,7 +37,7 @@ function renderPlans() {
   render(
     <AuthProvider>
       <MemoryRouter initialEntries={["/platform"]}>
-        <AppRoutes />
+        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -84,8 +85,8 @@ describe("operator Plans tab", () => {
     expect(await within(basic).findByText("Basic saved.")).toBeInTheDocument();
     const saved = body(calls.find((c) => c.url.pathname.endsWith("/platform/admin/plans/BASIC"))!.init);
     expect(saved).toMatchObject({
-      name: "Basic", monthly_price: 74950, yearly_price: 699000, setup_fee: 50000, product_limit: 100, staff_limit: 1,
-      published_look_limit: 2, monthly_message_quota: 50, monthly_ai_images: 0, is_active: true, is_public: true,
+      name: "Basic", monthly_price: 74950, yearly_price: 699000, setup_fee: 50000, product_limit: 50, staff_limit: 1,
+      published_look_limit: 2, monthly_message_quota: 50, monthly_ai_images: 0, monthly_order_limit: 100, is_active: true, is_public: true,
     });
     expect(saved.features).toEqual({ custom_domains: true, lookbooks: true, shiprocket: true, ai_studio: false });
   });

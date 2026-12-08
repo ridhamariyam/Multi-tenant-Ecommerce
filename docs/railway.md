@@ -158,17 +158,16 @@ operator console is not implemented.
   `https://caddy-production-e45f33ac.up.railway.app/health/ready`, Sentry DSN,
   `ALERT_WEBHOOK_URL` (backup failures and job failures post there once set).
 
-## 8. Plans, trial and pausing (2026-11-12)
+## 8. Plans, trial and pausing
 
-- Two plans: **Basic ₹4,999/month + 18% GST** (₹5,898.82 charged; 500
-  products, 3 team members, own domain, lookbooks) and **Pro ₹8,999/month +
-  GST** (₹10,618.82; unlimited products, 10 team members, Sheets export, AI
-  studio with 200 credits). No annual plans, no setup fee. Prices are stored
-  before GST; `PLATFORM_GST_PERCENT` (default 18) is added when Razorpay
-  plans are created. Operators edit prices/limits in the Plans tab (a new
-  price creates a new Razorpay plan; existing subscribers keep theirs).
-- Every new brand starts on **Basic, 14-day free trial, no payment details**.
-  Paying during the trial sets Razorpay's first charge to the trial's end.
+- Plans, prices and limits: see `docs/platform-architecture.md` §8 (launch catalogue
+  2026-12-08: Basic ₹699, Growth ₹1,499, Pro ₹2,999 a month, yearly = 10 months, ₹500
+  setup fee once; prices final while the plan tax setting is 0%). Operators edit them in
+  the Plans tab (a new price creates a new Razorpay plan; existing subscribers keep theirs).
+  Plan refunds: 7 days (setup fee not refundable).
+- Every new brand starts on **Basic, 7-day free trial, no payment details**
+  (`platform_settings.trial_days`). Paying during the trial sets Razorpay's first charge
+  to the trial's end.
 - **Paused** = trial over and unpaid, subscription cancelled/ended, or a
   failed renewal unpaid for 7 days. The storefront and every shopper API
   answer "store unavailable" (`app/tenants/resolver.py`); the console shows

@@ -9,7 +9,7 @@
   until Subscriptions are proven live. A manual payment activates or extends
   the plan by one period; it lapses like any other (7 days after the period
   ends unpaid the store pauses; nothing is deleted).
-- Refunds: the subscription part is refundable within 14 days of payment;
+- Refunds: the subscription part is refundable within 7 days of payment;
   the setup fee never is. Refunds after the window need an explicit
   operator override and are flagged.
 - Every payment has a kind: plan, setup_fee, pack or domain_service. Only
@@ -42,7 +42,7 @@ from app.subscriptions.models import (
 )
 from app.subscriptions.service import add_period, apply_plan_limits, grant_allowance, plan_by_code
 
-REFUND_WINDOW = timedelta(days=14)
+REFUND_WINDOW = timedelta(days=7)
 OFFLINE = "offline"  # billing_provider of a plan paid by recorded (manual) payments
 
 
@@ -280,7 +280,7 @@ async def record_refund(
     late = refunded_at - payment.paid_at > REFUND_WINDOW
     if late and not outside_window:
         raise ValidationError(
-            "This payment is more than 14 days old, outside the refund window. "
+            "This payment is more than 7 days old, outside the refund window. "
             "Record it anyway only if the platform agreed to an exception.",
             details=[{"field": "outside_window", "message": "Refund window has passed"}],
         )

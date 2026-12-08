@@ -273,14 +273,31 @@ setting is 0%. Yearly = 10 × monthly. A ₹500 setup fee is charged once, with 
 
 | | Basic | Growth | Pro | Custom |
 |---|---|---|---|---|
-| Monthly | ₹699 | ₹1,999 | ₹4,999 | Quoted |
+| Monthly | ₹699 | ₹1,499 | ₹2,999 | Quoted |
+| Yearly (10 × monthly) | ₹6,990 | ₹14,990 | ₹29,990 | Quoted |
+| Setup fee (once, with the first payment) | ₹500 | ₹500 | ₹500 | Quoted |
+| Products (hard limit) | 50 | 500 | 5,000 | Per deal |
+| Orders a month (**soft** limit) | 100 | 1,000 | Unlimited | Per deal |
+| Staff logins | 1 | 3 | 10 | Per deal |
+| WhatsApp/SMS messages a month | 0 | 500 | 2,000 | Per deal |
 | Templates | Classic only | All | All + advanced sections (video, size chart) | Bespoke |
 | Theme editor | No: logo, colours, banners, announcement bar, WhatsApp number | Yes | Yes + custom CSS | Yes |
 | Own domain | No (subdomain only) | Yes | Yes | Yes |
-| Products / staff | 100 / 1 | 1,000 / 3 | 10,000 / 10 | Per deal |
-| Messages / AI images a month | 0 / 0 | 1,000 / 10 | 5,000 / 50 | Per deal |
 | Lookbooks (published) | 2 | 10 | Unlimited | Per deal |
-| Other features | — | Everything else (Shiprocket, OTP, campaigns, Sheets, reports, tags, team roles, activity log, AI studio) | Everything + priority support | Per deal |
+| Priority support | No | No | Yes | Yes |
+
+Catalogue as of migration `d0f2a4b6c8e1` (2026-12-08 launch spec).
+
+**The order limit is soft** (`Limit.ORDERS`, column `monthly_order_limit`, `SOFT_LIMITS`): a
+shopper's order is never refused because of it. `app/subscriptions/order_limit.py` counts the
+calendar month's orders (UTC month; online orders count once paid). Over the limit, the order is
+accepted, the owner gets one email that month (outbox dedupe key `order-limit:<brand>:<YYYY-MM>`)
+and `GET /brand/billing` returns `order_limit` (used, limit, upgrade plan), which the console
+shows as a banner on every screen. `check_limit` refuses to be called with a soft limit.
+
+**Plan refunds: 7 days.** The subscription part of a plan payment is refundable within 7 days
+of payment (`payments.REFUND_WINDOW`); the setup fee is not refundable. A later refund needs an
+operator's explicit `outside_window` and is flagged in the audit log.
 
 Feature keys added for this: `theme_templates_all`, `theme_editor` (Growth and above),
 `theme_advanced_sections`, `theme_custom_css`, `priority_support` (Pro and above).

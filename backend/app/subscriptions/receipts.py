@@ -67,6 +67,6 @@ def build_receipt(payment: PlanPayment, brand_name: str, plan_name: str, refunds
         Spacer(1, 8 * mm),
     ]
     if payment.kind == "plan":
-        story.append(Paragraph("The plan is refundable within 14 days of payment. The setup fee is not refundable.", _styles["Italic"]))
+        story.append(Paragraph("The plan is refundable within 7 days of payment. The setup fee is not refundable.", _styles["Italic"]))
     doc.build(story)
     return out.getvalue()

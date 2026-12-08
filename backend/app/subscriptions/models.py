@@ -53,6 +53,8 @@ class SubscriptionPlan(IdMixin, TimestampMixin, Base):
     published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monthly_message_quota: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     monthly_ai_images: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # Soft: orders over it are still accepted (app.subscriptions.order_limit). None = unlimited.
+    monthly_order_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     features: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     # Assignable (by checkout or the operator).
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
@@ -162,6 +164,7 @@ class CustomPlanTerms(IdMixin, TenantMixin, TimestampMixin, Base):
     published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monthly_message_quota: Mapped[int] = mapped_column(Integer, nullable=False)
     monthly_ai_images: Mapped[int] = mapped_column(Integer, nullable=False)
+    monthly_order_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     features: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -371,7 +374,7 @@ class PlanRefund(IdMixin, TenantMixin, TimestampMixin, Base):
     refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
-    # Recorded after the 14-day refund window (an operator decision, flagged).
+    # Recorded after the 7-day refund window (an operator decision, flagged).
     outside_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     recorded_by: Mapped[str] = mapped_column(String(255), nullable=False)
 

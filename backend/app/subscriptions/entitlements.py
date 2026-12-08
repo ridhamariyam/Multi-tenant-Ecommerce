@@ -40,6 +40,7 @@ from app.subscriptions.constants import (
     FEATURE_LABELS,
     LIMIT_COLUMNS,
     LIMIT_LABELS,
+    SOFT_LIMITS,
     Feature,
     Limit,
     SubscriptionStatus,
@@ -153,6 +154,7 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
         return int(await session.scalar(select(func.count()).select_from(model).where(model.tenant_id == tenant_id, *where)) or 0)
 
     from app.subscriptions.metering import used_this_period
+    from app.subscriptions.order_limit import orders_this_month
 
     metered = await used_this_period(session, tenant_id)
     return {
@@ -161,6 +163,7 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
         Limit.PUBLISHED_LOOKS.value: await count(Look, Look.status == "PUBLISHED"),
         Limit.MESSAGES.value: metered.get("message", 0),
         Limit.AI_IMAGES.value: metered.get("ai_image", 0),
+        Limit.ORDERS.value: await orders_this_month(session, tenant_id),
     }
 
 
@@ -220,7 +223,12 @@ async def require_feature(session: AsyncSession, tenant_id: uuid.UUID, feature: 
 async def check_limit(
     session: AsyncSession, tenant_id: uuid.UUID, limit: Limit, *, current: int | None = None, adding: int = 1
 ) -> Entitlements:
-    """Refuse when `current + adding` would go over the plan's cap for `limit`."""
+    """Refuse when `current + adding` would go over the plan's cap for `limit`.
+
+    Soft limits (orders a month) are never checked here: going over them refuses nothing.
+    """
+    if limit in SOFT_LIMITS:
+        raise ValueError(f"{limit.value} is a soft limit and is never enforced")
     ent = await get_entitlements(session, tenant_id)
     cap = ent.limit(limit)
     if cap is None:

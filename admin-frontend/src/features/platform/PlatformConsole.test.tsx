@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../../App";
+import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
 import { AuthProvider } from "../../auth/AuthContext";
 import { mockFetch, ok, route } from "../../test/fetchMock";
 import { savePlatformTokens } from "../../utils/storage";
@@ -30,7 +31,7 @@ function renderAt(path: string) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
+        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>,
   );

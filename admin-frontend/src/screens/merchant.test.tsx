@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../App";
+import { ALL_ON, FlagsProvider } from "../flags/FlagsContext";
 import { AuthProvider } from "../auth/AuthContext";
 import { mockFetch, ok, profile, route } from "../test/fetchMock";
 import { getBrandId, getPlatformToken, getToken, savePlatformTokens, saveTokens, setBrandId } from "../utils/storage";
@@ -30,7 +31,7 @@ function renderAt(path: string) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
+        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -213,19 +214,19 @@ describe("password reset", () => {
   });
 });
 
-// Requirement 2026-11-21: Basic ₹699 / Growth ₹1,999 / Pro ₹4,999, yearly = 10 months, ₹500 setup fee,
+// Requirement 2026-12-08 (launch catalogue): Basic ₹699 / Growth ₹1,499 / Pro ₹2,999, yearly = 10 months, ₹500 setup fee,
 // prices final (no GST added while the plan tax setting is 0%), 7-day trial.
 const ALL = ["custom_domains", "lookbooks", "shiprocket", "email_campaigns", "abandoned_cart_emails", "review_request_emails",
   "phone_otp", "sheets_export", "gst_cod_reports", "customer_tags", "team_roles", "audit_log", "ai_studio"];
 const PLAN = (code: string, name: string, price: number, products: number | null, full: boolean) => ({
   code, name, monthly_price: price, yearly_price: price * 10, setup_fee: 50000, currency: "INR",
   product_limit: products, staff_limit: full ? 10 : 1, published_look_limit: full ? null : 2,
-  monthly_message_quota: full ? 5000 : 0, monthly_ai_images: full ? 50 : 0,
+  monthly_message_quota: full ? 2000 : 0, monthly_ai_images: full ? 50 : 0, monthly_order_limit: full ? null : 100,
   features: Object.fromEntries(ALL.map((f) => [f, full || f === "custom_domains" || f === "lookbooks"])),
   is_active: true, is_public: true,
 });
-const BASIC = PLAN("BASIC", "Basic", 69900, 100, false);
-const PRO = PLAN("PRO", "Pro", 499900, 10000, true);
+const BASIC = PLAN("BASIC", "Basic", 69900, 50, false);
+const PRO = PLAN("PRO", "Pro", 299900, 5000, true);
 const TRIAL = { status: "TRIALING", billing_provider: "manual", billing_period: "monthly", setup_fee_paid: false, current_period_start: "2026-11-18T00:00:00Z", current_period_end: "2026-11-25T00:00:00Z", cancel_at_period_end: false, trial_used: true, lapsed: false };
 const LIMITS = (plan: typeof BASIC) => [
   { key: "products", label: "products", used: 3, limit: plan.product_limit },
@@ -233,6 +234,7 @@ const LIMITS = (plan: typeof BASIC) => [
   { key: "published_looks", label: "published lookbooks", used: 1, limit: plan.published_look_limit },
   { key: "messages", label: "messages a month", used: 0, limit: 0 },
   { key: "ai_images", label: "AI images a month", used: 0, limit: 0 },
+  { key: "orders", label: "orders a month", used: 0, limit: plan.monthly_order_limit, soft: true },
 ];
 const FEATURE_INFO = ALL.map((key) => ({ key, label: key.replace(/_/g, " "), description: "" }));
 const billing = (plan = BASIC, extra: Record<string, unknown> = {}) => ({
@@ -263,7 +265,7 @@ describe("plan & billing", () => {
       route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
       route("GET", "/auth/me", () => ok(ADMIN)),
       route("GET", "/brand/billing", () => ok(billing())),
-      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "PRO", plan_name: "Pro", amount: 499900, amount_before_tax: 499900, currency: "INR", trial_days: 9, first_charge_at: "2026-11-25T00:00:00Z" })),
+      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "PRO", plan_name: "Pro", amount: 299900, amount_before_tax: 299900, currency: "INR", trial_days: 9, first_charge_at: "2026-11-25T00:00:00Z" })),
       route("POST", "/brand/billing/confirm", () => ok(billing(PRO, { subscription: { ...TRIAL, billing_provider: "razorpay" } }))),
       route("GET", /\/api\/v1\/admin\//, () => ok([])),
     );
@@ -271,7 +273,7 @@ describe("plan & billing", () => {
 
     expect(await screen.findByRole("heading", { name: "Current plan: Basic" })).toBeInTheDocument();
     expect(screen.getAllByText(/6 days left/).length).toBe(2); // banner + plan summary
-    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 100");
+    expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 50");
     expect(screen.getByText("Published lookbooks").nextSibling).toHaveTextContent("1 / 2");
     const basic = screen.getByRole("region", { name: "Basic" });
     expect(basic).toHaveTextContent(/699\.00\/month/);
@@ -289,6 +291,26 @@ describe("plan & billing", () => {
     expect(screen.getByRole("heading", { name: "Current plan: Pro" })).toBeInTheDocument();
     expect(screen.getByText(/first charge is that day/)).toBeInTheDocument();
     delete (window as unknown as { Razorpay?: unknown }).Razorpay;
+  });
+
+  it("shows an upgrade banner, not a block, when the brand is over its monthly orders", async () => {
+    signInBrand();
+    const over = billing(BASIC, {
+      subscription: { ...TRIAL, status: "ACTIVE" },
+      order_limit: { used: 101, limit: 100, plan_name: "Basic", upgrade_plan: "GROWTH", upgrade_plan_name: "Growth" },
+    });
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/auth/me", () => ok(ADMIN)),
+      route("GET", "/brand/billing", () => ok(over)),
+      route("GET", /\/api\/v1\/admin\//, () => ok([])),
+    );
+    renderAt("/billing");
+
+    expect(await screen.findByText(/You.ve crossed 100 orders this month: upgrade to Growth/)).toBeInTheDocument();
+    expect(screen.getByText(/Every order is still being accepted/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Basic" })).toHaveTextContent("100 orders a month");
+    expect(screen.getByRole("region", { name: "Pro" })).toHaveTextContent("Unlimited orders a month");
   });
 
   it("puts a paused brand's screens behind 'choose a plan' but keeps orders open", async () => {

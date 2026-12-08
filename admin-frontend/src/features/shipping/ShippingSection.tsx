@@ -19,16 +19,18 @@ import { PIN, parsePincodeCsv } from "./pincodeCsv";
 import ProviderSettings from "./ProviderSettings";
 import CourierAccountPanel from "./CourierAccountPanel";
 import "./shipping.css";
+import { useFlag } from "../../flags/FlagsContext";
 
 
 function ShippingSection() {
   const { can } = useAuth();
   const canEdit = can(P.settingsManage);
+  const shiprocket = useFlag("shiprocket");
   return (
     <div className="delivery-page">
       <PageHeader title="Delivery" subtitle="Shipping charges, delivery estimates and serviceable pincodes" />
-      {canEdit && <CourierAccountPanel canEdit={canEdit} />}
-      <ProviderSettings canEdit={canEdit} />
+      {shiprocket && canEdit && <CourierAccountPanel canEdit={canEdit} />}
+      {shiprocket && <ProviderSettings canEdit={canEdit} />}
       <ShippingRules canEdit={canEdit} />
       <Pincodes canEdit={canEdit} />
     </div>

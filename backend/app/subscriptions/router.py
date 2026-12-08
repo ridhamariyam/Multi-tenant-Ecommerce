@@ -29,6 +29,7 @@ from app.subscriptions.constants import (
     FEATURE_LABELS,
     FEATURES,
     LIMIT_LABELS,
+    SOFT_LIMITS,
     PACKS,
     BillingPeriod,
     Limit,
@@ -63,6 +64,7 @@ class PlanRead(BaseModel):
     published_look_limit: int | None
     monthly_message_quota: int
     monthly_ai_images: int
+    monthly_order_limit: int | None = None  # soft: going over it never refuses an order
     features: dict[str, bool]
     is_active: bool
     is_public: bool
@@ -79,6 +81,17 @@ class LimitUsage(BaseModel):
     label: str
     used: int
     limit: int | None  # None = unlimited
+    soft: bool = False  # never enforced; going over shows an upgrade banner
+
+
+class OrderLimitNotice(BaseModel):
+    """The brand took more orders this month than its plan includes (orders were all accepted)."""
+
+    used: int
+    limit: int
+    plan_name: str | None
+    upgrade_plan: str | None
+    upgrade_plan_name: str | None
 
 
 class SubscriptionRead(BaseModel):
@@ -154,6 +167,7 @@ class BillingRead(BaseModel):
     payments: list[PaymentRead]
     # What the next charge will be at the list price (None for internal plans).
     next_payment: NextPaymentRead | None
+    order_limit: OrderLimitNotice | None = None
 
 
 class CheckoutCreate(BaseModel):
@@ -177,6 +191,7 @@ def plan_read(plan: SubscriptionPlan | CustomPlanTerms | None, *, base: Subscrip
         setup_fee=plan.setup_fee, currency=getattr(meta, "currency", "INR"), product_limit=plan.product_limit,
         staff_limit=plan.staff_limit, published_look_limit=plan.published_look_limit,
         monthly_message_quota=plan.monthly_message_quota, monthly_ai_images=plan.monthly_ai_images,
+        monthly_order_limit=plan.monthly_order_limit,
         features={f: bool((plan.features or {}).get(f)) for f in FEATURES},
         is_active=meta.is_active, is_public=meta.is_public,
     )  # fmt: skip
@@ -191,6 +206,7 @@ def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | Non
         product_limit=ent.limit(Limit.PRODUCTS), staff_limit=ent.limit(Limit.STAFF),
         published_look_limit=ent.limit(Limit.PUBLISHED_LOOKS),
         monthly_message_quota=ent.limit(Limit.MESSAGES) or 0, monthly_ai_images=ent.limit(Limit.AI_IMAGES) or 0,
+        monthly_order_limit=ent.limit(Limit.ORDERS),
         features={f: ent.has(f) for f in FEATURES}, is_active=plan.is_active, is_public=plan.is_public,
     )  # fmt: skip
 
@@ -225,6 +241,9 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     now = datetime.now(timezone.utc)
     trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value
     trial_end = sub.current_period_end if trialing else None
+    from app.subscriptions.order_limit import notice as order_limit_notice
+
+    over = await order_limit_notice(session, tenant_id)
     await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
@@ -240,7 +259,10 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
             setup_fee_paid=sub.setup_fee_paid_at is not None,
         ) if sub else None,  # fmt: skip
         usage=used,
-        limits=[LimitUsage(key=l.value, label=LIMIT_LABELS[l.value], used=used[l.value], limit=ent.limit(l)) for l in Limit],
+        limits=[
+            LimitUsage(key=l.value, label=LIMIT_LABELS[l.value], used=used[l.value], limit=ent.limit(l), soft=l in SOFT_LIMITS)
+            for l in Limit
+        ],
         features=features_catalogue(),
         plans=[plan_read(p) for p in data["plans"]],
         online_billing=data["online_billing"],
@@ -248,6 +270,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
         payments=[_payment_read(p, refunded, REFUND_WINDOW) for p, refunded in paid],
         next_payment=next_payment,
+        order_limit=OrderLimitNotice(**over) if over else None,
     )
 
 
@@ -366,6 +389,7 @@ class Terms(BaseModel):
     published_look_limit: int | None = Field(default=None, ge=0, le=100_000)
     monthly_message_quota: int = Field(ge=0, le=10_000_000)
     monthly_ai_images: int = Field(ge=0, le=1_000_000)
+    monthly_order_limit: int | None = Field(default=None, ge=1, le=10_000_000)
     features: dict[str, bool]
 
     @field_validator("features")
@@ -411,7 +435,7 @@ class PlatformSettingsWrite(BaseModel):
 
 TERM_FIELDS = (
     "monthly_price", "yearly_price", "setup_fee", "product_limit", "staff_limit", "published_look_limit",
-    "monthly_message_quota", "monthly_ai_images", "features",
+    "monthly_message_quota", "monthly_ai_images", "monthly_order_limit", "features",
 )  # fmt: skip
 
 
@@ -591,7 +615,7 @@ class RefundWrite(BaseModel):
     amount: int = Field(gt=0, le=MAX_PRICE)
     reason: str = Field(min_length=3, max_length=500)
     reference: str | None = Field(default=None, max_length=100)
-    # Required to record a refund after the 14-day window (an exception the platform agreed to).
+    # Required to record a refund after the 7-day window (an exception the platform agreed to).
     outside_window: bool = False
 
 
@@ -654,7 +678,7 @@ async def record_refund_endpoint(
         reference=data.reference, outside_window=data.outside_window,
     )  # fmt: skip
     payment = await session.get(PlanPayment, payment_id)
-    summary = f"Refund of Rs {refund.amount / 100:.2f} on {payment.receipt_number}" + (" (outside the 14-day window)" if refund.outside_window else "")
+    summary = f"Refund of Rs {refund.amount / 100:.2f} on {payment.receipt_number}" + (" (outside the 7-day window)" if refund.outside_window else "")
     await record_platform_action(session, payment.tenant_id, admin.email, "billing.refund_recorded", "payment", payment.id, summary=summary, request=request)
     await record_platform_event(
         session, admin.email, "billing.refund_recorded", "payment", str(payment.id), summary,

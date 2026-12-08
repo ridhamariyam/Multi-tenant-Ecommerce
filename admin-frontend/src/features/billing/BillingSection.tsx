@@ -11,6 +11,7 @@ import { formatMoney } from "../../utils/formatters";
 import MeteredUsage from "./MeteredUsage";
 import { authorizeSubscription, payOrder } from "./razorpayCheckout";
 import { usePlanState } from "./PlanGate";
+import { useFlag } from "../../flags/FlagsContext";
 import "./billing.css";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -38,6 +39,7 @@ export default function BillingSection() {
 }
 
 function BillingView({ initial }: { initial: Billing }) {
+  const aiStudio = useFlag("ai_studio");
   const { merchant } = useAuth();
   const plan = usePlanState();
   const [data, setData] = useState(initial);
@@ -179,10 +181,11 @@ function BillingView({ initial }: { initial: Billing }) {
               </p>
               <ul>
                 <li>{limit(plan.product_limit, "products")}</li>
+                <li>{limit(plan.monthly_order_limit, "orders a month")}</li>
                 <li>{limit(plan.staff_limit, plan.staff_limit === 1 ? "staff login" : "staff logins")}</li>
                 <li>{limit(plan.published_look_limit, "published lookbooks")}</li>
                 <li>{plan.monthly_message_quota.toLocaleString("en-IN")} WhatsApp/SMS messages a month</li>
-                <li>{plan.monthly_ai_images.toLocaleString("en-IN")} AI try-on images a month</li>
+                {aiStudio && <li>{plan.monthly_ai_images.toLocaleString("en-IN")} AI try-on images a month</li>}
                 {data.features.map((f) => (
                   <li key={f.key} className={plan.features[f.key] ? "" : "billing-missing"}>{plan.features[f.key] ? "✓" : "—"} {f.label}</li>
                 ))}

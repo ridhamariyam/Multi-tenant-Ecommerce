@@ -75,6 +75,7 @@ from app.ratings.service import ReviewRequestService
 from app.returns.service import ReturnReasonService
 from app.shipments.constants import ShipmentState
 from app.shipments.models import Shipment
+from app.subscriptions import order_limit
 from app.users.models import User
 from app.users.repository import UserRepository
 
@@ -469,6 +470,8 @@ class CheckoutService:
             )
             self.session.add(order)
             await self.session.flush()
+            # Soft limit: never refuses the order; may queue the owner's monthly email.
+            await order_limit.after_order_placed(self.session, self.tenant_id)
 
             for item in summary.items:
                 self.session.add(

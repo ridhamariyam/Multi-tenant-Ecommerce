@@ -1,0 +1,14 @@
+import { request } from "./client";
+
+/**
+ * Platform feature flags: parked features (Shiprocket, AI studio) stay in the
+ * code but are switched off for everyone until the operator turns them on.
+ * The API refuses their endpoints with FEATURE_DISABLED; the console only hides them.
+ */
+export interface PlatformFlags {
+  shiprocket: boolean;
+  ai_studio: boolean;
+}
+export type PlatformFlag = keyof PlatformFlags;
+
+export const getPlatformFlags = () => request<PlatformFlags>("/platform/flags", { auth: false });

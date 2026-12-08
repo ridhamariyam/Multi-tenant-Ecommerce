@@ -1,5 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { useFlags } from "../flags/FlagsContext";
 import { NAV_GROUPS } from "../routes";
 import NavIcon from "./NavIcon";
 import BrandSwitcher from "./BrandSwitcher";
@@ -8,6 +9,7 @@ import SidebarProfile from "./SidebarProfile";
 // Shows only the screens the signed-in account may open.
 function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { can, isAdmin, brandId } = useAuth();
+  const flags = useFlags();
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
       <div className="brand"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span><span className="brand-workspace">Admin workspace</span></div>
@@ -16,7 +18,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       <div className="sidebar-navigation">
       {NAV_GROUPS.map((group) => {
         const items = group.items.filter(
-          (item) => (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission)),
+          (item) => (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission)),
         );
         if (items.length === 0) return null;
         return (

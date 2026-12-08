@@ -139,7 +139,7 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
         detail = error["details"][0]
         assert detail["reason"] == "feature_not_in_plan" and detail["feature"] == feature.value
         # The cheapest plan that unlocks it, with its price, for the upgrade card.
-        assert detail["upgrade_plan"] == "GROWTH" and detail["upgrade_monthly_price"] == 199900
+        assert detail["upgrade_plan"] == "GROWTH" and detail["upgrade_monthly_price"] == 149900
 
 
 async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, make_brand):

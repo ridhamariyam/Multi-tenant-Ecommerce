@@ -378,6 +378,7 @@ interface TermsForm {
   staff: string;
   looks: string;
   messages: string;
+  orders: string;
   images: string;
   features: Record<string, boolean>;
 }
@@ -390,6 +391,7 @@ const termsForm = (p: PlanTerms): TermsForm => ({
   staff: p.staff_limit === null ? "" : String(p.staff_limit),
   looks: p.published_look_limit === null ? "" : String(p.published_look_limit),
   messages: String(p.monthly_message_quota),
+  orders: p.monthly_order_limit === null || p.monthly_order_limit === undefined ? "" : String(p.monthly_order_limit),
   images: String(p.monthly_ai_images),
   features: p.features,
 });
@@ -402,6 +404,7 @@ const termsBody = (f: TermsForm): PlanTerms => ({
   staff_limit: countOrNull(f.staff),
   published_look_limit: countOrNull(f.looks),
   monthly_message_quota: count(f.messages),
+  monthly_order_limit: countOrNull(f.orders),
   monthly_ai_images: count(f.images),
   features: f.features,
 });
@@ -429,6 +432,7 @@ function TermsFields({ id, form, setForm, features }: { id: string; form: TermsF
         {field("staff", "Staff logins incl. owner (empty = unlimited)")}
         {field("looks", "Published lookbooks (empty = unlimited)")}
         {field("messages", "WhatsApp/SMS messages a month")}
+        {field("orders", "Orders a month (soft, blank = unlimited)")}
         {field("images", "AI try-on images a month")}
       </div>
       <fieldset className="platform-plan-flags">
@@ -543,7 +547,7 @@ function SettingsForm({ initial }: { initial: PlatformSettings }) {
 
 const EMPTY_TERMS = (features: FeatureInfo[]): PlanTerms => ({
   monthly_price: 0, yearly_price: 0, setup_fee: 0, product_limit: null, staff_limit: null, published_look_limit: null,
-  monthly_message_quota: 0, monthly_ai_images: 0, features: Object.fromEntries(features.map((f) => [f.key, true])),
+  monthly_message_quota: 0, monthly_order_limit: null, monthly_ai_images: 0, features: Object.fromEntries(features.map((f) => [f.key, true])),
 });
 
 /** A Custom brand's own prices, limits and features. Audited; applies at once. */
