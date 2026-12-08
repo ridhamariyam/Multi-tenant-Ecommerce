@@ -134,8 +134,22 @@ async def get_entitlements(session: AsyncSession, tenant_id: uuid.UUID) -> Entit
     return _entitlements(sub, plan, custom)
 
 
+def _require_not_parked(feature: Feature) -> None:
+    """A parked platform feature (app.core.flags) is off for every plan: FEATURE_DISABLED."""
+    from app.core import flags
+
+    for flag, parked in flags.PARKED_FEATURES.items():
+        if parked == feature.value:
+            flags.require_enabled(flag)
+
+
 async def has_feature(session: AsyncSession, tenant_id: uuid.UUID, feature: Feature) -> bool:
-    """For background jobs: whether this brand's plan includes `feature` right now."""
+    """For background jobs: whether this brand's plan includes `feature` right now
+    (always False for a parked platform feature while its flag is off)."""
+    from app.core import flags
+
+    if Feature(feature).value in flags.disabled_features():
+        return False
     return (await get_entitlements(session, tenant_id)).has(feature)
 
 
@@ -207,6 +221,7 @@ def _upgrade(plan: SubscriptionPlan | None) -> dict:
 
 async def require_feature(session: AsyncSession, tenant_id: uuid.UUID, feature: Feature | str) -> Entitlements:
     feature = Feature(feature)
+    _require_not_parked(feature)
     ent = await get_entitlements(session, tenant_id)
     if ent.has(feature):
         return ent

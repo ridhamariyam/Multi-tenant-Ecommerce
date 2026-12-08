@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 14
     refresh_reuse_grace_seconds: int = 30
 
+    # Platform feature flags for parked features (app.core.flags): off by default.
+    feature_shiprocket: bool = False
+    feature_ai_studio: bool = False
+
     # Platform (multi-brand SaaS). Every store is reachable at
     # <subdomain>.<platform_root_domain>; "localhost" works in development
     # because browsers resolve *.localhost to the loopback address.

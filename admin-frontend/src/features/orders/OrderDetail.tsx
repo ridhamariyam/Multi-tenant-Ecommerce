@@ -45,6 +45,7 @@ function OrderDetail() {
   const action = useAction();
   const [showInvoice, setShowInvoice] = useState(false);
   const [editAddress, setEditAddress] = useState(false);
+  const shiprocket = useFlag("shiprocket"); // parked: manual courier + tracking fields stay
 
   const reload = () => {
     order.reload();
@@ -55,7 +56,6 @@ function OrderDetail() {
   if (!o) return <div className="state">Loading…</div>;
 
   const canManage = can(P.ordersManage);
-  const shiprocket = useFlag("shiprocket"); // parked: manual courier + tracking fields stay
   const currency = o.currency;
   const advance = o.payments.find((p) => p.purpose === "ADVANCE" && p.status === "PENDING");
 

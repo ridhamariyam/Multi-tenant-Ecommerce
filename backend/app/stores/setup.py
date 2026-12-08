@@ -16,6 +16,7 @@ from app.catalogue.constants import CatalogueStatus
 from app.catalogue.models import Product
 from app.cms.models import SiteSettings
 from app.cod.models import CodSettings
+from app.core import flags
 from app.payments import gateway
 from app.pricing.models import GstSettings, ShippingSettings, TaxRateConfiguration, TaxSettings
 from app.shipments import accounts as courier_accounts
@@ -120,6 +121,8 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
                   "Make the storefront public once the items above are done.",
                   bool(store and store.published), True, "/store"),
     ]  # fmt: skip
+    if not flags.enabled(flags.PlatformFlag.SHIPROCKET):  # parked: merchants use their own courier
+        items = [i for i in items if i.key not in ("shiprocket", "pickup")]
     return items
 
 

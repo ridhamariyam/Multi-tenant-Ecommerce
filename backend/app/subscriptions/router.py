@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import flags
 from app.audit.service import record_platform_action
 from app.brands.dependencies import BrandManager
 from app.core.database import get_db
@@ -212,7 +213,11 @@ def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | Non
 
 
 def features_catalogue() -> list[FeatureRead]:
-    return [FeatureRead(key=f, label=FEATURE_LABELS[f], description=FEATURE_DESCRIPTIONS[f]) for f in FEATURES]
+    """The plan features shown in plan tables (parked platform features left out)."""
+    hidden = flags.disabled_features()
+    return [
+        FeatureRead(key=f, label=FEATURE_LABELS[f], description=FEATURE_DESCRIPTIONS[f]) for f in FEATURES if f not in hidden
+    ]
 
 
 async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
@@ -262,11 +267,16 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         limits=[
             LimitUsage(key=l.value, label=LIMIT_LABELS[l.value], used=used[l.value], limit=ent.limit(l), soft=l in SOFT_LIMITS)
             for l in Limit
+            if l.value not in flags.disabled_limits()
         ],
         features=features_catalogue(),
         plans=[plan_read(p) for p in data["plans"]],
         online_billing=data["online_billing"],
-        packs=[PackRead(code=c, label=p["label"], kind=p["kind"], credits=p["credits"], price=p["price"]) for c, p in PACKS.items()],
+        packs=[
+            PackRead(code=c, label=p["label"], kind=p["kind"], credits=p["credits"], price=p["price"])
+            for c, p in PACKS.items()
+            if p["kind"] not in flags.disabled_pack_kinds()
+        ],
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
         payments=[_payment_read(p, refunded, REFUND_WINDOW) for p, refunded in paid],
         next_payment=next_payment,

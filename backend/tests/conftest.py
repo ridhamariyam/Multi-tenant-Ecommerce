@@ -27,6 +27,11 @@ from tests.helpers import shared_data
 from tests.tax import TaxSetup, sign_off_tax
 
 settings = get_settings()
+# Parked platform features (app.core.flags) default to off; the suite forces
+# them on so their own tests keep running. tests/core/test_flags.py turns
+# them off again to check the off state.
+settings.feature_shiprocket = True
+settings.feature_ai_studio = True
 
 _SHARED = shared_data()
 

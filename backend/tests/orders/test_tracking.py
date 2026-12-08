@@ -232,3 +232,21 @@ async def test_customers_also_bought_comes_from_real_orders(
 
     bought = [p["id"] for p in response.json()["data"]["customers_also_bought"]]
     assert bought == [second["product_id"]]
+
+
+async def test_manual_courier_and_tracking_work_while_shiprocket_is_parked(client, admin_headers, order, monkeypatch):
+    # Requirement 2026-12-08: merchants ship with their own courier while
+    # Shiprocket is parked; the order screen keeps courier name and tracking.
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "feature_shiprocket", False)
+    response = await client.patch(
+        f"{ADMIN_ORDERS}/{order['id']}/shipment",
+        json={"courier_name": "DTDC", "tracking_number": "D12345"},
+        headers=admin_headers,
+    )
+    booking = await client.get(f"{ADMIN_ORDERS}/{order['id']}/shipments", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["shipment"]["courier_name"] == "DTDC"
+    assert booking.status_code == 403 and booking.json()["error"]["code"] == "FEATURE_DISABLED"

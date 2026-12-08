@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import flags
 from app.subscriptions.constants import Feature
 from app.subscriptions.entitlements import feature_required
 from app.auth.dependencies import require_permission
@@ -66,8 +67,8 @@ def _entry(
 async def list_integrations(
     user: User = Depends(require_permission(Permission.SETTINGS_VIEW, legacy_staff=True)),
 ) -> ApiResponse[list[IntegrationStatus]]:
-    return ok(
-        [
+    hidden = {"shiprocket"} - ({"shiprocket"} if flags.enabled(flags.PlatformFlag.SHIPROCKET) else set())
+    entries = [
             _entry(
                 "razorpay",
                 "Razorpay",
@@ -142,9 +143,8 @@ async def list_integrations(
                 False,
                 "Not connected.",
             ),
-        ],
-        message="Integrations",
-    )
+    ]
+    return ok([e for e in entries if e.key not in hidden], message="Integrations")
 
 
 async def _sheet_read(service: OrderSheetService, settings: OrderSheetSettings) -> OrderSheetSettingsRead:

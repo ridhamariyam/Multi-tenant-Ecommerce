@@ -24,6 +24,8 @@ class CommonErrorCode(ErrorCode):
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     RATE_LIMITED = "RATE_LIMITED"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    # A parked platform feature (app.core.flags) that is switched off.
+    FEATURE_DISABLED = "FEATURE_DISABLED"
     DEV_ONLY_ENDPOINT = "DEV_ONLY_ENDPOINT"
     HTTP_ERROR = "HTTP_ERROR"
     INTERNAL_ERROR = "INTERNAL_ERROR"

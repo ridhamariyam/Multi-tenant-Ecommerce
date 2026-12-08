@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import flags
 from app.core.error_codes import BillingErrorCode, PaymentErrorCode
 from app.core.exceptions import NotFoundError, PermissionDeniedError, ValidationError
 from app.subscriptions import billing
@@ -35,6 +36,8 @@ def _pack(code: str) -> dict:
     pack = PACKS.get(code)
     if pack is None:
         raise NotFoundError("Unknown pack", error_code=BillingErrorCode.PACK_NOT_FOUND)
+    if pack["kind"] in flags.disabled_pack_kinds():
+        flags.require_enabled(flags.PlatformFlag.AI_STUDIO)
     return pack
 
 

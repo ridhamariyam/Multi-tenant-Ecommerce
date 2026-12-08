@@ -46,6 +46,7 @@ def _jobs() -> list[Job]:
     from app.commands.send_review_requests import send_review_requests
     from app.commands.sync_order_sheets import sync_order_sheets
     from app.commands.sync_shipments import sync_shipments
+    from app.core import flags
 
     def every(name: str, default: int) -> int:
         return int(os.environ.get(f"JOB_{name.upper().replace('-', '_')}_SECONDS", default))
@@ -55,7 +56,8 @@ def _jobs() -> list[Job]:
         Job("emails", every("emails", 30), 120, send_emails),
         Job("order-sheets", every("order-sheets", 60), 300, sync_order_sheets),
         Job("expire-orders", every("expire-orders", 300), 300, expire_orders),
-        Job("shipment-sync", every("shipment-sync", 900), 600, sync_shipments),
+        # Parked behind FEATURE_SHIPROCKET: no tracking sync while it is off.
+        *([Job("shipment-sync", every("shipment-sync", 900), 600, sync_shipments)] if flags.enabled(flags.PlatformFlag.SHIPROCKET) else []),
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
     ]

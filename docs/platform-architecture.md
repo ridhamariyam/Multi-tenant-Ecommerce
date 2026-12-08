@@ -323,6 +323,31 @@ ahead of time.
 - Limits: existing products/staff/looks are never removed; only adding more is refused.
 
 
+## Parked features (platform flags)
+
+Shiprocket and the AI studio (FASHN try-on, AI image quotas and packs) are kept in the code
+but parked behind platform flags that default to **off** (`app/core/flags.py`,
+`FEATURE_SHIPROCKET`, `FEATURE_AI_STUDIO`). A flag is not a plan feature: while it is off
+nobody has the feature, whatever their plan.
+
+While a flag is off:
+- its endpoints answer **403 `FEATURE_DISABLED`** (route dependency `flag_required`, and
+  `require_feature` for the parked plan features); AI packs can't be bought;
+- its scheduled jobs don't run (`shipment-sync` is left out of the scheduler;
+  `has_feature` returns False for background jobs);
+- plan tables (`features` in billing and `/platform/admin/features`), billing limits
+  (`ai_images`), packs, the setup checklist (Shiprocket, pickup) and the integrations list
+  leave it out;
+- the console hides its menu items and panels (`GET /platform/flags`, public, read once by
+  `FlagsProvider`; everything stays hidden until the answer arrives).
+
+Merchants ship with their own courier: the order screen keeps manual status changes, courier
+name, tracking number and URL (`PATCH /admin/orders/{id}/shipment`), packing slips and invoices.
+The backend suite forces both flags on (`tests/conftest.py`) so the parked features' tests keep
+running; `tests/brands/test_platform_flags.py` checks the off state. Console tests render with
+`FlagsProvider fixed={ALL_ON}`; `src/flags/flags.test.tsx` checks the off state.
+
+
 ## Store themes (theme engine)
 
 A store's look is **data**: `app/themes/schemas.py` (`ThemeDocument`) with design tokens

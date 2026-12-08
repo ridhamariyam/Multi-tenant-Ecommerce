@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.addresses import router as addresses
+from app.core import flags as platform_flags
 from app.audit import router as audit
 from app.auth import email_router as auth_email
 from app.auth import otp_router as auth_otp
@@ -106,5 +107,6 @@ for router in (
     cms.router,
     cms.storefront_router,
     tenant_tls.router,
+    platform_flags.router,
 ):
     api_router.include_router(router)
