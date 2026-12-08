@@ -25,7 +25,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TenantMixin, TimestampMixin
-from app.themes.constants import TEMPLATES, VERSION_SOURCES
+from app.themes.constants import HISTORY_TEMPLATES, TEMPLATES, VERSION_SOURCES
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -70,7 +70,7 @@ class StoreThemeVersion(IdMixin, TenantMixin, Base):
             name="fk_store_theme_versions_tenant_store_themes",
             ondelete="CASCADE",
         ),
-        CheckConstraint(_in("template", TEMPLATES), name="template_valid"),
+        CheckConstraint(_in("template", HISTORY_TEMPLATES), name="template_valid"),
         CheckConstraint(_in("source", VERSION_SOURCES), name="source_valid"),
         CheckConstraint("version > 0", name="version_valid"),
         Index("ix_store_theme_versions_tenant_created", "tenant_id", "created_at"),

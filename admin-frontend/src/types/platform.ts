@@ -166,3 +166,23 @@ export interface SystemHealth {
   jobs: JobHealth[];
   providers: ProviderStatus[];
 }
+
+/** A registered store template, as operators see it. */
+export interface TemplateInfo {
+  key: string;
+  name: string;
+  description: string;
+  /** Merchants see it in their template picker. */
+  in_gallery: boolean;
+  /** Every plan may use it (otherwise it needs "Every store template"). */
+  every_plan: boolean;
+}
+
+/** A template in the merchant's picker. */
+export interface GalleryTemplate {
+  key: string;
+  name: string;
+  description: string;
+  current: boolean;
+  available: boolean;
+}

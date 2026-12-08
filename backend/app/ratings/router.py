@@ -4,6 +4,8 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.dependencies import AUDITED
@@ -15,7 +17,9 @@ from app.core.database import get_db
 from app.core.pagination import PageParams
 from app.core.responses import ApiResponse, ok, paginated
 from app.ratings.constants import MAX_ALT_TEXT_LENGTH
-from app.ratings.models import ReviewRequestStatus
+from app.catalogue.constants import CatalogueStatus
+from app.catalogue.models import Product
+from app.ratings.models import Review, ReviewRequestStatus
 from app.ratings.schemas import (
     PendingReviewRead,
     RatingSummaryRead,
@@ -131,6 +135,58 @@ async def delete_review_image(
         review_id, image_id, user.id
     )
     return ok(ReviewRead.model_validate(review), message="Photo removed")
+
+
+class ReviewHighlight(BaseModel):
+    """A shopper's words for the home page: no name, no account, no order details."""
+
+    id: UUID
+    rating: int
+    title: str | None
+    comment: str
+    is_verified_purchase: bool
+    product_name: str
+    product_slug: str
+
+
+@router.get(
+    "/highlights",
+    response_model=ApiResponse[list[ReviewHighlight]],
+    summary="The store's best recent reviews (four or five stars, with a comment)",
+)
+async def review_highlights(
+    tenant: CurrentTenant,
+    limit: Annotated[int, Query(ge=1, le=6)] = 3,
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[list[ReviewHighlight]]:
+    rows = await session.execute(
+        select(Review, Product.name, Product.slug)
+        .join(Product, (Product.id == Review.product_id) & (Product.tenant_id == Review.tenant_id))
+        .where(
+            Review.tenant_id == tenant.id,
+            Review.is_approved.is_(True),
+            Review.rating >= 4,
+            func.length(func.trim(Review.comment)) >= 20,
+            Product.status == CatalogueStatus.ACTIVE.value,
+        )
+        .order_by(Review.is_verified_purchase.desc(), Review.rating.desc(), Review.created_at.desc())
+        .limit(limit)
+    )
+    return ok(
+        [
+            ReviewHighlight(
+                id=review.id,
+                rating=review.rating,
+                title=review.title,
+                comment=review.comment.strip(),
+                is_verified_purchase=review.is_verified_purchase,
+                product_name=name,
+                product_slug=slug,
+            )
+            for review, name, slug in rows
+        ],
+        message="Review highlights",
+    )
 
 
 @router.get(

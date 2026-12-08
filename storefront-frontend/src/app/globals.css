@@ -1,10 +1,7 @@
-/* Minimal base layer for the storefront.
-   Replaces the base + theme-token layer the old template stylesheet
-   provided; all real styling lives in the luxe CSS modules. */
+/* Minimal base layer for the storefront; styling lives in CSS modules. */
 
-/* Brand theme tokens consumed globally by the luxe design (header, footer,
-   buttons, contrast sections). Previously defined in the template's
-   global stylesheet. */
+/* Defaults for the shared pages' colour names; the published theme's tokens
+   replace them on <body> (lib/storefront/theme.ts). */
 :root {
   --cliq-midnight-navy: #0D133C;
   --cliq-champagne-gold: #F6E4CF;
@@ -47,15 +44,7 @@ button {
   font-family: inherit;
 }
 
-/* Keeps the footer at the bottom on short pages (was supplied by the template). */
+/* Keeps the footer at the bottom on short pages. */
 .page-wraper {
   min-height: 100vh;
-}
-
-/* Street theme (Basic plan default): plain white page behind every route.
-   !important because the shell's ivory background is set with :has(). */
-html:has(body[data-theme='street']),
-body[data-theme='street'],
-body[data-theme='street'] .page-wraper {
-  background-color: #ffffff !important;
 }

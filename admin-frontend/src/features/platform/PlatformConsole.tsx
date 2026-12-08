@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
+  assignTemplate,
+  platformTemplates,
   platformBrands,
   platformCheckDomain,
   platformDomains,
@@ -137,6 +139,7 @@ function BrandsTab() {
               </div>
               <div className="platform-row-badges">
                 <PlanPicker brandId={row.brand.id} brandName={row.brand.name} current={row.plan_code ?? null} onChanged={() => brands.reload()} />
+                {row.store && <TemplatePicker brandId={row.brand.id} brandName={row.brand.name} current={row.store.theme} onChanged={() => brands.reload()} />}
                 <span className={`badge ${suspended ? "badge-bad" : "badge-ok"}`}>{suspended ? "Suspended" : "Active"}</span>
                 {row.store && <span className={`badge ${row.store.published ? "badge-ok" : "badge-warn"}`}>{row.store.published ? "Live" : "Unpublished"}</span>}
               </div>
@@ -361,6 +364,54 @@ function PlanPicker({ brandId, brandName, current, onChanged }: { brandId: strin
         {(plans.data ?? []).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
       </select>
       {action.status?.type === "error" && <span className="platform-reason">{action.status.text}</span>}
+    </label>
+  );
+}
+
+/**
+ * Operator: put any registered template live on a brand, whatever its plan,
+ * including templates not yet in the merchant gallery. Publishes the
+ * template's preset as a new theme version (the brand can restore older ones).
+ */
+function TemplatePicker({ brandId, brandName, current, onChanged }: { brandId: string; brandName: string; current: string; onChanged: () => void }) {
+  const templates = useApi(platformTemplates, []);
+  const action = useAction();
+  const [picked, setPicked] = useState<string | null>(null);
+  const name = (key: string) => templates.data?.find((t) => t.key === key)?.name ?? key;
+  return (
+    <label className="platform-plan">
+      <select
+        aria-label={`Template for ${brandName}`}
+        value={current}
+        disabled={action.busy || !templates.data}
+        onChange={(e) => setPicked(e.target.value)}
+      >
+        {!templates.data?.some((t) => t.key === current) && <option value={current}>{current}</option>}
+        {(templates.data ?? []).map((t) => (
+          <option key={t.key} value={t.key}>{t.name}{t.in_gallery ? "" : " (not in gallery)"}</option>
+        ))}
+      </select>
+      {action.status?.type === "error" && <span className="platform-reason">{action.status.text}</span>}
+      {picked && (
+        <Modal title={`Use ${name(picked)} for ${brandName}?`} onClose={() => setPicked(null)}>
+          <p>The store switches to the {name(picked)} template's starting layout straight away. Its products, banners and colours stay; the brand can restore the old look from its theme history.</p>
+          <div className="toolbar">
+            <button type="button" onClick={() => setPicked(null)}>Cancel</button>
+            <button
+              type="button"
+              className="primary"
+              disabled={action.busy}
+              onClick={async () => {
+                const done = await action.run(() => assignTemplate(brandId, picked), `${brandName} now uses ${name(picked)}.`, "Could not assign the template");
+                setPicked(null);
+                if (done) onChanged();
+              }}
+            >
+              Use {name(picked)}
+            </button>
+          </div>
+        </Modal>
+      )}
     </label>
   );
 }

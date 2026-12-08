@@ -28,6 +28,8 @@ from app.stores.schemas import DomainCheckRead, DomainRead, StoreRead
 from app.stores.service import domain_check_read, domain_read, store_read
 from app.tenants.constants import BrandStatus
 from app.tenants.models import Tenant, TenantDomain
+from app.themes.registry import REGISTRY
+from app.themes.schemas import Template
 
 router = APIRouter(prefix="/platform/admin", tags=["Platform Admin"])
 
@@ -45,6 +47,18 @@ class PlatformBrandRead(BaseModel):
 class BrandQuery(PageParams):
     search: str | None = Field(default=None, max_length=100)
     status: BrandStatus | None = None
+
+
+class AssignTemplate(BaseModel):
+    template: Template
+
+
+class TemplateRead(BaseModel):
+    key: str
+    name: str
+    description: str
+    in_gallery: bool
+    every_plan: bool
 
 
 class SuspendBrand(BaseModel):
@@ -129,6 +143,41 @@ async def suspend_brand(
     await session.commit()
     await session.refresh(tenant)
     return ok(await _platform_read(session, tenant), message="Brand suspended")
+
+
+@router.get("/templates", response_model=ApiResponse[list[TemplateRead]], summary="Every registered store template")
+async def list_templates(admin: PlatformAdmin) -> ApiResponse[list[TemplateRead]]:
+    return ok([TemplateRead(**vars(info)) for info in REGISTRY.values()], message="Templates")
+
+
+@router.post(
+    "/brands/{brand_id}/template",
+    response_model=ApiResponse[PlatformBrandRead],
+    summary="Put any template live on a brand's store, whatever its plan",
+)
+async def assign_template(
+    brand_id: UUID,
+    data: AssignTemplate,
+    admin: PlatformAdmin,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[PlatformBrandRead]:
+    from app.themes.service import ThemeService
+
+    tenant = await _brand(session, brand_id)
+    store = await session.scalar(select(Store).where(Store.tenant_id == tenant.id))
+    if store is None:
+        raise NotFoundError("This brand has no store yet", error_code=StoreErrorCode.NOT_FOUND)
+    before = store.theme
+    await ThemeService(session, tenant).assign_by_operator(data.template)
+    await record_platform_action(
+        session, tenant.id, admin.email, "store.template_assigned", "store", store.id,
+        summary=f"Template set to {REGISTRY[data.template].name}",
+        changes={"template": {"from": before, "to": data.template}}, request=request,
+    )
+    await session.commit()
+    await session.refresh(tenant)
+    return ok(await _platform_read(session, tenant), message="Template assigned")
 
 
 @router.post(

@@ -42,7 +42,7 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
     Feature.PHONE_OTP: [("POST", "/api/v1/auth/widget/login", {"access_token": "__msg91__"})],
     # The body's domain is made unique per brand in the test.
     Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
-    Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "street"})],
+    Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "pulse"})],
 }  # fmt: skip
 
 # Every gated (non-Basic) feature has at least one endpoint in the matrix,

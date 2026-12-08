@@ -318,10 +318,14 @@ class CmsService:
 
     async def update_site(self, data, user: User) -> SiteSettings:
         site = await self.get_site()
+        # Only the fields sent change (the console saves contact details and the
+        # Customise screen the announcement bar separately); a first save starts
+        # from every field's default.
+        values = data.model_dump(exclude_unset=site is not None)
         if site is None:
             site = SiteSettings(tenant_id=self.tenant_id)
             self.session.add(site)
-        for field, value in data.model_dump().items():
+        for field, value in values.items():
             setattr(site, field, value)
         site.updated_by_id = user.id
         # Two first saves at once both insert; the second hits the one-per-store rule.

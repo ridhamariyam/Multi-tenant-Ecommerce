@@ -35,7 +35,7 @@ async def test_a_new_store_starts_on_classic(plan, platform, make_merchant, make
 async def test_basic_keeps_classic_but_can_restyle_it(plan, platform, make_merchant, make_brand):
     brand = await make_brand(await make_merchant(f"{plan.lower()}@themes.example.com"), f"{plan} Themes", plan=plan)
 
-    for theme in ("street", "modern", "luxe", "ethnic", "runway", "minimal"):
+    for theme in ("pulse", "street"):
         _refused(await platform.put(STORE, json={"theme": theme}, headers=brand.headers))
 
     # Logo and colours are every plan's; so is (re)choosing Classic.
@@ -51,41 +51,43 @@ async def test_basic_keeps_classic_but_can_restyle_it(plan, platform, make_merch
 async def test_growth_and_above_choose_any_template(plan, platform, make_merchant, make_brand):
     brand = await make_brand(await make_merchant(f"{plan.lower()}@themes.example.com"), f"{plan} Themes", plan=plan)
 
-    for theme in ("street", "modern", "luxe", "ethnic", "classic"):
+    for theme in ("pulse", "classic"):
         changed = await platform.put(STORE, json={"theme": theme}, headers=brand.headers)
         assert changed.status_code == 200 and changed.json()["data"]["theme"] == theme
 
 
-async def test_theme_names_from_before_the_engine_map_to_templates(platform, make_merchant, make_brand):
-    """runway and minimal drew the luxe storefront; old clients may still send them."""
+async def test_retired_and_legacy_theme_names_map_to_templates(platform, make_merchant, make_brand):
+    """Old clients may still send a retired name: street is Pulse now, the rest Classic."""
     brand = await make_brand(await make_merchant("legacy@themes.example.com"), "Legacy Themes", plan="GROWTH")
 
-    for old, template in (("runway", "luxe"), ("minimal", "modern")):
+    for old, template in (
+        ("street", "pulse"), ("runway", "classic"), ("minimal", "classic"),
+        ("modern", "classic"), ("luxe", "classic"), ("ethnic", "classic"),
+    ):
         changed = await platform.put(STORE, json={"theme": old}, headers=brand.headers)
         assert changed.status_code == 200 and changed.json()["data"]["theme"] == template
 
 
 async def test_a_downgrade_keeps_the_live_theme_but_locks_switching(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("down@themes.example.com"), "Down Themes", plan="GROWTH")
-    await platform.put(STORE, json={"theme": "street"}, headers=brand.headers)
+    await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers)
     await platform.post(f"{STORE}/publish", json={"published": True}, headers=brand.headers)
 
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
 
     # The live store is untouched.
     host = {"Host": f"{brand.subdomain}.localhost"}
-    assert (await platform.get(RESOLVE, headers=host)).json()["data"]["store"]["theme"] == "street"
+    assert (await platform.get(RESOLVE, headers=host)).json()["data"]["store"]["theme"] == "pulse"
     # Saving other settings (with or without the current theme) still works.
-    kept = await platform.put(STORE, json={"name": "Renamed", "theme": "street"}, headers=brand.headers)
-    assert kept.status_code == 200 and kept.json()["data"]["theme"] == "street"
-    # Another template is refused; Classic is allowed, and then there's no way back.
-    _refused(await platform.put(STORE, json={"theme": "luxe"}, headers=brand.headers))
+    kept = await platform.put(STORE, json={"name": "Renamed", "theme": "pulse"}, headers=brand.headers)
+    assert kept.status_code == 200 and kept.json()["data"]["theme"] == "pulse"
+    # Classic is allowed, and then there's no way back.
     assert (await platform.put(STORE, json={"theme": "classic"}, headers=brand.headers)).status_code == 200
-    _refused(await platform.put(STORE, json={"theme": "street"}, headers=brand.headers))
+    _refused(await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers))
 
     # Upgrading again unlocks at once.
     await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
-    assert (await platform.put(STORE, json={"theme": "street"}, headers=brand.headers)).status_code == 200
+    assert (await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers)).status_code == 200
 
 
 async def test_an_unknown_theme_is_a_validation_error(platform, make_merchant, make_brand):

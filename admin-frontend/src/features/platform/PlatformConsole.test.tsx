@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
@@ -18,7 +18,7 @@ const brandRow = (status = "ACTIVE", reason: string | null = null) => ({
     id: "b-1", name: "Northwind", slug: "northwind", description: null, logo_url: null, contact_email: null, phone: null,
     currency: "INR", status, owner_account_id: "acc-1", created_at: "2026-11-11T00:00:00Z", updated_at: "2026-11-11T00:00:00Z",
   },
-  store: { id: "s-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "luxe", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null },
+  store: { id: "s-1", name: "Northwind", subdomain: "northwind", url: "http://northwind.localhost:3000", theme: "classic", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null },
   member_count: 2,
   suspended_at: status === "ACTIVE" ? null : "2026-11-11T10:00:00Z",
   suspension_reason: reason,
@@ -73,6 +73,37 @@ describe("platform console", () => {
     expect(await screen.findByText("Suspended: Chargeback fraud review")).toBeInTheDocument();
     const suspend = calls.find((c) => c.url.pathname.endsWith("/suspend"))!;
     expect((suspend.init.headers as Record<string, string>).Authorization).toBe("Bearer platform-access");
+  });
+
+  it("assigns any registered template to a brand, including ones not in the gallery", async () => {
+    let row = brandRow();
+    const { calls } = mockFetch(
+      route("GET", "/platform/auth/me", () => ok(account(true))),
+      route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
+      route("GET", "/platform/admin/brands", () => pageOf([row])),
+      route("GET", "/platform/admin/plans", () => ok([])),
+      route("GET", "/platform/admin/templates", () => ok([
+        { key: "classic", name: "Classic", description: "", in_gallery: true, every_plan: true },
+        { key: "pulse", name: "Pulse", description: "", in_gallery: false, every_plan: false },
+      ])),
+      route("POST", "/platform/admin/brands/b-1/template", (_u, init) => {
+        row = { ...row, store: { ...row.store, theme: JSON.parse(String(init.body)).template } };
+        return ok(row);
+      }),
+    );
+    renderAt("/platform");
+
+    const select = await screen.findByLabelText("Template for Northwind");
+    expect(await within(select).findByRole("option", { name: "Pulse (not in gallery)" })).toBeInTheDocument();
+    await userEvent.selectOptions(select, "pulse");
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use Pulse" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Template for Northwind")).toHaveValue("pulse"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const post = calls.find((c) => c.url.pathname.endsWith("/template"))!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ template: "pulse" });
+    expect((post.init.headers as Record<string, string>).Authorization).toBe("Bearer platform-access");
   });
 
   it("checks a pending domain's DNS and explains a mismatch", async () => {

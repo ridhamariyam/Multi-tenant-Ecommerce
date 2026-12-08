@@ -179,6 +179,8 @@ class StoreErrorCode(ErrorCode):
 class ThemeErrorCode(ErrorCode):
     NO_DRAFT = "THEME_NO_DRAFT"
     VERSION_NOT_FOUND = "THEME_VERSION_NOT_FOUND"
+    # A version of a retired template (schema 1): kept in history, can't be restored.
+    VERSION_RETIRED = "THEME_VERSION_RETIRED"
 
 
 class VirtualModelErrorCode(ErrorCode):

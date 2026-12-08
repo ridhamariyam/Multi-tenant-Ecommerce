@@ -1,208 +1,255 @@
 import type { ThemeDocument, ThemeTemplate } from "@/types/theme";
 
 /**
- * The theme a store gets when the API sends none: an API from before the
- * theme engine (during a deploy), or a local `DEV_THEME_OVERRIDE`. Copies of
- * backend/app/themes/presets.py for the two looks the storefront had before
- * the engine; the API's own document always wins.
+ * The theme a store gets when the API sends none (an API from before the
+ * theme engine, during a deploy) or a local `DEV_THEME_OVERRIDE`. Exact copies
+ * of backend/app/themes/presets.py as the API stores them (regenerate this
+ * file when a preset changes); the API's own document always wins.
  */
-const LOOKBOOK_HOME: Omit<ThemeDocument, "schema_version" | "template"> = {
-  tokens: {
-    colors: {
-      background: "#ffffff",
-      surface: "#f6e4cf",
-      text: "#0d133c",
-      muted: "#6b6f86",
-      accent: "#0d133c",
+export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
+  classic: {
+    schema_version: 2,
+    template: "classic",
+    tokens: {
+      colors: {
+        background: "#fbf7f0",
+        surface: "#f1e7d6",
+        text: "#2a1d18",
+        muted: "#7a6a5e",
+        accent: "#7b2331",
+      },
+      fonts: {
+        heading: "Playfair Display",
+        body: "Inter",
+      },
+      radius: "small",
+      spacing: "airy",
     },
-    fonts: {
-      heading: "Playfair Display",
-      body: "Montserrat",
-    },
-    radius: "none",
-    spacing: "regular",
+    sections: [
+      {
+        id: "hero",
+        enabled: true,
+        type: "hero_slider",
+        settings: {
+          height: "tall",
+          autoplay: true,
+          button_label: "Shop now",
+        },
+      },
+      {
+        id: "categories",
+        enabled: true,
+        type: "category_grid",
+        settings: {
+          title: "Shop by category",
+          style: "tiles",
+          limit: 6,
+        },
+      },
+      {
+        id: "featured",
+        enabled: true,
+        type: "product_rail",
+        settings: {
+          title: "Featured",
+          source: "featured",
+          layout: "grid",
+          limit: 8,
+          link: "/products",
+        },
+      },
+      {
+        id: "lookbook",
+        enabled: true,
+        type: "lookbook",
+        settings: {
+          title: "Shop the look",
+          limit: 3,
+        },
+      },
+      {
+        id: "new-arrivals",
+        enabled: true,
+        type: "product_rail",
+        settings: {
+          title: "New arrivals",
+          source: "newest",
+          layout: "carousel",
+          limit: 12,
+          link: "/products?sort=newest",
+        },
+      },
+      {
+        id: "testimonials",
+        enabled: true,
+        type: "testimonials",
+        settings: {
+          title: "What our customers say",
+          limit: 3,
+        },
+      },
+      {
+        id: "instagram",
+        enabled: true,
+        type: "instagram",
+        settings: {
+          title: "Follow us on Instagram",
+          text: "New arrivals and styling ideas, every week.",
+        },
+      },
+      {
+        id: "trust",
+        enabled: true,
+        type: "trust_badges",
+        settings: {
+          items: [
+            {
+              icon: "cod",
+              title: "Cash on delivery",
+              text: "Pay when your order arrives",
+            },
+            {
+              icon: "secure",
+              title: "Secure checkout",
+              text: "Your details stay private",
+            },
+            {
+              icon: "shipping",
+              title: "Ships across India",
+              text: "Tracked to your door",
+            },
+            {
+              icon: "whatsapp",
+              title: "Help on WhatsApp",
+              text: "Talk to the store directly",
+            },
+          ],
+        },
+      },
+    ],
   },
-  sections: [
-    {
-      id: "lookbook",
-      type: "lookbook",
-      enabled: true,
-      settings: {
-        layout: "runway",
+  pulse: {
+    schema_version: 2,
+    template: "pulse",
+    tokens: {
+      colors: {
+        background: "#ffffff",
+        surface: "#f2f3f7",
+        text: "#0f1115",
+        muted: "#626875",
+        accent: "#2f54eb",
       },
-    },
-    {
-      id: "products",
-      type: "product_grid",
-      enabled: true,
-      settings: {
-        heading: null,
-        show_description: true,
-        only_without_lookbook: true,
+      fonts: {
+        heading: "Inter",
+        body: "Inter",
       },
+      radius: "large",
+      spacing: "compact",
     },
-  ],
-};
-
-const STREET_HOME: Omit<ThemeDocument, "schema_version" | "template"> = {
-  tokens: {
-    colors: {
-      background: "#ffffff",
-      surface: "#f3f3f3",
-      text: "#111111",
-      muted: "#737373",
-      accent: "#ff5000",
-    },
-    fonts: {
-      heading: "Inter",
-      body: "Inter",
-    },
-    radius: "pill",
-    spacing: "compact",
+    sections: [
+      {
+        id: "hero",
+        enabled: true,
+        type: "hero_slider",
+        settings: {
+          height: "short",
+          autoplay: true,
+          button_label: "Shop the drop",
+        },
+      },
+      {
+        id: "categories",
+        enabled: true,
+        type: "category_grid",
+        settings: {
+          title: "Browse",
+          style: "circles",
+          limit: 10,
+        },
+      },
+      {
+        id: "new-in",
+        enabled: true,
+        type: "product_rail",
+        settings: {
+          title: "Just in",
+          source: "newest",
+          layout: "carousel",
+          limit: 12,
+          link: "/products?sort=newest",
+        },
+      },
+      {
+        id: "promo",
+        enabled: true,
+        type: "promo_banner",
+        settings: {
+          title: "Everything {store}",
+          text: "The full range, in one place.",
+          button_label: "Shop all",
+          link: "/products",
+        },
+      },
+      {
+        id: "featured",
+        enabled: true,
+        type: "product_rail",
+        settings: {
+          title: "Top picks",
+          source: "featured",
+          layout: "grid",
+          limit: 8,
+          link: "/products",
+        },
+      },
+      {
+        id: "testimonials",
+        enabled: true,
+        type: "testimonials",
+        settings: {
+          title: "Reviews",
+          limit: 3,
+        },
+      },
+      {
+        id: "trust",
+        enabled: true,
+        type: "trust_badges",
+        settings: {
+          items: [
+            {
+              icon: "cod",
+              title: "Cash on delivery",
+              text: "Pay when your order arrives",
+            },
+            {
+              icon: "secure",
+              title: "Secure checkout",
+              text: "Your details stay private",
+            },
+            {
+              icon: "shipping",
+              title: "Ships across India",
+              text: "Tracked to your door",
+            },
+            {
+              icon: "whatsapp",
+              title: "Help on WhatsApp",
+              text: "Talk to the store directly",
+            },
+          ],
+        },
+      },
+    ],
   },
-  sections: [
-    {
-      id: "hero",
-      type: "hero",
-      enabled: true,
-      settings: {
-        style: "wordmark",
-        heading: null,
-        show_category_links: true,
-        show_description: true,
-      },
-    },
-    {
-      id: "quick-links",
-      type: "quick_links",
-      enabled: true,
-      settings: {
-        label: "Shop by",
-      },
-    },
-    {
-      id: "featured",
-      type: "product_carousel",
-      enabled: true,
-      settings: {
-        title: "Featured",
-        source: "featured",
-        link: "/products",
-        hide_if_same_as_featured: false,
-      },
-    },
-    {
-      id: "new-in-banner",
-      type: "text_banner",
-      enabled: true,
-      settings: {
-        title: "New In",
-        subtitle: "The latest from {store}",
-        link: "/products?sort=newest",
-      },
-    },
-    {
-      id: "categories",
-      type: "category_carousel",
-      enabled: true,
-      settings: {
-        title: "Spotlight Categories",
-      },
-    },
-    {
-      id: "new-in",
-      type: "product_carousel",
-      enabled: true,
-      settings: {
-        title: "New In",
-        source: "newest",
-        link: "/products?sort=newest",
-        hide_if_same_as_featured: true,
-      },
-    },
-    {
-      id: "banners",
-      type: "banner_grid",
-      enabled: true,
-      settings: {
-        button_label: "Shop Now",
-      },
-    },
-    {
-      id: "prices",
-      type: "price_grid",
-      enabled: true,
-      settings: {
-        title: "Shop by Price",
-      },
-    },
-    {
-      id: "trending",
-      type: "trending_grid",
-      enabled: true,
-      settings: {
-        title: "Trending Now",
-        link_label: "View all",
-      },
-    },
-    {
-      id: "spotlight",
-      type: "featured_product",
-      enabled: true,
-      settings: {
-        eyebrow: "Spotlight",
-        pairs_title: "Complete the look",
-      },
-    },
-    {
-      id: "more",
-      type: "button_row",
-      enabled: true,
-      settings: {
-        buttons: [
-          {
-            label: "Shop all products",
-            link: "/products",
-            style: "dark",
-          },
-          {
-            label: "Shop new in",
-            link: "/products?sort=newest",
-            style: "light",
-          },
-        ],
-      },
-    },
-    {
-      id: "services",
-      type: "service_tiles",
-      enabled: true,
-      settings: {},
-    },
-  ],
 };
 
-const TEMPLATES: readonly ThemeTemplate[] = [
-  "classic",
-  "modern",
-  "luxe",
-  "street",
-  "ethnic",
-];
-const LEGACY: Record<string, ThemeTemplate> = {
-  runway: "luxe",
-  minimal: "modern",
-};
-
-/** The template a stores.theme value names (legacy runway/minimal included). */
+/** Older names a store may still carry: street is Pulse now, everything else Classic. */
 export function templateFor(theme: string | null | undefined): ThemeTemplate {
-  if (theme && (TEMPLATES as readonly string[]).includes(theme))
-    return theme as ThemeTemplate;
-  return (theme && LEGACY[theme]) || "classic";
+  if (theme === "pulse" || theme === "street") return "pulse";
+  return "classic";
 }
 
 export function fallbackTheme(theme: string | null | undefined): ThemeDocument {
-  const template = templateFor(theme);
-  const base = template === "street" ? STREET_HOME : LOOKBOOK_HOME;
-  return { schema_version: 1, template, ...structuredClone(base) };
+  return structuredClone(PRESETS[templateFor(theme)]);
 }

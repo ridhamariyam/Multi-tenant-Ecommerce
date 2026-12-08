@@ -41,7 +41,7 @@ const nextConfig: NextConfig = {
         destination: '/products',
         permanent: false,
       })),
-      /* The old ZEEN home is gone; the CliQ. runway at / is the home page. */
+      /* The home page is /. */
       { source: '/home', destination: '/', permanent: false },
       /* Duplicate template pages, removed: each URL lands on the one real page. */
       ...[
@@ -79,15 +79,13 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    /* Product images are served by the API host, and the seed data by picsum. */
-
+    /* Product images are served by the API host or the media bucket; the seed data by picsum. */
     remotePatterns: [
       ...imageHost(process.env.NEXT_PUBLIC_API_URL),
       ...imageHost(process.env.NEXT_PUBLIC_MEDIA_URL),
       // Demo catalogue images (seed data).
       { protocol: "https", hostname: "picsum.photos" },
       { protocol: "https", hostname: "fastly.picsum.photos" },
-      { protocol: "https", hostname: "i.pinimg.com" },
     ],
   },
 };

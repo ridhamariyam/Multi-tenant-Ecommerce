@@ -459,12 +459,20 @@ class SiteSettingsUpdate(StrictModel):
     address: str | None = Field(default=None, max_length=500)
     social_links: dict[str, str] = Field(default_factory=dict)
     copyright_text: str | None = Field(default=None, max_length=255)
+    announcement_text: str | None = Field(default=None, max_length=160)
+    # A path on the store ("/products") or an https link.
+    announcement_link: str | None = Field(default=None, max_length=500, pattern=r"^(/([^/\s]\S*)?|https://\S+)$")
 
     _logo = field_validator("logo_url")(_image)
 
+    @field_validator("announcement_link", mode="before")
+    @classmethod
+    def _blank_link(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
     @field_validator(
         "logo_alt", "tagline", "contact_email", "contact_phone", "whatsapp_number", "address",
-        "copyright_text",
+        "copyright_text", "announcement_text",
     )
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
@@ -514,6 +522,8 @@ class SiteSettingsRead(BaseModel):
     address: str | None = None
     social_links: dict[str, str] = Field(default_factory=dict)
     copyright_text: str | None = None
+    announcement_text: str | None = None
+    announcement_link: str | None = None
     updated_at: datetime | None = None
 
 
@@ -527,3 +537,5 @@ class StorefrontSite(BaseModel):
     address: str | None = None
     social_links: dict[str, str] = Field(default_factory=dict)
     copyright_text: str | None = None
+    announcement_text: str | None = None
+    announcement_link: str | None = None

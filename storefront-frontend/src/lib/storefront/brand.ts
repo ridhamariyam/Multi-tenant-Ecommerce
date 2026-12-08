@@ -59,7 +59,7 @@ interface ResolveResponse {
 }
 
 /**
- * Local preview of a theme without changing the store: `DEV_THEME_OVERRIDE=street npm run dev`.
+ * Local preview of a theme without changing the store: `DEV_THEME_OVERRIDE=pulse npm run dev`.
  * Ignored in production builds.
  */
 function devThemeOverride(): string | null {
@@ -110,33 +110,67 @@ export async function brandName(): Promise<string> {
   return (await getBrand())?.name ?? FALLBACK_BRAND_NAME;
 }
 
-/** The store's own contact details (CMS site settings); null fields when not set yet. */
-export interface StoreContact {
+/** The store's own site settings (CMS): contact details, socials, tagline, announcement bar. */
+export interface StoreSite {
+  tagline: string | null;
   email: string | null;
   phone: string | null;
   whatsapp: string | null;
   address: string | null;
+  socials: Record<string, string>;
+  copyright: string | null;
+  announcement: { text: string; link: string | null } | null;
 }
 
-const NO_CONTACT: StoreContact = { email: null, phone: null, whatsapp: null, address: null };
+/** Kept for the pages that only need contact details. */
+export type StoreContact = Pick<StoreSite, 'email' | 'phone' | 'whatsapp' | 'address'>;
 
-/** One request per render, shared like getStorefront(). Never throws: contact is optional chrome. */
-export const getStoreContact = cache(async (): Promise<StoreContact> => {
-  if ((await getStorefront()).status !== 'ok') return NO_CONTACT;
+const NO_SITE: StoreSite = {
+  tagline: null,
+  email: null,
+  phone: null,
+  whatsapp: null,
+  address: null,
+  socials: {},
+  copyright: null,
+  announcement: null,
+};
+
+interface SiteResponse {
+  tagline: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  whatsapp_number: string | null;
+  address: string | null;
+  social_links: Record<string, string> | null;
+  copyright_text: string | null;
+  announcement_text?: string | null;
+  announcement_link?: string | null;
+}
+
+/** One request per render, shared like getStorefront(). Never throws: this is optional chrome. */
+export const getStoreSite = cache(async (): Promise<StoreSite> => {
+  if ((await getStorefront()).status !== 'ok') return NO_SITE;
   try {
-    const site = await apiRequest<{
-      contact_email: string | null;
-      contact_phone: string | null;
-      whatsapp_number: string | null;
-      address: string | null;
-    }>('/storefront/cms/site', { cache: 'no-store' });
+    const site = await apiRequest<SiteResponse>('/storefront/cms/site', { cache: 'no-store' });
     return {
+      tagline: site.tagline || null,
       email: site.contact_email || null,
       phone: site.contact_phone || null,
       whatsapp: site.whatsapp_number || null,
       address: site.address || null,
+      socials: site.social_links ?? {},
+      copyright: site.copyright_text || null,
+      announcement: site.announcement_text
+        ? { text: site.announcement_text, link: site.announcement_link || null }
+        : null,
     };
   } catch {
-    return NO_CONTACT;
+    return NO_SITE;
   }
 });
+
+export async function getStoreContact(): Promise<StoreContact> {
+  const { email, phone, whatsapp, address } = await getStoreSite();
+  return { email, phone, whatsapp, address };
+}

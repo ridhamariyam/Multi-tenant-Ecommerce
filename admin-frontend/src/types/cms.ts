@@ -153,5 +153,8 @@ export interface SiteSettings {
   address: string | null;
   social_links: Partial<Record<SocialNetwork, string>>;
   copyright_text: string | null;
+  /** The thin bar above the header (Customise store). Left out of a save = unchanged. */
+  announcement_text?: string | null;
+  announcement_link?: string | null;
   updated_at?: string | null;
 }

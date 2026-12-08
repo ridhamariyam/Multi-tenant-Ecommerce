@@ -7,6 +7,10 @@ change (enforced here, the console only mirrors it):
   template the store already has (a downgrade never breaks a live store).
 Anyone may discard a draft (it loses nothing that is live), and every brand
 can still pick Classic from the store settings (apply_template, published).
+A platform operator may assign any registered template (assign_by_operator).
+
+Versions written before schema 2 (the retired templates) stay in the history
+but can't be restored: their sections no longer exist.
 """
 
 from __future__ import annotations
@@ -25,7 +29,7 @@ from app.stores.models import Store
 from app.subscriptions import entitlements
 from app.subscriptions.constants import Feature
 from app.tenants.models import Tenant
-from app.themes.constants import CLASSIC, LEGACY_THEMES, TEMPLATES, VERSION_HISTORY_LIMIT
+from app.themes.constants import CLASSIC, LEGACY_THEMES, SCHEMA_VERSION, TEMPLATES, VERSION_HISTORY_LIMIT
 from app.themes.models import StoreTheme, StoreThemeVersion
 from app.themes.presets import preset
 from app.themes.schemas import ThemeDocument, ThemeRead, ThemeVersionRead
@@ -40,15 +44,23 @@ def _dump(document: ThemeDocument) -> dict[str, Any]:
 
 
 def template_for_store_theme(theme: str | None) -> str:
-    """The template a stores.theme value draws (legacy runway/minimal included)."""
+    """The template a stores.theme value draws (retired and legacy names included)."""
     if theme in TEMPLATES:
         return theme
     return LEGACY_THEMES.get(theme or "", CLASSIC)
 
 
+def _current_schema(document: dict[str, Any] | None) -> bool:
+    return bool(document) and document.get("schema_version") == SCHEMA_VERSION
+
+
 async def published_document(session: AsyncSession, tenant: Tenant, store: Store) -> dict[str, Any]:
     """What shoppers see. Creates the theme on first use (from the store's template)."""
-    return (await ThemeService(session, tenant).ensure(store)).published
+    row = await ThemeService(session, tenant).ensure(store)
+    if _current_schema(row.published):
+        return row.published
+    # Not reachable after migration e2a4c6e8f0b1; never serve a shape the storefront can't draw.
+    return _dump(ThemeDocument.model_validate(preset(template_for_store_theme(row.template))))
 
 
 class ThemeService:
@@ -125,6 +137,7 @@ class ThemeService:
                 created_at=v.created_at,
                 created_by_user_id=v.created_by_user_id,
                 current=v.version == row.published_version,
+                restorable=_current_schema(v.document),
             )
             for v in rows
         ]
@@ -169,6 +182,11 @@ class ThemeService:
         )
         if old is None:
             raise NotFoundError("No such theme version", error_code=ThemeErrorCode.VERSION_NOT_FOUND)
+        if not _current_schema(old.document):
+            raise ConflictError(
+                "This version used a template that has been retired, so it can't be restored",
+                error_code=ThemeErrorCode.VERSION_RETIRED,
+            )
         document = ThemeDocument.model_validate(old.document)
         await self._allow_template(row, document.template)
         self._set_draft(row, _dump(document), user_id)
@@ -196,6 +214,22 @@ class ThemeService:
         document = _dump(ThemeDocument.model_validate(preset(template)))
         await self._publish(row, document, "template", user_id)
         # A draft of another template would publish the old choice back.
+        if row.draft is not None and row.draft.get("template") != template:
+            self._set_draft(row, None, None)
+
+    async def assign_by_operator(self, template: str) -> None:
+        """Platform operator: put any registered template live, whatever the plan.
+
+        Publishes the template's preset as a new version (source "operator");
+        a draft of another template is dropped, as with apply_template. The
+        caller records the platform action and commits.
+        """
+        if template not in TEMPLATES:
+            raise ValueError(f"Unknown template: {template}")
+        row = await self.ensure(commit=False)
+        document = _dump(ThemeDocument.model_validate(preset(template)))
+        # Operators are platform accounts, not brand users: no created_by_user_id.
+        await self._publish(row, document, "operator", None)
         if row.draft is not None and row.draft.get("template") != template:
             self._set_draft(row, None, None)
 

@@ -14,6 +14,8 @@ import type {
   Store,
   StoreDomain,
   StoreUpdate,
+  GalleryTemplate,
+  TemplateInfo,
 } from "../types/platform";
 import { request } from "./client";
 
@@ -46,6 +48,8 @@ export const updateMember = (brandId: string, memberId: string, body: { role?: A
   });
 
 // The open brand's store (brand token).
+/** The merchant's template picker: gallery templates, and whether the plan allows each. */
+export const galleryTemplates = () => request<GalleryTemplate[]>("/brand/theme/templates");
 export const getStore = () => request<Store>("/brand/store");
 export const updateStore = (body: StoreUpdate) => request<Store>("/brand/store", { method: "PUT", body });
 export const publishStore = (published: boolean) =>
@@ -76,4 +80,12 @@ export const platformCheckDomain = (domainId: string) =>
   request<DomainCheck>(`/platform/admin/domains/${encodeURIComponent(domainId)}/check`, { method: "POST", session: "platform" });
 export const platformVerifyDomain = (domainId: string) =>
   request<StoreDomain>(`/platform/admin/domains/${encodeURIComponent(domainId)}/verify`, { method: "POST", session: "platform" });
+/** Every registered template (app/themes/registry.py), including ones merchants can't pick yet. */
+export const platformTemplates = () => request<TemplateInfo[]>("/platform/admin/templates", { session: "platform" });
+export const assignTemplate = (brandId: string, template: string) =>
+  request<PlatformBrand>(`/platform/admin/brands/${encodeURIComponent(brandId)}/template`, {
+    method: "POST",
+    body: { template },
+    session: "platform",
+  });
 export const platformSystem = () => request<SystemHealth>("/platform/admin/system", { session: "platform" });

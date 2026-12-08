@@ -65,10 +65,9 @@ async def resolve_storefront(
     tenant: CurrentTenant, response: Response, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[StorefrontResolveRead]:
     store = await StoreService(session, tenant).get()
-    # Theme changes should show within a minute; previews are never cached.
-    response.headers["Cache-Control"] = (
-        "private, no-store" if not store.published else "public, max-age=60"
-    )
+    # Never cached: a suspended or unpublished store must stop serving at once,
+    # and theme changes show on the next page view.
+    response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Host, Authorization"
     key_id = await gateway.public_key_id(session, tenant.id)
     theme = await published_document(session, tenant, store)

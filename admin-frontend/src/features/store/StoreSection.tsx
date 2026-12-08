@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { addDomain, checkDomain, getStore, listDomains, publishStore, removeDomain, updateStore } from "../../api/platform";
+import { addDomain, checkDomain, galleryTemplates, getStore, listDomains, publishStore, removeDomain, updateStore } from "../../api/platform";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Field from "../../components/common/Field";
 import PageHeader from "../../components/common/PageHeader";
@@ -16,13 +16,6 @@ const COLOR = /^#[0-9a-fA-F]{6}$/;
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 /** Classic is every plan's template (and Basic's only one); the rest need "Every store template". */
 export const CLASSIC = "classic";
-const THEMES = [
-  { value: CLASSIC, label: "Classic — clean and simple (every plan)" },
-  { value: "street", label: "Street — bold retail, product-led" },
-  { value: "modern", label: "Modern — clean product grid" },
-  { value: "luxe", label: "Luxe — editorial, image-led" },
-  { value: "ethnic", label: "Ethnic — boutique and bridal wear" },
-];
 
 /**
  * Whether the brand's plan includes `feature`. Unknown (billing not loaded,
@@ -116,8 +109,9 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
   const action = useAction();
   const { billing } = usePlanState();
   const allTemplates = planAllows(billing, "theme_templates_all");
-  // A store keeps the template it already has after a downgrade; only switching is locked.
-  const selectable = (value: string) => allTemplates || value === CLASSIC || value === store.theme;
+  // The server says which templates this plan may pick (a store keeps its current one after a downgrade).
+  const gallery = useApi(galleryTemplates, []);
+  const templates = gallery.data ?? [{ key: store.theme, name: store.theme, description: "", current: true, available: true }];
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [key]: e.target.value });
 
@@ -174,9 +168,10 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
               : "Your store keeps its current template. Upgrade to Growth to switch to another one."}
           >
             <select value={form.theme} onChange={set("theme")}>
-              {THEMES.map((t) => (
-                <option key={t.value} value={t.value} disabled={!selectable(t.value)}>
-                  {selectable(t.value) ? t.label : `${t.label} — Upgrade`}
+              {!templates.some((t) => t.key === form.theme) && <option value={form.theme}>{form.theme}</option>}
+              {templates.map((t) => (
+                <option key={t.key} value={t.key} disabled={!t.available}>
+                  {t.name}{t.description ? ` — ${t.description}` : ""}{t.available ? "" : " (Upgrade)"}
                 </option>
               ))}
             </select>

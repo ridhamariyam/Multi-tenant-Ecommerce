@@ -136,7 +136,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   color: #fff;
   font-size: 10px;
   font-weight: 700;
@@ -293,7 +293,7 @@
   padding: 0 18px;
   border-radius: 999px;
   border: none;
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -479,7 +479,7 @@
   margin-top: 14px;
   border-radius: 999px;
   border: none;
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -528,7 +528,7 @@
   border-color: var(--ink, #1a1714);
 }
 .pageNum.active {
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   border-color: var(--ink, #1a1714);
   color: #fff;
 }

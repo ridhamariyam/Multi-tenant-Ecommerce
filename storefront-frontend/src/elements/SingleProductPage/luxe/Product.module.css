@@ -190,7 +190,7 @@
   cursor: pointer;
 }
 .chipActive {
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   border-color: var(--ink, #1a1714);
   color: #fff;
 }
@@ -263,7 +263,7 @@
   height: 48px;
   border-radius: 999px;
   border: none;
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   color: #fff;
   font-size: 13px;
   font-weight: 700;

@@ -16,6 +16,9 @@ from app.brands.dependencies import BrandManager
 from app.core.database import get_db
 from app.core.responses import ApiResponse, ok
 from app.tenants.resolver import CurrentTenant
+from app.subscriptions import entitlements
+from app.subscriptions.constants import Feature
+from app.themes import registry
 from app.themes.schemas import Template, ThemeDocument, ThemeRead, ThemeVersionRead
 from app.themes.service import ThemeService
 
@@ -24,6 +27,36 @@ router = APIRouter(prefix="/brand/theme", tags=["Brand Theme"], dependencies=AUD
 
 class DraftFromTemplate(BaseModel):
     template: Template
+
+
+class GalleryTemplate(BaseModel):
+    key: str
+    name: str
+    description: str
+    current: bool
+    # The plan lets this brand switch to it (the current template is always available).
+    available: bool
+
+
+@router.get("/templates", response_model=ApiResponse[list[GalleryTemplate]], summary="Templates this store can choose")
+async def gallery_templates(
+    tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)
+) -> ApiResponse[list[GalleryTemplate]]:
+    current = (await ThemeService(session, tenant).ensure()).template
+    all_templates = await entitlements.has_feature(session, tenant.id, Feature.THEME_TEMPLATES_ALL)
+    return ok(
+        [
+            GalleryTemplate(
+                key=info.key,
+                name=info.name,
+                description=info.description,
+                current=info.key == current,
+                available=info.every_plan or all_templates or info.key == current,
+            )
+            for info in registry.gallery()
+        ],
+        message="Templates",
+    )
 
 
 @router.get("", response_model=ApiResponse[ThemeRead], summary="The store's published theme and draft")

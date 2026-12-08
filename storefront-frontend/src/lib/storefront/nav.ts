@@ -4,7 +4,7 @@ import { catalogueApi } from '@/lib/api/catalogue';
 import { categorySlug } from '@/lib/catalogue/slug';
 import type { NavCategory } from '@/context/BrandContext';
 
-/** How many top-level categories the street header lists before "Shop All". */
+/** How many top-level categories the header lists before "Shop all". */
 const NAV_LIMIT = 8;
 
 /**

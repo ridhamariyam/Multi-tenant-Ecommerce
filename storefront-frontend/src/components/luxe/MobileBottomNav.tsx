@@ -34,7 +34,7 @@ export default function MobileBottomNav() {
   ];
 
   return (
-    <nav className={listingStyles.mobileBottomNav} aria-label="Mobile">
+    <nav className={listingStyles.mobileBottomNav} aria-label="Mobile" data-mobile-bottom-nav>
       {items.map(({ href, label, Icon, badge }) => {
         const active = pathname === href;
         return (

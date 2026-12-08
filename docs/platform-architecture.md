@@ -355,12 +355,25 @@ A store's look is **data**: `app/themes/schemas.py` (`ThemeDocument`) with desig
 settings (unknown keys are refused; links must be a store path or `https://`). The storefront
 mirrors it in `src/types/theme.ts`.
 
-- **Templates** are presets of the one engine (`app/themes/presets.py`): classic, modern, luxe,
-  street, ethnic. Phase 2a ported the two existing looks without visual change: classic, modern,
-  luxe and ethnic draw the luxe storefront (runway lookbook first, else the product grid); street
-  draws the Street home, one section per block. Phase 2b gives each template its own design.
-  Legacy `stores.theme` values `runway` and `minimal` became `luxe` and `modern` (migration
-  `c9e1f3a5b7d9`); `PUT /brand/store` still accepts the old names.
+- **Templates** are presets of the one engine (`app/themes/presets.py`), listed in one place,
+  the template registry (`app/themes/registry.py`: name, description, `in_gallery`,
+  `every_plan`). Today: **Classic** (default for new stores, every plan, Basic's only template)
+  and **Pulse** (Growth and above). Both are Ecomme's own designs (schema version 2). Migration
+  `e2a4c6e8f0b1` retired modern, luxe, street and ethnic: street stores moved to Pulse, the rest
+  to Classic. Their old versions stay in the history but can't be restored. `PUT /brand/store`
+  still accepts the old names and maps them. Adding a template: `docs/adding-a-template.md`.
+- **Who picks.** Merchants pick from `GET /brand/theme/templates` (gallery templates only, with
+  `available` per plan). Operators can put any registered template live on any brand,
+  including ones not in the gallery: `GET /platform/admin/templates` and
+  `POST /platform/admin/brands/{id}/template` (in the brand's activity log; it publishes the
+  preset as a version with source `operator`). In the console this is the Template picker on
+  each row of Platform admin → Brands.
+- **Customise store** (console `/customise`, every plan): logo, store name, brand colours
+  (suggested from the logo's colours), homepage banners (the CMS hero banner section: upload,
+  reorder, link to a category or product), announcement bar text and WhatsApp number. It saves
+  through `PUT /brand/store`, the CMS sections API and `PUT /admin/cms/site`
+  (`announcement_text`/`announcement_link` added to site settings). The brand colours win over
+  the template's accent and surface colours.
 - **Published, draft, history.** `store_themes` holds what shoppers see and an optional draft.
   Every publish appends a `store_theme_versions` row; restoring copies an old version into the
   draft. A store without a row (created before the engine, or a test store) gets its template's

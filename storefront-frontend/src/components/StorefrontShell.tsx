@@ -18,12 +18,11 @@ import type { UserProfile } from '@/types/auth';
 import type { Cart, Wishlist } from '@/types/cart';
 
 /**
- * The template's browser-side chrome, split out of the layout.
+ * The storefront's browser-side chrome, split out of the layout.
  *
  * The layout itself has to be a server component so it can read the session
- * cookie and the cart before rendering; the vendor CSS, the WOW animations
- * and the providers all need the browser, so they live here and receive
- * what the server resolved as props.
+ * cookie and the cart before rendering; the providers need the browser, so
+ * they live here and receive what the server resolved as props.
  */
 export default function StorefrontShell({
   user,
@@ -52,31 +51,6 @@ export default function StorefrontShell({
     };
   }, [path]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      const { WOW } = await import('wowjs');
-      if (cancelled) return;
-      const wow = new WOW({
-        boxClass: 'wow',
-        animateClass: 'animated',
-        offset: 0,
-        mobile: false,
-        once: true,
-        live: false,
-        callback: function (box: HTMLElement) {
-          box.classList.add('will-animate');
-          box.classList.add('animated');
-        },
-      });
-      wow.init();
-    }, 100);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [path]);
-
   return (
     <>
       <AuthProvider user={user}>
@@ -89,7 +63,7 @@ export default function StorefrontShell({
           </CartProvider>
         </SignInModalProvider>
       </AuthProvider>
-      {path !== '/' && path !== '/home' && <ScrollToTopButton />}
+      {path !== '/' && <ScrollToTopButton />}
       <ToastContainer
         position="top-right"
         autoClose={3200}

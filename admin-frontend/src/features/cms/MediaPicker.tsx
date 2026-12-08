@@ -21,6 +21,7 @@ function MediaPicker({
   validationError,
   hint,
   onUploadingChange,
+  onFile,
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -30,6 +31,8 @@ function MediaPicker({
   hint?: string;
   /** Lets the form hold its Save button until the picture has finished uploading. */
   onUploadingChange?: (uploading: boolean) => void;
+  /** Called with the picked file once it has uploaded (e.g. to read a logo's colours). */
+  onFile?: (file: File) => void;
 }) {
   const { can } = useAuth();
   const [open, setOpen] = useState(false);
@@ -47,6 +50,7 @@ function MediaPicker({
     try {
       const media = await uploadMedia(file, null);
       onChange(media.data.url);
+      onFile?.(file);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

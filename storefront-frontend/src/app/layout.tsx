@@ -1,15 +1,15 @@
 import './globals.css';
 
 import type { Metadata, Viewport } from 'next';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import StoreUnavailable from '@/components/StoreUnavailable';
 import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
 import { DEFAULT_OG_IMAGE, NO_INDEX, siteDescription, siteUrl } from '@/lib/seo';
-import { FALLBACK_BRAND_NAME, getStoreContact, getStorefront } from '@/lib/storefront/brand';
+import { FALLBACK_BRAND_NAME, getStoreSite, getStorefront } from '@/lib/storefront/brand';
 import { getNavCategories } from '@/lib/storefront/nav';
-import { isStreetTheme } from '@/lib/storefront/theme';
+import { themeStyle } from '@/lib/storefront/theme';
 
 /**
  * Site-wide defaults for whichever brand this domain serves. A page sets
@@ -58,18 +58,15 @@ export const viewport: Viewport = {
  * hydration on every page.
  *
  * A domain no published store answers at gets the "not available" page
- * instead of any storefront content. A brand's colours replace the default
- * palette for everything under <body>.
+ * instead of any storefront content. The published template's tokens and the
+ * brand's colours style everything under <body>.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const state = await getStorefront();
   const brand = state.status === 'ok' ? state.brand : null;
-  const street = isStreetTheme(brand?.theme);
-  const [contact, navCategories] = await Promise.all([getStoreContact(), street ? getNavCategories() : []]);
-  const palette = {
-    ...(brand?.primaryColor ? { '--cliq-midnight-navy': brand.primaryColor } : {}),
-    ...(brand?.secondaryColor ? { '--cliq-champagne-gold': brand.secondaryColor } : {}),
-  } as CSSProperties;
+  const [site, navCategories] = await Promise.all([getStoreSite(), brand ? getNavCategories() : []]);
+  // The template's tokens (and the store's own colours) for everything under <body>.
+  const palette = brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
 
   return (
     <html lang="en-IN">
@@ -81,11 +78,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body style={palette} data-theme={brand?.theme}>
+      <body style={palette} data-template={brand?.theme}>
         {state.status === 'unknown' ? (
           <StoreUnavailable />
         ) : (
-          <BrandProvider brand={brand} contact={contact} navCategories={navCategories}>
+          <BrandProvider brand={brand} site={site} navCategories={navCategories}>
             {children}
           </BrandProvider>
         )}

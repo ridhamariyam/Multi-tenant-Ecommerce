@@ -969,7 +969,7 @@
   --checkout-ink: var(--ink, #1a1714);
   --checkout-muted: var(--muted, #8b857e);
   --checkout-line: var(--line, #e7e2db);
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   color: var(--checkout-ink);
   background: var(--cream, #fbfaf8);
 }
@@ -1050,9 +1050,9 @@
   min-height: 44px;
   border: 0.5px solid var(--checkout-ink);
   border-radius: 45px;
-  background: var(--checkout-ink);
+  background: var(--t-accent, var(--checkout-ink));
   color: #fff;
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.12em;
@@ -1089,7 +1089,7 @@
 .addAddressBtn {
   border-color: var(--checkout-line);
   border-radius: 45px;
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1116,7 +1116,7 @@
   border-radius: 45px;
   background: #fff;
   color: var(--checkout-ink);
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1173,7 +1173,7 @@
   min-height: 60vh;
   background: var(--cream, #fbfaf8);
   color: var(--checkout-ink);
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
 }
 
 .container {
@@ -1432,9 +1432,9 @@
   min-height: 44px;
   border: 0.5px solid var(--checkout-ink);
   border-radius: 45px;
-  background: var(--checkout-ink);
+  background: var(--t-accent, var(--checkout-ink));
   color: #fff;
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   font-size: 11px;
   font-weight: 400;
   letter-spacing: 0.12em;
@@ -1455,7 +1455,7 @@
   --checkout-ink: var(--ink, #1a1714);
   --checkout-muted: var(--muted, #8b857e);
   --checkout-line: var(--line, #e7e2db);
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
 }
 
 .modalOverlay button,
@@ -1483,7 +1483,7 @@
   min-height: 44px;
   border-color: var(--checkout-line);
   border-radius: 45px;
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;

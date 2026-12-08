@@ -54,171 +54,155 @@ class Tokens(_Closed):
 
 
 # --- Section settings, one model per section type ---------------------------------
+# Content a merchant already manages elsewhere (banners, categories, products,
+# looks, reviews, the Instagram link) is read live; settings only say how to show it.
+
+
+class HeroSliderSettings(_Closed):
+    """The store's homepage banners (Customise store), as a slider.
+
+    With no banners yet it shows the store's name and tagline over the accent colour.
+    """
+
+    height: Literal["short", "tall"] = "tall"
+    autoplay: bool = True
+    button_label: Title = "Shop now"
+
+
+class CategoryGridSettings(_Closed):
+    title: Title = "Shop by category"
+    style: Literal["tiles", "circles"] = "tiles"
+    limit: int = Field(default=6, ge=2, le=12)
+
+
+class ProductRailSettings(_Closed):
+    title: Title
+    source: Literal["featured", "newest"] = "featured"
+    layout: Literal["grid", "carousel"] = "grid"
+    limit: int = Field(default=8, ge=2, le=24)
+    link: Link | None = "/products"
 
 
 class LookbookSettings(_Closed):
-    # "runway": the full-screen try-the-look viewer. Only as the first section.
-    layout: Literal["runway"] = "runway"
+    """The store's published looks as shop-the-look cards. Hidden while it has none."""
+
+    title: Title = "Shop the look"
+    limit: int = Field(default=3, ge=1, le=12)
 
 
-class ProductGridSettings(_Closed):
-    heading: Title | None = None  # None: the store's name
-    show_description: bool = True
-    # Show only when no lookbook is shown above it (a store without looks yet).
-    only_without_lookbook: bool = False
-
-
-class HeroSettings(_Closed):
-    style: Literal["wordmark"] = "wordmark"
-    heading: Title | None = None  # None: the store's name
-    show_category_links: bool = True
-    show_description: bool = True
-
-
-class QuickLinksSettings(_Closed):
-    label: Title = "Shop by"
-
-
-class ProductCarouselSettings(_Closed):
+class PromoBannerSettings(_Closed):
     title: Title
-    source: Literal["featured", "newest"] = "featured"
-    link: Link | None = None
-    # Hide when it would repeat the featured products exactly.
-    hide_if_same_as_featured: bool = False
-
-
-class TextBannerSettings(_Closed):
-    title: Title
-    subtitle: Text | None = None  # "{store}" becomes the store's name
+    text: Text | None = None  # "{store}" in the title or text becomes the store's name
+    button_label: Title = "Shop now"
     link: Link = "/products"
 
 
-class CategoryCarouselSettings(_Closed):
-    title: Title = "Shop by Category"
+class TestimonialsSettings(_Closed):
+    """Shoppers' own words: approved four- and five-star reviews. Hidden while there are none."""
+
+    title: Title = "What our customers say"
+    limit: int = Field(default=3, ge=1, le=6)
 
 
-class BannerGridSettings(_Closed):
-    button_label: Title = "Shop Now"
+class InstagramSettings(_Closed):
+    """A link to the store's Instagram (site settings). Hidden while none is set."""
+
+    title: Title = "Follow us on Instagram"
+    text: Text | None = "New arrivals and styling ideas, every week."
 
 
-class PriceGridSettings(_Closed):
-    title: Title = "Shop by Price"
+class TrustItem(_Closed):
+    icon: Literal["cod", "secure", "shipping", "whatsapp", "exchange", "quality"]
+    title: Title
+    text: Text | None = None
 
 
-class TrendingGridSettings(_Closed):
-    title: Title = "Trending Now"
-    link_label: Title = "View all"
+def _default_trust() -> list[TrustItem]:
+    return [
+        TrustItem(icon="cod", title="Cash on delivery", text="Pay when your order arrives"),
+        TrustItem(icon="secure", title="Secure checkout", text="Your details stay private"),
+        TrustItem(icon="shipping", title="Ships across India", text="Tracked to your door"),
+        TrustItem(icon="whatsapp", title="Help on WhatsApp", text="Talk to the store directly"),
+    ]
 
 
-class FeaturedProductSettings(_Closed):
-    eyebrow: Title = "Spotlight"
-    pairs_title: Title = "Complete the look"
+class TrustBadgesSettings(_Closed):
+    items: list[TrustItem] = Field(default_factory=_default_trust, min_length=1, max_length=4)
 
 
-class Button(_Closed):
-    label: Title
-    link: Link
-    style: Literal["dark", "light"] = "light"
-
-
-class ButtonRowSettings(_Closed):
-    buttons: list[Button] = Field(min_length=1, max_length=3)
-
-
-class ServiceTilesSettings(_Closed):
-    pass
+class RichTextSettings(_Closed):
+    title: Title | None = None
+    text: Annotated[str, StringConstraints(max_length=1000, strip_whitespace=True)] | None = None
+    # With no text: the store's description.
+    use_store_description: bool = True
 
 
 class _SectionBase(_Closed):
     id: SectionId
     enabled: bool = True
 
+
+class HeroSliderSection(_SectionBase):
+    type: Literal["hero_slider"]
+    settings: HeroSliderSettings = Field(default_factory=HeroSliderSettings)
+
+
+class CategoryGridSection(_SectionBase):
+    type: Literal["category_grid"]
+    settings: CategoryGridSettings = Field(default_factory=CategoryGridSettings)
+
+
+class ProductRailSection(_SectionBase):
+    type: Literal["product_rail"]
+    settings: ProductRailSettings
+
+
 class LookbookSection(_SectionBase):
     type: Literal["lookbook"]
     settings: LookbookSettings = Field(default_factory=LookbookSettings)
 
 
-class ProductGridSection(_SectionBase):
-    type: Literal["product_grid"]
-    settings: ProductGridSettings = Field(default_factory=ProductGridSettings)
+class PromoBannerSection(_SectionBase):
+    type: Literal["promo_banner"]
+    settings: PromoBannerSettings
 
 
-class HeroSection(_SectionBase):
-    type: Literal["hero"]
-    settings: HeroSettings = Field(default_factory=HeroSettings)
+class TestimonialsSection(_SectionBase):
+    type: Literal["testimonials"]
+    settings: TestimonialsSettings = Field(default_factory=TestimonialsSettings)
 
 
-class QuickLinksSection(_SectionBase):
-    type: Literal["quick_links"]
-    settings: QuickLinksSettings = Field(default_factory=QuickLinksSettings)
+class InstagramSection(_SectionBase):
+    type: Literal["instagram"]
+    settings: InstagramSettings = Field(default_factory=InstagramSettings)
 
 
-class ProductCarouselSection(_SectionBase):
-    type: Literal["product_carousel"]
-    settings: ProductCarouselSettings
+class TrustBadgesSection(_SectionBase):
+    type: Literal["trust_badges"]
+    settings: TrustBadgesSettings = Field(default_factory=TrustBadgesSettings)
 
 
-class TextBannerSection(_SectionBase):
-    type: Literal["text_banner"]
-    settings: TextBannerSettings
-
-
-class CategoryCarouselSection(_SectionBase):
-    type: Literal["category_carousel"]
-    settings: CategoryCarouselSettings = Field(default_factory=CategoryCarouselSettings)
-
-
-class BannerGridSection(_SectionBase):
-    type: Literal["banner_grid"]
-    settings: BannerGridSettings = Field(default_factory=BannerGridSettings)
-
-
-class PriceGridSection(_SectionBase):
-    type: Literal["price_grid"]
-    settings: PriceGridSettings = Field(default_factory=PriceGridSettings)
-
-
-class TrendingGridSection(_SectionBase):
-    type: Literal["trending_grid"]
-    settings: TrendingGridSettings = Field(default_factory=TrendingGridSettings)
-
-
-class FeaturedProductSection(_SectionBase):
-    type: Literal["featured_product"]
-    settings: FeaturedProductSettings = Field(default_factory=FeaturedProductSettings)
-
-
-class ButtonRowSection(_SectionBase):
-    type: Literal["button_row"]
-    settings: ButtonRowSettings
-
-
-class ServiceTilesSection(_SectionBase):
-    type: Literal["service_tiles"]
-    settings: ServiceTilesSettings = Field(default_factory=ServiceTilesSettings)
+class RichTextSection(_SectionBase):
+    type: Literal["rich_text"]
+    settings: RichTextSettings = Field(default_factory=RichTextSettings)
 
 
 SECTION_SETTINGS: dict[str, type[BaseModel]] = {
+    "hero_slider": HeroSliderSettings,
+    "category_grid": CategoryGridSettings,
+    "product_rail": ProductRailSettings,
     "lookbook": LookbookSettings,
-    "product_grid": ProductGridSettings,
-    "hero": HeroSettings,
-    "quick_links": QuickLinksSettings,
-    "product_carousel": ProductCarouselSettings,
-    "text_banner": TextBannerSettings,
-    "category_carousel": CategoryCarouselSettings,
-    "banner_grid": BannerGridSettings,
-    "price_grid": PriceGridSettings,
-    "trending_grid": TrendingGridSettings,
-    "featured_product": FeaturedProductSettings,
-    "button_row": ButtonRowSettings,
-    "service_tiles": ServiceTilesSettings,
+    "promo_banner": PromoBannerSettings,
+    "testimonials": TestimonialsSettings,
+    "instagram": InstagramSettings,
+    "trust_badges": TrustBadgesSettings,
+    "rich_text": RichTextSettings,
 }
 SECTION_TYPES = tuple(SECTION_SETTINGS)
 Section = Annotated[
     Union[
-        LookbookSection, ProductGridSection, HeroSection, QuickLinksSection, ProductCarouselSection,
-        TextBannerSection, CategoryCarouselSection, BannerGridSection, PriceGridSection, TrendingGridSection,
-        FeaturedProductSection, ButtonRowSection, ServiceTilesSection,
+        HeroSliderSection, CategoryGridSection, ProductRailSection, LookbookSection, PromoBannerSection,
+        TestimonialsSection, InstagramSection, TrustBadgesSection, RichTextSection,
     ],
     Field(discriminator="type"),
 ]  # fmt: skip
@@ -235,9 +219,6 @@ class ThemeDocument(_Closed):
         ids = [s.id for s in self.sections]
         if len(ids) != len(set(ids)):
             raise ValueError("Section ids must be unique")
-        for index, section in enumerate(self.sections):
-            if section.type == "lookbook" and section.settings.layout == "runway" and index != 0:
-                raise ValueError("The runway lookbook takes the whole page: it can only be the first section")
         return self
 
 
@@ -262,3 +243,5 @@ class ThemeVersionRead(BaseModel):
     created_at: datetime
     created_by_user_id: UUID | None
     current: bool
+    # False for versions of retired templates (kept for the record only).
+    restorable: bool = True

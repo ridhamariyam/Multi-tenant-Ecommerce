@@ -13,7 +13,7 @@ export function uploadMedia(file: File, altText: string | null) {
 export const updateMedia = (id: string, altText: string | null) =>
   request<Media>(`${C}/media/${id}`, { method: "PATCH", body: { alt_text: altText } });
 export const getSite = () => request<SiteSettings>(`${C}/site`);
-export const updateSite = (data: Omit<SiteSettings, "updated_at">) =>
+export const updateSite = (data: Partial<Omit<SiteSettings, "updated_at">>) =>
   request<SiteSettings>(`${C}/site`, { method: "PUT", body: data });
 export const deleteMedia = (id: string) => request<null>(`${C}/media/${id}`, { method: "DELETE" });
 

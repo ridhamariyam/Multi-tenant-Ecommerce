@@ -435,6 +435,28 @@ async def test_site_settings_start_empty_and_are_saved(client, admin_headers):
     assert public["logo_url"] == "/media/x/logo.png"
 
 
+async def test_the_announcement_bar_is_saved_on_its_own_and_validated(client, admin_headers):
+    await client.put(f"{CMS}/site", json=SITE, headers=admin_headers)
+
+    saved = await client.put(
+        f"{CMS}/site",
+        json={"announcement_text": "  Free shipping over ₹999  ", "announcement_link": "/products"},
+        headers=admin_headers,
+    )
+    public = (await client.get(f"{STOREFRONT_CMS}/site")).json()["data"]
+
+    assert saved.status_code == 200, saved.text
+    assert public["announcement_text"] == "Free shipping over ₹999"
+    assert public["announcement_link"] == "/products"
+    # Only the fields sent change: the contact details saved before are kept.
+    assert public["tagline"] == "Everyday and ethnic wear"
+    cleared = await client.put(f"{CMS}/site", json={"announcement_link": ""}, headers=admin_headers)
+    assert cleared.json()["data"]["announcement_link"] is None
+    for bad in ({"announcement_link": "javascript:alert(1)"}, {"announcement_link": "//evil.example"},
+                {"announcement_text": "x" * 161}):
+        assert (await client.put(f"{CMS}/site", json=bad, headers=admin_headers)).status_code == 422
+
+
 async def test_the_storefront_gets_empty_settings_before_any_are_saved(client, tenant):
     response = await client.get(f"{STOREFRONT_CMS}/site")
 

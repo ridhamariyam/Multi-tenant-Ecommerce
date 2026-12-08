@@ -247,4 +247,7 @@ class SiteSettings(IdMixin, TenantMixin, TimestampMixin, Base):
     # {"instagram": "https://...", "facebook": ..., "x": ..., "youtube": ..., ...}
     social_links: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     copyright_text: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The thin bar above the header ("Free shipping over ₹999"); hidden when empty.
+    announcement_text: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    announcement_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

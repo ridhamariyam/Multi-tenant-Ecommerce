@@ -2,8 +2,7 @@
 
 import { createContext, useContext } from 'react';
 
-import type { StoreContact, StorefrontBrand } from '@/lib/storefront/brand';
-import { isStreetTheme } from '@/lib/storefront/theme';
+import type { StoreSite, StorefrontBrand } from '@/lib/storefront/brand';
 
 export interface BrandView {
   name: string;
@@ -13,10 +12,12 @@ export interface BrandView {
   /** The store's support email/phone from its site settings (null until the merchant sets them). */
   contactEmail: string | null;
   contactPhone: string | null;
-  /** The published theme's template ('classic', 'modern', 'luxe', 'street', 'ethnic'); null when the API is unreachable. */
+  /** The published theme's template ('classic' or 'pulse'); null when the API is unreachable. */
   theme: string | null;
-  /** Top-level categories for theme navigation (only loaded for themes that show them). */
+  /** Top-level categories for the header and footer. */
   navCategories: NavCategory[];
+  /** Site settings: tagline, socials, WhatsApp, announcement bar (null fields until set). */
+  site: StoreSite | null;
 }
 
 export interface NavCategory {
@@ -33,17 +34,18 @@ const BrandContext = createContext<BrandView>({
   contactPhone: null,
   theme: null,
   navCategories: [],
+  site: null,
 });
 
 /** The current store's name and logo, for client components (header, footer). */
 export function BrandProvider({
   brand,
-  contact,
+  site = null,
   navCategories = [],
   children,
 }: {
   brand: StorefrontBrand | null;
-  contact?: StoreContact;
+  site?: StoreSite | null;
   navCategories?: NavCategory[];
   children: React.ReactNode;
 }) {
@@ -54,10 +56,11 @@ export function BrandProvider({
         logoUrl: brand?.logoUrl ?? null,
         onlinePayments: brand?.onlinePayments ?? false,
         razorpayKeyId: brand?.razorpayKeyId ?? null,
-        contactEmail: contact?.email ?? null,
-        contactPhone: contact?.phone ?? null,
+        contactEmail: site?.email ?? null,
+        contactPhone: site?.phone ?? null,
         theme: brand?.theme ?? null,
         navCategories,
+        site,
       }}>
       {children}
     </BrandContext.Provider>
@@ -66,11 +69,6 @@ export function BrandProvider({
 
 export function useBrand(): BrandView {
   return useContext(BrandContext);
-}
-
-/** True when the store uses the street theme. */
-export function useIsStreetTheme(): boolean {
-  return isStreetTheme(useContext(BrandContext).theme);
 }
 
 /** The legacy CliQ. demo store logo path (tenant data): drawn as its CSS lockup rather than as an image. */

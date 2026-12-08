@@ -1,6 +1,6 @@
 import StorefrontShell from '@/components/StorefrontShell';
-import LuxeFooter from '@/components/luxe/LuxeFooter';
-import LuxeHeader from '@/components/luxe/LuxeHeader';
+import SiteFooter from '@/components/theme/SiteFooter';
+import SiteHeader from '@/components/theme/SiteHeader';
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
 import NotFoundPage from '@/app/(storefront)/_components/not-found/NotFoundPage';
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -26,9 +26,9 @@ export default async function RootNotFound() {
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
       <div className={`page-wraper ${layoutStyles.shell}`}>
-        <LuxeHeader />
+        <SiteHeader />
         <main className={layoutStyles.content}><NotFoundPage /></main>
-        <LuxeFooter />
+        <SiteFooter />
       </div>
     </StorefrontShell>
   );

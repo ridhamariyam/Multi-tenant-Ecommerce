@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from datetime import datetime, timezone
 
 import pytest
 from pydantic import ValidationError
@@ -25,12 +26,16 @@ def _code(response) -> str:
 
 
 def _renamed(document: dict, heading: str) -> dict:
-    """The document with its product grid's heading changed (an edit the editor could make)."""
+    """The document with its featured rail retitled (an edit the editor could make)."""
     document = copy.deepcopy(document)
     for section in document["sections"]:
-        if section["type"] == "product_grid":
-            section["settings"]["heading"] = heading
+        if section["id"] == "featured":
+            section["settings"]["title"] = heading
     return document
+
+
+def _featured_title(document: dict) -> str:
+    return next(s for s in document["sections"] if s["id"] == "featured")["settings"]["title"]
 
 
 async def _published_store(platform, brand) -> dict[str, str]:
@@ -59,22 +64,22 @@ def test_preset_returns_a_copy():
     "change",
     [
         lambda d: d["sections"].append(copy.deepcopy(d["sections"][0])),  # duplicate id
-        lambda d: d["sections"].reverse(),  # runway lookbook not first
+        lambda d: d["sections"][1]["settings"].update(limit=99),  # out of range
         lambda d: d["sections"][1]["settings"].update(colour="red"),  # unknown setting
         lambda d: d["tokens"]["colors"].update(text="navy"),  # not a hex colour
         lambda d: d["tokens"]["fonts"].update(body="Comic Sans MS"),  # font not loaded
         lambda d: d.update(template="neon"),
         lambda d: d["sections"].append({"id": "x", "type": "marquee", "settings": {}}),
         lambda d: d["sections"].append(
-            {"id": "bad-link", "type": "text_banner", "settings": {"title": "Hi", "link": "javascript:alert(1)"}}
+            {"id": "bad-link", "type": "promo_banner", "settings": {"title": "Hi", "link": "javascript:alert(1)"}}
         ),
         lambda d: d["sections"].append(
-            {"id": "other-host", "type": "text_banner", "settings": {"title": "Hi", "link": "//evil.example"}}
+            {"id": "other-host", "type": "promo_banner", "settings": {"title": "Hi", "link": "//evil.example"}}
         ),
     ],
 )
 def test_the_schema_refuses_unsafe_or_malformed_documents(change):
-    document = preset("luxe")
+    document = preset("classic")
     change(document)
     with pytest.raises(ValidationError):
         ThemeDocument.model_validate(document)
@@ -104,21 +109,21 @@ async def test_resolve_serves_the_published_theme_and_stays_uncached_for_preview
     await _published_store(platform, brand_a)
     live = await platform.get(RESOLVE, headers=host)
     assert live.json()["data"]["theme"] == PRESETS["classic"]
-    assert live.headers["cache-control"] == "public, max-age=60"
+    assert live.headers["cache-control"] == "private, no-store"
 
 
 async def test_choosing_a_template_in_store_settings_publishes_its_preset(platform, brand_a):
     host = await _published_store(platform, brand_a)
 
-    assert (await platform.put(STORE, json={"theme": "street"}, headers=brand_a.headers)).status_code == 200
+    assert (await platform.put(STORE, json={"theme": "pulse"}, headers=brand_a.headers)).status_code == 200
 
     data = (await platform.get(THEME, headers=brand_a.headers)).json()["data"]
-    assert data["template"] == "street" and data["published_version"] == 2
-    assert (await platform.get(RESOLVE, headers=host)).json()["data"]["theme"] == PRESETS["street"]
+    assert data["template"] == "pulse" and data["published_version"] == 2
+    assert (await platform.get(RESOLVE, headers=host)).json()["data"]["theme"] == PRESETS["pulse"]
     versions = (await platform.get(f"{THEME}/versions", headers=brand_a.headers)).json()["data"]
-    assert [(v["version"], v["template"], v["source"]) for v in versions] == [(2, "street", "template"), (1, "classic", "created")]
+    assert [(v["version"], v["template"], v["source"]) for v in versions] == [(2, "pulse", "template"), (1, "classic", "created")]
     # Choosing the same template again adds nothing.
-    await platform.put(STORE, json={"theme": "street", "name": "Same"}, headers=brand_a.headers)
+    await platform.put(STORE, json={"theme": "pulse", "name": "Same"}, headers=brand_a.headers)
     assert (await platform.get(THEME, headers=brand_a.headers)).json()["data"]["published_version"] == 2
 
 
@@ -131,7 +136,7 @@ async def test_draft_publish_and_restore(platform, session, brand_a):
 
     saved = await platform.put(f"{THEME}/draft", json=_renamed(original, "Our edit"), headers=brand_a.headers)
     assert saved.status_code == 200, saved.text
-    assert saved.json()["data"]["draft"]["sections"][1]["settings"]["heading"] == "Our edit"
+    assert _featured_title(saved.json()["data"]["draft"]) == "Our edit"
     # Shoppers still see the published theme until it is published.
     assert (await platform.get(RESOLVE, headers=host)).json()["data"]["theme"] == original
 
@@ -140,7 +145,7 @@ async def test_draft_publish_and_restore(platform, session, brand_a):
     data = published.json()["data"]
     assert data["draft"] is None and data["published_version"] == 2
     live = (await platform.get(RESOLVE, headers=host)).json()["data"]["theme"]
-    assert live["sections"][1]["settings"]["heading"] == "Our edit"
+    assert _featured_title(live) == "Our edit"
 
     # Restore version 1: it comes back as the draft, then goes live on publish.
     restored = await platform.post(f"{THEME}/versions/1/restore", headers=brand_a.headers)
@@ -170,10 +175,43 @@ async def test_discard_and_errors(platform, brand_a):
     assert bad.status_code == 422
 
 
+async def test_a_version_of_a_retired_template_is_kept_but_cannot_be_restored(platform, session, brand_a):
+    """Versions from before schema 2 (luxe, street...) stay in the history for the record."""
+    from app.themes.models import StoreThemeVersion
+
+    await platform.get(THEME, headers=brand_a.headers)  # creates version 1
+    session.add(StoreThemeVersion(
+        tenant_id=brand_a.id, version=2, template="luxe", source="migration",
+        document={"schema_version": 1, "template": "luxe", "tokens": {}, "sections": []},
+        created_at=datetime.now(timezone.utc),
+    ))
+    await session.commit()
+
+    versions = (await platform.get(f"{THEME}/versions", headers=brand_a.headers)).json()["data"]
+    assert [(v["version"], v["template"], v["restorable"]) for v in versions] == [(2, "luxe", False), (1, "classic", True)]
+    refused = await platform.post(f"{THEME}/versions/2/restore", headers=brand_a.headers)
+    assert refused.status_code == 409 and _code(refused) == "THEME_VERSION_RETIRED"
+
+
+async def test_the_gallery_lists_classic_and_pulse_with_what_the_plan_allows(platform, make_merchant, make_brand):
+    basic = await make_brand(await make_merchant("gal-basic@theme.example.com"), "Gallery Basic", plan="BASIC")
+    growth = await make_brand(await make_merchant("gal-growth@theme.example.com"), "Gallery Growth", plan="GROWTH")
+
+    def rows(response):
+        return [(t["key"], t["current"], t["available"]) for t in response.json()["data"]]
+
+    assert rows(await platform.get(f"{THEME}/templates", headers=basic.headers)) == [
+        ("classic", True, True), ("pulse", False, False)
+    ]
+    assert rows(await platform.get(f"{THEME}/templates", headers=growth.headers)) == [
+        ("classic", True, True), ("pulse", False, True)
+    ]
+
+
 async def test_draft_from_template(platform, brand_a):
-    started = await platform.post(f"{THEME}/draft/template", json={"template": "ethnic"}, headers=brand_a.headers)
+    started = await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand_a.headers)
     assert started.status_code == 200
-    assert started.json()["data"]["draft"] == PRESETS["ethnic"]
+    assert started.json()["data"]["draft"] == PRESETS["pulse"]
     assert started.json()["data"]["template"] == "classic"  # nothing is live yet
 
 
@@ -197,9 +235,9 @@ async def test_basic_cannot_edit_but_can_discard(plan, platform, make_merchant, 
 
 async def test_a_draft_cannot_switch_to_a_template_the_plan_lacks(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("drafttpl@theme-plan.example.com"), "Draft Template", plan="GROWTH")
-    await platform.post(f"{THEME}/draft/template", json={"template": "luxe"}, headers=brand.headers)
+    await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand.headers)
 
-    # Downgraded with a luxe draft pending: the editor and luxe are both gone.
+    # Downgraded with a Pulse draft pending: the editor and Pulse are both gone.
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
     refused = await platform.post(f"{THEME}/publish", headers=brand.headers)
     assert refused.status_code == 403 and _code(refused) == "FEATURE_NOT_IN_PLAN"
@@ -210,24 +248,24 @@ async def test_a_draft_cannot_switch_to_a_template_the_plan_lacks(platform, sess
 async def test_a_downgrade_keeps_the_published_theme(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("keeps@theme-plan.example.com"), "Keeps Theme", plan="GROWTH")
     host = await _published_store(platform, brand)
-    await platform.put(STORE, json={"theme": "street"}, headers=brand.headers)
-    edited = preset("street")
-    edited["sections"] = [s for s in edited["sections"] if s["type"] != "service_tiles"]
+    await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers)
+    edited = preset("pulse")
+    edited["sections"] = [s for s in edited["sections"] if s["type"] != "trust_badges"]
     await platform.put(f"{THEME}/draft", json=edited, headers=brand.headers)
     await platform.post(f"{THEME}/publish", headers=brand.headers)
 
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
 
     live = (await platform.get(RESOLVE, headers=host)).json()["data"]
-    assert live["store"]["theme"] == "street" and live["theme"] == edited
+    assert live["store"]["theme"] == "pulse" and live["theme"] == edited
 
 
 # ---------------------------------------------------------------- isolation
 
 
 async def test_a_brand_never_sees_or_restores_another_brands_theme(platform, brand_a, brand_b):
-    await platform.put(STORE, json={"theme": "street"}, headers=brand_b.headers)
-    await platform.post(f"{THEME}/draft/template", json={"template": "luxe"}, headers=brand_b.headers)
+    await platform.put(STORE, json={"theme": "pulse"}, headers=brand_b.headers)
+    await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand_b.headers)
 
     a = (await platform.get(THEME, headers=brand_a.headers)).json()["data"]
     assert a["template"] == "classic" and a["draft"] is None
@@ -238,7 +276,7 @@ async def test_a_brand_never_sees_or_restores_another_brands_theme(platform, bra
     assert stolen.status_code == 404
     # A's discard and publish leave B's draft alone.
     await platform.delete(f"{THEME}/draft", headers=brand_a.headers)
-    assert (await platform.get(THEME, headers=brand_b.headers)).json()["data"]["draft"] == PRESETS["luxe"]
+    assert (await platform.get(THEME, headers=brand_b.headers)).json()["data"]["draft"] == PRESETS["pulse"]
 
 
 async def test_the_theme_needs_a_brand_token(platform, brand_a):
@@ -250,3 +288,42 @@ async def test_the_theme_needs_a_brand_token(platform, brand_a):
     # Nor does the storefront host lend a shopper the brand's theme API.
     host = await _published_store(platform, brand_a)
     assert (await platform.get(THEME, headers=host)).status_code in (401, 403)
+
+
+# ---------------------------------------------------------------- operator assignment
+
+
+async def test_an_operator_can_put_any_template_on_any_plan(platform, session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("op-basic@theme.example.com"), "Operator Basic", plan="BASIC")
+    host = await _published_store(platform, brand)
+    admin = await make_merchant("op-admin@platform.example.com", platform_admin=True)
+    url = f"/api/v1/platform/admin/brands/{brand.id}/template"
+
+    # The brand itself can't (Basic), the operator can.
+    assert (await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers)).status_code == 403
+    assigned = await platform.post(url, json={"template": "pulse"}, headers=admin.headers)
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["data"]["store"]["theme"] == "pulse"
+
+    live = (await platform.get(RESOLVE, headers=host)).json()["data"]
+    assert live["store"]["theme"] == "pulse" and live["theme"] == PRESETS["pulse"]
+    versions = (await platform.get(f"{THEME}/versions", headers=brand.headers)).json()["data"]
+    assert (versions[0]["template"], versions[0]["source"], versions[0]["created_by_user_id"]) == ("pulse", "operator", None)
+    # Recorded in the brand's own activity log, by the operator.
+    logged = (await session.scalars(select(AuditLog).where(
+        AuditLog.tenant_id == brand.id, AuditLog.action == "store.template_assigned"
+    ))).all()
+    assert len(logged) == 1
+
+    # A template that doesn't exist (or was retired) is a validation error.
+    for name in ("neon", "luxe"):
+        assert (await platform.post(url, json={"template": name}, headers=admin.headers)).status_code == 422
+
+
+async def test_template_assignment_is_operator_only(platform, make_merchant, brand_a, brand_b):
+    url = f"/api/v1/platform/admin/brands/{brand_b.id}/template"
+    assert (await platform.post(url, json={"template": "pulse"}, headers=brand_a.owner.headers)).status_code == 403
+    assert (await platform.post(url, json={"template": "pulse"}, headers=brand_a.headers)).status_code == 401
+    admin = await make_merchant("op-list@platform.example.com", platform_admin=True)
+    listed = (await platform.get("/api/v1/platform/admin/templates", headers=admin.headers)).json()["data"]
+    assert [(t["key"], t["in_gallery"], t["every_plan"]) for t in listed] == [("classic", True, True), ("pulse", True, False)]

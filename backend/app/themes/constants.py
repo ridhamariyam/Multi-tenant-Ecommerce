@@ -1,21 +1,38 @@
 """Store templates and the design-token choices a theme may use.
 
 Kept free of app imports: app.stores.constants and the migrations read it.
+The template registry (names, descriptions, who may pick one) is
+app.themes.registry; adding a template is described in docs/adding-a-template.md.
 """
 
 from __future__ import annotations
 
-# The five templates: presets of one engine (app.themes.presets). Classic is
-# every plan's template and Basic's only one.
-TEMPLATES = ("classic", "modern", "luxe", "street", "ethnic")
+# Templates a store can use today: presets of one engine (app.themes.presets).
+# Classic is every plan's template and Basic's only one.
+TEMPLATES = ("classic", "pulse")
 CLASSIC = "classic"
-STREET = "street"
+PULSE = "pulse"
 
-# Store themes before the engine, and the template each one became
-# (migration c9e1f3a5b7d9): runway and minimal drew the same luxe design.
-LEGACY_THEMES = {"runway": "luxe", "minimal": "modern", "classic": "classic", "street": "street"}
+# Templates that existed before (migration e2a4c6e8f0b1). They stay valid in
+# store_theme_versions so history is kept, but nothing can use them again.
+RETIRED_TEMPLATES = ("modern", "luxe", "street", "ethnic")
+HISTORY_TEMPLATES = TEMPLATES + RETIRED_TEMPLATES
 
-SCHEMA_VERSION = 1
+# Every older name a store or client may still send, and the template it is now.
+LEGACY_THEMES = {
+    "runway": CLASSIC,
+    "minimal": CLASSIC,
+    "modern": CLASSIC,
+    "luxe": CLASSIC,
+    "ethnic": CLASSIC,
+    "street": PULSE,
+    CLASSIC: CLASSIC,
+    PULSE: PULSE,
+}
+
+# 2: the original Classic/Pulse section set. Version 1 documents (the retired
+# templates) are kept in history but can't be restored.
+SCHEMA_VERSION = 2
 MAX_SECTIONS = 40
 # Versions the history endpoint lists (all are kept).
 VERSION_HISTORY_LIMIT = 50
@@ -25,5 +42,5 @@ FONTS = ("Inter", "Montserrat", "Playfair Display")
 RADII = ("none", "small", "medium", "large", "pill")
 SPACINGS = ("compact", "regular", "airy")
 
-# How a published version came about.
-VERSION_SOURCES = ("migration", "created", "publish", "template")
+# How a published version came about. "operator": a platform admin assigned it.
+VERSION_SOURCES = ("migration", "created", "publish", "template", "operator")

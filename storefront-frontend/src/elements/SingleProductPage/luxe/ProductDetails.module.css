@@ -90,8 +90,9 @@
 
 .title {
   margin: 0;
-  font-size: clamp(20px, 1.6vw, 24px);
-  font-weight: 400;
+  font-family: var(--font-family-title, inherit);
+  font-size: clamp(24px, 2vw, 30px);
+  font-weight: 500;
   line-height: 1.25;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -465,7 +466,7 @@
   padding: 0 22px;
   border: 0.5px solid var(--ink);
   border-radius: 45px;
-  background: var(--ink);
+  background: var(--t-accent, var(--ink));
   font-family: inherit;
   font-size: 11px;
   letter-spacing: 0.12em;
@@ -554,7 +555,7 @@
   border-radius: 12px;
   background: #fff;
   color: var(--ink, #1a1714);
-  font-family: Montserrat, Helvetica, sans-serif;
+  font-family: var(--font-family-base, Montserrat, Helvetica, sans-serif);
   animation: fadeIn 0.25s ease both;
 }
 
@@ -629,7 +630,7 @@
   white-space: nowrap;
 }
 .chartCorner {
-  background: var(--ink, #1a1714) !important;
+  background: var(--t-accent, var(--ink, #1a1714)) !important;
   font-weight: 600;
   text-transform: uppercase;
   color: #fff;
@@ -650,7 +651,7 @@
 }
 .chartPicked,
 .chart .chartPicked {
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   color: #fff;
 }
 .chartUnavailable {
@@ -662,7 +663,7 @@
   width: min(400px, 100%);
   height: 52px;
   border: none;
-  background: var(--ink, #1a1714);
+  background: var(--t-accent, var(--ink, #1a1714));
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;

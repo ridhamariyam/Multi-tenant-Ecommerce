@@ -11,7 +11,7 @@ import { hostLabel } from "./StoreSection";
 
 const ACCOUNT = { id: "acc-1", email: "owner@northwind.example", name: "Nora", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-11-11T00:00:00Z" };
 const STORE = {
-  id: "store-1", name: "Northwind", subdomain: "northwind", url: "https://northwind.ecomme.in", theme: "luxe",
+  id: "store-1", name: "Northwind", subdomain: "northwind", url: "https://northwind.ecomme.in", theme: "pulse",
   logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: "2026-11-11T00:00:00Z",
 };
 const DOMAIN = {
@@ -32,7 +32,9 @@ const billingOn = (features: Record<string, boolean>) => ({
 const BASIC = billingOn({ lookbooks: true, custom_domains: false, theme_templates_all: false });
 const GROWTH = billingOn({ lookbooks: true, custom_domains: true, theme_templates_all: true });
 
-function renderStore(check: () => unknown, billing?: unknown, store = STORE) {
+const tpl = (key: string, available: boolean, current = false) => ({ key, name: key === "classic" ? "Classic" : "Pulse", description: "", current, available });
+
+function renderStore(check: () => unknown, billing?: unknown, store = STORE, gallery = [tpl("classic", true), tpl("pulse", true)]) {
   savePlatformTokens("platform-access", "platform-refresh");
   saveTokens("brand-access", null);
   setBrandId("brand-1");
@@ -40,6 +42,7 @@ function renderStore(check: () => unknown, billing?: unknown, store = STORE) {
     route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
     route("GET", "/auth/me", () => ok(ADMIN)),
     route("GET", "/brand/store", () => ok(store)),
+    route("GET", "/brand/theme/templates", () => ok(gallery)),
     ...(billing ? [route("GET", "/brand/billing", () => ok(billing))] : []),
     route("GET", "/brand/domains", () => ok([DOMAIN])),
     route("POST", "/brand/domains/d-1/check", () => ok(check())),
@@ -108,22 +111,24 @@ describe("plan gates on the store screen", () => {
   };
 
   it("Basic: Classic only, and no new domain, but an existing one stays listed", async () => {
-    renderStore(() => null, BASIC, { ...STORE, theme: "classic" });
+    renderStore(() => null, BASIC, { ...STORE, theme: "classic" }, [tpl("classic", true, true), tpl("pulse", false)]);
 
     await screen.findByText(/included from the Growth plan/);
+    await screen.findByRole("option", { name: /Pulse/ });
     const opts = await options();
     expect(opts.filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic"]);
-    expect(opts.find((o) => o.value === "street")!.textContent).toMatch(/Upgrade$/);
+    expect(opts.find((o) => o.value === "pulse")!.textContent).toMatch(/\(Upgrade\)$/);
     expect(screen.queryByRole("button", { name: "Add domain" })).toBeNull();
     expect(screen.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/billing");
     expect(await screen.findByText("shop.northwind.co.in", { selector: "strong" })).toBeInTheDocument();
   });
 
   it("after a downgrade the store keeps its template; only switching is locked", async () => {
-    renderStore(() => null, BASIC, { ...STORE, theme: "luxe" });
+    renderStore(() => null, BASIC, { ...STORE, theme: "pulse" }, [tpl("classic", true), tpl("pulse", true, true)]);
 
     await screen.findByText(/keeps its current template/);
-    expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "luxe"]);
+    await screen.findByRole("option", { name: /Classic/ });
+    expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "pulse"]);
   });
 
   it("Growth: every template and the domain form", async () => {

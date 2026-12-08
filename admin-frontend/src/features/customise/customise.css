@@ -1,0 +1,32 @@
+/* Customise store: one column of cards, thumb-sized controls (most merchants are on a phone). */
+.customise-page { max-width: 720px; }
+.customise-view { display: inline-block; margin: 0 0 12px; font-weight: 600; }
+.customise-card { padding: 18px 20px; border-radius: 18px; margin-bottom: 14px; }
+.customise-card h3 { margin: 0 0 6px; }
+.customise-card .form { display: flex; flex-direction: column; gap: 14px; }
+.customise-card input, .customise-card select, .customise-card button { min-height: 44px; }
+.customise-colour { display: flex; gap: 8px; align-items: center; }
+.customise-colour input[type="color"] { width: 52px; padding: 2px; flex: none; }
+.customise-colour input:not([type="color"]) { flex: 1; min-width: 0; }
+.customise-suggestions { display: flex; flex-direction: column; gap: 6px; }
+.customise-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+.customise-swatch { display: flex; padding: 3px; border-radius: 12px; border: 2px solid var(--line, #e4e4e4); background: #fff; cursor: pointer; }
+.customise-swatch[aria-pressed="true"] { border-color: var(--ink, #111); }
+.customise-swatch span { display: block; width: 26px; height: 34px; }
+.customise-swatch span:first-child { border-radius: 8px 0 0 8px; }
+.customise-swatch span:last-child { border-radius: 0 8px 8px 0; }
+.customise-slides { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 12px; }
+.customise-slide { border: 1px solid var(--line, #e4e4e4); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.customise-slide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.customise-slide-tools { display: flex; gap: 6px; align-items: center; }
+.customise-slide-tools button:not(.link) { width: 44px; padding: 0; }
+.customise-link { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.customise-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.customise-save { min-width: 140px; }
+@media (min-width: 640px) {
+  .customise-link { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) {
+  .customise-card { padding: 14px; border-radius: 14px; }
+  .customise-actions > button, .customise-save { flex: 1 1 100%; }
+}
