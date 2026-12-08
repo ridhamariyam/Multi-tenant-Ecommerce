@@ -12,18 +12,18 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
     template: "classic",
     tokens: {
       colors: {
-        background: "#fbf7f0",
-        surface: "#f1e7d6",
-        text: "#2a1d18",
-        muted: "#7a6a5e",
-        accent: "#7b2331",
+        background: "#ffffff",
+        surface: "#f4f4f4",
+        text: "#111111",
+        muted: "#737373",
+        accent: "#ff5000",
       },
       fonts: {
-        heading: "Playfair Display",
+        heading: "Inter",
         body: "Inter",
       },
-      radius: "small",
-      spacing: "airy",
+      radius: "none",
+      spacing: "compact",
     },
     sections: [
       {
@@ -33,7 +33,7 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         settings: {
           height: "tall",
           autoplay: true,
-          button_label: "Shop now",
+          button_label: "Shop Now",
         },
       },
       {
@@ -43,7 +43,7 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         settings: {
           title: "Shop by category",
           style: "tiles",
-          limit: 6,
+          limit: 10,
         },
       },
       {
@@ -51,11 +51,22 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         enabled: true,
         type: "product_rail",
         settings: {
-          title: "Featured",
+          title: "Top Picks",
           source: "featured",
-          layout: "grid",
-          limit: 8,
+          layout: "carousel",
+          limit: 12,
           link: "/products",
+        },
+      },
+      {
+        id: "promo",
+        enabled: true,
+        type: "promo_banner",
+        settings: {
+          title: "New in at {store}",
+          text: "Fresh drops land every week. Be first in line.",
+          button_label: "Shop Now",
+          link: "/products?sort=newest",
         },
       },
       {
@@ -68,11 +79,11 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         },
       },
       {
-        id: "new-arrivals",
+        id: "new-in",
         enabled: true,
         type: "product_rail",
         settings: {
-          title: "New arrivals",
+          title: "New In",
           source: "newest",
           layout: "carousel",
           limit: 12,
@@ -81,7 +92,7 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
       },
       {
         id: "testimonials",
-        enabled: true,
+        enabled: false,
         type: "testimonials",
         settings: {
           title: "What our customers say",
@@ -94,12 +105,12 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         type: "instagram",
         settings: {
           title: "Follow us on Instagram",
-          text: "New arrivals and styling ideas, every week.",
+          text: "New drops and restocks, first.",
         },
       },
       {
         id: "trust",
-        enabled: true,
+        enabled: false,
         type: "trust_badges",
         settings: {
           items: [

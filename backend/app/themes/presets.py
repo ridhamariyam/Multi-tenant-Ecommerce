@@ -6,10 +6,12 @@ store's own document is what counts. Every preset must pass ThemeDocument
 keeps a copy for when the API is unreachable (src/lib/storefront/themeFallback.ts):
 keep the two in step.
 
-Both designs are Ecomme's own:
-- classic: a warm boutique look (ivory, deep maroon, antique gold; serif
-  headings). Banner slider, categories, featured, lookbook, new arrivals,
-  reviews, Instagram, trust strip.
+The designs:
+- classic: the size.co.uk layout (white, ink, signal orange; Inter only,
+  square corners). Full-bleed hero, category cards, "Top Picks" carousel,
+  contained banner, banner grid (lookbook), "New In" carousel, orange
+  Instagram band. Reviews and the trust strip are there but start off.
+  The storefront draws it with components/classic/.
 - pulse: bold and product-led (white, ink, electric blue; one sans-serif,
   rounded). Short banner, round category chips, product rails first.
 """
@@ -33,35 +35,40 @@ _CLASSIC: dict[str, Any] = {
     "template": CLASSIC,
     "tokens": {
         "colors": {
-            "background": "#fbf7f0",
-            "surface": "#f1e7d6",
-            "text": "#2a1d18",
-            "muted": "#7a6a5e",
-            "accent": "#7b2331",
+            "background": "#ffffff",
+            "surface": "#f4f4f4",
+            "text": "#111111",
+            "muted": "#737373",
+            "accent": "#ff5000",
         },
-        "fonts": {"heading": "Playfair Display", "body": "Inter"},
-        "radius": "small",
-        "spacing": "airy",
+        "fonts": {"heading": "Inter", "body": "Inter"},
+        "radius": "none",
+        "spacing": "compact",
     },
     "sections": [
         {"id": "hero", "type": "hero_slider", "enabled": True,
-         "settings": {"height": "tall", "autoplay": True, "button_label": "Shop now"}},
+         "settings": {"height": "tall", "autoplay": True, "button_label": "Shop Now"}},
         {"id": "categories", "type": "category_grid", "enabled": True,
-         "settings": {"title": "Shop by category", "style": "tiles", "limit": 6}},
+         "settings": {"title": "Shop by category", "style": "tiles", "limit": 10}},
         {"id": "featured", "type": "product_rail", "enabled": True,
-         "settings": {"title": "Featured", "source": "featured", "layout": "grid", "limit": 8, "link": "/products"}},
+         "settings": {"title": "Top Picks", "source": "featured", "layout": "carousel", "limit": 12,
+                      "link": "/products"}},
+        {"id": "promo", "type": "promo_banner", "enabled": True,
+         "settings": {"title": "New in at {store}",
+                      "text": "Fresh drops land every week. Be first in line.",
+                      "button_label": "Shop Now", "link": "/products?sort=newest"}},
         {"id": "lookbook", "type": "lookbook", "enabled": True,
          "settings": {"title": "Shop the look", "limit": 3}},
-        {"id": "new-arrivals", "type": "product_rail", "enabled": True,
-         "settings": {"title": "New arrivals", "source": "newest", "layout": "carousel", "limit": 12,
+        {"id": "new-in", "type": "product_rail", "enabled": True,
+         "settings": {"title": "New In", "source": "newest", "layout": "carousel", "limit": 12,
                       "link": "/products?sort=newest"}},
-        {"id": "testimonials", "type": "testimonials", "enabled": True,
+        {"id": "testimonials", "type": "testimonials", "enabled": False,
          "settings": {"title": "What our customers say", "limit": 3}},
         {"id": "instagram", "type": "instagram", "enabled": True,
-         "settings": {"title": "Follow us on Instagram", "text": "New arrivals and styling ideas, every week."}},
-        {"id": "trust", "type": "trust_badges", "enabled": True, "settings": {"items": _TRUST}},
+         "settings": {"title": "Follow us on Instagram", "text": "New drops and restocks, first."}},
+        {"id": "trust", "type": "trust_badges", "enabled": False, "settings": {"items": _TRUST}},
     ],
-}
+}  # fmt: skip
 
 _PULSE: dict[str, Any] = {
     "schema_version": SCHEMA_VERSION,

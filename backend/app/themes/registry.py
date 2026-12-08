@@ -30,7 +30,10 @@ REGISTRY: dict[str, TemplateInfo] = {
     CLASSIC: TemplateInfo(
         key=CLASSIC,
         name="Classic",
-        description="Warm boutique look: banner slider, categories, lookbook, reviews and Instagram.",
+        description=(
+            "Streetwear store look: full-width banner, category cards, "
+            "product carousels and a banner grid."
+        ),
         in_gallery=True,
         every_plan=True,
     ),

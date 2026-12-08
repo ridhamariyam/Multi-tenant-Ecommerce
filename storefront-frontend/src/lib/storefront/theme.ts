@@ -38,6 +38,26 @@ export function onColour(hex: string): string {
   return luminance > 0.45 ? '#111111' : '#ffffff';
 }
 
+const luminanceOf = (rgb: number[]) => {
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = rgb.map(c => lin(c / 255));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/**
+ * Text on the accent colour, Classic's way: a deep shade of the accent itself
+ * (17% accent, rest black: #ff5000 → #2b0e00) when that reads well enough
+ * (contrast ≥ 4.5), otherwise plain black or white.
+ */
+export function accentInk(hex: string): string {
+  const value = hex.replace('#', '');
+  const rgb = [0, 2, 4].map(i => parseInt(value.slice(i, i + 2), 16));
+  const shade = rgb.map(c => Math.round(c * 0.17));
+  const [hi, lo] = [luminanceOf(rgb), luminanceOf(shade)];
+  if ((hi + 0.05) / (lo + 0.05) >= 4.5) return `#${shade.map(c => c.toString(16).padStart(2, '0')).join('')}`;
+  return onColour(hex);
+}
+
 export function themeStyle(
   tokens: ThemeTokens,
   brand: { primaryColor: string | null; secondaryColor: string | null } | null,
@@ -56,6 +76,7 @@ export function themeStyle(
     '--t-muted': colors.muted,
     '--t-accent': accent,
     '--t-on-accent': onColour(accent),
+    '--t-accent-ink': accentInk(accent),
     '--t-line': `color-mix(in srgb, ${colors.text} 12%, transparent)`,
     '--t-font-heading': heading,
     '--t-font-body': body,

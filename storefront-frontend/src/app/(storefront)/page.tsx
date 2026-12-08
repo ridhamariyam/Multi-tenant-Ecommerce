@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import ClassicHome from '@/components/classic/ClassicHome';
 import ThemeHome from '@/components/theme/ThemeHome';
 import { absoluteUrl, DEFAULT_OG_IMAGE, JsonLd } from '@/lib/seo';
 import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The cart badge and account link are per visitor, so this page is never statically cached. */
 export const dynamic = 'force-dynamic';
 
-/** The store's home: whatever its published theme (Classic or Pulse) lists, in order. */
+/** The store's home: whatever its published theme lists, in order; Classic draws it the size.co.uk way. */
 export default async function Home() {
   const [brand, site] = await Promise.all([getBrand(), getStoreSite()]);
   const theme = brand?.themeDocument ?? fallbackTheme(null);
@@ -46,7 +47,11 @@ export default async function Home() {
           },
         ]}
       />
-      <ThemeHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
+      {theme.template === 'classic' ? (
+        <ClassicHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
+      ) : (
+        <ThemeHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
+      )}
     </main>
   );
 }

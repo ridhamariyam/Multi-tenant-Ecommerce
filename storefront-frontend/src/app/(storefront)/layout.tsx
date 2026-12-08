@@ -1,5 +1,7 @@
 import pageStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
+import ClassicFooter from '@/components/classic/ClassicFooter';
+import ClassicHeader from '@/components/classic/ClassicHeader';
 import StorefrontShell from '@/components/StorefrontShell';
 import SiteFooter from '@/components/theme/SiteFooter';
 import SiteHeader from '@/components/theme/SiteHeader';
@@ -39,13 +41,15 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   const [{ user, cart, wishlist }, brand] = await Promise.all([loadShellData(), getBrand()]);
   // Set again here: the shared page styles (pageStyles.page) define the same names on this element.
   const style = brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
+  // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
+  const classic = (brand?.themeDocument.template ?? 'classic') === 'classic';
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
       <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style}>
-        <SiteHeader />
+        {classic ? <ClassicHeader /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
-        <SiteFooter />
+        {classic ? <ClassicFooter /> : <SiteFooter />}
       </div>
     </StorefrontShell>
   );
