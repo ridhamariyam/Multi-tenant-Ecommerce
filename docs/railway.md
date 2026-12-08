@@ -1,5 +1,9 @@
 # Ecomme on Railway — runbook (deployed 2026-11-12)
 
+> **Superseded on 2026-12-09.** The `cliq` project described here was deleted.
+> Production is now the `ecommee` project: see `docs/deploy.md`. The architecture
+> notes below still apply.
+
 Project **cliq** (`0d95c676-d518-4a10-a691-53c063624125`), environment
 **production**, workspace plan **Hobby**. Deployed from commit `5745f2b`
 (app code `a7d7907` + Railway fixes).

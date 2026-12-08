@@ -1,0 +1,248 @@
+# Deploying Ecomme to production (ecommee.online on Railway)
+
+Deployed 2026-12-09: Railway project **ecommee**
+(`2482c8b0-09c3-47da-b569-ff9a2823cd29`), environment **production**, workspace
+"ridha mariyam's Projects" (**Hobby** plan), every service in **Singapore**
+(`asia-southeast1-eqsg3a`). It's a fresh start: empty database and all-new
+secrets. The November project `cliq` was deleted the same day, after its final
+dump was saved to `backend/var/backups/railway-cliq-final-cliq-20261208T194248Z.dump`
+(test data only). `docs/railway.md` explains the architecture (Caddy ingress,
+private API, MinIO, the backup job). This file gives the exact steps.
+
+Railway test addresses (they work before DNS is set up):
+- store ingress: `https://caddy-production-6404a49b.up.railway.app`
+- console: `https://console-production-b2716771.up.railway.app/admin/`
+
+Service settings (start commands, pre-deploy, health checks, cron, region)
+were applied through Railway's GraphQL API (`serviceInstanceUpdate`), because
+`railway environment edit` reported "no changes" for them. The values are in §3.
+
+| Address | What |
+|---|---|
+| `https://ecommee.online` | Ecomme's own site: the pricing page (step 8) and the platform store |
+| `https://<store>.ecommee.online` | each client's storefront (wildcard) |
+| `https://demo.ecommee.online` | the demo boutique (covered by the wildcard) |
+| `https://app.ecommee.online/admin/` | merchant console, staff, and the operator console (`/admin/platform`) |
+| client's own domain | Growth/Pro: added per domain on Railway (§7) |
+
+## 1. What you must buy or set up by hand
+
+| What | Why | Notes |
+|---|---|---|
+| **Railway account** (same account as before), logged in on this machine | hosts everything | **Pro** (about $20/month plus usage) is needed for clients' own domains (Hobby allows 2 custom domains per service, and the root and wildcard use both) and for volume backups. Hobby works for launch with `name.ecommee.online` only. |
+| **DNS for ecommee.online** (now at Hostinger, `dns-parking.com`), ideally moved to **Cloudflare** (free) | the root domain needs a CNAME, which plain DNS doesn't allow next to the TXT/MX records; Cloudflare "flattens" it | At Hostinger, change the nameservers to the two Cloudflare gives you. Delete the parking `A @ 2.57.91.91` record. Keep the `_dmarc` and SPF TXT records (§6). The exact records are in §6. |
+| **Gmail account for Ecomme** with 2-step verification and an **app password** | Ecomme-to-merchant emails only: invites, receipts, plan and limit notices | Google Account → Security → App passwords. Limit about 500 emails/day. Emails come from the Gmail address. Shoppers get no email: Basic shoppers see the order confirmation on screen and on Track order, and Growth/Pro shoppers get SMS/WhatsApp through MSG91 (step 5). |
+| **Razorpay (your own account), live keys** | clients pay you for plans | Dashboard → Settings → API keys (live). Also create webhooks (§5). The November keys were exposed in the public repo: **regenerate them**. |
+| Uptime monitor (optional, free) | alerts when the site is down | for example UptimeRobot on `https://ecommee.online/health/ready` |
+
+Keys exposed in the public repo in November (`.env.bak` in commit
+`45f9f94`), which you must **rotate in each provider's dashboard** even
+though this deployment doesn't reuse them: Razorpay key secret, Gmail
+password, Shiprocket password. JWT secrets, database passwords and the
+encryption key are all new in this deployment
+(`backend/var/ecommee-production-secrets.env`).
+
+## 2. Secrets
+
+`backend/var/ecommee-production-secrets.env` (git-ignored, mode 600) holds
+the new `JWT_SECRET`, `JWT_REFRESH_SECRET`, `SECRETS_ENCRYPTION_KEY`, MinIO
+root user and password, the store-admin password and the two Razorpay webhook
+secrets. Copy it into a password manager. Keep **`SECRETS_ENCRYPTION_KEY`**
+apart from database backups. Then delete the file. Railway holds the live
+copies as service variables. Nothing secret goes in the repo, and
+`.railwayignore` keeps `backend/var/` and `.env*` out of uploads.
+
+Never change `SECRETS_ENCRYPTION_KEY` once brands have saved payment keys:
+they become unreadable.
+
+## 3. Create the project and services
+
+```sh
+railway login                      # the Ecomme Railway account
+railway init -n ecommee            # new project, environment "production"
+```
+
+Add, in the dashboard (or with `railway add`):
+
+| Service | Source | Settings |
+|---|---|---|
+| Postgres | Railway template | Postgres 18 |
+| Redis | Railway template | |
+| minio | image `bitnamilegacy/minio:2025.5.24` | volume at `/bitnami/minio/data`; `RAILWAY_RUN_UID=0` |
+| api | `backend/` | pre-deploy `python -m app.commands.migrate`; health check `/health/ready` |
+| scheduler | `backend/` | start `python -m app.commands.scheduler`; 1 replica; overlap 0 |
+| storefront | `storefront-frontend/` | health check `/healthz` |
+| admin | `admin-frontend/` | health check `/admin/signin` |
+| caddy | `deploy/railway/caddy` | public; store domains |
+| console | `deploy/railway/caddy` | public; `app.ecommee.online` |
+| backup | `deploy/railway/backup` | cron `30 20 * * *` (02:00 IST); restart NEVER; bucket `ecommee-backups` |
+
+`ai-worker` is **not** created: the AI studio is parked (`FEATURE_AI_STUDIO=false`).
+
+## 4. Variables
+
+Shared by api and scheduler (Railway references in `${{ }}`):
+
+```
+ENVIRONMENT=production
+PLATFORM_ROOT_DOMAIN=ecommee.online
+STOREFRONT_URL_TEMPLATE=https://{subdomain}.{root}
+CORS_ORIGINS=https://app.ecommee.online
+DATABASE_URL=postgresql+asyncpg://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+REDIS_URL=${{Redis.REDIS_URL}}
+JWT_SECRET / JWT_REFRESH_SECRET / SECRETS_ENCRYPTION_KEY    # from §2
+STORAGE_BACKEND=s3
+S3_BUCKET=ecommee-media
+S3_ENDPOINT_URL=http://${{minio.RAILWAY_PRIVATE_DOMAIN}}:9000
+S3_PUBLIC_BASE_URL=https://ecommee.online/ecommee-media
+S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY        # MinIO root user/password from §2
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=<the Ecomme Gmail address>
+SMTP_PASSWORD=<its app password>
+EMAIL_FROM_ADDRESS=<the Ecomme Gmail address>
+EMAIL_FROM_NAME=Ecomme
+RAZORPAY_ENVIRONMENT=production
+PRODUCTION_RAZORPAY_API_KEY / PRODUCTION_RAZORPAY_API_SECRET   # your live keys
+RAZORPAY_WEBHOOK_SECRET / RAZORPAY_BILLING_WEBHOOK_SECRET      # from §2, same values in Razorpay
+FEATURE_SHIPROCKET=false
+FEATURE_AI_STUDIO=false
+OTP_PROVIDER=msg91      # only once MSG91 is approved; otherwise leave OTP off
+SEED_TENANT_NAME=Ecomme
+SEED_TENANT_SLUG=ecomme
+SEED_TENANT_DOMAIN=ecommee.online
+SEED_ADMIN_EMAIL=<your email>
+SEED_ADMIN_PASSWORD     # from §2
+LOG_LEVEL=INFO
+```
+
+Never set `AI_PROVIDER=mock`, `OTP_PROVIDER=mock` or `GOOGLE_AUTH_MOCK`: the
+API refuses to start with them in production, and also with
+`CORS_ORIGINS=*`, weak JWT secrets or a missing encryption key. API docs
+(`/docs`) are off in production.
+
+storefront (build-time, so a change needs a redeploy):
+`NEXT_PUBLIC_API_URL=https://ecommee.online/api/v1`,
+`API_INTERNAL_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:8000/api/v1`,
+`NEXT_PUBLIC_SITE_URL=https://ecommee.online`,
+`NEXT_PUBLIC_MEDIA_URL=https://ecommee.online/ecommee-media`,
+`NEXT_PUBLIC_RAZORPAY_KEY_ID=<live key id>`, `NEXT_PUBLIC_CURRENCY=INR`.
+
+admin (build-time): `NEXT_PUBLIC_API_ORIGIN` = the API origin its
+`/api/v1` rewrite forwards to (copy the value from the old project's admin
+service, `railway variables -s admin`, swapping in the new hosts), and
+`NEXT_PUBLIC_STOREFRONT_URL=https://ecommee.online`.
+
+caddy and console: `APP_HOST=app.ecommee.online`,
+`CADDY_TRUSTED_PROXIES=100.64.0.0/10`,
+`STOREFRONT_UPSTREAM=${{storefront.RAILWAY_PRIVATE_DOMAIN}}:3000`,
+`ADMIN_UPSTREAM=${{admin.RAILWAY_PRIVATE_DOMAIN}}:3001`,
+`API_UPSTREAM=${{api.RAILWAY_PRIVATE_DOMAIN}}:8000`,
+`MINIO_UPSTREAM=${{minio.RAILWAY_PRIVATE_DOMAIN}}:9000`.
+
+backup: `DATABASE_URL`, `BACKUP_S3_*` from the bucket's credentials,
+`BACKUP_KEEP_DAYS=14`.
+
+## 5. First deploy
+
+From the repo root, on the commit being released:
+
+```sh
+railway up backend --path-as-root -s api -d          # pre-deploy runs the migrations
+# wait until api is healthy, then:
+railway up backend --path-as-root -s scheduler -d
+railway up storefront-frontend --path-as-root -s storefront -d
+railway up admin-frontend --path-as-root -s admin -d
+railway up deploy/railway/caddy --path-as-root -s caddy -d
+railway up deploy/railway/caddy --path-as-root -s console -d
+railway up deploy/railway/backup --path-as-root -s backup -d
+```
+
+Then:
+
+1. **Bootstrap** (once): `railway ssh -s api -- python -m app.commands.bootstrap`.
+   This creates the platform tenant and its defaults (done 2026-12-09). SSH
+   needs your key on the account (`railway ssh keys add`). This machine's SSH
+   agent also holds a key for a different Railway account, so pass the right
+   one explicitly: `SSH_AUTH_SOCK= railway ssh -i ~/.ssh/id_ed25519_railway -s api -- …`.
+2. **Operator account:** register at `https://app.ecommee.online/admin/register`
+   with your email, then
+   `railway ssh -s api -- python -m app.commands.platform_admin grant <your email>`.
+3. **Email check:** `railway ssh -s api -- python -m app.commands.smtp_check --to <your email>`.
+4. **Demo store:** `railway ssh -s api -- python -m app.commands.demo_boutique`
+   (step B adds `--reset`).
+5. **Razorpay webhooks** (your dashboard):
+   - plan billing (subscriptions, packs): `https://ecommee.online/api/v1/billing/razorpay/webhook`
+     with `RAZORPAY_BILLING_WEBHOOK_SECRET`;
+   - payments on the platform's own store: the URL shown in the console under
+     Payments (`…/api/v1/payments/razorpay/webhook/<tenant id>`) with
+     `RAZORPAY_WEBHOOK_SECRET`.
+6. **Backup:** `railway cron run -s backup --yes`, then check its log shows
+   the restore drill `ok`.
+
+## 6. Domains and SSL
+
+The custom domains are already added in Railway (caddy: `ecommee.online`
+and `*.ecommee.online`; console: `app.ecommee.online`). The records to create:
+
+| Type | Name | Value | Why |
+|---|---|---|---|
+| CNAME | `@` (ecommee.online) | `vidnypq9.up.railway.app` | root domain |
+| CNAME | `*` | `xjju7oet.up.railway.app` | every store subdomain |
+| CNAME | `_acme-challenge` | `xjju7oet.authorize.railwaydns.net` | wildcard certificate |
+| CNAME | `app` | `4cs66oza.up.railway.app` | console |
+| TXT | `_railway-verify` | `railway-verify=f44b0471069c69f8c39dbe42cb9143de0cdcc8b439087deb442065f7c0aac914` | proves ownership (root and wildcard) |
+| TXT | `_railway-verify.app` | `railway-verify=74469d9282f6ae979d346093b6c2ee659020767f795668ebe215b4a8c8724a46` | proves ownership (app) |
+
+Check the current values with `railway domain status <domain> -s caddy` (or
+`-s console`). Create them in Cloudflare as
+**DNS only (grey cloud)**: a proxied record breaks Railway's certificate
+check. That's usually a CNAME for `@` (Cloudflare flattens it), a CNAME for
+`*`, a CNAME for `app`, plus the `_acme-challenge` CNAME and the TXT record
+for the wildcard. Railway issues and renews the certificates (root,
+wildcard and app) by itself.
+
+Email DNS: mail is sent through Gmail from a Gmail address, so the domain's
+SPF (`v=spf1 -all`) and DMARC (`p=reject`) records stay as they are: they
+stop anyone sending mail as `@ecommee.online`. Change them only if you later
+send from an `@ecommee.online` address.
+
+## 7. Clients' own domains (Growth/Pro)
+
+Each one is added to the caddy service (`railway domain shop.client.in -s caddy`).
+The client creates the CNAME Railway returns, plus our `_ecomme-verify` TXT
+record. The app's own TXT check decides which brand the domain serves. This
+needs the Railway **Pro** plan (Hobby has no domains left). Step 7 automates
+the request ("NEEDS_OPERATOR" plus a support request).
+
+## 8. Health checks after each deploy
+
+```sh
+curl -fsS https://ecommee.online/health/ready        # {"status":"ok","database":"ok","redis":"ok"}
+curl -fsS https://demo.ecommee.online/ -o /dev/null -w '%{http_code}\n'   # 200
+curl -fsS https://app.ecommee.online/admin/signin -o /dev/null -w '%{http_code}\n'
+railway logs -s api | tail                            # no errors
+```
+
+Also, in the console: Platform admin → System shows the database, Redis,
+the jobs and any missing provider keys.
+
+## 9. Rollback plan
+
+- **Bad app release:** Railway dashboard → the service → Deployments →
+  *Redeploy* the previous one. Do the api first, then scheduler, storefront,
+  admin. Migrations only add things, and `app.commands.migrate` skips when
+  the database is newer, so the older code still starts. Never downgrade the
+  schema by hand on production.
+- **Bad migration or data damage:** stop api and scheduler (scale to 0),
+  restore the latest dump from the backup bucket
+  (`pg_restore --clean --if-exists --no-owner -d "$DATABASE_PUBLIC_URL" <dump>`,
+  see `docs/railway.md` §5), redeploy the previous release, then start api
+  and scheduler again.
+- **The whole new deployment fails before launch:** point DNS nowhere (or
+  back to parking). The old November deployment is still running on its
+  Railway URLs. Nothing in it changed.
+- **After launch is confirmed:** shut down the old `cliq` project in the old
+  account. Its database holds only test data, and its secrets were the
+  exposed ones. Take a final backup first. Removing it is your call.
