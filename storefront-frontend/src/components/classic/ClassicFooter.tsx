@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useBrand } from '@/context/BrandContext';
 import { useSignInModal } from '@/context/SignInModalContext';
+import type { ClassicFooterDemo } from '@/lib/storefront/sizeDemo';
 
 import { FacebookGlyph, InstagramGlyph, YoutubeGlyph } from '../theme/icons';
 import { POLICY_LINKS } from '../theme/SiteFooter';
 import WhatsAppButton from '../theme/WhatsAppButton';
 import styles from './Classic.module.css';
-import { ChevronGlyph } from './glyphs';
+import { ChevronGlyph, RatingStar, TikTokGlyph, UkFlag } from './glyphs';
 
 const SOCIALS = [
   { key: 'facebook', label: 'Facebook', glyph: <FacebookGlyph size={20} /> },
@@ -25,7 +26,100 @@ const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
  * Policies) and a newsletter column with the socials. Offers go to customers
  * with an account (marketing consent lives there), so "Sign up" opens sign-in.
  */
-export default function ClassicFooter() {
+const DEMO_GLYPHS = {
+  facebook: <FacebookGlyph size={20} />,
+  instagram: <InstagramGlyph size={20} />,
+  tiktok: <TikTokGlyph size={20} />,
+  youtube: <YoutubeGlyph size={20} />,
+};
+
+/** The size.co.uk footer exactly, from the local demo content. */
+function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
+  return (
+    <div className={styles.root}>
+      <footer className={styles.footer}>
+        <div className={styles.footerGrid}>
+          {demo.columns.map(column => (
+            <nav key={column.title} aria-label={column.title} className={styles.footerColumn}>
+              <h2>{column.title}</h2>
+              <ul>
+                {column.links.map(link => (
+                  <li key={link.label}>
+                    <Link href={link.href}>{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+          <section aria-label="Newsletter" className={`${styles.footerColumn} ${styles.newsletter}`}>
+            <p className={styles.newsletterPitch}>
+              {demo.pitchLead}
+              <strong>{demo.pitchStrong}</strong>
+            </p>
+            <p className={styles.newsletterCopy}>
+              {demo.copy}
+              <Link href="/policies/privacy">{demo.privacyLabel}</Link>
+            </p>
+            {/* Demo only: the address isn't sent anywhere. */}
+            <form className={styles.newsletterForm} onSubmit={event => event.preventDefault()}>
+              <input type="email" placeholder={demo.emailPlaceholder} aria-label="Email Address" />
+              <button type="submit" aria-label="Sign up">
+                <ChevronGlyph />
+              </button>
+            </form>
+            <div className={styles.rating}>
+              <span className={styles.ratingBrand}>
+                <RatingStar /> Trustpilot
+              </span>
+              <span className={styles.ratingStars} aria-label={`TrustScore ${demo.rating.score} out of 5`}>
+                {[1, 2, 3, 4, 5].map(n => (
+                  <span key={n} data-off={n === 5}>
+                    <RatingStar />
+                  </span>
+                ))}
+              </span>
+              <span className={styles.ratingMeta}>
+                TrustScore {demo.rating.score} | <a href="#">{demo.rating.reviews}</a>
+              </span>
+            </div>
+            <ul className={styles.socials}>
+              {demo.socials.map(s => (
+                <li key={s.network}>
+                  <a href="#" aria-label={s.label}>
+                    {DEMO_GLYPHS[s.network]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+        <div className={styles.footerBottom}>
+          <div className={styles.footerBottomLeft}>
+            <p>{demo.copyright}</p>
+            <span className={styles.footerRegion}>
+              <UkFlag /> {demo.region} <ChevronGlyph size={12} direction="down" />
+            </span>
+          </div>
+          <ul className={styles.payments} aria-label="Payment methods">
+            {demo.payments.map(p => (
+              <li key={p.alt}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- local demo asset */}
+                <img src={p.src} alt={p.alt} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default function ClassicFooter({ demo = null }: { demo?: ClassicFooterDemo | null }) {
+  if (demo) return <DemoFooter demo={demo} />;
+  return <StoreFooter />;
+}
+
+function StoreFooter() {
   const brand = useBrand();
   const { user } = useAuth();
   const { openSignIn } = useSignInModal();

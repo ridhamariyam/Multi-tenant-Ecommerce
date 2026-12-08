@@ -9,19 +9,22 @@ import { useBrand } from '@/context/BrandContext';
 import { useCart } from '@/context/CartContext';
 import { useSignInModal } from '@/context/SignInModalContext';
 import { mediaUrl } from '@/lib/media';
+import type { ClassicHeaderDemo } from '@/lib/storefront/sizeDemo';
 
 import { BagGlyph, CloseGlyph, HeartGlyph, MenuGlyph, PersonGlyph, SearchGlyph } from '../theme/icons';
 import styles from './Classic.module.css';
-import { ChevronGlyph } from './glyphs';
+import { ChevronGlyph, UkFlag } from './glyphs';
 
 const ROTATE_MS = 5000;
 
+type PromoMessage = { text: string; link: string | null };
+
 /**
- * The announcement as Classic's promo bar. "|" separates messages, which then
- * rotate every 5s with ‹ › arrows (paused on hover and for reduced motion).
+ * Classic's promo bar: messages rotate every 5s with ‹ › arrows (paused on
+ * hover and for reduced motion). A store's announcement gives the messages,
+ * "|" between them; a region label may sit at the right.
  */
-function PromoBar({ text, link }: { text: string; link: string | null }) {
-  const messages = text.split('|').map(m => m.trim()).filter(Boolean);
+function PromoBar({ messages, region }: { messages: PromoMessage[]; region?: string }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = messages.length;
@@ -34,7 +37,7 @@ function PromoBar({ text, link }: { text: string; link: string | null }) {
   }, [count, paused]);
 
   if (count === 0) return null;
-  const message = messages[index % count];
+  const { text: message, link } = messages[index % count];
 
   return (
     <div
@@ -57,6 +60,11 @@ function PromoBar({ text, link }: { text: string; link: string | null }) {
             <ChevronGlyph />
           </button>
         )}
+        {region && (
+          <span className={styles.promoRegion}>
+            <UkFlag /> {region} <ChevronGlyph size={12} direction="down" />
+          </span>
+        )}
       </div>
     </div>
   );
@@ -68,7 +76,7 @@ function PromoBar({ text, link }: { text: string; link: string | null }) {
  * Below 1024px the search drops under the logo and the links move to a drawer.
  * Not sticky, like the original.
  */
-export default function ClassicHeader() {
+export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDemo | null }) {
   const brand = useBrand();
   const { itemCount, openCartDrawer } = useCart();
   const { user } = useAuth();
@@ -105,17 +113,23 @@ export default function ClassicHeader() {
     if (q) router.push(`/search-result?q=${encodeURIComponent(q)}`);
   };
 
-  const links = [
+  const links = demo?.nav ?? [
     { label: 'New In', href: '/products?sort=newest' },
     ...brand.navCategories.slice(0, 6).map(c => ({ label: c.name, href: c.href })),
     { label: 'Shop All', href: '/products' },
   ];
   const announcement = brand.site?.announcement ?? null;
-  const logo = mediaUrl(brand.logoUrl);
+  const promo: PromoMessage[] =
+    demo?.promo ??
+    (announcement
+      ? announcement.text.split('|').map(text => ({ text: text.trim(), link: announcement.link })).filter(m => m.text)
+      : []);
+  const logo = demo?.logo ?? mediaUrl(brand.logoUrl);
+  const logoAlt = demo?.logoAlt ?? brand.name;
 
   return (
     <div className={styles.root}>
-      {announcement && <PromoBar text={announcement.text} link={announcement.link} />}
+      {promo.length > 0 && <PromoBar messages={promo} region={demo?.region} />}
       <header className={styles.header} data-storefront-header>
         <div className={styles.headerMain}>
           <div className={styles.brandRow}>
@@ -127,10 +141,10 @@ export default function ClassicHeader() {
               onClick={() => setMenuOpen(true)}>
               <MenuGlyph size={22} />
             </button>
-            <Link href="/" className={styles.logo} aria-label={`${brand.name} home`}>
+            <Link href="/" className={styles.logo} aria-label={`${logoAlt} home`}>
               {logo && !logoFailed ? (
                 // eslint-disable-next-line @next/next/no-img-element -- per-brand upload, any size
-                <img ref={logoRef} src={logo} alt={brand.name} className={styles.logoImage} onError={() => setLogoFailed(true)} />
+                <img ref={logoRef} src={logo} alt={logoAlt} className={styles.logoImage} onError={() => setLogoFailed(true)} />
               ) : (
                 <span className={styles.logoText}>{brand.name}</span>
               )}
@@ -143,7 +157,7 @@ export default function ClassicHeader() {
               type="search"
               value={query}
               onChange={event => setQuery(event.target.value)}
-              placeholder="Search products and brands..."
+              placeholder={demo?.searchPlaceholder ?? 'Search products and brands...'}
               aria-label="Search products"
             />
           </form>

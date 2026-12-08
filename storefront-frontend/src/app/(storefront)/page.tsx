@@ -1,10 +1,12 @@
 import type { Metadata } from 'next';
 
 import ClassicHome from '@/components/classic/ClassicHome';
+import SizeDemoHome from '@/components/classic/SizeDemoHome';
 import ThemeHome from '@/components/theme/ThemeHome';
 import { absoluteUrl, DEFAULT_OG_IMAGE, JsonLd } from '@/lib/seo';
 import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { loadHome } from '@/lib/storefront/home';
+import { sizeDemo } from '@/lib/storefront/sizeDemo';
 import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,6 +30,7 @@ export default async function Home() {
   const storeName = brand?.name ?? (await brandName());
   const data = await loadHome(theme.sections.filter(section => section.enabled));
   const homeUrl = await absoluteUrl('/');
+  const demo = sizeDemo();
 
   return (
     <main>
@@ -47,7 +50,9 @@ export default async function Home() {
           },
         ]}
       />
-      {theme.template === 'classic' ? (
+      {demo ? (
+        <SizeDemoHome blocks={demo.home} storeName={storeName} />
+      ) : theme.template === 'classic' ? (
         <ClassicHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
       ) : (
         <ThemeHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />

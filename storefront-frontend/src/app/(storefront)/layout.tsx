@@ -8,6 +8,8 @@ import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand } from '@/lib/storefront/brand';
+import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
 import { EMPTY_WISHLIST, getWishlist } from '@/lib/wishlist/read';
 import type { UserProfile } from '@/types/auth';
@@ -40,16 +42,19 @@ async function loadShellData(): Promise<{
 export default async function StorefrontLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [{ user, cart, wishlist }, brand] = await Promise.all([loadShellData(), getBrand()]);
   // Set again here: the shared page styles (pageStyles.page) define the same names on this element.
-  const style = brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
-  const classic = (brand?.themeDocument.template ?? 'classic') === 'classic';
+  // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.
+  const demo = sizeDemo();
+  // The demo wears Classic's own palette (size.co.uk orange), not the store's colours.
+  const style = demo ? themeStyle(PRESETS.classic.tokens, null) : brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
+  const classic = demo !== null || (brand?.themeDocument.template ?? 'classic') === 'classic';
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
       <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style}>
-        {classic ? <ClassicHeader /> : <SiteHeader />}
+        {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
-        {classic ? <ClassicFooter /> : <SiteFooter />}
+        {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}
       </div>
     </StorefrontShell>
   );

@@ -570,7 +570,7 @@
   font-family: var(--t-font-heading, inherit);
   font-size: 24px;
   line-height: 1.1;
-  font-weight: 300;
+  font-weight: 600;
 }
 
 .sectionTools {
@@ -1293,7 +1293,7 @@
 }
 
 .footerColumn h2 {
-  margin: 0 0 16px;
+  margin: 0 0 24px;
   color: #fdfdfd;
   font-size: 18px;
   line-height: 19.8px;
@@ -1303,7 +1303,7 @@
 .footerColumn ul {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1413,7 +1413,6 @@
   max-width: calc(var(--c-max) + 2 * var(--c-gutter));
   margin: 0 auto;
   padding: 24px var(--c-gutter) 32px;
-  border-top: 1px solid #262626;
   color: #d9d9d9;
   font-size: 14px;
   line-height: 21px;
@@ -1435,10 +1434,32 @@
 
 @media (min-width: 1024px) {
   .footerGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(280px, 0.85fr);
-    gap: 40px 24px;
-    padding-top: 64px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 40px 20px;
+    padding: 64px var(--c-gutter) 0;
   }
+
+  .newsletter {
+    justify-self: end;
+    width: 100%;
+    max-width: 333px;
+  }
+
+  .footerBottom {
+    padding: 84px var(--c-gutter);
+  }
+}
+
+/* Social icons sit in a row (overrides the column list above). */
+.footerColumn .socials {
+  flex-direction: row;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.footerColumn .socials svg {
+  width: 32px;
+  height: 32px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1449,4 +1470,293 @@
   .pillLight {
     transition: none;
   }
+}
+
+/* ===================================================================== */
+/* Extras the size.co.uk demo uses (SIZE_DEMO=1); also usable by stores. */
+
+.promoInner {
+  position: relative;
+}
+
+.promoRegion {
+  position: absolute;
+  right: var(--c-gutter);
+  top: 50%;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  transform: translateY(-50%);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+}
+
+@media (min-width: 1024px) {
+  .promoRegion {
+    display: inline-flex;
+  }
+}
+
+.flag {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex: none;
+}
+
+/* Second product photo, shown on hover (Size swaps front → side view). */
+.productHover {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s ease-in-out;
+}
+
+@media (hover: hover) {
+  .product:hover .productHover {
+    opacity: 1;
+  }
+}
+
+/* Full-bleed hero with a video. */
+.heroVideo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroStatic {
+  position: relative;
+  height: clamp(420px, 28.4vw, 640px);
+  overflow: hidden;
+  background: #e9e9e9;
+}
+
+.heroStatic picture,
+.heroStatic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Image-only banner inside the gutters (natural aspect). */
+.imageBanner {
+  max-width: calc(var(--c-max) + 2 * var(--c-gutter));
+  margin: 0 auto;
+  padding: 0 var(--c-gutter);
+}
+
+.imageBanner a,
+.imageBanner picture,
+.imageBanner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Content cards whose label is part of the picture. */
+.cardPlain::after {
+  display: none;
+}
+
+/* Two-up banner grid (702:444 pictures). */
+@media (min-width: 640px) {
+  .bannerList2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .bannerList2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.bannerList2 .bannerMedia {
+  aspect-ratio: 702 / 444;
+}
+
+@media (max-width: 639.98px) {
+  .bannerList2 .bannerMedia {
+    aspect-ratio: 1 / 1;
+  }
+}
+
+/* App band store badges. */
+.badges {
+  display: flex;
+  gap: 8px;
+}
+
+.badges a,
+.badges img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+@media (min-width: 1024px) {
+  .badges a,
+  .badges img {
+    height: 50px;
+  }
+}
+
+/* Newsletter e-mail field (demo; real stores use the Sign up button). */
+.newsletterForm {
+  position: relative;
+  width: 100%;
+  max-width: 333px;
+}
+
+.newsletterForm input {
+  width: 100%;
+  height: 48px;
+  padding: 15px 32px 15px 16px;
+  border: 2px solid #fdfdfd;
+  border-radius: 0;
+  background: #000000;
+  color: #fdfdfd;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.newsletterForm input::placeholder {
+  color: #a3a3a3;
+}
+
+.newsletterForm button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fdfdfd;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.rating {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  width: 300px;
+  max-width: 100%;
+  min-height: 120px;
+}
+
+.ratingBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffffff;
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ratingBrand svg {
+  width: 26px;
+  height: 26px;
+  color: #00b67a;
+}
+
+.ratingStars {
+  display: flex;
+  gap: 2px;
+}
+
+.ratingStars span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: #00b67a;
+  color: #ffffff;
+}
+
+.ratingStars span[data-off='true'] {
+  background: linear-gradient(90deg, #00b67a 20%, #dcdce6 20%);
+}
+
+.ratingStars svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ratingMeta {
+  color: #d9d9d9;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ratingMeta a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.payments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.payments img {
+  display: block;
+  height: 20px;
+  width: auto;
+}
+
+.footerBottomLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.footerRegion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Colourway swatches under a product card (Size: 24px thumbnails, 8px above). */
+.swatches {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.swatches img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border: 1px solid transparent;
+  background: #f4f4f4;
+}
+
+.swatches img[data-active='true'] {
+  border-color: #111111;
 }
