@@ -8,9 +8,17 @@ anybody else's. The brand is on the internal PLATFORM plan and published.
 
 There are no sample reviews: the testimonials section shows real ones only.
 
-Idempotent: what already exists is left alone. Never runs in production.
+Idempotent: what already exists is left alone.
+
+--reset puts the demo back exactly as seeded: it deletes the demo brand and
+everything in it (orders, shoppers, carts, edits made during a sales demo;
+every brand table cascades from the brand) and seeds it again. It only ever
+touches the brand with slug "demo" owned by the demo owner account, so a real
+brand that happened to take the "demo" address is never deleted. Runs in
+production too (demo.ecommee.online).
 
     docker exec tws_ec2_api python -m app.commands.demo_boutique
+    python -m app.commands.demo_boutique --reset
     # optional: --whatsapp +91XXXXXXXXXX --instagram https://instagram.com/<handle>
 """
 
@@ -23,7 +31,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.auth.security import hash_password
 from app.brands.schemas import BrandRegister
@@ -126,10 +134,32 @@ async def _image(tenant_id, data: bytes) -> str:
     return await store_image(tenant_id, "image/png", data)
 
 
-async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
-    if get_settings().is_production:
-        raise RuntimeError("The demo boutique is never seeded in production")
+class NotTheDemoBrand(RuntimeError):
+    """The "demo" address belongs to a real brand: nothing is touched."""
 
+
+async def reset(session) -> bool:
+    """Delete the demo brand (and, by cascade, everything in it) so seed() starts afresh.
+
+    Returns whether a demo brand was deleted. Raises NotTheDemoBrand, touching
+    nothing, if the "demo" brand isn't owned by the demo owner account.
+    """
+    tenant = await session.scalar(select(Tenant).where(Tenant.slug == SLUG))
+    if tenant is None:
+        return False
+    owner = await session.scalar(select(MerchantAccount).where(MerchantAccount.email == OWNER_EMAIL))
+    if owner is None or tenant.owner_account_id != owner.id:
+        raise NotTheDemoBrand(f'The brand at "{SLUG}" ({tenant.name}) is not the demo boutique: refusing to delete it')
+    name, tenant_id = tenant.name, tenant.id
+    session.expunge(tenant)
+    # A plain DELETE: the database's ON DELETE CASCADE removes every brand row.
+    await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
+    await session.commit()
+    print(f"reset  deleted {name} ({SLUG}) and everything in it")
+    return True
+
+
+async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
     async with AsyncSessionLocal() as session:
         tenant = await session.scalar(select(Tenant).where(Tenant.slug == SLUG))
         if tenant is None:
@@ -222,15 +252,24 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             print("create lookbook 'Onam morning'")
 
     await dispose_engine()
-    print("Done. Open http://demo.localhost:3000 (or demo.<your platform domain>).")
+    root = get_settings().platform_root_domain
+    print(f"Done. Open http://{SLUG}.localhost:3000" if root == "localhost" else f"Done. Open https://{SLUG}.{root}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--whatsapp", help="WhatsApp number for the floating button (leave out for none)")
     parser.add_argument("--instagram", help="Instagram profile URL for the Instagram section (leave out for none)")
+    parser.add_argument("--reset", action="store_true", help="Delete the demo brand and everything in it, then seed it again")
     args = parser.parse_args()
-    asyncio.run(seed(whatsapp=args.whatsapp, instagram=args.instagram))
+
+    async def run() -> None:
+        if args.reset:
+            async with AsyncSessionLocal() as session:
+                await reset(session)
+        await seed(whatsapp=args.whatsapp, instagram=args.instagram)
+
+    asyncio.run(run())
 
 
 if __name__ == "__main__":

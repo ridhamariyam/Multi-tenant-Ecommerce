@@ -25,8 +25,8 @@ SHAPES: dict[str, list[tuple[float, float]]] = {
               (54, 90), (50, 80), (46, 90), (32, 90), (32, 28), (24, 34), (18, 26)],
     # A folded set mundu: a neat stack.
     "mundu": [(16, 40), (84, 40), (88, 78), (12, 78)],
-    # A dupatta hanging in a loop.
-    "dupatta": [(30, 10), (70, 10), (66, 92), (54, 92), (50, 24), (46, 92), (34, 92)],
+    # A dupatta folded over a hanger: one wide drape, drawn by _dupatta().
+    "dupatta": [(26, 22), (74, 22), (76, 86), (24, 86)],
     # A girl's frock.
     "frock": [(40, 14), (46, 12), (50, 16), (54, 12), (60, 14), (62, 34), (80, 82), (20, 82), (38, 34)],
     # A jhumka earring: hook, dome, bead fringe drawn on top.
@@ -72,6 +72,37 @@ def _woven_band(draw: ImageDraw.ImageDraw, x0: float, y0: float, x1: float, y1: 
         x += step
 
 
+def _dupatta(image: Image.Image, left: float, top: float, scale: float, rgb: tuple[int, int, int]) -> None:
+    """A sheer dupatta folded over a hanger: hook and bar, a diagonal fold,
+    gold borders on both hanging ends, and tassels along the hem."""
+    p = lambda x, y: (left + x * scale, top + y * scale)  # noqa: E731
+    draw = ImageDraw.Draw(image)
+    # Hanger: hook and bar.
+    draw.arc([*p(46, 6), *p(54, 16)], 180, 450, fill=INK, width=max(2, int(scale * 0.9)))
+    draw.line([p(50, 16), p(50, 20)], fill=INK, width=max(2, int(scale * 0.9)))
+    draw.line([p(22, 22), p(78, 22)], fill=INK, width=max(3, int(scale * 1.3)))
+    # The drape: back panel (lighter) and front panel falling to a slanted hem.
+    sheer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sheer)
+    back = _mix(rgb, (255, 255, 255), 0.35)
+    sd.polygon([p(24, 22), p(76, 22), p(78, 80), p(22, 80)], fill=(*back, 235))
+    sd.polygon([p(24, 22), p(76, 22), p(74, 86.5), p(28, 80.5)], fill=(*rgb, 230))
+    # A soft fold running across the front panel.
+    sd.polygon([p(40, 22), p(48, 22), p(60, 84.5), p(52, 83.5)], fill=(*_mix(rgb, (255, 255, 255), 0.22), 200))
+    image.paste(sheer, mask=sheer)
+    # Gold woven border along both hems, then tassels.
+    _woven_band(draw, *p(22, 76), *p(78, 80))
+    hem = [(28 + i * 5.2, 84 + (90 - 84) * i / 9) for i in range(10)]
+    band = Image.new("L", image.size, 0)
+    ImageDraw.Draw(band).polygon([p(28, 80.5), p(74, 86.5), p(74, 90), p(28, 84)], fill=255)
+    layer = image.copy()
+    _woven_band(ImageDraw.Draw(layer), *p(26, 80), *p(76, 90))
+    image.paste(layer, mask=band)
+    for x, y in hem:
+        draw.line([p(x, y), p(x, y + 4.5)], fill=GOLD, width=max(2, int(scale * 0.6)))
+        draw.ellipse([*p(x - 0.9, y + 4.2), *p(x + 0.9, y + 6)], fill=GOLD)
+
+
 def garment(kind: str, colour: str, *, width: int = 800, height: int = 1000) -> bytes:
     """A garment `kind` in `colour` with a gold border, on a pale tint of the colour."""
     rgb = _rgb(colour)
@@ -81,12 +112,15 @@ def garment(kind: str, colour: str, *, width: int = 800, height: int = 1000) -> 
     left = (width - 100 * scale) / 2
     top = (height - 100 * scale) / 2 - height * 0.04
     pts = [(left + x * scale, top + y * scale) for x, y in SHAPES.get(kind, SHAPES["kurta"])]
-    draw.polygon(pts, fill=rgb)
+    if kind != "dupatta":  # the dupatta draws its own sheer layers
+        draw.polygon(pts, fill=rgb)
     ys = [p[1] for p in pts]
     xs = [p[0] for p in pts]
     bottom = max(ys)
     band = scale * 4.5
-    if kind in ("saree", "kurta", "dupatta", "frock"):
+    if kind == "dupatta":
+        _dupatta(image, left, top, scale, rgb)
+    elif kind in ("saree", "kurta", "frock"):
         # Gold border along the hem, clipped to the garment.
         mask = Image.new("L", image.size, 0)
         ImageDraw.Draw(mask).polygon(pts, fill=255)
