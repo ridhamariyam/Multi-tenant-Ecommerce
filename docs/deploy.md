@@ -21,7 +21,7 @@ were applied through Railway's GraphQL API (`serviceInstanceUpdate`), because
 |---|---|
 | `https://ecommee.online` | Ecomme's own site: the pricing page (step 8) and the platform store |
 | `https://<store>.ecommee.online` | each client's storefront (wildcard) |
-| `https://demo.ecommee.online` | the demo store, Nila Studio (covered by the wildcard) |
+| `https://demo.ecommee.online` | the demo store, Ecommee (covered by the wildcard) |
 | `https://app.ecommee.online/admin/` | merchant console, staff, and the operator console (`/admin/platform`) |
 | client's own domain | Growth/Pro: added per domain on Railway (§7) |
 
@@ -168,8 +168,8 @@ Then:
    `railway ssh -s api -- python -m app.commands.platform_admin grant <your email>`.
 3. **Email check:** `railway ssh -s api -- python -m app.commands.smtp_check --to <your email>`.
 4. **Demo store:** `railway ssh -s api -- python -m app.commands.demo_boutique`
-   (Nila Studio on Classic: 5 products in Shirts/Tops/Dresses with real photos,
-   three photo banners, COD on, delivery free from
+   (Ecommee on Classic, in navy and champagne: 5 products in Shirts/Tops/Dresses with real photos,
+   three video banners, COD on, delivery free from
    Rs 1,499, its own privacy/terms/shipping pages; media in
    `backend/app/commands/demo_media`).
    To put it back as seeded after a sales demo: add `--reset` (deletes only

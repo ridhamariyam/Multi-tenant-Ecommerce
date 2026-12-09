@@ -1,6 +1,6 @@
 """The demo store's photographs (app/commands/demo_media), and pictures made from them.
 
-The photos were supplied for the demo store and are cleared
+The photos and videos were supplied for the demo store and are cleared
 for that use. Banners are composed here from those photos: a
 row of panels, each cropped to the part of the photo named in CROPS, so a
 portrait shot fills a wide banner without cutting through the garment.

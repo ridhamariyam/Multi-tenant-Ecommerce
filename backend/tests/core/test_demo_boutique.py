@@ -54,8 +54,8 @@ def test_every_photo_the_demo_names_is_shipped():
     from app.commands.demo_boutique import BANNERS, PRODUCTS
 
     named = {name for p in PRODUCTS for name in p.photos}
-    for desktop, phone, *_ in BANNERS:
-        named |= set(desktop or []) | ({phone} if phone else set())
+    for video, poster, *_ in BANNERS:
+        named |= {video, poster}
     assert all((demo_photos.MEDIA / name).is_file() for name in named)
     assert all(p.photos for p in PRODUCTS)
 

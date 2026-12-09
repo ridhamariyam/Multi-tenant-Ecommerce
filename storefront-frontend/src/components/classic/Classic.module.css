@@ -4,8 +4,9 @@
  *
  * Mobile first; the desktop layout starts at 1024px (Size's Tailwind `lg`).
  * The accent (#ff5000 in the preset, the brand's primary colour when set)
- * drives the promo bar, contained banners and the follow band; the header
- * (#1b1b1b) and footer (#000) stay dark whatever the brand colour.
+ * drives the promo bar, contained banners and the follow band. The header
+ * (#1b1b1b) and footer (#000) take the brand's primary colour instead when it
+ * is dark enough for their white text (--t-brand-dark); otherwise they stay.
  */
 
 .root {
@@ -15,7 +16,8 @@
   --c-ink-70: color-mix(in srgb, var(--c-ink) 70%, transparent);
   --c-grey: #737373;
   --c-line: #d4d4d4;
-  --c-header: #1b1b1b;
+  --c-header: var(--t-brand-dark, #1b1b1b);
+  --c-footer: var(--t-brand-dark, #000000);
   --c-sale: #e61d11;
   --c-ease-pill: cubic-bezier(0.075, 0.82, 0.165, 1);
   --c-ease-link: cubic-bezier(0.4, 0, 0.2, 1);
@@ -137,7 +139,7 @@
   line-height: 1;
   font-weight: 800;
   letter-spacing: -0.04em;
-  color: var(--t-accent, #ff5000);
+  color: var(--t-logo, var(--t-accent, #ff5000));
   white-space: nowrap;
 }
 
@@ -1290,7 +1292,7 @@
 /* --------------------------------------------------------------- footer */
 
 .footer {
-  background: #000000;
+  background: var(--c-footer);
   color: #fdfdfd;
 }
 
@@ -1376,7 +1378,7 @@
   height: 48px;
   padding: 0 12px 0 16px;
   border: 2px solid #fdfdfd;
-  background: #000000;
+  background: var(--c-footer);
   color: #fdfdfd;
   font: inherit;
   font-size: 16px;
@@ -1389,7 +1391,7 @@
 
 .newsletterButton:hover {
   background: #fdfdfd;
-  color: #000000;
+  color: var(--c-footer);
 }
 
 .newsletterNote {
@@ -1631,7 +1633,7 @@
   padding: 15px 32px 15px 16px;
   border: 2px solid #fdfdfd;
   border-radius: 0;
-  background: #000000;
+  background: var(--c-footer);
   color: #fdfdfd;
   font: inherit;
   font-size: 16px;

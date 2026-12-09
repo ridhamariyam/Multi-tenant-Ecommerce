@@ -1,11 +1,11 @@
-"""The demo store: Nila Studio, on the Classic template (demo.ecommee.online).
+"""The demo store: Ecommee itself, on the Classic template (demo.ecommee.online).
 
 Creates (or tops up) a brand with the slug and subdomain "demo": five
 products in three categories (shirts, tops, dresses), each with its own
-photographs, homepage banners made from those photos, the announcement
+photographs, three video homepage banners, the announcement
 bar and contact details, cash on delivery switched on, delivery
 free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
-and shipping/exchange pages. The photos live in
+and shipping/exchange pages. The photos and videos live in
 app/commands/demo_media (see app.commands.demo_photos). The brand is on the
 internal PLATFORM plan and published.
 
@@ -56,6 +56,7 @@ from app.cod.models import CodSettings
 from app.commands import demo_photos as photos
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
+from app.core.storage import get_storage, upload_key
 from app.merchants.models import MerchantAccount
 from app.pricing.models import ShippingSettings
 from app.stores.models import Store
@@ -64,10 +65,13 @@ from app.subscriptions.service import SubscriptionService
 from app.tenants.models import Tenant
 
 SLUG = "demo"
-NAME = "Nila Studio"
+NAME = "Ecommee"
+# Ecommee's own colours (the console and platform pages): navy and champagne.
+PRIMARY_COLOR = "#0D133C"
+SECONDARY_COLOR = "#F6E4CF"
 OWNER_EMAIL = "demo-owner@ecomme.invalid"
 DESCRIPTION = (
-    "A sample store on Ecomme: relaxed cotton shirts, tops and dresses in checks and stripes, "
+    "The Ecommee demo store: relaxed cotton shirts, tops and dresses in checks and stripes, "
     "with cash on delivery across India."
 )
 SIZES = ["XS", "S", "M", "L", "XL"]
@@ -112,7 +116,7 @@ PRODUCTS: list[Sample] = [
 FREE_DELIVERY_FROM = Decimal("1499.00")
 DELIVERY_CHARGE = Decimal("100.00")
 
-_SAMPLE = "_This is a sample store on Ecomme, made for demonstrations. Orders placed here are not delivered._"
+_SAMPLE = "_This is a sample store on Ecommee, made for demonstrations. Orders placed here are not delivered._"
 
 # slug -> (title, page type, Markdown). The storefront prefers a store's own
 # published page over its default wording, so these are what the demo shows.
@@ -158,13 +162,15 @@ We do not take returns for a refund. If an item arrives damaged, tell us within 
 we replace it or refund it in full."""),
 }
 
-# Homepage banners: (desktop photos, phone photo, heading, text, link, button).
+# Homepage banners: (video, its picture, heading, text, link, button). Each plays a
+# short muted clip; the picture (its first frame) shows until it loads and for
+# shoppers who prefer reduced motion.
 BANNERS = [
-    (["dress-1-a.jpg", "shirt-1-c.jpg", "top-1-c.jpg", "shirt-2-a.jpg"], "dress-1-a.jpg",
+    ("hero-1.mp4", "hero-1-poster.jpg",
      "New season, checks and stripes", "Woven cotton shirts, tops and dresses.", "/products", "Shop Now"),
-    (["shirt-2-a.jpg", "shirt-1-a.jpg", "shirt-2-c.jpg", "shirt-1-b.jpg"], "shirt-2-c.jpg",
+    ("hero-2.mp4", "hero-2-poster.jpg",
      "The shirt edit", "Oversized fits with loop buttons and woven stripes.", "/collections/shirts", "Shop Shirts"),
-    (["top-1-a.jpg", "top-1-c.jpg", "dress-1-a.jpg", "dress-1-b.jpg"], "top-1-a.jpg",
+    ("hero-3.mp4", "hero-3-poster.jpg",
      "Tops and dresses", "Madder and olive checks, made for warm days.", "/collections/tops", "Shop Tops"),
 ]  # fmt: skip
 
@@ -181,6 +187,10 @@ async def _owner(session) -> MerchantAccount:
 
 async def _image(tenant_id, data: bytes) -> str:
     return await store_image(tenant_id, "image/jpeg", data)
+
+
+async def _video(tenant_id, data: bytes) -> str:
+    return await get_storage().save(data, key=upload_key(tenant_id, ".mp4"), content_type="video/mp4")
 
 
 class NotTheDemoBrand(RuntimeError):
@@ -257,6 +267,8 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         store = await session.scalar(select(Store).where(Store.tenant_id == tid))
         if not store.published:
             store.published, store.published_at = True, datetime.now(timezone.utc)
+        store.primary_color = store.primary_color or PRIMARY_COLOR
+        store.secondary_color = store.secondary_color or SECONDARY_COLOR
 
         site = await session.scalar(select(SiteSettings).where(SiteSettings.tenant_id == tid))
         if site is None:
@@ -294,7 +306,7 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             product = await products.create(
                 ProductCreate(
                     category_id=categories[sample.category].id, name=sample.name, slug=sample.slug,
-                    short_description=sample.blurb, description=f"{sample.blurb} A sample product in the Ecomme demo store.",
+                    short_description=sample.blurb, description=f"{sample.blurb} A sample product in the Ecommee demo store.",
                     brand=NAME, status=CatalogueStatus.ACTIVE, is_featured=sample.featured, images=images,
                 )
             )  # fmt: skip
@@ -312,10 +324,11 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
 
         if await session.scalar(select(HomeSection.id).where(HomeSection.tenant_id == tid, HomeSection.section_type == SectionType.HERO_BANNER.value)) is None:
             items = []
-            for desktop, phone, heading, text, link, cta in BANNERS:
+            for video, poster, heading, text, link, cta in BANNERS:
                 item = {
-                    "image_url": await _image(tid, photos.panels(desktop, width=1800, height=520)),
-                    "mobile_image_url": await _image(tid, photos.panels([phone], width=800, height=1000)),
+                    "image_url": await _image(tid, photos.read(poster)),
+                    "mobile_image_url": None,
+                    "video_url": await _video(tid, photos.read(video)),
                 }
                 items.append({**item, "heading": heading, "text": text, "link_url": link, "cta_label": cta, "alt_text": ""})
             session.add(HomeSection(tenant_id=tid, section_type=SectionType.HERO_BANNER.value, title="Homepage banners",

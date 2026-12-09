@@ -9,7 +9,8 @@ import type { ThemeRadius, ThemeSpacing, ThemeTokens } from '@/types/theme';
  * so those are mapped from the same tokens and every page wears the template.
  *
  * The store's own colours (Customise store) win over the template's: primary
- * replaces the accent (buttons, links, prices on sale), secondary the surface.
+ * replaces the accent (buttons, links, prices on sale), secondary the surface;
+ * a dark primary also colours Classic's header and footer (--t-brand-dark).
  */
 
 const RADIUS: Record<ThemeRadius, string> = {
@@ -83,6 +84,11 @@ export function themeStyle(
     '--t-radius': radius,
     '--t-radius-card': tokens.radius === 'pill' ? RADIUS.large : radius,
     '--t-section-gap': SPACING[tokens.spacing],
+    // Classic's dark header and footer wear the brand's own colour when white text reads on it.
+    // Its text logo then takes the secondary colour (or white), not the accent it would vanish into.
+    ...(brand?.primaryColor && onColour(brand.primaryColor) === '#ffffff'
+      ? { '--t-brand-dark': brand.primaryColor, '--t-logo': brand.secondaryColor || '#ffffff' }
+      : {}),
     // The shared pages' names, from the same tokens.
     '--cliq-midnight-navy': accent,
     '--cliq-midnight': accent,
