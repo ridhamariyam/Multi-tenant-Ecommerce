@@ -53,3 +53,40 @@ async def test_reset_with_no_demo_brand_does_nothing(session):
 def test_dupatta_picture_is_drawn():
     png = boutique_images.garment("dupatta", "#c9707c")
     assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 5000
+
+
+async def test_store_rules_turn_cod_on_and_match_the_free_delivery_banner(session):
+    from decimal import Decimal
+
+    from app.cod.models import CodSettings
+    from app.commands.demo_boutique import FREE_DELIVERY_FROM, store_rules
+    from app.pricing.models import ShippingSettings
+
+    demo = await _brand(session, owner_email=OWNER_EMAIL)
+    session.add(CodSettings(tenant_id=demo.id, is_enabled=False))
+    await session.commit()
+
+    await store_rules(session, demo.id)
+
+    cod = await session.scalar(select(CodSettings).where(CodSettings.tenant_id == demo.id))
+    shipping = await session.scalar(select(ShippingSettings).where(ShippingSettings.tenant_id == demo.id))
+    assert cod.is_enabled is True
+    assert shipping.free_shipping_minimum == FREE_DELIVERY_FROM == Decimal("1499.00")
+    assert shipping.is_active is True
+
+
+async def test_policy_pages_are_published_once_and_say_no_14_days(session, tenant):
+    from app.cms.models import ContentPage
+    from app.commands.demo_boutique import policy_pages
+
+    demo = await _brand(session, owner_email=OWNER_EMAIL)
+
+    assert sorted(await policy_pages(session, demo.id)) == ["privacy", "shipping-returns", "terms"]
+    assert await policy_pages(session, demo.id) == []  # a second run adds nothing
+
+    pages = (await session.scalars(select(ContentPage).where(ContentPage.tenant_id == demo.id))).all()
+    assert len(pages) == 3
+    assert all(p.status == "PUBLISHED" and p.published_at is not None for p in pages)
+    assert not any("14 day" in p.body or "14-day" in p.body for p in pages)
+    # Nothing is written to another brand.
+    assert await session.scalar(select(func.count()).select_from(ContentPage).where(ContentPage.tenant_id == tenant.id)) == 0

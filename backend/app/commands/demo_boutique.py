@@ -2,7 +2,9 @@
 
 Creates (or tops up) a brand with the slug and subdomain "demo": twelve
 sample products in six categories, three homepage banners, a lookbook, the
-announcement bar and contact details. Every picture is drawn locally
+announcement bar and contact details, cash on delivery switched on, delivery
+free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
+and shipping/returns pages. Every picture is drawn locally
 (app.commands.boutique_images) and marked SAMPLE: no photos, nothing of
 anybody else's. The brand is on the internal PLATFORM plan and published.
 
@@ -41,13 +43,15 @@ from app.catalogue.models import Category, Product
 from app.catalogue.schemas import CategoryCreate, ProductCreate, ProductImageCreate, VariantCreate, VariantOptionValue
 from app.catalogue.service import CategoryService, ProductService, VariantService
 from app.catalogue.uploads import store_image
-from app.cms.constants import SectionType
-from app.cms.models import HomeSection, SiteSettings
+from app.cms.constants import ContentStatus, PageType, SectionType
+from app.cms.models import ContentPage, HomeSection, SiteSettings
+from app.cod.models import CodSettings
 from app.commands import boutique_images as draw
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.looks.models import Look, LookItem
 from app.merchants.models import MerchantAccount
+from app.pricing.models import ShippingSettings
 from app.stores.models import Store
 from app.subscriptions.constants import SubscriptionStatus
 from app.subscriptions.service import SubscriptionService
@@ -113,6 +117,55 @@ PRODUCTS: list[Sample] = [
            "1599.00", ("frock", "#b33a4a"), ["2-3Y", "4-5Y", "6-7Y", "8Y"], True),
 ]  # fmt: skip
 
+FREE_DELIVERY_FROM = Decimal("1499.00")
+DELIVERY_CHARGE = Decimal("100.00")
+
+_SAMPLE = "_This is a sample store on Ecomme, made for demonstrations. Orders placed here are not delivered._"
+
+# slug -> (title, page type, Markdown). The storefront prefers a store's own
+# published page over its default wording, so these are what the demo shows.
+POLICIES: dict[str, tuple[str, str, str]] = {
+    "privacy": ("Privacy policy", PageType.PRIVACY_POLICY.value, f"""{_SAMPLE}
+
+## What we collect
+Your name, phone number, delivery address and, if you give one, your email address, when you place an order.
+
+## How we use it
+To deliver your order, send you updates about it, handle exchanges and keep the records the law requires.
+
+## Who we share it with
+Only the courier that delivers your order. We do not sell your details.
+
+## Questions
+Write to us through the Contact page."""),
+    "terms": ("Terms and conditions", PageType.TERMS.value, f"""{_SAMPLE}
+
+## Orders
+An order is confirmed once we accept it. If an item turns out to be unavailable, we cancel the order and tell you.
+
+## Prices and payment
+Prices are in Indian rupees and include taxes. You pay in cash (or UPI to the courier) when the order is delivered.
+
+## Contact
+Questions about these terms can be sent through the Contact page."""),
+    "shipping-returns": ("Shipping and exchanges", PageType.RETURN_POLICY.value, f"""{_SAMPLE}
+
+## Delivery
+We deliver across India. Orders are dispatched within 2 working days and usually arrive in 3 to 7 working days.
+Delivery is free on orders of Rs 1,499 or more; below that it costs Rs 100.
+
+## Cash on delivery
+Every order is paid in cash (or UPI to the courier) on delivery.
+
+## Exchanges
+Unworn items with tags on can be exchanged for another size or colour within 7 days of delivery. Write to us through
+the Contact page with your order number. Sarees with the blouse piece cut, and jewellery, cannot be exchanged.
+
+## Refunds
+We do not take returns for a refund. If an item arrives damaged, tell us within 48 hours of delivery with a photo and
+we replace it or refund it in full."""),
+}
+
 BANNERS = [
     ("#7b2331", "saree", "The Onam edit", "Kasavu sarees and set mundu, woven in Kerala.", "/collections/sarees", "Shop sarees"),
     ("#1f5f5b", "kurta", "Everyday kurta sets", "Breathable cotton for long Kerala days.", "/collections/kurta-sets", "Shop kurtas"),
@@ -159,6 +212,37 @@ async def reset(session) -> bool:
     return True
 
 
+async def store_rules(session, tenant_id) -> None:
+    """Cash on delivery on, and delivery free from FREE_DELIVERY_FROM (what the announcement bar promises)."""
+    cod = await session.scalar(select(CodSettings).where(CodSettings.tenant_id == tenant_id))
+    if cod is None:
+        session.add(CodSettings(tenant_id=tenant_id, is_enabled=True))
+    else:
+        cod.is_enabled = True
+    shipping = await session.scalar(select(ShippingSettings).where(ShippingSettings.tenant_id == tenant_id))
+    if shipping is None:
+        session.add(ShippingSettings(tenant_id=tenant_id, shipping_amount=DELIVERY_CHARGE, free_shipping_minimum=FREE_DELIVERY_FROM))
+    else:
+        shipping.shipping_amount, shipping.free_shipping_minimum, shipping.is_active = DELIVERY_CHARGE, FREE_DELIVERY_FROM, True
+    await session.commit()
+
+
+async def policy_pages(session, tenant_id) -> list[str]:
+    """Publish the demo's policy pages that are missing; returns the slugs created."""
+    have = set((await session.scalars(select(ContentPage.slug).where(ContentPage.tenant_id == tenant_id))).all())
+    created = []
+    for slug, (title, page_type, body) in POLICIES.items():
+        if slug in have:
+            continue
+        session.add(ContentPage(
+            tenant_id=tenant_id, slug=slug, title=title, page_type=page_type, body=body,
+            status=ContentStatus.PUBLISHED.value, published_at=datetime.now(timezone.utc),
+        ))  # fmt: skip
+        created.append(slug)
+    await session.commit()
+    return created
+
+
 async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
     async with AsyncSessionLocal() as session:
         tenant = await session.scalar(select(Tenant).where(Tenant.slug == SLUG))
@@ -169,6 +253,8 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             tenant = await session.scalar(select(Tenant).where(Tenant.slug == SLUG))
             await SubscriptionService(session, tenant.id).change_plan("PLATFORM", SubscriptionStatus.ACTIVE)
             await session.commit()
+            # Only for a new brand: a later top-up keeps any change made during a demo.
+            await store_rules(session, tenant.id)
             print(f"brand  {NAME} ({SLUG})")
         tid = tenant.id
 
@@ -189,6 +275,9 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         if instagram:
             site.social_links = {**(site.social_links or {}), "instagram": instagram}
         await session.commit()
+
+        for slug in await policy_pages(session, tid):
+            print(f"create policy page {slug}")
 
         categories = {c.name: c for c in (await session.scalars(select(Category).where(Category.tenant_id == tid))).all()}
         for name, description in CATEGORIES.items():
