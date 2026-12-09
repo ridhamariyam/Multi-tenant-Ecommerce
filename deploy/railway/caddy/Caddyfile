@@ -40,6 +40,11 @@
 (client_ip) {
 	header_up X-Forwarded-For {client_ip}
 	header_up X-Real-IP {client_ip}
+	# The API picks the brand from X-Forwarded-Host (TRUST_FORWARDED_HOST=true,
+	# needed for the storefront's server-side calls). Always the host the
+	# visitor asked for: a value a client sent through Railway's edge (a
+	# trusted proxy, so Caddy would otherwise keep it) never reaches the API.
+	header_up X-Forwarded-Host {host}
 }
 
 http://{$APP_HOST}:{$PORT} {

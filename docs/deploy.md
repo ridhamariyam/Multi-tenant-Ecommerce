@@ -88,6 +88,7 @@ ENVIRONMENT=production
 PLATFORM_ROOT_DOMAIN=ecommee.online
 STOREFRONT_URL_TEMPLATE=https://{subdomain}.{root}
 CORS_ORIGINS=https://app.ecommee.online
+TRUST_FORWARDED_HOST=true   # api: the storefront names the shopper's domain in X-Forwarded-Host; Caddy overwrites it (never a client's value)
 DATABASE_URL=postgresql+asyncpg://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
 REDIS_URL=${{Redis.REDIS_URL}}
 JWT_SECRET / JWT_REFRESH_SECRET / SECRETS_ENCRYPTION_KEY    # from §2
@@ -167,6 +168,8 @@ Then:
    `railway ssh -s api -- python -m app.commands.platform_admin grant <your email>`.
 3. **Email check:** `railway ssh -s api -- python -m app.commands.smtp_check --to <your email>`.
 4. **Demo store:** `railway ssh -s api -- python -m app.commands.demo_boutique`
+   (Nila Boutique on Classic: 12 sample products with drawn pictures, COD on,
+   delivery free from Rs 1,499, its own privacy/terms/shipping pages).
    To put it back as seeded after a sales demo: add `--reset` (deletes only
    the brand at `demo` owned by the demo owner account, then seeds again).
 5. **Razorpay webhooks** (your dashboard):
