@@ -43,9 +43,10 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
     # The body's domain is made unique per brand in the test.
     Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
     Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "pulse"})],
+    Feature.LOOKBOOKS: [("POST", "/api/v1/admin/looks", {"title": "Spring edit"})],
 }  # fmt: skip
 
-# Every gated (non-Basic) feature has at least one endpoint in the matrix,
+# Every gated feature (Basic has none) has at least one endpoint in the matrix,
 # except the two that only drive background jobs (tested in test_plan_limits.py)
 # and the ones the theme editor and support queue will expose; those join the
 # matrix with their endpoints.
@@ -56,7 +57,7 @@ NO_ENDPOINT_YET = {
 
 
 def test_every_gated_feature_is_in_the_matrix():
-    gated = {f for f in Feature if f is not Feature.LOOKBOOKS}
+    gated = set(Feature)
     assert gated - JOB_ONLY - NO_ENDPOINT_YET == set(ENDPOINTS)
 
 
@@ -65,17 +66,18 @@ def test_each_plan_has_its_features():
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
     pro_only = {Feature.THEME_ADVANCED_SECTIONS.value, Feature.THEME_CUSTOM_CSS.value, Feature.PRIORITY_SUPPORT.value}
-    assert on["BASIC"] == {Feature.LOOKBOOKS.value}
+    assert on["BASIC"] == set()
     assert on["GROWTH"] == {f.value for f in Feature} - pro_only
     assert on["PRO"] == on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
 
 
-def test_lookbooks_are_on_every_plan_and_limited_only_by_count():
+def test_lookbooks_start_at_growth_and_are_limited_by_count():
     from app.subscriptions.constants import DEFAULT_PLANS, FEATURE_DESCRIPTIONS, PRO_ONLY_FEATURES
 
     plans = {p["code"]: p for p in DEFAULT_PLANS}
-    assert all(p["features"][Feature.LOOKBOOKS.value] for p in plans.values())
-    assert {c: plans[c]["published_look_limit"] for c in ("BASIC", "GROWTH", "PRO")} == {"BASIC": 2, "GROWTH": 10, "PRO": None}
+    assert not plans["BASIC"]["features"][Feature.LOOKBOOKS.value]
+    assert all(plans[c]["features"][Feature.LOOKBOOKS.value] for c in ("GROWTH", "PRO", "CUSTOM", "PLATFORM"))
+    assert {c: plans[c]["published_look_limit"] for c in ("BASIC", "GROWTH", "PRO")} == {"BASIC": 0, "GROWTH": 10, "PRO": None}
     # The Pro-only sections are video and size chart; the lookbook section is not one of them.
     assert Feature.LOOKBOOKS not in PRO_ONLY_FEATURES
     assert "ookbook" not in FEATURE_DESCRIPTIONS[Feature.THEME_ADVANCED_SECTIONS.value]

@@ -43,7 +43,8 @@ Design the template so it still looks right with any brand colour.
    can (`hero_slider`, `category_grid`, `product_rail`, `lookbook`,
    `promo_banner`, `testimonials`, `instagram`, `trust_badges`, `rich_text`).
    Fonts must come from `FONTS` in `constants.py`. Include a `lookbook`
-   section, because lookbooks are on every plan.
+   section; it shows nothing on Basic (no lookbooks there) and the brand's
+   looks from Growth up.
 
 5. **Migration.** The database only accepts known template names
    (`store_themes.template_valid` and `store_theme_versions.template_valid`).

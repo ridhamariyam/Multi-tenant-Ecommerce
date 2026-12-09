@@ -1,8 +1,13 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { AppRoutes } from "../../App";
+import { AuthProvider } from "../../auth/AuthContext";
+import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
 import { mockFetch, ok, profile, route } from "../../test/fetchMock";
 import { renderApp } from "../../test/renderApp";
+import { savePlatformTokens, saveTokens, setBrandId } from "../../utils/storage";
 
 describe("lookbooks", () => {
   it("uploads a cover, pins a product where clicked and saves", async () => {
@@ -28,5 +33,34 @@ describe("lookbooks", () => {
     expect(JSON.parse(String(created.init.body))).toEqual({
       title: "Monsoon", cover_url: "https://media.example/t/cover.png", pins: [{ product_id: "p-1", x: 0.5, y: 0.25 }],
     });
+  });
+
+  it("on Basic, offers an upgrade instead of the editor and keeps old looks visible", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    saveTokens("brand-access", null);
+    setBrandId("brand-1");
+    const OLD = { id: "l-1", title: "Monsoon", slug: "monsoon", description: null, cover_url: null, status: "DRAFT", pins: [], published_at: null };
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok({ id: "acc-1", email: "owner@brand.example", name: "Nora", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-11-11T00:00:00Z" })),
+      route("GET", "/auth/me", () => ok(profile({ role: "ADMIN", permissions: ["catalogue.view", "catalogue.manage"] }))),
+      route("GET", "/brand/billing", () => ok({
+        plan: null, subscription: null, paused: false, trial_days_left: null,
+        effective_plan: { code: "BASIC", name: "Basic", features: { lookbooks: false } },
+      })),
+      route("GET", "/admin/looks", () => ok([OLD])),
+    );
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/lookbooks"]}>
+          <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText(/Lookbooks are included from the Growth plan/)).toBeInTheDocument();
+    expect(await screen.findByText("Monsoon")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New look" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/billing");
   });
 });

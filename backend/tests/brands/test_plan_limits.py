@@ -24,7 +24,7 @@ PRODUCTS = "/api/v1/catalogue/products"
 
 PRODUCT_LIMITS = {"BASIC": 50, "GROWTH": 500, "PRO": 5000, "CUSTOM": 7}
 STAFF_LIMITS = {"BASIC": 1, "GROWTH": 3, "PRO": 10, "CUSTOM": 2}
-LOOK_LIMITS = {"BASIC": 2, "GROWTH": 10, "CUSTOM": 3}
+LOOK_LIMITS = {"GROWTH": 10, "CUSTOM": 3}  # Basic has no lookbooks at all
 
 
 async def _brand(plan, session, make_merchant, make_brand, label="limits"):
@@ -200,7 +200,7 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
 
     published = (await session.scalars(select(Look.title).where(Look.tenant_id == brand.id, Look.status == "PUBLISHED"))).all()
-    assert sorted(published) == ["Filler 0", "Filler 1"]  # the newest two were hidden, nothing deleted
+    assert published == []  # Basic has no lookbooks: every look went back to draft, nothing deleted
     assert len((await session.scalars(select(Look).where(Look.tenant_id == brand.id))).all()) == 5
     products = (await platform.get(f"{PRODUCTS}?page_size=1", headers=brand.headers)).json()
     assert products["meta"]["total_items"] >= 81  # every product kept
@@ -214,6 +214,29 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 200
     assert (await _add_product(platform, brand, "New after upgrade")).status_code == 201
     assert product is not None
+
+
+async def test_a_basic_store_shows_no_looks_even_ones_still_published(platform, session, make_merchant, make_brand):
+    """Looks published before Basic lost lookbooks stay in the database but never reach shoppers."""
+    brand = await _brand("GROWTH", session, make_merchant, make_brand, "basic-looks")
+    await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+    product = await create_sellable_product(platform, brand, "Pinned shirt")
+    assert (await create_look(platform, brand, "Old look", [product["id"]])).status_code == 200
+    store = {"Host": f"{brand.subdomain}.localhost"}
+    assert len((await platform.get("/api/v1/storefront/looks", headers=store)).json()["data"]) == 1
+
+    await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
+    # As if published before this rule: put it back on the store by hand.
+    look = await session.scalar(select(Look).where(Look.tenant_id == brand.id))
+    look.status, look.published_at = "PUBLISHED", datetime.now(timezone.utc)
+    await session.commit()
+
+    assert (await platform.get("/api/v1/storefront/looks", headers=store)).json()["data"] == []
+    assert (await platform.get("/api/v1/storefront/home", headers=store)).json()["data"]["layout"] == "products"
+    refused = await platform.post("/api/v1/admin/looks", json={"title": "New on Basic"}, headers=brand.headers)
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
+    # Archiving an old look is still allowed on Basic.
+    assert (await platform.delete(f"/api/v1/admin/looks/{look.id}", headers=brand.headers)).status_code == 200
 
 
 async def test_basic_job_features_are_skipped_by_the_background_jobs(session, make_merchant, make_brand):

@@ -31,9 +31,8 @@ BILLING_PERIODS = tuple(p.value for p in BillingPeriod)
 class Feature(str, Enum):
     """Everything a plan can switch on or off. The API checks these, not the console."""
 
-    # Every plan, Basic included.
-    LOOKBOOKS = "lookbooks"
     # Growth and above.
+    LOOKBOOKS = "lookbooks"
     CUSTOM_DOMAINS = "custom_domains"
     THEME_TEMPLATES_ALL = "theme_templates_all"
     THEME_EDITOR = "theme_editor"
@@ -97,9 +96,9 @@ FEATURE_DESCRIPTIONS = {
 }
 # Basic: one fixed template (Classic) on the brand's subdomain. A Basic store
 # still sets its logo, colours, banners, announcement bar and WhatsApp number.
-# Lookbooks are on every plan, limited by count (Limit.PUBLISHED_LOOKS); the
+# Lookbooks start at Growth (limited by count, Limit.PUBLISHED_LOOKS); the
 # lookbook section is not an advanced section.
-BASIC_FEATURES = frozenset({Feature.LOOKBOOKS})
+BASIC_FEATURES: frozenset[Feature] = frozenset()
 PRO_ONLY_FEATURES = frozenset({Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT})
 GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES
 
@@ -146,7 +145,7 @@ SETUP_FEE = 50000  # ₹500, once, with the first payment
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
         "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": SETUP_FEE,
-        "product_limit": 50, "staff_limit": 1, "published_look_limit": 2, "monthly_message_quota": 0,
+        "product_limit": 50, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },

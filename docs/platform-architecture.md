@@ -303,9 +303,12 @@ Feature keys added for this: `theme_templates_all`, `theme_editor` (Growth and a
 `theme_advanced_sections`, `theme_custom_css`, `priority_support` (Pro and above).
 `custom_domains` moved from every plan to Growth and above.
 
-Lookbooks are on every plan and limited only by count (`published_look_limit`). The lookbook
-section is an ordinary section, not an advanced one, and the Classic template includes it by
-default so a Basic store shows its lookbooks. Only video and size chart are Pro-only sections.
+Lookbooks start at Growth (2026-12-09: removed from Basic, migration `f1b3d5e7a9c2`) and are
+limited by count (`published_look_limit`: Basic 0, Growth 10, Pro unlimited). Creating, editing
+and publishing a look need `lookbooks`; listing and archiving stay open. A Basic store shows no
+looks, even ones still marked published (they come back on upgrade). The lookbook section is an
+ordinary section, not an advanced one; on Basic it renders nothing. Only video and size chart
+are Pro-only sections.
 
 **Enforcement is on the server** (`require_feature` / `check_limit`, error `FEATURE_NOT_IN_PLAN`
 or `PLAN_LIMIT_REACHED` with the cheapest plan that allows it). The console reads the brand's

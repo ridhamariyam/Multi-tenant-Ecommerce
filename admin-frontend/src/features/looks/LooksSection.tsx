@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { MouseEvent } from "react";
+import { Link } from "react-router-dom";
 import { archiveLook, createLook, listLooks, publishLook, updateLook } from "../../api/looks";
 import type { Look, LookPin } from "../../api/looks";
 import { listProducts, uploadUnattachedImage } from "../../api/products";
@@ -9,6 +10,9 @@ import PageHeader from "../../components/common/PageHeader";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import { usePlanState } from "../billing/PlanGate";
+import { planAllows } from "../store/StoreSection";
+import "../store/store.css";
 import "./looks.css";
 
 const MAX_PINS = 6;
@@ -17,10 +21,18 @@ const MAX_PINS = 6;
 export default function LooksSection() {
   const looks = useApi(listLooks, []);
   const [editing, setEditing] = useState<Look | "new" | null>(null);
+  // Lookbooks start at Growth. A Basic brand still sees its old looks (its store hides them).
+  const { billing } = usePlanState();
+  const allowed = planAllows(billing, "lookbooks");
   return (
     <div className="looks-page">
       <PageHeader title="Lookbooks" subtitle="Pin products on a styled photo. Published looks appear on your store's home page." />
-      {editing ? (
+      {!allowed ? (
+        <div className="store-upgrade" role="note">
+          <span>Lookbooks are included from the Growth plan. Your store's home page shows your products instead.</span>
+          <Link className="btn primary" to="/billing">Upgrade</Link>
+        </div>
+      ) : editing ? (
         <LookEditor look={editing === "new" ? null : editing} onDone={() => { setEditing(null); looks.reload(); }} />
       ) : (
         <button className="primary" onClick={() => setEditing("new")}>New look</button>
@@ -33,7 +45,7 @@ export default function LooksSection() {
             <strong>{look.title}</strong>
             <span className={`badge ${look.status === "PUBLISHED" ? "badge-ok" : "badge-warn"}`}>{look.status === "PUBLISHED" ? "On the store" : "Draft"}</span>
             <span className="muted">{look.pins.length} product{look.pins.length === 1 ? "" : "s"}</span>
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(look)}>Edit</button>
+            {allowed && <button type="button" className="btn btn-sm" onClick={() => setEditing(look)}>Edit</button>}
           </li>
         ))}
       </ul>

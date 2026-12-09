@@ -26,8 +26,8 @@ from app.core.responses import ApiResponse, ok
 from app.core.slugs import slugify
 from app.core.storage import get_storage
 from app.looks.home import shoppable_looks
-from app.subscriptions.constants import Limit
-from app.subscriptions.entitlements import check_limit
+from app.subscriptions.constants import Feature, Limit
+from app.subscriptions.entitlements import check_limit, feature_required
 from app.looks.models import Look, LookItem
 from app.media.constants import MediaKind, Visibility
 from app.media.models import MediaAsset
@@ -39,6 +39,9 @@ public_router = APIRouter(prefix="/storefront/looks", tags=["Storefront-Looks"])
 
 CanView = Depends(require_permission(Permission.CATALOGUE_VIEW, legacy_staff=True))
 CanEdit = Depends(require_permission(Permission.CATALOGUE_MANAGE, legacy_staff=True))
+# Lookbooks start at Growth. Listing and archiving stay open, so a brand that
+# moved down to Basic can still see and clear out its old looks.
+InPlan = [feature_required(Feature.LOOKBOOKS)]
 MAX_PINS = 6
 
 
@@ -144,7 +147,7 @@ async def list_looks(tenant: CurrentTenant, session: AsyncSession = Depends(get_
     return ok([await _read(session, look) for look in looks], message="Looks")
 
 
-@router.post("", response_model=ApiResponse[LookRead], status_code=201, summary="Create a look")
+@router.post("", response_model=ApiResponse[LookRead], status_code=201, summary="Create a look", dependencies=InPlan)
 async def create_look(data: LookWrite, tenant: CurrentTenant, session: AsyncSession = Depends(get_db), user: User = CanEdit):
     base = slugify(data.title, 150, "look")
     slug, n = base, 1
@@ -159,7 +162,7 @@ async def create_look(data: LookWrite, tenant: CurrentTenant, session: AsyncSess
     return ok(await _read(session, look), message="Look created")
 
 
-@router.put("/{look_id}", response_model=ApiResponse[LookRead], summary="Edit a look")
+@router.put("/{look_id}", response_model=ApiResponse[LookRead], summary="Edit a look", dependencies=InPlan)
 async def update_look(look_id: UUID, data: LookWrite, tenant: CurrentTenant, session: AsyncSession = Depends(get_db), user: User = CanEdit):
     look = await _look(session, user.tenant_id, look_id)
     await _apply(session, look, data)
@@ -171,7 +174,7 @@ class Publish(BaseModel):
     published: bool
 
 
-@router.post("/{look_id}/publish", response_model=ApiResponse[LookRead], summary="Show or hide a look on the store")
+@router.post("/{look_id}/publish", response_model=ApiResponse[LookRead], summary="Show or hide a look on the store", dependencies=InPlan)
 async def publish_look(look_id: UUID, data: Publish, tenant: CurrentTenant, session: AsyncSession = Depends(get_db), user: User = CanEdit):
     look = await _look(session, user.tenant_id, look_id)
     if data.published:

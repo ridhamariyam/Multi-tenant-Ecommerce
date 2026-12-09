@@ -29,7 +29,7 @@ const billingOn = (features: Record<string, boolean>) => ({
   plan: null, subscription: null, paused: false, trial_days_left: null,
   effective_plan: { code: "X", name: "X", features },
 });
-const BASIC = billingOn({ lookbooks: true, custom_domains: false, theme_templates_all: false });
+const BASIC = billingOn({ lookbooks: false, custom_domains: false, theme_templates_all: false });
 const GROWTH = billingOn({ lookbooks: true, custom_domains: true, theme_templates_all: true });
 
 const tpl = (key: string, available: boolean, current = false) => ({ key, name: key === "classic" ? "Classic" : "Pulse", description: "", current, available });

@@ -2,8 +2,8 @@
 
 Creates (or tops up) a brand with the slug and subdomain "demo": five
 products in three categories (shirts, tops, dresses), each with its own
-photographs, homepage banners (the first one a video), a lookbook, the
-announcement bar and contact details, cash on delivery switched on, delivery
+photographs, homepage banners (the first one a video), the announcement
+bar and contact details, cash on delivery switched on, delivery
 free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
 and shipping/exchange pages. The photos and the video live in
 app/commands/demo_media (see app.commands.demo_photos). The brand is on the
@@ -57,7 +57,6 @@ from app.commands import demo_photos as photos
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.core.storage import get_storage, upload_key
-from app.looks.models import Look, LookItem
 from app.merchants.models import MerchantAccount
 from app.pricing.models import ShippingSettings
 from app.stores.models import Store
@@ -171,8 +170,6 @@ BANNERS = [
     (["top-1-a.jpg", "top-1-c.jpg", "dress-1-a.jpg", "dress-1-b.jpg"], "top-1-a.jpg",
      "Tops and dresses", "Madder and olive checks, made for warm days.", "/collections/tops", "Shop Tops"),
 ]  # fmt: skip
-LOOK_PHOTOS = ["shirt-2-a.jpg", "top-1-a.jpg"]
-LOOK_PINS = [("cocoa-stripe-loop-shirt", 0.25, 0.45), ("madder-check-smock-top", 0.75, 0.5)]
 
 
 async def _owner(session) -> MerchantAccount:
@@ -336,20 +333,6 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
                                     is_active=True, position=0, items=items))  # fmt: skip
             await session.commit()
             print("create homepage banners")
-
-        if await session.scalar(select(Look.id).where(Look.tenant_id == tid)) is None:
-            from app.looks.router import _cover_asset
-
-            cover_url = await _image(tid, photos.panels(LOOK_PHOTOS, width=1016, height=978))
-            look = Look(tenant_id=tid, title="Stripes meet checks", slug="stripes-meet-checks", status="DRAFT")
-            session.add(look)
-            await session.flush()
-            look.cover_asset_id = await _cover_asset(session, tid, cover_url)
-            for position, (slug, x, y) in enumerate(LOOK_PINS):
-                session.add(LookItem(tenant_id=tid, look_id=look.id, product_id=existing[slug].id, position=position, hotspot_x=x, hotspot_y=y))
-            look.status, look.published_at = "PUBLISHED", datetime.now(timezone.utc)
-            await session.commit()
-            print("create lookbook 'Stripes meet checks'")
 
     await dispose_engine()
     root = get_settings().platform_root_domain

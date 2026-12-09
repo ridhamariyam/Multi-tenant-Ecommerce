@@ -51,9 +51,9 @@ async def test_reset_with_no_demo_brand_does_nothing(session):
 
 
 def test_every_photo_the_demo_names_is_shipped():
-    from app.commands.demo_boutique import BANNERS, LOOK_PHOTOS, PRODUCTS, VIDEO, VIDEO_POSTER
+    from app.commands.demo_boutique import BANNERS, PRODUCTS, VIDEO, VIDEO_POSTER
 
-    named = {name for p in PRODUCTS for name in p.photos} | set(LOOK_PHOTOS) | {VIDEO, VIDEO_POSTER}
+    named = {name for p in PRODUCTS for name in p.photos} | {VIDEO, VIDEO_POSTER}
     for desktop, phone, *_ in BANNERS:
         named |= set(desktop or []) | ({phone} if phone else set())
     assert all((demo_photos.MEDIA / name).is_file() for name in named)

@@ -169,7 +169,7 @@ Then:
 3. **Email check:** `railway ssh -s api -- python -m app.commands.smtp_check --to <your email>`.
 4. **Demo store:** `railway ssh -s api -- python -m app.commands.demo_boutique`
    (Nila Studio on Classic: 5 products in Shirts/Tops/Dresses with real photos,
-   a video hero and two photo banners, a lookbook, COD on, delivery free from
+   a video hero and two photo banners, COD on, delivery free from
    Rs 1,499, its own privacy/terms/shipping pages; media in
    `backend/app/commands/demo_media`).
    To put it back as seeded after a sales demo: add `--reset` (deletes only

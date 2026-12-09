@@ -27,6 +27,8 @@ from app.catalogue.service import ProductService
 from app.core.database import get_db
 from app.core.responses import ApiResponse, ok
 from app.looks.models import Look, LookItem
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.subscriptions.models import BrandSubscription, SubscriptionPlan
 from app.tenants.resolver import CurrentTenant
 
@@ -67,8 +69,11 @@ async def sellable_product_ids(session: AsyncSession, tenant_id: uuid.UUID, prod
 async def shoppable_looks(session: AsyncSession, tenant_id: uuid.UUID) -> list[Look]:
     """Published looks with at least one pinned product a shopper can buy now.
 
-    A look whose every pin is sold out (or no longer live) is skipped.
+    A look whose every pin is sold out (or no longer live) is skipped. A brand
+    whose plan has no lookbooks (Basic) shows none, published or not.
     """
+    if not await has_feature(session, tenant_id, Feature.LOOKBOOKS):
+        return []
     looks = (
         await session.scalars(
             select(Look)
