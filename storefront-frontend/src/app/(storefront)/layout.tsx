@@ -2,12 +2,13 @@ import pageStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.mod
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
 import ClassicFooter from '@/components/classic/ClassicFooter';
 import ClassicHeader from '@/components/classic/ClassicHeader';
+import EcommeeSite from '@/components/ecommee/EcommeeSite';
 import StorefrontShell from '@/components/StorefrontShell';
 import SiteFooter from '@/components/theme/SiteFooter';
 import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
-import { getBrand } from '@/lib/storefront/brand';
+import { getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { sizeDemo } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
@@ -41,6 +42,16 @@ async function loadShellData(): Promise<{
 /** Nested inside app/layout.tsx, which owns <html>, <head> and <body>. */
 export default async function StorefrontLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [{ user, cart, wishlist }, brand] = await Promise.all([loadShellData(), getBrand()]);
+  // The platform's root domain (ecommee.online) is the Ecommee website, not a shop.
+  if (brand?.platformHome) {
+    return (
+      <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
+        <EcommeeSite home={brand.platformHome} site={await getStoreSite()}>
+          {children}
+        </EcommeeSite>
+      </StorefrontShell>
+    );
+  }
   // Set again here: the shared page styles (pageStyles.page) define the same names on this element.
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
   // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.

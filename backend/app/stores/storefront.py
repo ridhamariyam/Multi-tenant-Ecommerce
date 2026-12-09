@@ -9,15 +9,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.responses import ApiResponse, ok
 from app.payments import gateway
 from app.stores.service import StoreService, store_url
-from app.tenants.resolver import CurrentTenant
+from app.tenants.models import Tenant
+from app.tenants.resolver import LOOPBACK_HOSTS, CurrentTenant, request_hostname
 from app.themes.service import published_document
 
 router = APIRouter(prefix="/storefront", tags=["Storefront-Store"])
@@ -47,6 +49,14 @@ class StorefrontPaymentsRead(BaseModel):
     razorpay_key_id: str | None  # public by design: Razorpay Checkout needs it
 
 
+class PlatformHomeRead(BaseModel):
+    """Where the Ecommee website's buttons go."""
+
+    signup_url: str  # the console's merchant registration
+    console_url: str  # the console's sign-in
+    demo_url: str  # the demo store
+
+
 class StorefrontResolveRead(BaseModel):
     brand: StorefrontBrandRead
     store: StorefrontStoreRead
@@ -54,6 +64,23 @@ class StorefrontResolveRead(BaseModel):
     preview: bool  # True when the store is unpublished and a staff member is viewing it
     # The published theme document (app.themes.schemas.ThemeDocument); the storefront draws it.
     theme: dict[str, Any]
+    # Set only on the platform's own root domain (ecommee.online; localhost in
+    # development): the storefront shows the Ecommee website there, not a shop.
+    platform_home: PlatformHomeRead | None = None
+
+
+def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
+    settings = get_settings()
+    if tenant.slug != settings.seed_tenant_slug:
+        return None
+    host = request_hostname(request)
+    root = settings.platform_root_domain.strip().lower().strip(".")
+    local = host in LOOPBACK_HOSTS and not settings.is_production
+    if not (local or host in {root, f"www.{root}"}):
+        return None
+    console = settings.console_base_url
+    demo = "http://demo.localhost:3000" if local or root == "localhost" else f"https://demo.{root}"
+    return PlatformHomeRead(signup_url=f"{console}/register", console_url=f"{console}/", demo_url=demo)
 
 
 @router.get(
@@ -62,7 +89,7 @@ class StorefrontResolveRead(BaseModel):
     summary="The brand and store this storefront host serves",
 )
 async def resolve_storefront(
-    tenant: CurrentTenant, response: Response, session: AsyncSession = Depends(get_db)
+    tenant: CurrentTenant, request: Request, response: Response, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[StorefrontResolveRead]:
     store = await StoreService(session, tenant).get()
     # Never cached: a suspended or unpublished store must stop serving at once,
@@ -93,6 +120,7 @@ async def resolve_storefront(
             payments=StorefrontPaymentsRead(online=key_id is not None, razorpay_key_id=key_id),
             preview=not store.published,
             theme=theme,
+            platform_home=platform_home(request, tenant),
         ),
         message="Storefront",
     )

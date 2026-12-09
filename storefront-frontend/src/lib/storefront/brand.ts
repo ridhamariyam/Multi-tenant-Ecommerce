@@ -34,6 +34,15 @@ export interface StorefrontBrand {
   onlinePayments: boolean;
   /** Public Razorpay key id for Checkout; null when online payment is off. */
   razorpayKeyId: string | null;
+  /** Only on the platform's root domain: show the Ecommee website, not a shop. */
+  platformHome: PlatformHome | null;
+}
+
+/** Where the Ecommee website's buttons go (from the API, so they match each environment). */
+export interface PlatformHome {
+  signupUrl: string;
+  consoleUrl: string;
+  demoUrl: string;
 }
 
 export type StorefrontState =
@@ -56,6 +65,7 @@ interface ResolveResponse {
   payments?: { online: boolean; razorpay_key_id: string | null };
   /** Absent from an API older than the theme engine. */
   theme?: ThemeDocument;
+  platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
 }
 
 /**
@@ -72,7 +82,7 @@ export const FALLBACK_BRAND_NAME = 'Ecomme';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {
-    const { brand, store, payments, theme } = await apiRequest<ResolveResponse>('/storefront/resolve', {
+    const { brand, store, payments, theme, platform_home: home } = await apiRequest<ResolveResponse>('/storefront/resolve', {
       cache: 'no-store',
     });
     const override = devThemeOverride();
@@ -92,6 +102,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         themeDocument,
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
+        platformHome: home ? { signupUrl: home.signup_url, consoleUrl: home.console_url, demoUrl: home.demo_url } : null,
       },
     };
   } catch (error) {

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 
 import ClassicHome from '@/components/classic/ClassicHome';
+import EcommeeHome from '@/components/ecommee/EcommeeHome';
 import SizeDemoHome from '@/components/classic/SizeDemoHome';
 import ThemeHome from '@/components/theme/ThemeHome';
+import { listPlans } from '@/lib/api/plans';
 import { absoluteUrl, DEFAULT_OG_IMAGE, JsonLd } from '@/lib/seo';
 import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { loadHome } from '@/lib/storefront/home';
@@ -11,6 +13,16 @@ import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, brand, site] = await Promise.all([brandName(), getBrand(), getStoreSite()]);
+  if (brand?.platformHome) {
+    const title = 'Ecommee: your own online store';
+    const about = 'Ecommee gives brands in India their own online store with payments, cash on delivery, invoices and shipping, run from one console.';
+    return {
+      title: { absolute: title },
+      description: about,
+      alternates: { canonical: '/' },
+      openGraph: { title, description: about, url: '/', images: [DEFAULT_OG_IMAGE] },
+    };
+  }
   const description = site.tagline || brand?.description || `Shop ${name} online.`;
   return {
     title: { absolute: name },
@@ -26,6 +38,15 @@ export const dynamic = 'force-dynamic';
 /** The store's home: whatever its published theme lists, in order; Classic draws it the size.co.uk way. */
 export default async function Home() {
   const [brand, site] = await Promise.all([getBrand(), getStoreSite()]);
+  if (brand?.platformHome) {
+    const homeUrl = await absoluteUrl('/');
+    return (
+      <>
+        <JsonLd data={{ '@context': 'https://schema.org', '@type': 'Organization', name: 'Ecommee', url: homeUrl }} />
+        <EcommeeHome home={brand.platformHome} plans={await listPlans()} />
+      </>
+    );
+  }
   const theme = brand?.themeDocument ?? fallbackTheme(null);
   const storeName = brand?.name ?? (await brandName());
   const data = await loadHome(theme.sections.filter(section => section.enabled));
