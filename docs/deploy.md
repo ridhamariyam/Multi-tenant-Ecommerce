@@ -31,7 +31,7 @@ were applied through Railway's GraphQL API (`serviceInstanceUpdate`), because
 |---|---|---|
 | **Railway account** (same account as before), logged in on this machine | hosts everything | **Pro** (about $20/month plus usage) is needed for clients' own domains (Hobby allows 2 custom domains per service, and the root and wildcard use both) and for volume backups. Hobby works for launch with `name.ecommee.online` only. |
 | **DNS for ecommee.online** (now at Hostinger, `dns-parking.com`), ideally moved to **Cloudflare** (free) | the root domain needs a CNAME, which plain DNS doesn't allow next to the TXT/MX records; Cloudflare "flattens" it | At Hostinger, change the nameservers to the two Cloudflare gives you. Delete the parking `A @ 2.57.91.91` record. Keep the `_dmarc` and SPF TXT records (§6). The exact records are in §6. |
-| **Gmail account for Ecomme** with 2-step verification and an **app password** | Ecomme-to-merchant emails only: invites, receipts, plan and limit notices | Google Account → Security → App passwords. Limit about 500 emails/day. Emails come from the Gmail address. Shoppers get no email: Basic shoppers see the order confirmation on screen and on Track order, and Growth/Pro shoppers get SMS/WhatsApp through MSG91 (step 5). |
+| **Email sending account**: Brevo or Zoho ZeptoMail (recommended), or Gmail | merchant emails (invites, receipts, plan and limit notices) and **shopper order emails on every plan** (placed, confirmed, shipped, delivered, when the shopper gives an email) | You set the SMTP variables in Railway yourself (§10). Sending as `noreply@ecommee.online` needs the domain records in §10. |
 | **Razorpay (your own account), live keys** | clients pay you for plans | Dashboard → Settings → API keys (live). Also create webhooks (§5). The November keys were exposed in the public repo: **regenerate them**. |
 | Uptime monitor (optional, free) | alerts when the site is down | for example UptimeRobot on `https://ecommee.online/health/ready` |
 
@@ -96,12 +96,8 @@ S3_BUCKET=ecommee-media
 S3_ENDPOINT_URL=http://${{minio.RAILWAY_PRIVATE_DOMAIN}}:9000
 S3_PUBLIC_BASE_URL=https://ecommee.online/ecommee-media
 S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY        # MinIO root user/password from §2
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURITY=starttls
-SMTP_USERNAME=<the Ecomme Gmail address>
-SMTP_PASSWORD=<its app password>
-EMAIL_FROM_ADDRESS=<the Ecomme Gmail address>
+SMTP_HOST / SMTP_PORT / SMTP_SECURITY / SMTP_USERNAME / SMTP_PASSWORD   # §10; you set these
+EMAIL_FROM_ADDRESS=noreply@ecommee.online     # set now; see §10 for Gmail
 EMAIL_FROM_NAME=Ecomme
 RAZORPAY_ENVIRONMENT=production
 PRODUCTION_RAZORPAY_API_KEY / PRODUCTION_RAZORPAY_API_SECRET   # your live keys
@@ -203,18 +199,42 @@ check. That's usually a CNAME for `@` (Cloudflare flattens it), a CNAME for
 for the wildcard. Railway issues and renews the certificates (root,
 wildcard and app) by itself.
 
-Email DNS: mail is sent through Gmail from a Gmail address, so the domain's
-SPF (`v=spf1 -all`) and DMARC (`p=reject`) records stay as they are: they
-stop anyone sending mail as `@ecommee.online`. Change them only if you later
-send from an `@ecommee.online` address.
+Email DNS records are in §10.
 
 ## 7. Clients' own domains (Growth/Pro)
 
-Each one is added to the caddy service (`railway domain shop.client.in -s caddy`).
-The client creates the CNAME Railway returns, plus our `_ecomme-verify` TXT
-record. The app's own TXT check decides which brand the domain serves. This
-needs the Railway **Pro** plan (Hobby has no domains left). Step 7 automates
-the request ("NEEDS_OPERATOR" plus a support request).
+**The limit:** the workspace is on Railway **Hobby**, which allows **2
+custom domains per service**. The caddy service already uses both
+(`ecommee.online` and `*.ecommee.online`), and console uses one
+(`app.ecommee.online`). So on Hobby **no client can have their own
+domain**. Every store still works on `name.ecommee.online` (the wildcard
+covers all of them, with no limit). Pro allows 20 custom domains per service
+(more on request).
+
+**When the first Growth/Pro client wants their own domain:**
+
+1. Railway dashboard → workspace "ridha mariyam's Projects" → **Settings →
+   Plans → upgrade to Pro** (about $20/month, plus usage). Nothing restarts
+   and no addresses change.
+2. Optional, while on Pro: Postgres → Backups → turn on scheduled volume
+   backups (daily). The nightly `backup` job keeps running as well.
+3. For each client domain (for example `shop.client.in`):
+   ```sh
+   railway domain shop.client.in -s caddy --json
+   ```
+   Send the client the records Railway returns (a CNAME, and the
+   `_railway-verify` TXT), plus our own `_ecomme-verify` TXT shown in their
+   console under Store & branding → Domains. Railway issues the certificate
+   once the CNAME resolves. The app's TXT check decides which brand the
+   domain serves.
+4. Check: `railway domain status shop.client.in -s caddy`, then open the
+   domain. Store & branding shows it as verified.
+
+A client domain that is a bare domain (`client.in`, no `www`/`shop`) needs a
+DNS host that allows a root CNAME (Cloudflare does). Otherwise use `www.`
+and redirect the bare domain at their registrar. Step 7 creates a support
+request ("NEEDS_OPERATOR") automatically when a client adds a domain, so
+these steps aren't missed.
 
 ## 8. Health checks after each deploy
 
@@ -246,3 +266,60 @@ the jobs and any missing provider keys.
 - **After launch is confirmed:** shut down the old `cliq` project in the old
   account. Its database holds only test data, and its secrets were the
   exposed ones. Take a final backup first. Removing it is your call.
+
+## 10. Email: SMTP settings and the domain's email records
+
+The app sends every email through plain SMTP, so any provider works by
+changing variables (api **and** scheduler: the scheduler sends the queued
+emails). **You set these in Railway yourself:** never paste the passwords in
+chat or in the repo. Emails wait in the outbox until SMTP is set, and then go
+out.
+
+| Variable | Brevo | Zoho ZeptoMail | Gmail (app password) |
+|---|---|---|---|
+| `SMTP_HOST` | `smtp-relay.brevo.com` | `smtp.zeptomail.in` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` | `587` | `587` |
+| `SMTP_SECURITY` | `starttls` | `starttls` | `starttls` |
+| `SMTP_USERNAME` | your Brevo SMTP login (Brevo → SMTP & API) | `emailapikey` | the Gmail address |
+| `SMTP_PASSWORD` | the Brevo SMTP key | the ZeptoMail SMTP password (Mail Agent → SMTP) | a 16-character app password |
+| `EMAIL_FROM_ADDRESS` | `noreply@ecommee.online` | `noreply@ecommee.online` | **the Gmail address** (see below) |
+| Free volume | 300 emails/day | pay as you go (credits) | about 500/day |
+
+```sh
+railway variables -s api --set SMTP_HOST=… --set SMTP_PORT=587 --set SMTP_SECURITY=starttls \
+  --set SMTP_USERNAME=… --set SMTP_PASSWORD=… --set EMAIL_FROM_ADDRESS=noreply@ecommee.online
+# then the same on -s scheduler, and test:
+SSH_AUTH_SOCK= railway ssh -i ~/.ssh/id_ed25519_railway -s api -- python -m app.commands.smtp_check --to <you>
+```
+
+The API refuses to start with unencrypted SMTP in production. A Gmail
+password that isn't a 16-character app password is also refused.
+
+**Gmail and `noreply@ecommee.online` don't mix.** The domain publishes
+DMARC `p=reject`. A free Gmail account can't DKIM-sign mail for
+`ecommee.online`, so mail "from" `noreply@ecommee.online` sent through Gmail
+fails DMARC and is rejected by Gmail, Outlook and Yahoo inboxes. With
+Gmail, set `EMAIL_FROM_ADDRESS` to the Gmail address itself. To send as
+`noreply@ecommee.online`, use Brevo or ZeptoMail (or Google Workspace) and
+add the records below.
+
+### DNS records for sending as noreply@ecommee.online
+
+Today the domain has `TXT @ "v=spf1 -all"` (nobody may send) and
+`TXT _dmarc "v=DMARC1; p=reject"`. Change them as follows. Keep exactly
+**one** SPF record on `@`.
+
+| Type | Name | Value | Notes |
+|---|---|---|---|
+| TXT | `@` | Brevo: `v=spf1 include:spf.brevo.com ~all` · ZeptoMail: `v=spf1 include:zeptomail.net ~all` | replaces `v=spf1 -all`. Both providers mainly authenticate through DKIM; the include is harmless and some checkers expect it. |
+| DKIM | Brevo: CNAME `brevo1._domainkey` and `brevo2._domainkey` · ZeptoMail: TXT `<selector>._domainkey` | **copy the values from the provider's domain page** | generated per account; they can't be known in advance |
+| Provider check | Brevo: TXT `@` `brevo-code:…` · ZeptoMail: CNAME bounce record (for example `bounce-zem`) | copy from the provider | proves you own the domain; the ZeptoMail bounce CNAME also covers SPF |
+| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:<an inbox you read>; adkim=r; aspf=r; pct=100` | start with `quarantine` while you check the reports. Move back to `p=reject` after 2–4 weeks of clean reports. |
+
+In Cloudflare, all of these are **DNS only**. After adding them, press
+**Verify/Authenticate** on the provider's domain page, then run
+`smtp_check` and look at the received email's headers: `spf=pass`,
+`dkim=pass` and `dmarc=pass` (Gmail: ⋮ → Show original).
+
+References: Brevo, [Authenticate your domain](https://help.brevo.com/hc/en-us/articles/12163873383186);
+ZeptoMail, [SPF and DKIM authentication](https://www.zoho.com/zeptomail/help/spf-dkim-verification.html).
