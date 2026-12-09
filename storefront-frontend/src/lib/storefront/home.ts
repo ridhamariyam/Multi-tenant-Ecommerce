@@ -14,6 +14,8 @@ import type { ThemeSection } from '@/types/theme';
 export interface HomeBanner {
   image: string;
   mobileImage: string | null;
+  /** A video played over the picture (the picture is its poster). */
+  video: string | null;
   heading: string | null;
   text: string | null;
   link: string | null;
@@ -61,6 +63,7 @@ interface CmsSection {
   items: {
     image_url: string | null;
     mobile_image_url: string | null;
+    video_url?: string | null;
     heading: string | null;
     text: string | null;
     link_url: string | null;
@@ -99,6 +102,7 @@ async function loadBanners(): Promise<HomeBanner[]> {
     .map(item => ({
       image: mediaUrl(item.image_url!),
       mobileImage: mediaUrl(item.mobile_image_url),
+      video: mediaUrl(item.video_url ?? null),
       heading: item.heading,
       text: item.text,
       link: item.link_url,

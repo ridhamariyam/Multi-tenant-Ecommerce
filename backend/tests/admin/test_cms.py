@@ -141,6 +141,26 @@ async def test_banner_links_must_be_safe(client, admin_headers):
     assert response.status_code == 422
 
 
+async def test_a_banner_video_reaches_the_storefront_and_must_be_a_safe_url(client, admin_headers):
+    bad = await client.post(
+        f"{CMS}/sections",
+        json={"section_type": "HERO_BANNER", "items": [{"image_url": "/media/a.jpg", "video_url": "javascript:x"}]},
+        headers=admin_headers,
+    )
+    good = await client.post(
+        f"{CMS}/sections",
+        json={"section_type": "HERO_BANNER", "is_active": True,
+              "items": [{"image_url": "/media/poster.jpg", "video_url": "/media/hero.mp4"}]},
+        headers=admin_headers,
+    )  # fmt: skip
+
+    home = (await client.get(f"{STOREFRONT_CMS}/home")).json()["data"]
+
+    assert bad.status_code == 422
+    assert good.status_code == 201
+    assert home[0]["items"][0]["video_url"] == "/media/hero.mp4"
+
+
 # --------------------------------------------------------------------- pages
 
 

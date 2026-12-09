@@ -1,12 +1,13 @@
-"""The demo boutique: a sample Kerala store on the Classic template (demo.ecommee.online).
+"""The demo store: Nila Studio, on the Classic template (demo.ecommee.online).
 
-Creates (or tops up) a brand with the slug and subdomain "demo": twelve
-sample products in six categories, three homepage banners, a lookbook, the
+Creates (or tops up) a brand with the slug and subdomain "demo": five
+products in three categories (shirts, tops, dresses), each with its own
+photographs, homepage banners (the first one a video), a lookbook, the
 announcement bar and contact details, cash on delivery switched on, delivery
 free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
-and shipping/returns pages. Every picture is drawn locally
-(app.commands.boutique_images) and marked SAMPLE: no photos, nothing of
-anybody else's. The brand is on the internal PLATFORM plan and published.
+and shipping/exchange pages. The photos and the video live in
+app/commands/demo_media (see app.commands.demo_photos). The brand is on the
+internal PLATFORM plan and published.
 
 There are no sample reviews: the testimonials section shows real ones only.
 
@@ -40,15 +41,22 @@ from app.brands.schemas import BrandRegister
 from app.brands.service import BrandService
 from app.catalogue.constants import CatalogueStatus
 from app.catalogue.models import Category, Product
-from app.catalogue.schemas import CategoryCreate, ProductCreate, ProductImageCreate, VariantCreate, VariantOptionValue
+from app.catalogue.schemas import (
+    CategoryCreate,
+    ProductCreate,
+    ProductImageCreate,
+    VariantCreate,
+    VariantOptionValue,
+)
 from app.catalogue.service import CategoryService, ProductService, VariantService
 from app.catalogue.uploads import store_image
 from app.cms.constants import ContentStatus, PageType, SectionType
 from app.cms.models import ContentPage, HomeSection, SiteSettings
 from app.cod.models import CodSettings
-from app.commands import boutique_images as draw
+from app.commands import demo_photos as photos
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
+from app.core.storage import get_storage, upload_key
 from app.looks.models import Look, LookItem
 from app.merchants.models import MerchantAccount
 from app.pricing.models import ShippingSettings
@@ -58,14 +66,13 @@ from app.subscriptions.service import SubscriptionService
 from app.tenants.models import Tenant
 
 SLUG = "demo"
-NAME = "Nila Boutique"
+NAME = "Nila Studio"
 OWNER_EMAIL = "demo-owner@ecomme.invalid"
 DESCRIPTION = (
-    "A sample Kerala boutique on Ecomme: kasavu sarees, kurta sets, set mundu and "
-    "temple-style jewellery, with cash on delivery across India."
+    "A sample store on Ecomme: relaxed cotton shirts, tops and dresses in checks and stripes, "
+    "with cash on delivery across India."
 )
-SIZES = ["S", "M", "L", "XL"]
-FREE = ["Free size"]
+SIZES = ["XS", "S", "M", "L", "XL"]
 STOCK = 20
 
 
@@ -76,45 +83,32 @@ class Sample:
     category: str
     blurb: str
     price: str
-    picture: tuple[str, str]  # boutique_images shape and colour
-    sizes: list[str]
+    photos: list[str]  # files in demo_media, the first is the main picture
     featured: bool = False
 
 
 CATEGORIES = {
-    "Sarees": "Kasavu and handloom sarees.",
-    "Kurta sets": "Everyday and festive kurta sets.",
-    "Set mundu": "Two-piece Kerala set mundu.",
-    "Dupattas": "Light dupattas with woven borders.",
-    "Jewellery": "Temple-style earrings and bags.",
-    "Kids": "Festive wear for little ones.",
+    "Shirts": "Oversized and relaxed shirts in woven stripes.",
+    "Tops": "Light, gathered tops for warm days.",
+    "Dresses": "Easy dresses with pockets.",
 }
 
 PRODUCTS: list[Sample] = [
-    Sample("kasavu-tissue-saree", "Kasavu Tissue Saree", "Sarees", "Cream tissue saree with a broad gold border.",
-           "4499.00", ("saree", "#d9c39a"), FREE, True),
-    Sample("maroon-border-saree", "Maroon Border Saree", "Sarees", "Off-white handloom saree, maroon and gold border.",
-           "3899.00", ("saree", "#7b2331"), FREE, True),
-    Sample("peacock-silk-saree", "Peacock Silk Saree", "Sarees", "Soft silk saree in peacock green.",
-           "6299.00", ("saree", "#1f5f5b"), FREE),
-    Sample("mint-cotton-kurta-set", "Mint Cotton Kurta Set", "Kurta sets", "Straight kurta with pants, mint cotton.",
-           "1899.00", ("kurta", "#6fa596"), SIZES, True),
-    Sample("mustard-festive-kurta", "Mustard Festive Kurta", "Kurta sets", "A-line kurta with a gold hem.",
-           "2299.00", ("kurta", "#c98f2b"), SIZES, True),
-    Sample("indigo-block-kurta", "Indigo Block Kurta", "Kurta sets", "Hand-block printed indigo kurta.",
-           "1699.00", ("kurta", "#2e3f73"), SIZES),
-    Sample("classic-set-mundu", "Classic Set Mundu", "Set mundu", "Two-piece set mundu with a fine kasavu line.",
-           "2499.00", ("mundu", "#efe3c8"), FREE, True),
-    Sample("green-border-set-mundu", "Green Border Set Mundu", "Set mundu", "Set mundu with a green and gold border.",
-           "2799.00", ("mundu", "#e8dcc0"), FREE),
-    Sample("rose-chiffon-dupatta", "Rose Chiffon Dupatta", "Dupattas", "Light chiffon dupatta, woven border.",
-           "899.00", ("dupatta", "#c9707c"), FREE),
-    Sample("temple-jhumka", "Temple Jhumka", "Jewellery", "Gold-tone jhumkas with a bead fringe.",
-           "749.00", ("jhumka", "#8a2b3a"), FREE, True),
-    Sample("silk-potli-bag", "Silk Potli Bag", "Jewellery", "Drawstring potli in raw silk.",
-           "1199.00", ("potli", "#7a3f8f"), FREE),
-    Sample("girls-pattu-frock", "Girls' Pattu Frock", "Kids", "Silk frock with a gold hem, ages 2 to 8.",
-           "1599.00", ("frock", "#b33a4a"), ["2-3Y", "4-5Y", "6-7Y", "8Y"], True),
+    Sample("olive-check-shirt-dress", "Olive Check Shirt Dress", "Dresses",
+           "Handwoven olive check with lilac lines, a gathered yoke and button front.",
+           "2890.00", ["dress-1-a.jpg", "dress-1-b.jpg"], True),
+    Sample("moss-stripe-oversized-shirt", "Moss Stripe Oversized Shirt", "Shirts",
+           "Crinkled cotton in moss stripes, dropped shoulders and full sleeves.",
+           "1990.00", ["shirt-1-b.jpg", "shirt-1-a.jpg", "shirt-1-c.jpg"], True),
+    Sample("cocoa-stripe-loop-shirt", "Cocoa Stripe Loop-Button Shirt", "Shirts",
+           "Cocoa and cream stripes with knotted loop buttons down the front.",
+           "2190.00", ["shirt-2-b.jpg", "shirt-2-a.jpg"], True),
+    Sample("lemon-stripe-loop-shirt", "Lemon Stripe Loop-Button Shirt", "Shirts",
+           "The loop-button shirt in lemon and teal stripes.",
+           "2190.00", ["shirt-2-c.jpg"]),
+    Sample("madder-check-smock-top", "Madder Check Smock Top", "Tops",
+           "Soft madder-red check, gathered neckline with tassel ties and blouson sleeves.",
+           "1690.00", ["top-1-a.jpg", "top-1-b.jpg", "top-1-c.jpg"], True),
 ]  # fmt: skip
 
 FREE_DELIVERY_FROM = Decimal("1499.00")
@@ -159,18 +153,26 @@ Every order is paid in cash (or UPI to the courier) on delivery.
 
 ## Exchanges
 Unworn items with tags on can be exchanged for another size or colour within 7 days of delivery. Write to us through
-the Contact page with your order number. Sarees with the blouse piece cut, and jewellery, cannot be exchanged.
+the Contact page with your order number.
 
 ## Refunds
 We do not take returns for a refund. If an item arrives damaged, tell us within 48 hours of delivery with a photo and
 we replace it or refund it in full."""),
 }
 
+# Homepage banners: (desktop photos, phone photo, heading, text, link, button). The first
+# one plays the hero video, with its first frame as the picture until it loads.
+VIDEO = "hero.mp4"
+VIDEO_POSTER = "hero-poster.jpg"
 BANNERS = [
-    ("#7b2331", "saree", "The Onam edit", "Kasavu sarees and set mundu, woven in Kerala.", "/collections/sarees", "Shop sarees"),
-    ("#1f5f5b", "kurta", "Everyday kurta sets", "Breathable cotton for long Kerala days.", "/collections/kurta-sets", "Shop kurtas"),
-    ("#8a5a1f", "jhumka", "Finish the look", "Temple-style jhumkas and silk potlis.", "/collections/jewellery", "Shop jewellery"),
-]
+    (None, None, "New season, checks and stripes", "Woven cotton shirts, tops and dresses.", "/products", "Shop Now"),
+    (["shirt-2-a.jpg", "shirt-1-a.jpg", "shirt-2-c.jpg", "shirt-1-b.jpg"], "shirt-2-c.jpg",
+     "The shirt edit", "Oversized fits with loop buttons and woven stripes.", "/collections/shirts", "Shop Shirts"),
+    (["top-1-a.jpg", "top-1-c.jpg", "dress-1-a.jpg", "dress-1-b.jpg"], "top-1-a.jpg",
+     "Tops and dresses", "Madder and olive checks, made for warm days.", "/collections/tops", "Shop Tops"),
+]  # fmt: skip
+LOOK_PHOTOS = ["shirt-2-a.jpg", "top-1-a.jpg"]
+LOOK_PINS = [("cocoa-stripe-loop-shirt", 0.25, 0.45), ("madder-check-smock-top", 0.75, 0.5)]
 
 
 async def _owner(session) -> MerchantAccount:
@@ -184,7 +186,11 @@ async def _owner(session) -> MerchantAccount:
 
 
 async def _image(tenant_id, data: bytes) -> str:
-    return await store_image(tenant_id, "image/png", data)
+    return await store_image(tenant_id, "image/jpeg", data)
+
+
+async def _video(tenant_id, data: bytes) -> str:
+    return await get_storage().save(data, key=upload_key(tenant_id, ".mp4"), content_type="video/mp4")
 
 
 class NotTheDemoBrand(RuntimeError):
@@ -266,8 +272,8 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         if site is None:
             site = SiteSettings(tenant_id=tid, social_links={})
             session.add(site)
-        site.tagline = site.tagline or "Handloom and festive wear from Kerala, delivered across India."
-        site.address = site.address or "Sample address, Kochi, Kerala"
+        site.tagline = site.tagline or "Woven cotton shirts, tops and dresses, delivered across India."
+        site.address = site.address or "Sample address, Bengaluru"
         site.announcement_text = site.announcement_text or "Free shipping on orders over ₹1,499 · Cash on delivery available"
         site.announcement_link = site.announcement_link or "/products"
         if whatsapp:
@@ -291,16 +297,18 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         for i, sample in enumerate(PRODUCTS):
             if sample.slug in existing:
                 continue
-            url = await _image(tid, draw.garment(*sample.picture))
+            images = [
+                ProductImageCreate(url=await _image(tid, photos.read(name)), alt_text=sample.name, sort_order=n, is_primary=n == 0)
+                for n, name in enumerate(sample.photos)
+            ]
             product = await products.create(
                 ProductCreate(
                     category_id=categories[sample.category].id, name=sample.name, slug=sample.slug,
                     short_description=sample.blurb, description=f"{sample.blurb} A sample product in the Ecomme demo store.",
-                    brand=NAME, status=CatalogueStatus.ACTIVE, is_featured=sample.featured,
-                    images=[ProductImageCreate(url=url, alt_text=sample.name, sort_order=0, is_primary=True)],
+                    brand=NAME, status=CatalogueStatus.ACTIVE, is_featured=sample.featured, images=images,
                 )
             )  # fmt: skip
-            for size in sample.sizes:
+            for size in SIZES:
                 await variants.create(
                     product.id,
                     VariantCreate(
@@ -314,12 +322,16 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
 
         if await session.scalar(select(HomeSection.id).where(HomeSection.tenant_id == tid, HomeSection.section_type == SectionType.HERO_BANNER.value)) is None:
             items = []
-            for colour, kind, heading, text, link, cta in BANNERS:
-                items.append({
-                    "image_url": await _image(tid, draw.banner(colour, kind, width=1600, height=700)),
-                    "mobile_image_url": await _image(tid, draw.banner(colour, kind, width=800, height=1000)),
-                    "heading": heading, "text": text, "link_url": link, "cta_label": cta, "alt_text": "",
-                })  # fmt: skip
+            for desktop, phone, heading, text, link, cta in BANNERS:
+                if desktop is None:
+                    poster = await _image(tid, photos.read(VIDEO_POSTER))
+                    item = {"image_url": poster, "mobile_image_url": None, "video_url": await _video(tid, photos.read(VIDEO))}
+                else:
+                    item = {
+                        "image_url": await _image(tid, photos.panels(desktop, width=1800, height=520)),
+                        "mobile_image_url": await _image(tid, photos.panels([phone], width=800, height=1000)),
+                    }
+                items.append({**item, "heading": heading, "text": text, "link_url": link, "cta_label": cta, "alt_text": ""})
             session.add(HomeSection(tenant_id=tid, section_type=SectionType.HERO_BANNER.value, title="Homepage banners",
                                     is_active=True, position=0, items=items))  # fmt: skip
             await session.commit()
@@ -328,17 +340,16 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         if await session.scalar(select(Look.id).where(Look.tenant_id == tid)) is None:
             from app.looks.router import _cover_asset
 
-            cover_url = await _image(tid, draw.banner("#b0874a", "saree", width=800, height=1000))
-            look = Look(tenant_id=tid, title="Onam morning", slug="onam-morning", status="DRAFT")
+            cover_url = await _image(tid, photos.panels(LOOK_PHOTOS, width=1016, height=978))
+            look = Look(tenant_id=tid, title="Stripes meet checks", slug="stripes-meet-checks", status="DRAFT")
             session.add(look)
             await session.flush()
             look.cover_asset_id = await _cover_asset(session, tid, cover_url)
-            pins = [("kasavu-tissue-saree", 0.5, 0.42), ("temple-jhumka", 0.38, 0.2), ("silk-potli-bag", 0.66, 0.7)]
-            for position, (slug, x, y) in enumerate(pins):
+            for position, (slug, x, y) in enumerate(LOOK_PINS):
                 session.add(LookItem(tenant_id=tid, look_id=look.id, product_id=existing[slug].id, position=position, hotspot_x=x, hotspot_y=y))
             look.status, look.published_at = "PUBLISHED", datetime.now(timezone.utc)
             await session.commit()
-            print("create lookbook 'Onam morning'")
+            print("create lookbook 'Stripes meet checks'")
 
     await dispose_engine()
     root = get_settings().platform_root_domain

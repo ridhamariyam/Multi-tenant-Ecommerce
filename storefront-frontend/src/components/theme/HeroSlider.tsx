@@ -7,6 +7,7 @@ import type { HomeBanner } from '@/lib/storefront/home';
 import type { HeroSliderSettings } from '@/types/theme';
 
 import { ArrowGlyph } from './icons';
+import HeroMedia from './HeroMedia';
 import styles from './Theme.module.css';
 
 const INTERVAL_MS = 6000;
@@ -65,10 +66,7 @@ export default function HeroSlider({ banners, settings }: { banners: HomeBanner[
         {banners.map((banner, i) => {
           const body = (
             <>
-              <picture>
-                {banner.mobileImage && <source media="(max-width: 640px)" srcSet={banner.mobileImage} />}
-                <img src={banner.image} alt={banner.alt} loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : undefined} />
-              </picture>
+              <HeroMedia banner={banner} eager={i === 0} />
               {(banner.heading || banner.text || banner.link) && (
                 <span className={styles.heroCopy}>
                   {banner.heading && <span className={styles.heroHeading}>{banner.heading}</span>}

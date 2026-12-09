@@ -39,6 +39,8 @@ export const LINK_TYPES: LinkType[] = ["URL", "HOME", "CATEGORY", "PRODUCT", "PA
 export interface BannerItem {
   image_url: string | null;
   mobile_image_url: string | null;
+  /** Set by the demo seed; kept as is when slides are saved. */
+  video_url?: string | null;
   heading: string | null;
   text: string | null;
   link_url: string | null;

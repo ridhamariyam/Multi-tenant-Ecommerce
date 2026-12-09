@@ -111,7 +111,7 @@ class HomeSection(IdMixin, TenantMixin, _Edited, TimestampMixin, Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Banners: [{"image_url", "mobile_image_url", "heading", "text", "link_url", "cta_label"}]
+    # Banners: [{"image_url", "mobile_image_url", "video_url", "heading", "text", "link_url", "cta_label"}]
     items: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     # Shelf rules: {"product_ids": [...], "category_id", "limit", "days", "countdown_ends_at"}
     settings: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

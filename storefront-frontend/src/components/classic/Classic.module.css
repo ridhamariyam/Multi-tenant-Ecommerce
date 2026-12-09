@@ -476,8 +476,19 @@
   text-decoration: none;
 }
 
+/* Slides with words get a soft shade at the bottom so white text reads on light photos. */
+.heroSlide:has(.heroCopy)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 60%;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+
 .heroCopy {
   position: absolute;
+  z-index: 1;
   left: var(--c-gutter);
   right: var(--c-gutter);
   bottom: 32px;

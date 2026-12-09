@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.catalogue.models import Category
-from app.commands import boutique_images
+from app.commands import demo_photos
 from app.commands.demo_boutique import OWNER_EMAIL, SLUG, NotTheDemoBrand, reset
 from app.merchants.models import MerchantAccount
 from app.tenants.models import Tenant
@@ -19,7 +19,7 @@ async def _brand(session, *, owner_email: str) -> Tenant:
     tenant = Tenant(name="Nila Boutique", slug=SLUG, is_active=True, owner_account_id=owner.id)
     session.add(tenant)
     await session.flush()
-    session.add(Category(tenant_id=tenant.id, name="Sarees"))
+    session.add(Category(tenant_id=tenant.id, name="Shirts"))
     await session.commit()
     return tenant
 
@@ -50,9 +50,24 @@ async def test_reset_with_no_demo_brand_does_nothing(session):
     assert await reset(session) is False
 
 
-def test_dupatta_picture_is_drawn():
-    png = boutique_images.garment("dupatta", "#c9707c")
-    assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 5000
+def test_every_photo_the_demo_names_is_shipped():
+    from app.commands.demo_boutique import BANNERS, LOOK_PHOTOS, PRODUCTS, VIDEO, VIDEO_POSTER
+
+    named = {name for p in PRODUCTS for name in p.photos} | set(LOOK_PHOTOS) | {VIDEO, VIDEO_POSTER}
+    for desktop, phone, *_ in BANNERS:
+        named |= set(desktop or []) | ({phone} if phone else set())
+    assert all((demo_photos.MEDIA / name).is_file() for name in named)
+    assert all(p.photos for p in PRODUCTS)
+
+
+def test_banner_panels_are_jpegs_of_the_asked_size():
+    import io
+
+    from PIL import Image
+
+    data = demo_photos.panels(["shirt-2-a.jpg", "top-1-a.jpg", "shirt-2-c.jpg"], width=900, height=300)
+    image = Image.open(io.BytesIO(data))
+    assert image.format == "JPEG" and image.size == (900, 300)
 
 
 async def test_store_rules_turn_cod_on_and_match_the_free_delivery_banner(session):

@@ -1,6 +1,7 @@
 export interface StorefrontBannerItem {
   image_url: string | null;
   mobile_image_url: string | null;
+  video_url?: string | null;
   heading: string | null;
   text: string | null;
   link_url: string | null;

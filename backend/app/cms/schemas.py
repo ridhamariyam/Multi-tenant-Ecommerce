@@ -111,6 +111,8 @@ class MediaUpdate(StrictModel):
 class BannerItem(StrictModel):
     image_url: str | None = Field(default=None, max_length=2048)
     mobile_image_url: str | None = Field(default=None, max_length=2048)
+    # Optional video played in place of the picture (muted, looping); image_url is its poster.
+    video_url: str | None = Field(default=None, max_length=2048)
     heading: str | None = Field(default=None, max_length=200)
     text: str | None = Field(default=None, max_length=500)
     link_url: str | None = Field(default=None, max_length=2048)
@@ -118,7 +120,7 @@ class BannerItem(StrictModel):
     alt_text: str | None = Field(default=None, max_length=255)
 
     _links = field_validator("link_url")(_link)
-    _images = field_validator("image_url", "mobile_image_url")(_image)
+    _images = field_validator("image_url", "mobile_image_url", "video_url")(_image)
 
 
 class SectionSettings(StrictModel):
