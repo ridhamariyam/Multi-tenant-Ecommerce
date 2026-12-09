@@ -58,6 +58,13 @@ http://{$APP_HOST}:{$PORT} {
 	}
 }
 
+# www is not a store (a reserved subdomain): send it to the platform root,
+# keeping the path and query (so www.<root>/?ref=CODE still carries the code).
+http://www.{$ROOT_HOST:ecommee.online}:{$PORT} {
+	import common
+	redir https://{$ROOT_HOST:ecommee.online}{uri} permanent
+}
+
 http://:{$PORT} {
 	import common
 	request_body {

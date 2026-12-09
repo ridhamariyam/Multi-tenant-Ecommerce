@@ -222,36 +222,28 @@ railway domain status app.ecommee.online -s console
 
 Then run the health checks in §8.
 
-### If the root (ALIAS) doesn't verify
+**Result (2026-12-09):** the Hostinger ALIAS works. `app` verified at 13:55,
+the wildcard at 14:09 and the root at 14:35 (about an hour after the records
+were added), each with its own Let's Encrypt certificate.
 
-Railway's documentation lists Hostinger among DNS hosts without root CNAME
-flattening, while Hostinger documents its ALIAS record as flattened. If
-`ecommee.online` still isn't verified a few hours after the wildcard and
-`app` are, serve Ecomme's own site at **`www.ecommee.online`** and forward
-the bare domain to it:
+`www.ecommee.online` answers through the wildcard and Caddy redirects it
+(301) to `https://ecommee.online`, keeping the path and query (so `?ref=`
+codes survive). The root comes from `ROOT_HOST` on caddy (default
+`ecommee.online`).
 
-1. **Railway: nothing to add.** `www.ecommee.online` is covered by the caddy
-   service's `*.ecommee.online` domain and its wildcard certificate, so it
-   takes no extra custom-domain slot (Hobby's 2 per service stay as they
-   are). Optionally remove `ecommee.online` from caddy
-   (`railway domain` in the dashboard → caddy → Settings → Networking) to
-   free its slot.
-2. **App: register the host.** `www` is a reserved subdomain, so the API only
-   serves it as a domain row of the platform store. Bootstrap adds one (rows it
-   creates are verified at once) without changing any service variable:
-   `SSH_AUTH_SOCK= railway ssh -i ~/.ssh/id_ed25519_railway -s api -- env SEED_TENANT_DOMAIN=www.ecommee.online python -m app.commands.bootstrap`
-   (it skips everything else that already exists).
-3. **Variables that name the root** change to `https://www.ecommee.online`:
-   storefront `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`,
-   `NEXT_PUBLIC_MEDIA_URL`; admin `NEXT_PUBLIC_STOREFRONT_URL`; api and
-   scheduler `S3_PUBLIC_BASE_URL`. The storefront and admin values are
-   build-time: redeploy both. Razorpay webhook URLs (§5) change to `www.` too.
-4. **Hostinger:** delete the `@` ALIAS, keep the `www` CNAME above, then
-   hPanel → Domains → ecommee.online → **Redirects**: `ecommee.online` →
-   `https://www.ecommee.online` (permanent, 301). Hostinger points the root at
-   its own redirect server for this; that's expected.
-5. Pricing links shared as `ecommee.online/?ref=CODE` keep working only if the
-   redirect keeps the path and query: test it once.
+The api, scheduler, storefront, admin, MinIO, Postgres and Redis have **no
+public domain and no TCP proxy**: only caddy and console are public. Keep it
+that way. The api trusts `X-Forwarded-Host` (`TRUST_FORWARDED_HOST=true`),
+which is safe only because every request reaches it through Caddy, which
+sets that header itself. Check after any change:
+`railway status --json` lists each service's domains.
+
+If the root ever stopped resolving (for example after a DNS host change to one
+without a flattened root), serve the platform site at `www.` instead: point
+`www` at the wildcard target, remove the www redirect from the Caddyfile,
+register `www.ecommee.online` as a domain of the platform store, change the
+URLs in the build variables, and forward the bare domain to `www`. Product
+images saved before then carry the root in their address.
 
 Email DNS records are in §10.
 
