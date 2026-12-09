@@ -2,10 +2,10 @@
 
 Creates (or tops up) a brand with the slug and subdomain "demo": five
 products in three categories (shirts, tops, dresses), each with its own
-photographs, homepage banners (the first one a video), the announcement
+photographs, homepage banners made from those photos, the announcement
 bar and contact details, cash on delivery switched on, delivery
 free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
-and shipping/exchange pages. The photos and the video live in
+and shipping/exchange pages. The photos live in
 app/commands/demo_media (see app.commands.demo_photos). The brand is on the
 internal PLATFORM plan and published.
 
@@ -56,7 +56,6 @@ from app.cod.models import CodSettings
 from app.commands import demo_photos as photos
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.core.storage import get_storage, upload_key
 from app.merchants.models import MerchantAccount
 from app.pricing.models import ShippingSettings
 from app.stores.models import Store
@@ -159,12 +158,10 @@ We do not take returns for a refund. If an item arrives damaged, tell us within 
 we replace it or refund it in full."""),
 }
 
-# Homepage banners: (desktop photos, phone photo, heading, text, link, button). The first
-# one plays the hero video, with its first frame as the picture until it loads.
-VIDEO = "hero.mp4"
-VIDEO_POSTER = "hero-poster.jpg"
+# Homepage banners: (desktop photos, phone photo, heading, text, link, button).
 BANNERS = [
-    (None, None, "New season, checks and stripes", "Woven cotton shirts, tops and dresses.", "/products", "Shop Now"),
+    (["dress-1-a.jpg", "shirt-1-c.jpg", "top-1-c.jpg", "shirt-2-a.jpg"], "dress-1-a.jpg",
+     "New season, checks and stripes", "Woven cotton shirts, tops and dresses.", "/products", "Shop Now"),
     (["shirt-2-a.jpg", "shirt-1-a.jpg", "shirt-2-c.jpg", "shirt-1-b.jpg"], "shirt-2-c.jpg",
      "The shirt edit", "Oversized fits with loop buttons and woven stripes.", "/collections/shirts", "Shop Shirts"),
     (["top-1-a.jpg", "top-1-c.jpg", "dress-1-a.jpg", "dress-1-b.jpg"], "top-1-a.jpg",
@@ -184,10 +181,6 @@ async def _owner(session) -> MerchantAccount:
 
 async def _image(tenant_id, data: bytes) -> str:
     return await store_image(tenant_id, "image/jpeg", data)
-
-
-async def _video(tenant_id, data: bytes) -> str:
-    return await get_storage().save(data, key=upload_key(tenant_id, ".mp4"), content_type="video/mp4")
 
 
 class NotTheDemoBrand(RuntimeError):
@@ -320,14 +313,10 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
         if await session.scalar(select(HomeSection.id).where(HomeSection.tenant_id == tid, HomeSection.section_type == SectionType.HERO_BANNER.value)) is None:
             items = []
             for desktop, phone, heading, text, link, cta in BANNERS:
-                if desktop is None:
-                    poster = await _image(tid, photos.read(VIDEO_POSTER))
-                    item = {"image_url": poster, "mobile_image_url": None, "video_url": await _video(tid, photos.read(VIDEO))}
-                else:
-                    item = {
-                        "image_url": await _image(tid, photos.panels(desktop, width=1800, height=520)),
-                        "mobile_image_url": await _image(tid, photos.panels([phone], width=800, height=1000)),
-                    }
+                item = {
+                    "image_url": await _image(tid, photos.panels(desktop, width=1800, height=520)),
+                    "mobile_image_url": await _image(tid, photos.panels([phone], width=800, height=1000)),
+                }
                 items.append({**item, "heading": heading, "text": text, "link_url": link, "cta_label": cta, "alt_text": ""})
             session.add(HomeSection(tenant_id=tid, section_type=SectionType.HERO_BANNER.value, title="Homepage banners",
                                     is_active=True, position=0, items=items))  # fmt: skip
