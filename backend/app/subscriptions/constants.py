@@ -76,7 +76,7 @@ FEATURE_LABELS = {
     Feature.PRIORITY_SUPPORT.value: "Priority support",
 }
 FEATURE_DESCRIPTIONS = {
-    Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecomme.in.",
+    Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecommee.online.",
     Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
     Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
     Feature.EMAIL_CAMPAIGNS.value: "Send email campaigns to customers who opted in.",

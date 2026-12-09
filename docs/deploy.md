@@ -30,8 +30,8 @@ were applied through Railway's GraphQL API (`serviceInstanceUpdate`), because
 | What | Why | Notes |
 |---|---|---|
 | **Railway account** (same account as before), logged in on this machine | hosts everything | **Pro** (about $20/month plus usage) is needed for clients' own domains (Hobby allows 2 custom domains per service, and the root and wildcard use both) and for volume backups. Hobby works for launch with `name.ecommee.online` only. |
-| **DNS for ecommee.online** (now at Hostinger, `dns-parking.com`), ideally moved to **Cloudflare** (free) | the root domain needs a CNAME, which plain DNS doesn't allow next to the TXT/MX records; Cloudflare "flattens" it | At Hostinger, change the nameservers to the two Cloudflare gives you. Delete the parking `A @ 2.57.91.91` record. Keep the `_dmarc` and SPF TXT records (§6). The exact records are in §6. |
-| **Email sending account**: Brevo or Zoho ZeptoMail (recommended), or Gmail | merchant emails (invites, receipts, plan and limit notices) and **shopper order emails on every plan** (placed, confirmed, shipped, delivered, when the shopper gives an email) | You set the SMTP variables in Railway yourself (§10). Sending as `noreply@ecommee.online` needs the domain records in §10. |
+| **DNS for ecommee.online** at **Hostinger** (nameservers `horizon`/`orbit.dns-parking.com`); no Cloudflare | every address points at Railway | You add the records in §6 in Hostinger's DNS Zone Editor. A CNAME on `@` is saved as an **ALIAS** record. The parking `A @ 2.57.91.91` record is deleted; the existing MX, SPF and DMARC records stay (§10 changes the SPF). |
+| **Email sending account**: Brevo or Zoho ZeptoMail (recommended), or Gmail. The app sends through plain SMTP (no Resend integration), so switching provider is only a variable change | merchant emails (invites, receipts, plan and limit notices) and **shopper order emails on every plan** (placed, confirmed, shipped, delivered, when the shopper gives an email) | You set the SMTP variables in Railway yourself (§10). Sending as `noreply@ecommee.online` needs the domain records in §10. |
 | **Razorpay (your own account), live keys** | clients pay you for plans | Dashboard → Settings → API keys (live). Also create webhooks (§5). The November keys were exposed in the public repo: **regenerate them**. |
 | Uptime monitor (optional, free) | alerts when the site is down | for example UptimeRobot on `https://ecommee.online/health/ready` |
 
@@ -178,27 +178,77 @@ Then:
 6. **Backup:** `railway cron run -s backup --yes`, then check its log shows
    the restore drill `ok`.
 
-## 6. Domains and SSL
+## 6. Domains and SSL (DNS at Hostinger)
 
-The custom domains are already added in Railway (caddy: `ecommee.online`
-and `*.ecommee.online`; console: `app.ecommee.online`). The records to create:
+The custom domains are already added in Railway: caddy has `ecommee.online`
+and `*.ecommee.online` (its 2 Hobby slots), console has `app.ecommee.online`.
+DNS stays at **Hostinger**; there is no Cloudflare. In hPanel → Domains →
+ecommee.online → **DNS / Nameservers → DNS records** (the DNS Zone Editor):
 
 | Type | Name | Value | Why |
 |---|---|---|---|
-| CNAME | `@` (ecommee.online) | `vidnypq9.up.railway.app` | root domain |
-| CNAME | `*` | `xjju7oet.up.railway.app` | every store subdomain |
-| CNAME | `_acme-challenge` | `xjju7oet.authorize.railwaydns.net` | wildcard certificate |
+| CNAME (saved as **ALIAS**) | `@` | `vidnypq9.up.railway.app` | root domain: the pricing site |
+| CNAME | `*` | `xjju7oet.up.railway.app` | every store subdomain, `demo` included |
+| CNAME | `_acme-challenge` | `xjju7oet.authorize.railwaydns.net` | lets Railway issue the wildcard certificate |
 | CNAME | `app` | `4cs66oza.up.railway.app` | console |
 | TXT | `_railway-verify` | `railway-verify=f44b0471069c69f8c39dbe42cb9143de0cdcc8b439087deb442065f7c0aac914` | proves ownership (root and wildcard) |
 | TXT | `_railway-verify.app` | `railway-verify=74469d9282f6ae979d346093b6c2ee659020767f795668ebe215b4a8c8724a46` | proves ownership (app) |
+| CNAME | `www` | `xjju7oet.up.railway.app` | change the existing `www → ecommee.online` record to this, so `www` doesn't depend on the root ALIAS (it's served by the wildcard) |
 
-Check the current values with `railway domain status <domain> -s caddy` (or
-`-s console`). Create them in Cloudflare as
-**DNS only (grey cloud)**: a proxied record breaks Railway's certificate
-check. That's usually a CNAME for `@` (Cloudflare flattens it), a CNAME for
-`*`, a CNAME for `app`, plus the `_acme-challenge` CNAME and the TXT record
-for the wildcard. Railway issues and renews the certificates (root,
-wildcard and app) by itself.
+Delete `A @ 2.57.91.91` (parking) before adding the `@` record, and leave
+Hostinger CDN off (it creates its own root alias). Keep the MX, SPF and DMARC
+records (§10 edits the SPF). Hostinger allows one ALIAS on the root; saving a
+CNAME with name `@` creates it. The TXT and `_acme-challenge` records are
+needed: without the TXT, Railway answers 404 even once the CNAME resolves.
+
+The current values are always in `railway domain status <domain> -s caddy`
+(or `-s console`). Railway issues and renews the three certificates by itself
+once a domain verifies.
+
+### Checking
+
+```sh
+dig +short ecommee.online A @horizon.dns-parking.com      # Railway's IPs, not 2.57.91.91
+dig +short x.ecommee.online CNAME @1.1.1.1                # xjju7oet.up.railway.app.
+dig +short app.ecommee.online CNAME @1.1.1.1              # 4cs66oza.up.railway.app.
+dig +short TXT _railway-verify.ecommee.online @1.1.1.1
+railway domain status ecommee.online -s caddy             # Verified: yes, certificate issued
+railway domain status '*.ecommee.online' -s caddy
+railway domain status app.ecommee.online -s console
+```
+
+Then run the health checks in §8.
+
+### If the root (ALIAS) doesn't verify
+
+Railway's documentation lists Hostinger among DNS hosts without root CNAME
+flattening, while Hostinger documents its ALIAS record as flattened. If
+`ecommee.online` still isn't verified a few hours after the wildcard and
+`app` are, serve Ecomme's own site at **`www.ecommee.online`** and forward
+the bare domain to it:
+
+1. **Railway: nothing to add.** `www.ecommee.online` is covered by the caddy
+   service's `*.ecommee.online` domain and its wildcard certificate, so it
+   takes no extra custom-domain slot (Hobby's 2 per service stay as they
+   are). Optionally remove `ecommee.online` from caddy
+   (`railway domain` in the dashboard → caddy → Settings → Networking) to
+   free its slot.
+2. **App: register the host.** `www` is a reserved subdomain, so the API only
+   serves it as a domain row of the platform store. Bootstrap adds one (rows it
+   creates are verified at once) without changing any service variable:
+   `SSH_AUTH_SOCK= railway ssh -i ~/.ssh/id_ed25519_railway -s api -- env SEED_TENANT_DOMAIN=www.ecommee.online python -m app.commands.bootstrap`
+   (it skips everything else that already exists).
+3. **Variables that name the root** change to `https://www.ecommee.online`:
+   storefront `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`,
+   `NEXT_PUBLIC_MEDIA_URL`; admin `NEXT_PUBLIC_STOREFRONT_URL`; api and
+   scheduler `S3_PUBLIC_BASE_URL`. The storefront and admin values are
+   build-time: redeploy both. Razorpay webhook URLs (§5) change to `www.` too.
+4. **Hostinger:** delete the `@` ALIAS, keep the `www` CNAME above, then
+   hPanel → Domains → ecommee.online → **Redirects**: `ecommee.online` →
+   `https://www.ecommee.online` (permanent, 301). Hostinger points the root at
+   its own redirect server for this; that's expected.
+5. Pricing links shared as `ecommee.online/?ref=CODE` keep working only if the
+   redirect keeps the path and query: test it once.
 
 Email DNS records are in §10.
 
@@ -232,7 +282,8 @@ covers all of them, with no limit). Pro allows 20 custom domains per service
    domain. Store & branding shows it as verified.
 
 A client domain that is a bare domain (`client.in`, no `www`/`shop`) needs a
-DNS host that allows a root CNAME (Cloudflare does). Otherwise use `www.`
+DNS host that flattens a root CNAME (Cloudflare does; Railway's docs list
+Hostinger, GoDaddy and Route 53 among those that don't). Otherwise use `www.`
 and redirect the bare domain at their registrar. Step 7 creates a support
 request ("NEEDS_OPERATOR") automatically when a client adds a domain, so
 these steps aren't missed.
@@ -306,18 +357,24 @@ add the records below.
 
 ### DNS records for sending as noreply@ecommee.online
 
-Today the domain has `TXT @ "v=spf1 -all"` (nobody may send) and
-`TXT _dmarc "v=DMARC1; p=reject"`. Change them as follows. Keep exactly
-**one** SPF record on `@`.
+Today the zone has `TXT @ "v=spf1 -all"`, `TXT _dmarc "v=DMARC1; p=reject"`
+and a null MX (`MX @ 0 .`: the domain receives no mail). They stay; only the
+SPF gets the provider added. Keep exactly **one** SPF record on `@`: edit it,
+don't add a second.
 
 | Type | Name | Value | Notes |
 |---|---|---|---|
-| TXT | `@` | Brevo: `v=spf1 include:spf.brevo.com ~all` · ZeptoMail: `v=spf1 include:zeptomail.net ~all` | replaces `v=spf1 -all`. Both providers mainly authenticate through DKIM; the include is harmless and some checkers expect it. |
-| DKIM | Brevo: CNAME `brevo1._domainkey` and `brevo2._domainkey` · ZeptoMail: TXT `<selector>._domainkey` | **copy the values from the provider's domain page** | generated per account; they can't be known in advance |
-| Provider check | Brevo: TXT `@` `brevo-code:…` · ZeptoMail: CNAME bounce record (for example `bounce-zem`) | copy from the provider | proves you own the domain; the ZeptoMail bounce CNAME also covers SPF |
-| TXT | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:<an inbox you read>; adkim=r; aspf=r; pct=100` | start with `quarantine` while you check the reports. Move back to `p=reject` after 2–4 weeks of clean reports. |
+| TXT | `@` | Brevo: `v=spf1 include:spf.brevo.com -all` · ZeptoMail: `v=spf1 include:zeptomail.net -all` | **edit** the existing `v=spf1 -all`: same record, provider added, `-all` kept |
+| DKIM | Brevo: CNAME `brevo1._domainkey` and `brevo2._domainkey` · ZeptoMail: TXT `<selector>._domainkey` | **copy the values from the provider's domain page** | generated per account, so they can't be known in advance |
+| Provider check | Brevo: TXT `@` `brevo-code:…` · ZeptoMail: CNAME bounce record (for example `bounce-zem`) | copy from the provider | proves you own the domain. A second TXT on `@` is fine; only a second *SPF* TXT is not |
+| TXT | `_dmarc` | unchanged: `v=DMARC1; p=reject` | mail passes because the provider DKIM-signs as ecommee.online. Optional: add `; rua=mailto:<an inbox on another domain>` for reports (ecommee.online can't receive mail) |
+| MX | `@` | unchanged: `0 .` | Brevo and ZeptoMail send with their own bounce (Return-Path) domain, so the null MX doesn't block sending. Replies to `noreply@` bounce, as intended |
 
-In Cloudflare, all of these are **DNS only**. After adding them, press
+Because the DMARC policy is `reject`, send a test (`smtp_check`) **after**
+the DKIM records verify on the provider's page, not before: until then the
+test mail is rejected.
+
+Add them in Hostinger's DNS Zone Editor. After adding them, press
 **Verify/Authenticate** on the provider's domain page, then run
 `smtp_check` and look at the received email's headers: `spf=pass`,
 `dkim=pass` and `dmarc=pass` (Gmail: ⋮ → Show original).

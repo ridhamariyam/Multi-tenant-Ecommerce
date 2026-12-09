@@ -1,6 +1,6 @@
 # Ecomme E-Commerce Platform
 
-**Ecomme** is a multi-brand e-commerce platform: each brand gets its own storefront at `brandname.ecomme.in` (or its own domain), a merchant console, and a plan (Basic, Growth, Pro or Custom). It comprises a customer storefront, a merchant and operator console and a multi-tenant REST API, with payments, customer sign-in, GST-aware checkout, lookbooks and courier fulfilment built in.
+**Ecomme** is a multi-brand e-commerce platform: each brand gets its own storefront at `brandname.ecommee.online` (or its own domain), a merchant console, and a plan (Basic, Growth, Pro or Custom). It comprises a customer storefront, a merchant and operator console and a multi-tenant REST API, with payments, customer sign-in, GST-aware checkout, lookbooks and courier fulfilment built in.
 
 ## Contents
 

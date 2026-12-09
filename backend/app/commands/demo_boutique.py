@@ -1,4 +1,4 @@
-"""The demo boutique: a sample Kerala store on the Classic template (demo.ecomme.in).
+"""The demo boutique: a sample Kerala store on the Classic template (demo.ecommee.online).
 
 Creates (or tops up) a brand with the slug and subdomain "demo": twelve
 sample products in six categories, three homepage banners, a lookbook, the

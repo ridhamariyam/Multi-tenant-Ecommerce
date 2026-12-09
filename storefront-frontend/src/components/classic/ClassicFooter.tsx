@@ -201,7 +201,7 @@ function StoreFooter() {
         <div className={styles.footerBottom}>
           <p>{site?.copyright || `© ${year} ${brand.name}`}</p>
           <p>
-            Store by <a href="https://ecomme.in" target="_blank" rel="noopener noreferrer">Ecomme</a>
+            Store by <a href="https://ecommee.online" target="_blank" rel="noopener noreferrer">Ecomme</a>
           </p>
         </div>
       </footer>

@@ -206,7 +206,7 @@ function BillingView({ initial }: { initial: Billing }) {
           : "Prices are final: no tax is added. "}
         Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial,
         the first charge is on the day the trial ends. The one-time setup fee is charged with your first payment only.
-        Plans renew until you cancel. Your store always keeps its brandname.ecomme.in address.
+        Plans renew until you cancel. Your store always keeps its brandname.ecommee.online address.
       </p>
     </>
   );

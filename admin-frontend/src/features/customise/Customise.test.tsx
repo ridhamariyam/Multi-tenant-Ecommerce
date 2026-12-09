@@ -11,7 +11,7 @@ import { savePlatformTokens, saveTokens, setBrandId } from "../../utils/storage"
 const ACCOUNT = { id: "acc-1", email: "owner@shop.example", name: "Nora", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-11-11T00:00:00Z" };
 const OWNER = profile({ role: "ADMIN", permissions: ["dashboard.view", "cms.view", "cms.manage", "cms.publish", "catalogue.view"] });
 const STORE = {
-  id: "store-1", name: "Malabar Threads", subdomain: "malabar", url: "https://malabar.ecomme.in", theme: "classic",
+  id: "store-1", name: "Malabar Threads", subdomain: "malabar", url: "https://malabar.ecommee.online", theme: "classic",
   logo_url: null, favicon_url: null, primary_color: "#7a2331", secondary_color: null, published: true, published_at: null,
 };
 const SITE = {
