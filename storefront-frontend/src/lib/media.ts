@@ -13,7 +13,7 @@ export function mediaUrl(url: string): string;
 export function mediaUrl(url: string | null | undefined): string | null;
 export function mediaUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  if (/^(https?:)?\/\//i.test(url) || url.startsWith('data:')) return url;
+  if (/^(https?:)?\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url;
 
   const origin = publicApiOrigin();
   return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;

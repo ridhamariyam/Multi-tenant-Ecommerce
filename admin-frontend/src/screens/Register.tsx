@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 
@@ -10,12 +10,15 @@ const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
 function Register() {
   const { merchant, merchantRegister } = useAuth();
   const navigate = useNavigate();
+  // From the Ecommee website's "Try Basic" preview: the store name to start the brand with.
+  const store = (useSearchParams()[0].get("store") ?? "").trim().slice(0, 100);
+  const brandsPath = store ? `/brands?store=${encodeURIComponent(store)}` : "/brands";
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (merchant) return <Navigate to="/brands" replace />;
+  if (merchant) return <Navigate to={brandsPath} replace />;
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
 
@@ -37,7 +40,7 @@ function Register() {
         password: form.password,
         phone: form.phone.trim() || null,
       });
-      navigate("/brands", { replace: true, state: { welcome: true } });
+      navigate(brandsPath, { replace: true, state: { welcome: true } });
     } catch (e) {
       if (e instanceof ApiError && e.details.length) {
         setErrors(Object.fromEntries(e.details.filter((d) => d.field).map((d) => [String(d.field).split(".").pop(), (d.message ?? "").replace(/^Value error,\s*/i, "")])));

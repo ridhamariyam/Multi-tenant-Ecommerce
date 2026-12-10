@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { listMyBrands, registerBrand } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
@@ -109,8 +109,10 @@ function BrandCard({ membership, busy, disabled, onOpen }: { membership: BrandMe
 }
 
 function CreateBrand({ open, onCreated }: { open: boolean; onCreated: (brandId: string, token: string) => void }) {
-  const [expanded, setExpanded] = useState(open);
-  const [name, setName] = useState("");
+  // A store name brought from the Ecommee website's "Try Basic" preview.
+  const suggested = (useSearchParams()[0].get("store") ?? "").trim().slice(0, 100);
+  const [expanded, setExpanded] = useState(open || suggested !== "");
+  const [name, setName] = useState(suggested);
   const [subdomain, setSubdomain] = useState("");
   const [touched, setTouched] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});

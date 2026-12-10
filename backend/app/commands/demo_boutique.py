@@ -7,7 +7,8 @@ bar and contact details, cash on delivery switched on, delivery
 free from Rs 1,499 (as the announcement bar says), and its own privacy, terms
 and shipping/exchange pages. The photos and videos live in
 app/commands/demo_media (see app.commands.demo_photos). The brand is on the
-internal PLATFORM plan and published.
+Basic plan (renewing by itself) and published: the demo shows exactly what a
+Basic store is.
 
 There are no sample reviews: the testimonials section shows real ones only.
 
@@ -257,7 +258,10 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             await session.commit()
             await BrandService(session, account).register(BrandRegister(name=NAME, slug=SLUG, subdomain=SLUG, description=DESCRIPTION))
             tenant = await session.scalar(select(Tenant).where(Tenant.slug == SLUG))
-            await SubscriptionService(session, tenant.id).change_plan("PLATFORM", SubscriptionStatus.ACTIVE)
+            # Exactly what a Basic customer gets (Classic, Basic's limits and features), on a
+            # "manual" subscription that renews by itself so the demo never pauses.
+            subscription = await SubscriptionService(session, tenant.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
+            subscription.billing_provider = "manual"
             await session.commit()
             # Only for a new brand: a later top-up keeps any change made during a demo.
             await store_rules(session, tenant.id)

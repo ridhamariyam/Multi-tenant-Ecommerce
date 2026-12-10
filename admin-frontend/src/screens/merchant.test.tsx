@@ -91,6 +91,18 @@ describe("merchant accounts", () => {
     expect(calls.some((c) => c.url.pathname.endsWith("/switch"))).toBe(false);
   });
 
+  it("starts the brand with the store name typed on the website's Try Basic page", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/brands/me", () => ok([])),
+    );
+    renderAt("/brands?store=Kochi%20Weaves");
+
+    expect(await screen.findByLabelText("Brand name")).toHaveValue("Kochi Weaves");
+    expect(screen.getByLabelText("Store address")).toHaveValue("kochi-weaves");
+  });
+
   it("renews an expired brand token from the platform session and retries", async () => {
     savePlatformTokens("platform-access", "platform-refresh");
     saveTokens("expired-brand", null);

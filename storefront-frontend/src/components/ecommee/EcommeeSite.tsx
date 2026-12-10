@@ -2,13 +2,15 @@ import Link from 'next/link';
 
 import type { PlatformHome, StoreSite } from '@/lib/storefront/brand';
 
+import { SALES_PHONE_LABEL, SALES_TEL } from './contact';
 import styles from './Ecommee.module.css';
 
 const NAV = [
-  { href: '/#offer', label: 'What we offer' },
-  { href: '/#how', label: 'How it works' },
+  { href: '/#offer', label: 'Basic plan' },
+  { href: '/#templates', label: 'Templates' },
   { href: '/#pricing', label: 'Pricing' },
   { href: '/#about', label: 'About us' },
+  { href: '/try', label: 'Try Basic' },
 ];
 
 /**
@@ -40,7 +42,7 @@ export default function EcommeeSite({
               Sign in
             </a>
             <a href={home.signupUrl} className={styles.ctaSmall}>
-              Start free
+              Buy Basic
             </a>
           </div>
         </div>
@@ -61,7 +63,7 @@ export default function EcommeeSite({
                 {item.label}
               </a>
             ))}
-            <a href={home.demoUrl}>See a demo store</a>
+            <a href={home.demoUrl}>The Basic demo store</a>
           </div>
           <div className={styles.footerCol}>
             <h2>For store owners</h2>
@@ -70,6 +72,7 @@ export default function EcommeeSite({
           </div>
           <div className={styles.footerCol}>
             <h2>Contact</h2>
+            <a href={SALES_TEL}>{SALES_PHONE_LABEL} (Growth and Pro)</a>
             {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
             {site.phone && <a href={`tel:${site.phone.replace(/\s+/g, '')}`}>{site.phone}</a>}
             {site.whatsapp && (
