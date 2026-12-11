@@ -73,7 +73,7 @@ function PromoBar({ messages, region }: { messages: PromoMessage[]; region?: str
 /**
  * Classic's header (size.co.uk): orange promo bar, a dark row with the logo,
  * a white search pill and account/wishlist/bag, then a centred category row.
- * Below 1024px the search drops under the logo and the links move to a drawer.
+ * Below 640px the search is an icon that opens the pill under the logo; below 1024px the links move to a drawer.
  * Not sticky, like the original.
  */
 export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDemo | null }) {
@@ -85,6 +85,9 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // Phones show a search icon; tapping it opens the search pill under the logo.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [logoFailed, setLogoFailed] = useState(false);
   const logoRef = useRef<HTMLImageElement>(null);
 
@@ -94,7 +97,14 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
     if (img && img.complete && img.naturalWidth === 0) setLogoFailed(true);
   }, []);
 
-  useEffect(() => setMenuOpen(false), [path]);
+  useEffect(() => {
+    setMenuOpen(false);
+    setSearchOpen(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -151,18 +161,29 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
             </Link>
           </div>
 
-          <form className={styles.search} role="search" onSubmit={search}>
+          <form className={styles.search} role="search" id="classic-search" data-open={searchOpen} onSubmit={search}>
             <SearchGlyph size={16} />
             <input
+              ref={searchInputRef}
               type="search"
               value={query}
               onChange={event => setQuery(event.target.value)}
               placeholder={demo?.searchPlaceholder ?? 'Search products and brands...'}
               aria-label="Search products"
+              onKeyDown={event => event.key === 'Escape' && setSearchOpen(false)}
             />
           </form>
 
           <div className={styles.actions}>
+            <button
+              type="button"
+              className={`${styles.iconButton} ${styles.showOnPhone}`}
+              aria-label={searchOpen ? 'Close search' : 'Search'}
+              aria-expanded={searchOpen}
+              aria-controls="classic-search"
+              onClick={() => setSearchOpen(open => !open)}>
+              {searchOpen ? <CloseGlyph /> : <SearchGlyph size={20} />}
+            </button>
             {user ? (
               <Link href="/account" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="My account">
                 <PersonGlyph size={20} />

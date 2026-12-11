@@ -223,6 +223,11 @@
   display: none;
 }
 
+/* Phones: the search pill stays closed until the search icon opens it. */
+.search:not([data-open='true']) {
+  display: none;
+}
+
 .nav {
   display: none;
   border-top: 1px solid rgba(239, 239, 239, 0.15);
@@ -261,6 +266,27 @@
 @media (min-width: 640px) {
   .hideOnPhone {
     display: inline-flex;
+  }
+
+  .showOnPhone {
+    display: none;
+  }
+
+  .search:not([data-open='true']) {
+    display: flex;
+  }
+
+  /* Tablet and up: logo · search · icons on one row, search centred. */
+  .headerMain {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 24px;
+  }
+
+  .search {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    max-width: 700px;
   }
 }
 
@@ -411,8 +437,10 @@
 
 .footerGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  /* Help, More and Policies always share one row; the newsletter sits under
+     them until there is room for a fourth column (1024px). */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 16px;
   max-width: calc(var(--c-max) + 2 * var(--c-gutter));
   margin: 0 auto;
   padding: 48px var(--c-gutter) 32px;
@@ -453,6 +481,7 @@
 }
 
 .newsletter {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -545,9 +574,11 @@
   color: inherit;
 }
 
-@media (min-width: 640px) {
-  .footerGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 479px) {
+  .footerColumn a,
+  .footerColumn li {
+    font-size: 14px;
+    line-height: 20px;
   }
 }
 
@@ -559,6 +590,7 @@
   }
 
   .newsletter {
+    grid-column: auto;
     justify-self: end;
     width: 100%;
     max-width: 333px;
