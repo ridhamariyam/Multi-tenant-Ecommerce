@@ -83,7 +83,7 @@ function Block({ block, first }: { block: DemoBlock; first: boolean }) {
         </div>
       );
       return (
-        <section className={styles.imageBanner}>
+        <section className={`${styles.imageBanner} ${styles.textBannerSection}`}>
           {block.href ? (
             <Link href={block.href} className={styles.textBannerLink}>
               {inner}

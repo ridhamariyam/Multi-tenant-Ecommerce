@@ -140,7 +140,7 @@ export const SLYD_DEMO: SizeDemo = {
     },
     {
       kind: 'text_banner',
-      tone: 'dark',
+      tone: 'light',
       eyebrow: 'Pay when it arrives',
       title: 'Cash on delivery',
       text: 'Pay in cash or by UPI to the courier when your order reaches you. No card needed.',

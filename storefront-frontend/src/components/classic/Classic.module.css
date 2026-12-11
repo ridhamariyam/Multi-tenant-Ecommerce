@@ -1778,6 +1778,11 @@
 
 /* ------------------------------------------- text banner (demo store) */
 
+.textBannerSection {
+  margin-top: 32px;
+  margin-bottom: 32px;
+}
+
 .textBannerLink {
   display: block;
   color: inherit;
