@@ -323,10 +323,12 @@ export const SIZE_DEMO: SizeDemo = {
 };
 
 /**
- * The size-style demo content for this store: the demo store (slug "demo")
- * shows Slyd with our own pictures, the same locally and live. Other stores
- * get their normal Classic home.
+ * The size-style demo content for this store. In development every store,
+ * the demo store (slug "demo") included, shows the exact size.co.uk
+ * reference. In production (size?'s pictures never ship) the live demo store
+ * gets Slyd with our own pictures, and other stores get nothing.
  */
 export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
+  if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
   return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
 }
