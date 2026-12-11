@@ -1775,3 +1775,76 @@
 .swatches img[data-active='true'] {
   border-color: #111111;
 }
+
+/* ------------------------------------------- text banner (demo store) */
+
+.textBannerLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.textBanner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.textBannerDark {
+  background: var(--t-brand-dark, #00002b);
+  color: var(--c-accent);
+}
+
+.textBannerLight {
+  background: var(--c-accent);
+  color: var(--t-brand-dark, #00002b);
+}
+
+.textBannerEyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.textBannerTitle {
+  margin: 0;
+  font-size: clamp(32px, 7vw, 72px);
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.textBannerText {
+  max-width: 48ch;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.textBannerCta {
+  margin-top: 8px;
+  padding: 10px 24px;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.textBannerLink:hover .textBannerCta,
+.textBannerLink:focus-visible .textBannerCta {
+  opacity: 0.75;
+}
+
+@media (min-width: 1024px) {
+  .textBanner {
+    min-height: 320px;
+  }
+}

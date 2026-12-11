@@ -88,6 +88,15 @@ export const SLYD_DEMO: SizeDemo = {
       ],
     },
     {
+      kind: 'text_banner',
+      tone: 'dark',
+      eyebrow: 'Delivery across India',
+      title: 'Free delivery over ₹1,499',
+      text: 'Dispatched within 2 working days, at your door in 3 to 7. Below ₹1,499 delivery is just ₹100.',
+      href: '/policies/shipping-returns',
+      cta: 'Delivery info',
+    },
+    {
       kind: 'hero_video',
       video: `${A}/hero-2.mp4`,
       poster: `${A}/hero-2-poster.jpg`,
@@ -105,9 +114,13 @@ export const SLYD_DEMO: SizeDemo = {
       ],
     },
     {
-      kind: 'image_banner',
-      picture: { src: `${A}/hero-3-poster.jpg`, mobile: null, alt: 'Tops and dresses' },
-      href: TOPS,
+      kind: 'text_banner',
+      tone: 'light',
+      eyebrow: 'Wrong size? No problem',
+      title: 'Easy 7-day exchanges',
+      text: 'Swap any unworn piece with its tags on for another size or colour within 7 days of delivery.',
+      href: null,
+      cta: null,
     },
     {
       kind: 'banner_grid',
@@ -124,6 +137,15 @@ export const SLYD_DEMO: SizeDemo = {
       mobile: `${A}/hero-3-poster.jpg`,
       href: TOPS,
       cta: 'Shop Tops',
+    },
+    {
+      kind: 'text_banner',
+      tone: 'dark',
+      eyebrow: 'Pay when it arrives',
+      title: 'Cash on delivery',
+      text: 'Pay in cash or by UPI to the courier when your order reaches you. No card needed.',
+      href: SHOP,
+      cta: 'Shop Now',
     },
   ],
 

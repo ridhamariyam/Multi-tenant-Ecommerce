@@ -42,6 +42,7 @@ export type DemoBlock =
   | { kind: 'hero_image'; picture: DemoPicture; href: string; cta: string }
   | { kind: 'cards'; title: string; cards: { image: string; href: string; alt: string }[] }
   | { kind: 'image_banner'; picture: DemoPicture; href: string | null }
+  | { kind: 'text_banner'; tone: 'dark' | 'light'; eyebrow: string; title: string; text: string; href: string | null; cta: string | null }
   | { kind: 'products'; title: string; products: DemoProduct[] }
   | { kind: 'banner_grid'; columns: 2 | 3; items: { picture: DemoPicture; title: string; href: string; cta: string }[] }
   | { kind: 'app_band'; title: string; badges: { src: string; alt: string; href: string }[] };

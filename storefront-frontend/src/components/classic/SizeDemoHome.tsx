@@ -71,6 +71,29 @@ function Block({ block, first }: { block: DemoBlock; first: boolean }) {
           )}
         </section>
       );
+    case 'text_banner': {
+      // A typographic banner in the store's own colours (size.co.uk's delivery
+      // and returns banners are mostly type on a colour block, too).
+      const inner = (
+        <div className={`${styles.textBanner} ${block.tone === 'dark' ? styles.textBannerDark : styles.textBannerLight}`}>
+          <p className={styles.textBannerEyebrow}>{block.eyebrow}</p>
+          <h2 className={styles.textBannerTitle}>{block.title}</h2>
+          <p className={styles.textBannerText}>{block.text}</p>
+          {block.cta && <span className={styles.textBannerCta}>{block.cta}</span>}
+        </div>
+      );
+      return (
+        <section className={styles.imageBanner}>
+          {block.href ? (
+            <Link href={block.href} className={styles.textBannerLink}>
+              {inner}
+            </Link>
+          ) : (
+            inner
+          )}
+        </section>
+      );
+    }
     case 'products':
       return (
         <ProductRow title={block.title} link={null} layout="carousel">
