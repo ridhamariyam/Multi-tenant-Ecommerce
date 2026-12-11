@@ -1,17 +1,3 @@
-/**
- * The size.co.uk homepage as content (captured 2026-12-11), for previewing the
- * Classic template exactly as the original looks.
- *
- *   node scripts/download-size-demo.mjs        # once: images into public/size-demo/
- *
- * In development every store, the demo store included, shows this reference.
- *
- * Local only: ignored in production builds, and public/size-demo/ is
- * gitignored (size?'s own pictures). Links point at this store's own pages.
- * Replace this content with the store's own when customising the template.
- */
-
-import { DEMO_STORE_SLUG, SLYD_DEMO } from './slydDemo';
 
 const A = '/size-demo';
 
@@ -340,7 +326,3 @@ export const SIZE_DEMO: SizeDemo = {
  * reference. In production (size?'s pictures never ship) the live demo store
  * gets Slyd with our own pictures, and other stores get nothing.
  */
-export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
-  if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
-  return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
-}
