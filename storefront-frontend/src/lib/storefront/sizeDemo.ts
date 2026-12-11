@@ -1,9 +1,10 @@
 /**
  * The size.co.uk homepage as content (captured 2026-12-09), for previewing the
- * Classic template exactly as the original looks:
+ * Classic template exactly as the original looks.
  *
  *   node scripts/download-size-demo.mjs        # once: images into public/size-demo/
- *   SIZE_DEMO=1 npm run dev
+ *
+ * The local reference preview is enabled automatically in development.
  *
  * Local only: ignored in production builds, and public/size-demo/ is
  * gitignored (size?'s own pictures). Links point at this store's own pages.
@@ -94,8 +95,8 @@ const product = (
 
 export const SIZE_DEMO: SizeDemo = {
   header: {
-    logo: `${A}/logo.png`,
-    logoAlt: 'size?',
+    logo: '/images/slyd-icon.png',
+    logoAlt: 'Slyd',
     promo: [
       { text: 'All I Want For Christmas Is ... ?', link: SHOP },
       { text: 'Extended Returns - Until 22nd Jan 27', link: '/policies/shipping-returns' },
@@ -257,7 +258,7 @@ export const SIZE_DEMO: SizeDemo = {
     ],
     pitchLead: 'Sign up to get ',
     pitchStrong: '10% off*',
-    copy: 'Sign up to our newsletter for exclusive offers, events and news from size?. You can unsubscribe at any time, read our ',
+    copy: 'Sign up to our newsletter for exclusive offers, events and news from Slyd. You can unsubscribe at any time, read our ',
     privacyLabel: 'privacy policy',
     emailPlaceholder: 'Enter your email address',
     rating: { score: '4.2', reviews: '37,925 reviews' },
@@ -267,7 +268,7 @@ export const SIZE_DEMO: SizeDemo = {
       { network: 'tiktok', label: 'TikTok' },
       { network: 'youtube', label: 'YouTube' },
     ],
-    copyright: 'Copyright ©2026 JD Sports Fashion Plc. All rights reserved',
+    copyright: 'Copyright ©2026 Slyd. All rights reserved.',
     region: 'United Kingdom',
     payments: [
       ['pay-visa.svg', 'Visa'],
@@ -282,8 +283,8 @@ export const SIZE_DEMO: SizeDemo = {
   },
 };
 
-/** The demo, when it is switched on (`SIZE_DEMO=1`, never in a production build). */
+/** The demo, used automatically in development and never in a production build. */
 export function sizeDemo(): SizeDemo | null {
   if (process.env.NODE_ENV === 'production') return null;
-  return process.env.SIZE_DEMO === '1' ? SIZE_DEMO : null;
+  return SIZE_DEMO;
 }

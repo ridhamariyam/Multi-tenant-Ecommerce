@@ -47,7 +47,7 @@ const luminanceOf = (rgb: number[]) => {
 
 /**
  * Text on the accent colour, Classic's way: a deep shade of the accent itself
- * (17% accent, rest black: #ff5000 → #2b0e00) when that reads well enough
+ * (17% accent, rest black: #eee4d2 → #282620) when that reads well enough
  * (contrast ≥ 4.5), otherwise plain black or white.
  */
 export function accentInk(hex: string): string {

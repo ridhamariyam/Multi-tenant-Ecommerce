@@ -39,7 +39,7 @@ _CLASSIC: dict[str, Any] = {
             "surface": "#f4f4f4",
             "text": "#111111",
             "muted": "#737373",
-            "accent": "#ff5000",
+            "accent": "#eee4d2",
         },
         "fonts": {"heading": "Inter", "body": "Inter"},
         "radius": "none",

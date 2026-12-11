@@ -1,4 +1,4 @@
-"""The demo store: Ecommee itself, on the Classic template (demo.ecommee.online).
+"""The demo store: Slyd, on the Classic template (demo.ecommee.online).
 
 Creates (or tops up) a brand with the slug and subdomain "demo": five
 products in three categories (shirts, tops, dresses), each with its own
@@ -66,13 +66,15 @@ from app.subscriptions.service import SubscriptionService
 from app.tenants.models import Tenant
 
 SLUG = "demo"
-NAME = "Ecommee"
-# Ecommee's own colours (the console and platform pages): navy and champagne.
-PRIMARY_COLOR = "#0D133C"
-SECONDARY_COLOR = "#F6E4CF"
+NAME = "Slyd"
+# Slyd's colours: the logo's deep navy (header and footer) and a warm sand accent.
+PRIMARY_COLOR = "#00002B"
+SECONDARY_COLOR = "#EEE4D2"
+# White "S" on transparent, made for the dark header.
+LOGO = "slyd-logo.png"
 OWNER_EMAIL = "demo-owner@ecomme.invalid"
 DESCRIPTION = (
-    "The Ecommee demo store: relaxed cotton shirts, tops and dresses in checks and stripes, "
+    "The Slyd demo store: relaxed cotton shirts, tops and dresses in checks and stripes, "
     "with cash on delivery across India."
 )
 SIZES = ["XS", "S", "M", "L", "XL"]
@@ -273,6 +275,10 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             store.published, store.published_at = True, datetime.now(timezone.utc)
         store.primary_color = store.primary_color or PRIMARY_COLOR
         store.secondary_color = store.secondary_color or SECONDARY_COLOR
+        if not store.logo_url:
+            store.logo_url = await store_image(tid, "image/png", photos.read(LOGO))
+        if not store.favicon_url:
+            store.favicon_url = store.logo_url
 
         site = await session.scalar(select(SiteSettings).where(SiteSettings.tenant_id == tid))
         if site is None:
@@ -310,7 +316,7 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
             product = await products.create(
                 ProductCreate(
                     category_id=categories[sample.category].id, name=sample.name, slug=sample.slug,
-                    short_description=sample.blurb, description=f"{sample.blurb} A sample product in the Ecommee demo store.",
+                    short_description=sample.blurb, description=f"{sample.blurb} A sample product in the Slyd demo store.",
                     brand=NAME, status=CatalogueStatus.ACTIVE, is_featured=sample.featured, images=images,
                 )
             )  # fmt: skip
@@ -318,7 +324,7 @@ async def seed(*, whatsapp: str | None, instagram: str | None) -> None:
                 await variants.create(
                     product.id,
                     VariantCreate(
-                        sku=f"NILA-{i + 1:02d}-{size.replace(' ', '').upper()}", name=size, price=Decimal(sample.price),
+                        sku=f"SLYD-{i + 1:02d}-{size.replace(' ', '').upper()}", name=size, price=Decimal(sample.price),
                         status=CatalogueStatus.ACTIVE, options=[VariantOptionValue(name="Size", value=size)],
                         initial_quantity=STOCK, low_stock_threshold=3,
                     ),

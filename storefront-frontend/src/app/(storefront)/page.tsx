@@ -13,6 +13,15 @@ import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, brand, site] = await Promise.all([brandName(), getBrand(), getStoreSite()]);
+  if (sizeDemo()) {
+    const description = 'Shop footwear, clothing and accessories at Slyd.';
+    return {
+      title: { absolute: 'Slyd' },
+      description,
+      alternates: { canonical: '/' },
+      openGraph: { title: 'Slyd', description, url: '/', images: [DEFAULT_OG_IMAGE] },
+    };
+  }
   if (brand?.platformHome) {
     const title = 'Ecommee: your own online store';
     const about = 'Ecommee gives brands in India their own online store with payments, cash on delivery, invoices and shipping, run from one console.';
@@ -38,6 +47,7 @@ export const dynamic = 'force-dynamic';
 /** The store's home: whatever its published theme lists, in order; Classic draws it the size.co.uk way. */
 export default async function Home() {
   const [brand, site] = await Promise.all([getBrand(), getStoreSite()]);
+  const demo = sizeDemo();
   if (brand?.platformHome) {
     const homeUrl = await absoluteUrl('/');
     return (
@@ -48,10 +58,9 @@ export default async function Home() {
     );
   }
   const theme = brand?.themeDocument ?? fallbackTheme(null);
-  const storeName = brand?.name ?? (await brandName());
+  const storeName = demo ? 'Slyd' : (brand?.name ?? (await brandName()));
   const data = await loadHome(theme.sections.filter(section => section.enabled));
   const homeUrl = await absoluteUrl('/');
-  const demo = sizeDemo();
 
   return (
     <main>
@@ -72,7 +81,7 @@ export default async function Home() {
         ]}
       />
       {demo ? (
-        <SizeDemoHome blocks={demo.home} storeName={storeName} />
+        <SizeDemoHome blocks={demo.home} storeName="Slyd" />
       ) : theme.template === 'classic' ? (
         <ClassicHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
       ) : (
