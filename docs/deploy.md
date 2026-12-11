@@ -143,17 +143,34 @@ backup: `DATABASE_URL`, `BACKUP_S3_*` from the bucket's credentials,
 
 ## 5. First deploy
 
-From the repo root, on the commit being released:
+**Automatic (normal path):** every service is linked to GitHub
+`ridhamariyam/Multi-tenant-Ecommerce`, branch `feat/ecomme-plans`. A push
+builds and deploys only the services whose folder changed:
+
+| Service | Root directory | Redeploys when this changes |
+|---|---|---|
+| api, scheduler | `/backend` | `/backend/**` (api's pre-deploy runs the migrations) |
+| storefront | `/storefront-frontend` | `/storefront-frontend/**` |
+| admin | `/admin-frontend` | `/admin-frontend/**` |
+| caddy, console | `/deploy/railway/caddy` | `/deploy/railway/caddy/**` |
+| backup | `/deploy/railway/backup` | `/deploy/railway/backup/**` |
+
+Root directories and watch paths are service settings (set through Railway's
+API; `railway environment edit` does not save them).
+
+**Manual (fallback):** because each service builds from its root directory,
+upload the whole repo, not one folder (the root `.railwayignore` keeps
+videos and local-only files out):
 
 ```sh
-railway up backend --path-as-root -s api -d          # pre-deploy runs the migrations
+railway up -s api -d          # pre-deploy runs the migrations
 # wait until api is healthy, then:
-railway up backend --path-as-root -s scheduler -d
-railway up storefront-frontend --path-as-root -s storefront -d
-railway up admin-frontend --path-as-root -s admin -d
-railway up deploy/railway/caddy --path-as-root -s caddy -d
-railway up deploy/railway/caddy --path-as-root -s console -d
-railway up deploy/railway/backup --path-as-root -s backup -d
+railway up -s scheduler -d
+railway up -s storefront -d
+railway up -s admin -d
+railway up -s caddy -d
+railway up -s console -d
+railway up -s backup -d
 ```
 
 Then:

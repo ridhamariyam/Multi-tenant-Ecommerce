@@ -1,0 +1,14 @@
+# Manual `railway up` from the repo root (services build from their own
+# folder: see docs/deploy.md §5). Keep big or local-only files out of uploads.
+.git/
+**/node_modules/
+**/.next/
+**/.venv/
+.env
+.env.*
+demo-website-images/
+demo-website-video/
+storefront-frontend/public/size-demo/
+backend/var/
+e2e/
+loadtest/
