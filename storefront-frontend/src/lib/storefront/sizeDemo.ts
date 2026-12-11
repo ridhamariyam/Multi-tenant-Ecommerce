@@ -330,5 +330,5 @@ export const SIZE_DEMO: SizeDemo = {
  */
 export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
   if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
-  return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
+  return SIZE_DEMO
 }
