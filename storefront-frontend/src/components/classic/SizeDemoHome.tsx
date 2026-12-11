@@ -1,153 +1,112 @@
 import Link from 'next/link';
 
-import type { DemoBlock, DemoPicture } from '@/lib/storefront/sizeDemo';
+import type { DemoBlock } from '@/lib/storefront/sizeDemo';
 
-import styles from './Classic.module.css';
-import { CardRow, ProductRow } from './ClassicRow';
-import DemoProductCard from './DemoProductCard';
+import { AppBand, BannerGrid, ImageBanner, Picture, TextBanner } from './home/Blocks';
+import { CardsCarousel, ProductsCarousel } from './home/Carousels';
+import { Hero } from './home/Hero';
+import styles from './home/Home.module.css';
+import { DemoProductCard } from './home/ProductCards';
 
 /**
- * The size.co.uk homepage, block for block, from the local demo content
- * (lib/storefront/sizeDemo.ts). Same Classic styles as a real store's home.
+ * The size.co.uk homepage, block for block, from local demo content
+ * (lib/storefront/sizeDemo.ts and slydDemo.ts), drawn with the Classic home
+ * components (components/classic/home/).
  */
 
-function Picture({ picture, eager = false }: { picture: DemoPicture; eager?: boolean }) {
-  return (
-    <picture>
-      {picture.mobile && <source media="(max-width: 749px)" srcSet={picture.mobile} />}
-      <img src={picture.src} alt={picture.alt} loading={eager ? 'eager' : 'lazy'} />
-    </picture>
-  );
-}
-
-function Block({ block, first }: { block: DemoBlock; first: boolean }) {
+function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | undefined; first: boolean }) {
   switch (block.kind) {
     case 'hero_video':
       return (
-        <section className={styles.heroStatic}>
-          <Link href={block.href} className={styles.heroLink} aria-label={block.cta}>
-            <video className={styles.heroVideo} autoPlay muted loop playsInline poster={block.poster} preload="auto">
-              <source src={block.video} type="video/mp4" />
-            </video>
-            <span className={styles.heroCopy}>
-              <span className={styles.pillLight}>{block.cta}</span>
-            </span>
-          </Link>
-        </section>
+        <Hero
+          last={next?.kind === 'app_band' || !next}
+          slides={[
+            {
+              media: (
+                <>
+                  <Picture src={block.poster} mobile={block.mobile} alt="" eager={first} />
+                  <video autoPlay muted loop playsInline poster={block.poster} preload={first ? 'auto' : 'metadata'} aria-hidden="true">
+                    <source src={block.video} type="video/mp4" />
+                  </video>
+                </>
+              ),
+              href: block.href,
+              cta: block.cta,
+            },
+          ]}
+        />
       );
     case 'hero_image':
       return (
-        <section className={styles.heroStatic}>
-          <Link href={block.href} className={styles.heroLink}>
-            <Picture picture={block.picture} eager={first} />
-            <span className={styles.heroCopy}>
-              <span className={styles.pillLight}>{block.cta}</span>
-            </span>
-          </Link>
-        </section>
+        <Hero
+          last={next?.kind === 'app_band' || !next}
+          slides={[
+            {
+              media: <Picture src={block.picture.src} mobile={block.picture.mobile} alt={block.picture.alt} eager={first} />,
+              href: block.href,
+              cta: block.cta,
+            },
+          ]}
+        />
       );
     case 'cards':
       return (
-        <CardRow title={block.title}>
+        <CardsCarousel label={block.title}>
           {block.cards.map(card => (
             <li key={card.image}>
-              <Link href={card.href} className={`${styles.card} ${styles.cardPlain}`} aria-label={card.alt}>
+              <Link href={card.href} className={`${styles.card} ${styles.cardBaked}`} aria-label={card.alt}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- local demo asset */}
-                <img src={card.image} alt={card.alt} loading="lazy" />
+                <img src={card.image} alt="" loading="lazy" />
               </Link>
             </li>
           ))}
-        </CardRow>
+        </CardsCarousel>
       );
     case 'image_banner':
       return (
-        <section className={styles.imageBanner}>
-          {block.href ? (
-            <Link href={block.href}>
-              <Picture picture={block.picture} />
-            </Link>
-          ) : (
-            <Picture picture={block.picture} />
-          )}
-        </section>
+        <ImageBanner
+          href={block.href}
+          spaced={next?.kind !== 'banner_grid'}
+          picture={<Picture src={block.picture.src} mobile={block.picture.mobile} alt={block.picture.alt} eager={first} />}
+        />
       );
-    case 'text_banner': {
-      // A typographic banner in the store's own colours (size.co.uk's delivery
-      // and returns banners are mostly type on a colour block, too).
-      const inner = (
-        <div className={`${styles.textBanner} ${block.tone === 'dark' ? styles.textBannerDark : styles.textBannerLight}`}>
-          <p className={styles.textBannerEyebrow}>{block.eyebrow}</p>
-          <h2 className={styles.textBannerTitle}>{block.title}</h2>
-          <p className={styles.textBannerText}>{block.text}</p>
-          {block.cta && <span className={styles.textBannerCta}>{block.cta}</span>}
-        </div>
-      );
-      return (
-        <section className={`${styles.imageBanner} ${styles.textBannerSection}`}>
-          {block.href ? (
-            <Link href={block.href} className={styles.textBannerLink}>
-              {inner}
-            </Link>
-          ) : (
-            inner
-          )}
-        </section>
-      );
-    }
+    case 'text_banner':
+      return <TextBanner tone={block.tone} eyebrow={block.eyebrow} title={block.title} text={block.text} href={block.href} cta={block.cta} />;
     case 'products':
       return (
-        <ProductRow title={block.title} link={null} layout="carousel">
+        <ProductsCarousel title={block.title}>
           {block.products.map((product, i) => (
             <li key={product.id}>
-              <DemoProductCard product={product} eager={i < 4} />
+              <DemoProductCard product={product} eager={first && i < 4} />
             </li>
           ))}
-        </ProductRow>
+        </ProductsCarousel>
       );
     case 'banner_grid':
       return (
-        <section className={styles.bannerGrid}>
-          <ul className={`${styles.bannerList} ${block.columns === 2 ? styles.bannerList2 : ''}`}>
-            {block.items.map(item => (
-              <li key={item.title} className={styles.banner}>
-                <Link href={item.href} className={styles.bannerMedia} tabIndex={-1} aria-hidden="true">
-                  <Picture picture={item.picture} />
-                </Link>
-                <h3 className={styles.bannerTitle}>{item.title}</h3>
-                <Link href={item.href} className={styles.pill} aria-label={`Shop Now, ${item.title}`}>
-                  {item.cta}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <BannerGrid
+          columns={block.columns}
+          items={block.items.map(item => ({
+            key: item.title,
+            media: <Picture src={item.picture.src} mobile={item.picture.mobile} alt={item.picture.alt} />,
+            title: item.title,
+            href: item.href,
+            cta: item.cta,
+          }))}
+        />
       );
     case 'app_band':
-      return (
-        <section className={styles.band}>
-          <div className={styles.bandInner}>
-            <h2 className={styles.bandTitle}>{block.title}</h2>
-            <div className={styles.badges}>
-              {block.badges.map(badge => (
-                <Link key={badge.alt} href={badge.href}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- local demo asset */}
-                  <img src={badge.src} alt={badge.alt} />
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      );
+      return <AppBand title={block.title} badges={block.badges} />;
   }
 }
 
 export default function SizeDemoHome({ blocks, storeName }: { blocks: DemoBlock[]; storeName: string }) {
   return (
     <div className={styles.root}>
-      <h1 className={styles.visuallyHidden}>{storeName}</h1>
+      <h1 className={styles.srOnly}>{storeName}</h1>
       {blocks.map((block, i) => (
         <div key={i} data-section={block.kind}>
-          <Block block={block} first={i === 0} />
+          <Block block={block} next={blocks[i + 1]} first={i === 0} />
         </div>
       ))}
     </div>

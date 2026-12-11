@@ -56,8 +56,24 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
   // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.
   const demo = brand?.platformHome ? null : sizeDemo(brand?.slug);
-  // The demo wears Classic's own palette (size.co.uk orange), not the store's colours.
-  const style = demo ? themeStyle(PRESETS.classic.tokens, null) : brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
+  // The demo wears Classic's own palette, not the store's colours.
+  const style = demo
+    ? {
+        ...themeStyle(PRESETS.classic.tokens, null),
+        // The size.co.uk reference wears its own palette; Slyd keeps Classic's accent.
+        ...(demo.accent && {
+          '--t-classic-accent': demo.accent.bg,
+          '--t-classic-accent-ink': demo.accent.ink,
+          '--t-classic-band-ink': demo.accent.band,
+          '--t-classic-dark': demo.accent.dark,
+          // Header and footer in the demo's dark colour, not the preset's brand colour.
+          '--t-brand-dark': demo.accent.dark,
+          ...(demo.accent.whiteLogo && { '--t-logo-filter': 'brightness(0) invert(1)' }),
+        }),
+      }
+    : brand
+      ? themeStyle(brand.themeDocument.tokens, brand)
+      : undefined;
   const classic = demo !== null || (brand?.themeDocument.template ?? 'classic') === 'classic';
 
   return (

@@ -1,0 +1,1198 @@
+/*
+ * Classic home: the size.co.uk homepage, rebuilt 2026-12-11 from the live
+ * page's computed styles (1440px and 390px). Spec: the cloner repo's
+ * docs/research/size.co.uk/components/classic-home.spec.md.
+ *
+ * Mobile first. Pictures swap at 750px; the desktop layout starts at 1024px.
+ * Size's orange call-out takes Classic's accent instead.
+ */
+
+.root {
+  /* Size's --page-space and a 1920px row. */
+  --h-page: clamp(24px, calc(8.21vw - 10px), 128px);
+  --h-row: max(var(--h-page), calc((100% - 1920px) / 2));
+  --h-scale: 0.7;
+  --h-ink: var(--t-text, #111111);
+  --h-ink-70: rgba(17, 17, 17, 0.7);
+  --h-line: #d4d4d4;
+  --h-sale: #e61d11;
+  --h-accent: var(--t-classic-accent, #eee4d2);
+  --h-accent-ink: var(--t-classic-accent-ink, #111111);
+  /* Buttons, stickers and arrows: near-black on size?, the demo's navy when set. */
+  --h-dark: var(--t-classic-dark, #111111);
+  --h-ease-pill: cubic-bezier(0.075, 0.82, 0.165, 1);
+  --h-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: var(--t-font-body, Inter, Helvetica, Arial, sans-serif);
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--h-ink);
+}
+
+@media (min-width: 1024px) {
+  .root {
+    --h-scale: 1;
+  }
+}
+
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: border-box;
+}
+
+.root ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.root img,
+.root video,
+.root picture {
+  display: block;
+  max-width: 100%;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Contained rows sit inside the page gutter. */
+.row {
+  padding-inline: var(--h-row);
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--t-font-heading, inherit);
+  font-size: 24px;
+  line-height: 26.4px;
+  font-weight: 300;
+  color: var(--h-ink);
+}
+
+@media (min-width: 1024px) {
+  .heading {
+    font-size: 30px;
+    line-height: 33px;
+  }
+}
+
+/* ------------------------------------------------------------- buttons */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 130px;
+  min-height: 46px;
+  padding: 0 36px;
+  border: 1px solid var(--pill-border);
+  border-radius: 200px;
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: -0.32px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.5s var(--h-ease-pill);
+}
+
+/* Size's button 4: white on pictures, no hover change. */
+.pillLight {
+  --pill-bg: #ffffff;
+  --pill-ink: #111111;
+  --pill-border: #ffffff;
+}
+
+/* Size's button 3: outline, fills black (the dark colour) on hover. */
+.pillOutline {
+  --pill-bg: #ffffff;
+  --pill-ink: var(--h-dark);
+  --pill-border: var(--h-dark);
+}
+
+@media (hover: hover) {
+  .pillOutline:hover {
+    --pill-bg: var(--h-dark);
+    --pill-ink: #ffffff;
+  }
+}
+
+.pillOutline:focus-visible {
+  --pill-bg: var(--h-dark);
+  --pill-ink: #ffffff;
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.hero {
+  position: relative;
+  margin-bottom: 24px;
+  overflow: hidden;
+  background: #e9e9e9;
+}
+
+.heroLast {
+  margin-bottom: 0;
+}
+
+@media (min-width: 1024px) {
+  .hero {
+    margin-bottom: 48px;
+  }
+
+  .heroLast {
+    margin-bottom: 0;
+  }
+}
+
+.heroTrack {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.heroTrack::-webkit-scrollbar {
+  display: none;
+}
+
+.heroSlide {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  aspect-ratio: 750 / 850;
+}
+
+@media (min-width: 750px) {
+  .heroSlide {
+    aspect-ratio: 1920 / 550;
+  }
+
+  .heroTall .heroSlide {
+    aspect-ratio: 1920 / 800;
+  }
+}
+
+.heroMedia,
+.heroMedia picture,
+.heroMedia img,
+.heroMedia video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Size: px-row py-9, content bottom-left, 40px gap. */
+.heroContent {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 36px var(--h-page);
+  color: #ffffff;
+  pointer-events: none;
+}
+
+.heroContent a {
+  pointer-events: auto;
+}
+
+.heroHeading {
+  max-width: 18ch;
+  margin: 0;
+  font-family: var(--t-font-heading, inherit);
+  font-size: clamp(32px, 4.2vw, 64px);
+  line-height: 1;
+  font-weight: 300;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.25);
+}
+
+.heroText {
+  max-width: 46ch;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+}
+
+.heroContent .pill {
+  margin-top: 24px;
+}
+
+.heroDots {
+  position: absolute;
+  right: var(--h-page);
+  bottom: 36px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.heroDots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.15s var(--h-ease);
+}
+
+.heroDots button[aria-current='true'] {
+  opacity: 1;
+}
+
+/* Fallback when a store has no banners yet. */
+.heroEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 16px;
+  min-height: 360px;
+  margin-bottom: 24px;
+  padding: 36px var(--h-page);
+  background: #111111;
+  color: #ffffff;
+}
+
+.heroEmpty .heroHeading {
+  text-shadow: none;
+}
+
+@media (min-width: 1024px) {
+  .heroEmpty {
+    min-height: 408px;
+    margin-bottom: 48px;
+  }
+}
+
+/* ------------------------------------------------ contained image banners */
+
+.banner {
+  display: block;
+  margin-bottom: 0;
+}
+
+.bannerSpaced {
+  margin-bottom: 24px;
+}
+
+@media (min-width: 1024px) {
+  .bannerSpaced {
+    margin-bottom: 48px;
+  }
+}
+
+.banner a,
+.banner picture,
+.banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Size-style text banner (stores without banner artwork). */
+.textBanner {
+  margin-block: 32px;
+}
+
+.textBannerLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.textBannerBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .textBannerBox {
+    min-height: 320px;
+  }
+}
+
+.textBannerDark {
+  background: var(--t-brand-dark, #00002b);
+  color: var(--h-accent);
+}
+
+.textBannerLight {
+  background: var(--h-accent);
+  color: var(--t-brand-dark, #00002b);
+  /* Keeps the box visible when the accent is white. */
+  box-shadow: inset 0 0 0 1px var(--h-line);
+}
+
+.textBannerEyebrow {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.textBannerTitle {
+  margin: 0;
+  font-size: clamp(32px, 7vw, 72px);
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.textBannerText {
+  max-width: 48ch;
+  margin: 0;
+}
+
+.textBannerCta {
+  margin-top: 8px;
+  padding: 10px 24px;
+  border: 2px solid currentColor;
+  border-radius: 200px;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 700;
+  transition: opacity 0.15s var(--h-ease);
+}
+
+.textBannerLink:hover .textBannerCta,
+.textBannerLink:focus-visible .textBannerCta {
+  opacity: 0.75;
+}
+
+/* Accent promo strip (theme promo_banner). */
+.promo {
+  margin-bottom: 24px;
+}
+
+@media (min-width: 1024px) {
+  .promo {
+    margin-bottom: 48px;
+  }
+}
+
+.promoBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px 24px;
+  background: var(--h-accent);
+  color: var(--h-accent-ink);
+}
+
+.promoTitle {
+  margin: 0;
+  font-family: var(--t-font-heading, inherit);
+  font-size: 24px;
+  line-height: 26.4px;
+  font-weight: 700;
+}
+
+.promoText {
+  margin: 8px 0 0;
+}
+
+.promoBox .pill {
+  --pill-bg: var(--h-accent-ink);
+  --pill-ink: var(--h-accent);
+  --pill-border: var(--h-accent-ink);
+}
+
+@media (min-width: 1024px) {
+  .promoBox {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 40px 48px;
+  }
+
+  .promoTitle {
+    font-size: 30px;
+    line-height: 33px;
+  }
+}
+
+/* ----------------------------------------------------------- carousels */
+
+.carousel {
+  position: relative;
+}
+
+.viewport {
+  overflow: hidden;
+}
+
+.track {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track > li {
+  position: relative;
+  display: flex;
+  flex: 0 0 calc((100% - (var(--per) - 1) * 20px) / var(--per));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* ----------------------------------------------------- content cards */
+
+.cards {
+  padding-block: calc(var(--h-scale) * 48px);
+}
+
+.cards .track {
+  --per: 2;
+}
+
+@media (min-width: 750px) {
+  .cards .track {
+    --per: 4;
+  }
+}
+
+@media (min-width: 1024px) {
+  .cards .track {
+    --per: 6;
+  }
+}
+
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 300 / 444;
+  overflow: hidden;
+  background: #f4f4f4;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+@media (min-width: 750px) {
+  .card {
+    aspect-ratio: 341 / 444;
+  }
+}
+
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardBaked img {
+  object-fit: contain;
+}
+
+/* A store's category name over its picture (Size bakes it into the art). */
+.cardLabel {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 50%;
+  padding: 16px 12px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45), transparent);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cardInitial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: #111111;
+  font-size: 48px;
+  font-weight: 300;
+}
+
+.cardArrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: opacity 0.15s var(--h-ease);
+}
+
+.cardArrow svg {
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35));
+}
+
+.cardArrow:hover {
+  opacity: 0.7;
+}
+
+.cardArrowPrev {
+  left: 0;
+}
+
+.cardArrowNext {
+  right: 0;
+}
+
+/* ---------------------------------------------------- products carousel */
+
+.products {
+  margin-bottom: 24px;
+}
+
+.productsHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.productsHeadWide {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.productsTools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.productsLink {
+  color: var(--h-ink);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.productsLink:hover {
+  text-decoration: none;
+}
+
+.productsArrows {
+  display: flex;
+}
+
+.productArrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--h-dark);
+  cursor: pointer;
+  transition: opacity 0.15s var(--h-ease);
+}
+
+.productArrow:hover {
+  opacity: 0.6;
+}
+
+.products .track {
+  --per: 2.1;
+}
+
+@media (min-width: 750px) {
+  .products .track {
+    --per: 3.1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .products .track {
+    --per: 4;
+  }
+}
+
+.productsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 20px;
+}
+
+@media (min-width: 750px) {
+  .productsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .productsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------- product card */
+
+.product {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.productMedia {
+  position: relative;
+}
+
+.productPicture {
+  position: relative;
+  display: grid;
+  aspect-ratio: 363 / 281;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.productPicture img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #ffffff;
+}
+
+.productPicture .productHover {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .productPicture .productHover {
+    display: block;
+    opacity: 0;
+  }
+
+  .productMedia:hover .productPicture .productHover,
+  .product:has(:focus-visible) .productPicture .productHover {
+    opacity: 1;
+    transition: opacity 0.15s var(--h-ease);
+  }
+}
+
+.productInitial {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  background: #f4f4f4;
+  font-size: 40px;
+  font-weight: 300;
+}
+
+.productStickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 -12px;
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .productStickers {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 40px;
+    margin: 0;
+  }
+}
+
+.sticker {
+  padding: 4px 7px;
+  background: #f8f7f7;
+  color: #111111;
+  box-shadow: inset 0 0 0 1px #2b0d00;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 700;
+}
+
+.stickerNew {
+  background: var(--t-classic-dark, #000000);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffff;
+}
+
+.stickerSale {
+  background: #e7131a;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #e7131a;
+}
+
+.stickerAccent {
+  background: var(--h-accent);
+  color: var(--h-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--h-accent-ink);
+}
+
+.wishlist {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: #111111;
+  cursor: pointer;
+}
+
+.wishlist svg {
+  width: 16px;
+  height: 16px;
+}
+
+.wishlist[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.quickView {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: rgba(34, 34, 34, 0.75);
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateX(20px);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (min-width: 1024px) {
+  .quickView {
+    display: flex;
+  }
+
+  .productMedia:hover .quickView,
+  .product:has(:focus-visible) .quickView {
+    opacity: 1;
+    transform: translateX(0);
+    transition: all 0.15s var(--h-ease);
+  }
+}
+
+.productLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.productText {
+  display: flex;
+  flex-direction: column;
+  color: var(--h-ink);
+  text-decoration: none;
+}
+
+.productBrand {
+  color: var(--h-ink-70);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.productName {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.productText:hover .productName {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.productPrice {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.productPriceSale {
+  color: var(--h-sale);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 1px;
+  border: 1px solid var(--h-line);
+  background: #eeeeee;
+  overflow: hidden;
+}
+
+.swatch[data-active='true'] {
+  border-color: #111111;
+}
+
+.swatch img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (min-width: 1024px) {
+  .swatch {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* --------------------------------------------------------- banner grid */
+
+.grid {
+  padding-block: calc(var(--h-scale) * 64px) calc(var(--h-scale) * 48px);
+}
+
+.gridList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 48px 20px;
+}
+
+@media (min-width: 1024px) {
+  .gridList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gridList2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gridItem {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+
+@media (min-width: 1024px) {
+  .gridItem {
+    gap: 20px;
+  }
+}
+
+.gridMedia {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #f4f4f4;
+}
+
+@media (min-width: 1024px) {
+  .gridMedia {
+    aspect-ratio: 461 / 444;
+  }
+
+  .gridList2 .gridMedia {
+    aspect-ratio: 702 / 444;
+  }
+}
+
+.gridMedia picture,
+.gridMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gridBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+@media (min-width: 1024px) {
+  .gridBody {
+    gap: 20px;
+  }
+}
+
+.gridText {
+  margin: -4px 0 0;
+  color: var(--h-ink-70);
+}
+
+.gridBody .pill {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .gridBody .pill {
+    width: auto;
+  }
+}
+
+.pin {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translate(-50%, -50%);
+}
+
+/* ------------------------------------------------------ app call-out */
+
+.app {
+  position: relative;
+  display: flex;
+  border-top: 1px solid var(--h-line);
+  flex-direction: column;
+  gap: 16px;
+  padding: 48px var(--h-page);
+  background: var(--h-accent);
+  color: var(--t-classic-band-ink, var(--h-accent-ink));
+}
+
+@media (min-width: 1024px) {
+  .app {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 24px;
+  }
+}
+
+.appTitle {
+  margin: 0;
+  font-family: var(--t-font-heading, inherit);
+  font-size: 24px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.appText {
+  margin: 8px 0 0;
+}
+
+.appBadges {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.appBadges img {
+  width: 150px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.appCover {
+  position: absolute;
+  inset: 0;
+}
+
+.appButton {
+  position: relative;
+  z-index: 1;
+  --pill-bg: var(--h-accent-ink);
+  --pill-ink: var(--h-accent);
+  --pill-border: var(--h-accent-ink);
+}
+
+/* ------------------------------------------- reviews / text / trust */
+
+.plain {
+  padding-block: calc(var(--h-scale) * 48px);
+}
+
+.plainHead {
+  margin-bottom: 24px;
+}
+
+.quotes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@media (min-width: 1024px) {
+  .quotes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.quote {
+  padding: 24px;
+  border: 1px solid var(--h-line);
+}
+
+.quote blockquote {
+  margin: 8px 0 12px;
+}
+
+.quoteTitle {
+  margin: 8px 0 0;
+  font-weight: 700;
+}
+
+.quoteMeta {
+  margin: 0;
+  color: #737373;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.quoteMeta a {
+  color: inherit;
+}
+
+.stars {
+  display: inline-flex;
+  gap: 2px;
+  color: #111111;
+}
+
+.richText {
+  max-width: 70ch;
+  margin: 0;
+  white-space: pre-line;
+}
+
+.trust {
+  border-top: 1px solid var(--h-line);
+}
+
+.trustList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 20px;
+  padding-block: 32px;
+}
+
+@media (min-width: 1024px) {
+  .trustList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.trustList li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trustTitle {
+  font-weight: 700;
+}
+
+.trustText {
+  color: var(--h-ink-70);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.gridMedia > a {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

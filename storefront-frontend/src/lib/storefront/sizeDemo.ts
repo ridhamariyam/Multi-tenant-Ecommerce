@@ -1,10 +1,10 @@
 /**
- * The size.co.uk homepage as content (captured 2026-12-09), for previewing the
+ * The size.co.uk homepage as content (captured 2026-12-11), for previewing the
  * Classic template exactly as the original looks.
  *
  *   node scripts/download-size-demo.mjs        # once: images into public/size-demo/
  *
- * The local reference preview is enabled automatically in development.
+ * In development every store, the demo store included, shows this reference.
  *
  * Local only: ignored in production builds, and public/size-demo/ is
  * gitignored (size?'s own pictures). Links point at this store's own pages.
@@ -29,6 +29,8 @@ export interface DemoProduct {
   image: string;
   hover: string;
   badge: string | null;
+  /** Colourway swatches (the first is this product); omitted: front and side photo. */
+  swatches?: string[];
 }
 
 export interface DemoPicture {
@@ -72,6 +74,14 @@ export interface ClassicFooterDemo {
 }
 
 export interface SizeDemo {
+  /** The store name the demo shows (page title, hidden h1). */
+  name: string;
+  /**
+   * Overrides Classic's palette: the accent (promo bar, app band, bag count)
+   * and its text, the dark colour (header, footer, stickers, button hovers),
+   * and whether the logo picture is drawn white (for a dark header).
+   */
+  accent?: { bg: string; ink: string; band: string; dark: string; whiteLogo: boolean };
   header: ClassicHeaderDemo;
   home: DemoBlock[];
   footer: ClassicFooterDemo;
@@ -85,7 +95,8 @@ const product = (
   brand: string,
   name: string,
   price: string,
-  badge: string | null = 'New In',
+  badge: string | null,
+  swatches: string[],
 ): DemoProduct => ({
   id,
   href: SHOP,
@@ -95,11 +106,31 @@ const product = (
   image: `${A}/products/${id}-a.jpg`,
   hover: `${A}/products/${id}-b.jpg`,
   badge,
+  swatches: swatches.map(file => `${A}/${file}`),
 });
 
+/** A clothing piece; some have no side photo on size?, so hover shows the front again. */
+const clothing = (
+  id: string,
+  brand: string,
+  name: string,
+  price: string,
+  badge: string | null,
+  swatches: string[],
+  hasSide = true,
+): DemoProduct => ({
+  ...product(id, brand, name, price, badge, swatches),
+  hover: `${A}/products/${id}-${hasSide ? 'b' : 'a'}.jpg`,
+});
+
+/** The demo's navy-and-white palette. */
+const NAVY = '#0a1f44';
+
 export const SIZE_DEMO: SizeDemo = {
+  name: 'Slyd',
+  accent: { bg: '#ffffff', ink: NAVY, band: NAVY, dark: NAVY, whiteLogo: true },
   header: {
-    logo: '/images/slyd-icon.png',
+    logo: '/slyd-demo/icon.png',
     logoAlt: 'Slyd',
     promo: [
       { text: 'All I Want For Christmas Is ... ?', link: SHOP },
@@ -124,12 +155,15 @@ export const SIZE_DEMO: SizeDemo = {
 
   home: [
     {
-      kind: 'hero_video',
-      video: `${A}/hero-1.mp4`,
-      poster: `${A}/hero-1-poster.jpg`,
-      mobile: `${A}/hero-1-mobile.jpg`,
+      kind: 'hero_image',
+      picture: { src: `${A}/hero-adidas.jpg`, mobile: `${A}/hero-adidas-mobile.jpg`, alt: 'Slyd' },
       href: SHOP,
       cta: 'Shop Now',
+    },
+    {
+      kind: 'image_banner',
+      picture: { src: `${A}/banner-gifts.jpg`, mobile: `${A}/banner-gifts-mobile.jpg`, alt: 'All I want for Christmas is ... ?' },
+      href: SHOP,
     },
     {
       kind: 'cards',
@@ -148,30 +182,47 @@ export const SIZE_DEMO: SizeDemo = {
       ].map(([file, alt]) => ({ image: `${A}/${file}`, href: SHOP, alt })),
     },
     {
-      kind: 'image_banner',
-      picture: { src: `${A}/banner-keen.jpg`, mobile: `${A}/banner-keen-mobile.jpg`, alt: 'Keen' },
-      href: SHOP,
+      kind: 'products',
+      title: 'Launches',
+      products: [
+        product('810985', "adidas", "adidas Originals x Slyd x Billy's 'Japan City Series' Kumamoto", '£95.00', 'New In', ['products/810985-a.jpg', 'swatches/812467.jpg']),
+        product('812468', "adidas", "adidas Originals x Slyd x Billy's 'Japan City Series' Kumamoto Women's", '£95.00', 'New In', []),
+        product('812467', "adidas", "adidas Originals x Slyd x Billy's 'Japan City Series' Kumamoto", '£95.00', 'New In', ['products/812467-a.jpg', 'swatches/810985.jpg']),
+        product('807371', "New Balance", "New Balance 1890A Women's", '£160.00', 'New In', ['products/807371-a.jpg', 'swatches/798902.jpg', 'swatches/807370.jpg']),
+        product('807358', "New Balance", "New Balance 1890A", '£160.00', 'New In', ['products/807358-a.jpg', 'swatches/798889.jpg', 'swatches/798890.jpg', 'swatches/798891.jpg']),
+        product('809081', "Jordan", "Jordan Air 10", '£190.00', 'New In', []),
+        product('813594', "adidas", "adidas Originals ZX 8000 Made in Germany", '£170.00', 'New In', ['products/813594-a.jpg', 'swatches/806059.jpg']),
+        product('828874', "Nike", "Nike Air Force 1 '01", '£135.00', 'New In', ['products/828874-a.jpg', 'swatches/799965.jpg', 'swatches/808979.jpg', 'swatches/808983.jpg']),
+        product('828875', "Nike", "Nike Goadome Low Foam", '£185.00', 'New In', ['products/828875-a.jpg', 'swatches/828876.jpg']),
+        product('807188', "New Balance", "New Balance 1890T", '£150.00', 'New In', ['products/807188-a.jpg', 'swatches/807189.jpg', 'swatches/807187.jpg']),
+        product('807187', "New Balance", "New Balance 1890T", '£150.00', 'New In', ['products/807187-a.jpg', 'swatches/807189.jpg', 'swatches/807188.jpg']),
+        product('808982', "Nike", "Nike Air Bakin High SP", '£145.00', 'New In', ['products/808982-a.jpg', 'swatches/815278.jpg', 'swatches/808981.jpg']),
+        product('811766', "Keen", "Keen Jasper Ruffle Women's", '£130.00', 'New In', ['products/811766-a.jpg', 'swatches/811767.jpg']),
+        product('811767', "Keen", "Keen Jasper Ruffle Women's", '£130.00', 'New In', ['products/811767-a.jpg', 'swatches/811766.jpg']),
+        product('807189', "New Balance", "New Balance 1890T", '£150.00', 'New In', ['products/807189-a.jpg', 'swatches/807187.jpg', 'swatches/807188.jpg']),
+        product('808981', "Nike", "Nike Air Bakin High SP", '£145.00', 'New In', ['products/808981-a.jpg', 'swatches/815278.jpg', 'swatches/808982.jpg']),
+      ],
     },
     {
       kind: 'products',
-      title: 'Top Picks',
+      title: 'Clothing',
       products: [
-        product('809081', 'Jordan', 'Jordan Air 10', '£190.00'),
-        product('813594', 'adidas', 'adidas Originals ZX 8000 Made in Germany', '£170.00'),
-        product('828874', 'Nike', "Nike Air Force 1 '01", '£135.00'),
-        product('828875', 'Nike', 'Nike Goadome Low Foam', '£185.00'),
-        product('807188', 'New Balance', 'New Balance 1890T', '£150.00'),
-        product('807187', 'New Balance', 'New Balance 1890T', '£150.00'),
-        product('808982', 'Nike', 'Nike Air Bakin High SP', '£145.00'),
-        product('811766', 'Keen', "Keen Jasper Ruffle Women's", '£130.00'),
-        product('811767', 'Keen', "Keen Jasper Ruffle Women's", '£130.00'),
-        product('807189', 'New Balance', 'New Balance 1890T', '£150.00'),
-        product('808981', 'Nike', 'Nike Air Bakin High SP', '£145.00'),
-        product('813576', 'adidas', 'adidas Originals Samba Bowling', '£140.00'),
-        product('813617', 'adidas', "adidas Originals BW Army Women's", '£130.00'),
-        product('710699', 'adidas', 'adidas Originals Stan Smith Freizeit', '£130.00'),
-        product('838743', 'Nike', "Nike Air Max 95 Big Bubble Women's", '£175.00'),
-        product('838742', 'Nike', 'Nike Air Max 95 Big Bubble', '£175.00', null),
+        clothing('807383', "Home Grown", "Home Grown Rover Jacket", '£90.00', 'New In', ['products/807383-a.jpg', 'swatches/807384.jpg']),
+        clothing('670240', "Carhartt WIP", "Carhartt WIP Landon Pant", '£95.00', null, ['products/670240-a.jpg', 'swatches/670239.jpg', 'swatches/803147.jpg', 'swatches/803148.jpg']),
+        clothing('811808', "Home Grown", "Home Grown Rockwell Open Hem Joggers", '£75.00', null, ['products/811808-a.jpg', 'swatches/766495.jpg', 'swatches/772670.jpg'], false),
+        clothing('821002', "Home Grown", "Home Grown x New Era New York Yankees Jacket", '£150.00', 'New In', []),
+        clothing('813113', "Home Grown", "Home Grown Sway Fade Stripe Sweatshirt", '£75.00', null, []),
+        clothing('803190', "Carhartt WIP", "Carhartt WIP Orman Bomber", '£280.00', null, []),
+        clothing('796998', "adidas", "adidas Originals CS Camo Jacket", '£170.00', null, ['products/796998-a.jpg', 'swatches/796932.jpg']),
+        clothing('821003', "Home Grown", "Home Grown x New Era New York Yankees Marker Jacket", '£105.00', 'New In', ['products/821003-a.jpg', 'swatches/813540.jpg']),
+        clothing('821000', "Home Grown", "Home Grown x New Era Los Angeles Dodgers Knit Hoodie", '£95.00', 'New In', []),
+        clothing('812657', "Carhartt WIP", "Carhartt WIP Dutty Studded Hoodie", '£130.00', 'New In', []),
+        clothing('731345', "Home Grown", "Home Grown Cronos Jacket", '£150.00', 'Exclusive', ['products/731345-a.jpg', 'swatches/731344.jpg'], false),
+        clothing('803338', "Alte Systems", "Alte Systems Axis Zip Hoodie", '£95.00', 'Exclusive', [], false),
+        clothing('811820', "Home Grown", "Home Grown Rhinestone Wade Zip Hoodie", '£80.00', 'Exclusive', [], false),
+        clothing('803150', "Carhartt WIP", "Carhartt WIP OG Active Jacket", '£235.00', null, [], false),
+        clothing('803139', "Carhartt WIP", "Carhartt WIP Longsleeve Waffle Rugby Shirt", '£85.00', null, ['products/803139-a.jpg', 'swatches/803138.jpg']),
+        clothing('803142', "Carhartt WIP", "Carhartt WIP Chinsel Script T-Shirt", '£40.00', null, ['products/803142-a.jpg', 'swatches/803141.jpg']),
       ],
     },
     {
@@ -183,9 +234,9 @@ export const SIZE_DEMO: SizeDemo = {
       kind: 'banner_grid',
       columns: 3,
       items: [
+        { picture: { src: `${A}/grid-keen.jpg`, mobile: null, alt: 'KEEN' }, title: 'KEEN', href: SHOP, cta: 'Shop Now' },
+        { picture: { src: `${A}/grid-winter.png`, mobile: null, alt: 'Winter Jackets' }, title: 'Winter Jackets', href: SHOP, cta: 'Shop Now' },
         { picture: { src: `${A}/grid-nike.jpg`, mobile: null, alt: 'Nike' }, title: 'Nike', href: SHOP, cta: 'Shop Now' },
-        { picture: { src: `${A}/grid-winter.jpg`, mobile: null, alt: 'Winter Essentials' }, title: 'Winter Essentials', href: SHOP, cta: 'Shop Now' },
-        { picture: { src: `${A}/grid-jordan.png`, mobile: null, alt: "Jordan Air 4 Retro 'Bred'" }, title: "Jordan Air 4 Retro 'Bred'", href: SHOP, cta: 'Shop Now' },
       ],
     },
     {
@@ -197,13 +248,13 @@ export const SIZE_DEMO: SizeDemo = {
       kind: 'banner_grid',
       columns: 2,
       items: [
+        { picture: { src: `${A}/grid-salomon.png`, mobile: `${A}/grid-salomon-mobile.png`, alt: 'Salomon' }, title: 'Salomon', href: SHOP, cta: 'Shop Now' },
         { picture: { src: `${A}/grid-nb.jpg`, mobile: `${A}/grid-nb-mobile.jpg`, alt: 'New Balance 1890' }, title: 'New Balance 1890', href: SHOP, cta: 'Shop Now' },
-        { picture: { src: `${A}/grid-danner.png`, mobile: `${A}/grid-danner-mobile.png`, alt: 'Introducing Danner' }, title: 'Introducing Danner', href: SHOP, cta: 'Shop Now' },
       ],
     },
     {
       kind: 'hero_image',
-      picture: { src: `${A}/banner-fred-perry.jpg`, mobile: `${A}/banner-fred-perry-mobile.jpg`, alt: 'Fred Perry, a size? exclusive' },
+      picture: { src: `${A}/hero-jordan.jpg`, mobile: `${A}/hero-jordan-mobile.jpg`, alt: "Jordan Air 4 Retro OG 'Bred'" },
       href: SHOP,
       cta: 'Shop Now',
     },
@@ -265,7 +316,7 @@ export const SIZE_DEMO: SizeDemo = {
     copy: 'Sign up to our newsletter for exclusive offers, events and news from Slyd. You can unsubscribe at any time, read our ',
     privacyLabel: 'privacy policy',
     emailPlaceholder: 'Enter your email address',
-    rating: { score: '4.2', reviews: '37,925 reviews' },
+    rating: null,
     socials: [
       { network: 'facebook', label: 'Facebook' },
       { network: 'instagram', label: 'Instagram' },
@@ -288,12 +339,12 @@ export const SIZE_DEMO: SizeDemo = {
 };
 
 /**
- * The size-style demo content for this store: the live demo store (slug
- * "demo") gets Slyd with our own pictures, everywhere and in production; other
- * stores get the size.co.uk reference in development only.
+ * The size-style demo content for this store. In development every store,
+ * the demo store (slug "demo") included, shows the exact size.co.uk
+ * reference. In production (size?'s pictures never ship) the live demo store
+ * gets Slyd with our own pictures, and other stores get nothing.
  */
 export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
-  if (storeSlug === DEMO_STORE_SLUG) return SLYD_DEMO;
-  if (process.env.NODE_ENV === 'production') return null;
-  return SIZE_DEMO;
+  if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
+  return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
 }

@@ -27,9 +27,14 @@ const product = (slug: string, name: string, price: string, image: string, hover
   badge,
 });
 
+/** Slyd's navy-and-white palette (the same as the local size.co.uk reference). */
+const NAVY = '#0a1f44';
+
 export const SLYD_DEMO: SizeDemo = {
+  name: 'Slyd',
+  accent: { bg: '#ffffff', ink: NAVY, band: NAVY, dark: NAVY, whiteLogo: true },
   header: {
-    logo: '/images/slyd-icon.png',
+    logo: `${A}/icon.png`,
     logoAlt: 'Slyd',
     promo: [
       { text: 'New Season: Checks And Stripes', link: NEW },

@@ -13,13 +13,14 @@ import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, brand, site] = await Promise.all([brandName(), getBrand(), getStoreSite()]);
-  if (!brand?.platformHome && sizeDemo(brand?.slug)) {
-    const description = 'Shop shirts, tops and dresses at Slyd.';
+  const demo = brand?.platformHome ? null : sizeDemo(brand?.slug);
+  if (demo) {
+    const description = `Shop at ${demo.name}.`;
     return {
-      title: { absolute: 'Slyd' },
+      title: { absolute: demo.name },
       description,
       alternates: { canonical: '/' },
-      openGraph: { title: 'Slyd', description, url: '/', images: [DEFAULT_OG_IMAGE] },
+      openGraph: { title: demo.name, description, url: '/', images: [DEFAULT_OG_IMAGE] },
     };
   }
   if (brand?.platformHome) {
@@ -58,7 +59,7 @@ export default async function Home() {
     );
   }
   const theme = brand?.themeDocument ?? fallbackTheme(null);
-  const storeName = demo ? 'Slyd' : (brand?.name ?? (await brandName()));
+  const storeName = demo ? demo.name : (brand?.name ?? (await brandName()));
   const data = await loadHome(theme.sections.filter(section => section.enabled));
   const homeUrl = await absoluteUrl('/');
 
@@ -81,7 +82,7 @@ export default async function Home() {
         ]}
       />
       {demo ? (
-        <SizeDemoHome blocks={demo.home} storeName="Slyd" />
+        <SizeDemoHome blocks={demo.home} storeName={demo.name} />
       ) : theme.template === 'classic' ? (
         <ClassicHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
       ) : (
