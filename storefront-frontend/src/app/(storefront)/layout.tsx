@@ -55,7 +55,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   // Set again here: the shared page styles (pageStyles.page) define the same names on this element.
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
   // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.
-  const demo = sizeDemo();
+  const demo = brand?.platformHome ? null : sizeDemo(brand?.slug);
   // The demo wears Classic's own palette (size.co.uk orange), not the store's colours.
   const style = demo ? themeStyle(PRESETS.classic.tokens, null) : brand ? themeStyle(brand.themeDocument.tokens, brand) : undefined;
   const classic = demo !== null || (brand?.themeDocument.template ?? 'classic') === 'classic';

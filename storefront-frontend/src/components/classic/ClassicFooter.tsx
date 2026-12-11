@@ -67,6 +67,7 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
                 <ChevronGlyph />
               </button>
             </form>
+            {demo.rating && (
             <div className={styles.rating}>
               <span className={styles.ratingBrand}>
                 <RatingStar /> Trustpilot
@@ -82,6 +83,7 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
                 TrustScore {demo.rating.score} | <a href="#">{demo.rating.reviews}</a>
               </span>
             </div>
+            )}
             <ul className={styles.socials}>
               {demo.socials.map(s => (
                 <li key={s.network}>
@@ -96,10 +98,13 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
         <div className={styles.footerBottom}>
           <div className={styles.footerBottomLeft}>
             <p>{demo.copyright}</p>
-            <span className={styles.footerRegion}>
-              <UkFlag /> {demo.region} <ChevronGlyph size={12} direction="down" />
-            </span>
+            {demo.region && (
+              <span className={styles.footerRegion}>
+                <UkFlag /> {demo.region} <ChevronGlyph size={12} direction="down" />
+              </span>
+            )}
           </div>
+          {demo.payments.length > 0 && (
           <ul className={styles.payments} aria-label="Payment methods">
             {demo.payments.map(p => (
               <li key={p.alt}>
@@ -108,6 +113,7 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
               </li>
             ))}
           </ul>
+          )}
         </div>
       </footer>
     </div>

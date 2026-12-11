@@ -13,8 +13,8 @@ import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, brand, site] = await Promise.all([brandName(), getBrand(), getStoreSite()]);
-  if (sizeDemo()) {
-    const description = 'Shop footwear, clothing and accessories at Slyd.';
+  if (!brand?.platformHome && sizeDemo(brand?.slug)) {
+    const description = 'Shop shirts, tops and dresses at Slyd.';
     return {
       title: { absolute: 'Slyd' },
       description,
@@ -47,7 +47,7 @@ export const dynamic = 'force-dynamic';
 /** The store's home: whatever its published theme lists, in order; Classic draws it the size.co.uk way. */
 export default async function Home() {
   const [brand, site] = await Promise.all([getBrand(), getStoreSite()]);
-  const demo = sizeDemo();
+  const demo = brand?.platformHome ? null : sizeDemo(brand?.slug);
   if (brand?.platformHome) {
     const homeUrl = await absoluteUrl('/');
     return (

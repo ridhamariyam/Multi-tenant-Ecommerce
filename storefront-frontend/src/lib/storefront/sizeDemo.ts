@@ -11,6 +11,8 @@
  * Replace this content with the store's own when customising the template.
  */
 
+import { DEMO_STORE_SLUG, SLYD_DEMO } from './slydDemo';
+
 const A = '/size-demo';
 
 export interface DemoLink {
@@ -60,7 +62,8 @@ export interface ClassicFooterDemo {
   copy: string;
   privacyLabel: string;
   emailPlaceholder: string;
-  rating: { score: string; reviews: string };
+  /** A review-site score; leave null unless the store really has one. */
+  rating: { score: string; reviews: string } | null;
   socials: { network: 'facebook' | 'instagram' | 'tiktok' | 'youtube'; label: string }[];
   copyright: string;
   region: string;
@@ -283,8 +286,13 @@ export const SIZE_DEMO: SizeDemo = {
   },
 };
 
-/** The demo, used automatically in development and never in a production build. */
-export function sizeDemo(): SizeDemo | null {
+/**
+ * The size-style demo content for this store: the live demo store (slug
+ * "demo") gets Slyd with our own pictures, everywhere and in production; other
+ * stores get the size.co.uk reference in development only.
+ */
+export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
+  if (storeSlug === DEMO_STORE_SLUG) return SLYD_DEMO;
   if (process.env.NODE_ENV === 'production') return null;
   return SIZE_DEMO;
 }
