@@ -41,5 +41,4 @@ storefront-frontend/certificates/
 .env.prodtest
 deploy/.rehearsal-ca.crt
 
-# size.co.uk reference assets for the Classic demo (scripts/download-size-demo.mjs); local only.
-storefront-frontend/public/size-demo/
+

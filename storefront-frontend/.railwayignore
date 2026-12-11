@@ -5,5 +5,4 @@ node_modules/
 *.log
 test-results/
 certificates/
-# size.co.uk reference pictures (scripts/download-size-demo.mjs): local only, never deployed.
-public/size-demo/
+

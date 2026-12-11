@@ -5,4 +5,4 @@ certificates
 .env*
 !.env.example
 npm-debug.log*
-public/size-demo
+
