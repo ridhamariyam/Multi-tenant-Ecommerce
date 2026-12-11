@@ -123,12 +123,8 @@ const clothing = (
   hover: `${A}/products/${id}-${hasSide ? 'b' : 'a'}.jpg`,
 });
 
-/** The demo's navy-and-white palette. */
-const NAVY = '#0a1f44';
-
 export const SIZE_DEMO: SizeDemo = {
   name: 'Slyd',
-  accent: { bg: '#ffffff', ink: NAVY, band: NAVY, dark: NAVY, whiteLogo: true },
   header: {
     logo: '/slyd-demo/icon.png',
     logoAlt: 'Slyd',
