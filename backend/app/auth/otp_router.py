@@ -62,6 +62,7 @@ async def _throttle(request: Request, tenant: Tenant, scope: str, phone: str, li
 @router.post("/send", response_model=ApiResponse[None], summary="Text a sign-in code to a phone (metered)")
 async def send_code(request: Request, data: SendPayload, tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
     await require_feature(session, tenant.id, Feature.PHONE_OTP)
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
     phone = _phone(data.phone)
     await _throttle(request, tenant, "otp-send", phone, get_settings().otp_verify_rate_limit_attempts)
     provider = get_otp_provider()
@@ -82,6 +83,7 @@ async def send_code(request: Request, data: SendPayload, tenant: CurrentTenant, 
 @router.post("/verify", response_model=ApiResponse[TokenPair], summary="Sign in with the texted code")
 async def verify_code(request: Request, data: VerifyPayload, tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
     await require_feature(session, tenant.id, Feature.PHONE_OTP)
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
     phone = _phone(data.phone)
     key = await _throttle(request, tenant, "otp-verify", phone, get_settings().otp_verify_rate_limit_attempts)
     provider = get_otp_provider()

@@ -83,8 +83,9 @@ async def widget_login(
     it attests to into a session.
     """
     settings = get_settings()
-    # Phone OTP is a Growth-and-above feature; Google, email and guest checkout work on every plan.
+    # Shopper sign-in (any method) starts at Growth; Basic takes guest orders only.
     await require_feature(session, tenant.id, Feature.PHONE_OTP)
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
 
     # Throttled on the token rather than a phone number, since the number is
     # not known until MSG91 has answered, and anything the caller claimed
@@ -115,6 +116,7 @@ async def google_login(
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TokenPair]:
     settings = get_settings()
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
     key = await _throttle(
         request,
         tenant,

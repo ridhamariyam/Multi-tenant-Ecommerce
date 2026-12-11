@@ -40,6 +40,10 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
          {"name": "Packer", "email": "packer@brand.example.com", "phone": "+919811100001", "password": "Packer-pass-123"}),
     ],
     Feature.PHONE_OTP: [("POST", "/api/v1/auth/widget/login", {"access_token": "__msg91__"})],
+    # Basic takes guest orders only: no shopper sign-up or sign-in at all.
+    Feature.CUSTOMER_ACCOUNTS: [
+        ("POST", "/api/v1/auth/email/signup", {"email": "shopper@entitlements.example.com", "password": "Shopper-pass-123"}),
+    ],
     # The body's domain is made unique per brand in the test.
     Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
     Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "pulse"})],
@@ -122,10 +126,11 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
     brand = await _brand_on(plan, platform, session, make_merchant, make_brand)
     method, path, body = ENDPOINTS[feature][index]
     headers = dict(brand.headers)
-    if feature is Feature.PHONE_OTP:
+    if feature in (Feature.PHONE_OTP, Feature.CUSTOMER_ACCOUNTS):
         # Shoppers sign in on the store's own host, without a brand token.
         await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
         headers = {"Host": f"{brand.subdomain}.localhost"}
+    if feature is Feature.PHONE_OTP:
         body = {"access_token": msg91.token_for("+919811122233")}
     if feature is Feature.CUSTOM_DOMAINS:
         body = {"domain": f"shop.{brand.subdomain}.example"}
@@ -167,7 +172,7 @@ async def test_an_upgrade_unlocks_at_once_and_a_downgrade_locks_again(platform, 
     assert (await platform.get(path, headers=brand.headers)).status_code == 403
 
 
-async def test_the_sign_in_screen_offers_phone_otp_only_on_plans_that_include_it(platform, make_merchant, make_brand, monkeypatch):
+async def test_basic_stores_offer_guest_checkout_only(platform, make_merchant, make_brand, monkeypatch):
     from app.core.config import get_settings
 
     monkeypatch.setattr(get_settings(), "otp_provider", "mock")
@@ -178,7 +183,30 @@ async def test_the_sign_in_screen_offers_phone_otp_only_on_plans_that_include_it
         response = await platform.get("/api/v1/storefront/auth-methods", headers={"Host": f"{brand.subdomain}.localhost"})
         methods[plan] = response.json()["data"]
 
-    for plan in ("BASIC", "GROWTH"):  # every plan: guest, email and Google (when configured)
-        assert methods[plan]["guest_checkout"] is True and methods[plan]["email_password"] is True
-    assert methods["BASIC"]["phone_otp"] is False
+    assert methods["BASIC"]["guest_checkout"] is True  # Basic: guest orders only
+    assert not any(methods["BASIC"][m] for m in ("email_password", "google", "phone_otp"))
+    assert methods["GROWTH"]["guest_checkout"] is True and methods["GROWTH"]["email_password"] is True
     assert methods["GROWTH"]["phone_otp"] is True
+
+
+async def test_the_store_tells_the_storefront_whether_shoppers_can_sign_in(platform, make_merchant, make_brand):
+    seen = {}
+    for plan in ("BASIC", "GROWTH"):
+        brand = await make_brand(await make_merchant(f"{plan.lower()}-resolve@entitlements.example.com"), f"{plan} Resolve", plan=plan)
+        await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+        response = await platform.get("/api/v1/storefront/resolve", headers={"Host": f"{brand.subdomain}.localhost"})
+        seen[plan] = response.json()["data"]["customer_accounts"]
+    assert seen == {"BASIC": False, "GROWTH": True}
+
+
+async def test_basic_shoppers_cannot_sign_in_with_email_or_google(platform, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("basic-login@entitlements.example.com"), "Basic Login", plan="BASIC")
+    await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+    host = {"Host": f"{brand.subdomain}.localhost"}
+
+    login = await platform.post("/api/v1/auth/email/login", json={"email": "a@b.example.com", "password": "Whatever-123"}, headers=host)
+    google = await platform.post("/api/v1/auth/google/login", json={"credential": "x"}, headers=host)
+
+    for response in (login, google):
+        assert response.status_code == 403, response.text
+        assert response.json()["error"]["details"][0]["feature"] == "customer_accounts"

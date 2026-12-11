@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { useBrand } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 
 import styles from './MobileBottomNav.module.css';
@@ -56,10 +57,13 @@ const NAV_ITEMS = [
 export default function MobileBottomNav() {
   const pathname = usePathname();
   const { wishlist } = useWishlist();
+  const { customerAccounts } = useBrand();
+  // Basic stores take guest orders only: no wishlist or account tabs.
+  const items = NAV_ITEMS.filter(item => customerAccounts || (item.href !== '/wishlist' && item.href !== '/account'));
 
   return (
     <nav className={styles.nav} aria-label="Primary">
-      {NAV_ITEMS.map(({ href, label, Icon }) => {
+      {items.map(({ href, label, Icon }) => {
         const active = pathname === href;
 
         return (

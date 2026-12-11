@@ -18,6 +18,8 @@ from app.core.database import get_db
 from app.core.responses import ApiResponse, ok
 from app.payments import gateway
 from app.stores.service import StoreService, store_url
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
 from app.tenants.resolver import LOOPBACK_HOSTS, CurrentTenant, request_hostname
 from app.themes.service import published_document
@@ -67,6 +69,9 @@ class StorefrontResolveRead(BaseModel):
     # Set only on the platform's own root domain (ecommee.online; localhost in
     # development): the storefront shows the Ecommee website there, not a shop.
     platform_home: PlatformHomeRead | None = None
+    # Shoppers may sign in, see their account and keep a wishlist (Growth and up).
+    # False on Basic: guest orders only.
+    customer_accounts: bool = True
 
 
 def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
@@ -121,6 +126,7 @@ async def resolve_storefront(
             preview=not store.published,
             theme=theme,
             platform_home=platform_home(request, tenant),
+            customer_accounts=await has_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS),
         ),
         message="Storefront",
     )

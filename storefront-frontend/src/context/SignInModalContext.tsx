@@ -5,6 +5,7 @@ import { createContext, Suspense, useCallback, useContext, useEffect, useState }
 
 import SignInModal from '@/components/SignInModal';
 import { useAuth } from '@/context/AuthContext';
+import { useBrand } from '@/context/BrandContext';
 import { SIGN_IN_PARAM } from '@/lib/auth/sign-in-url';
 
 interface SignInModalContextType {
@@ -54,6 +55,8 @@ function SignInParamWatcher({ onRequest }: { onRequest: (next: string | null) =>
  */
 export function SignInModalProvider({ children }: { children: React.ReactNode }) {
   const { isSignedIn } = useAuth();
+  // Basic stores take guest orders only: the modal never opens there.
+  const { customerAccounts } = useBrand();
   const [next, setNext] = useState<string | null>(null);
 
   const openSignIn = useCallback((target?: string) => setNext(target || currentLocation()), []);
@@ -70,7 +73,7 @@ export function SignInModalProvider({ children }: { children: React.ReactNode })
       <Suspense>
         <SignInParamWatcher onRequest={onRequest} />
       </Suspense>
-      {next !== null && !isSignedIn && <SignInModal next={next} onClose={closeSignIn} />}
+      {customerAccounts && next !== null && !isSignedIn && <SignInModal next={next} onClose={closeSignIn} />}
     </SignInModalContext.Provider>
   );
 }

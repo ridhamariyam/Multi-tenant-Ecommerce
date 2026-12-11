@@ -109,18 +109,21 @@ export default function SiteHeader() {
               onClick={() => setSearchOpen(open => !open)}>
               <SearchGlyph />
             </button>
-            {user ? (
-              <Link href="/account" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="My account">
-                <PersonGlyph />
+            {brand.customerAccounts &&
+              (user ? (
+                <Link href="/account" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="My account">
+                  <PersonGlyph />
+                </Link>
+              ) : (
+                <button type="button" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Sign in" onClick={() => openSignIn()}>
+                  <PersonGlyph />
+                </button>
+              ))}
+            {brand.customerAccounts && (
+              <Link href="/wishlist" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Wishlist">
+                <HeartGlyph />
               </Link>
-            ) : (
-              <button type="button" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Sign in" onClick={() => openSignIn()}>
-                <PersonGlyph />
-              </button>
             )}
-            <Link href="/wishlist" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Wishlist">
-              <HeartGlyph />
-            </Link>
             <button
               type="button"
               className={styles.iconButton}

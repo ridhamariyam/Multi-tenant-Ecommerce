@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useActionState, useEffect, useId, useRef, useState } from 'react';
 
+import { useBrand } from '@/context/BrandContext';
 import { useSignInModal } from '@/context/SignInModalContext';
 import { formatDate } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
@@ -462,6 +463,7 @@ export default function ProductReviews({
 }) {
   const total = summary?.total_reviews ?? 0;
   const { openSignIn } = useSignInModal();
+  const { customerAccounts } = useBrand();
   const ownReview = currentUserId ? reviews.find(review => review.user_id === currentUserId) : undefined;
 
   return (
@@ -517,6 +519,8 @@ export default function ProductReviews({
           )}
         </div>
 
+        {/* Reviews come from signed-in buyers; Basic stores have no sign-in. */}
+        {customerAccounts && (
         <div className={styles.formCard}>
           <h3 className={styles.label}>Write a review</h3>
           {!currentUserId ? (
@@ -532,6 +536,7 @@ export default function ProductReviews({
             <WriteReviewForm productId={productId} productName={productName} />
           )}
         </div>
+        )}
       </div>
     </section>
   );

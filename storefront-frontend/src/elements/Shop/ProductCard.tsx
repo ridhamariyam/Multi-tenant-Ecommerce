@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
 
+import { useBrand } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { mediaUrl } from '@/lib/media';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
@@ -57,6 +58,7 @@ function StarIcon({ variant }: { variant: 'full' | 'half' | 'empty' }) {
 export default function ProductCard({ product, rating = 0 }: ProductCardProps) {
   const router = useRouter();
   const { isProductSaved, toggleProduct, pending } = useWishlist();
+  const { customerAccounts } = useBrand();
 
   const href = product.slug
     ? `/products/${encodeURIComponent(product.slug)}`
@@ -78,13 +80,15 @@ export default function ProductCard({ product, rating = 0 }: ProductCardProps) {
 
   return (
     <div className={styles.card}>
-      <button
-        type="button"
-        className={`${styles.wishlist} ${saved ? styles.active : ''}`}
-        onClick={handleToggleWishlist}
-        aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
-        <HeartIcon filled={saved} />
-      </button>
+      {customerAccounts && (
+        <button
+          type="button"
+          className={`${styles.wishlist} ${saved ? styles.active : ''}`}
+          onClick={handleToggleWishlist}
+          aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
+          <HeartIcon filled={saved} />
+        </button>
+      )}
 
       <Link href={href} className={styles.mediaLink}>
         <div className={styles.media}>

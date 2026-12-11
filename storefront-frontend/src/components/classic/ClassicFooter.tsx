@@ -181,15 +181,16 @@ function StoreFooter() {
               Hear about new arrivals, offers and events from {brand.name} first. Read our{' '}
               <Link href="/policies/privacy">privacy policy</Link>.
             </p>
-            {user ? (
-              <Link href="/account" className={styles.newsletterButton}>
-                My account <ChevronGlyph />
-              </Link>
-            ) : (
-              <button type="button" className={styles.newsletterButton} onClick={() => openSignIn()}>
-                Sign up <ChevronGlyph />
-              </button>
-            )}
+            {brand.customerAccounts &&
+              (user ? (
+                <Link href="/account" className={styles.newsletterButton}>
+                  My account <ChevronGlyph />
+                </Link>
+              ) : (
+                <button type="button" className={styles.newsletterButton} onClick={() => openSignIn()}>
+                  Sign up <ChevronGlyph />
+                </button>
+              ))}
             {socials.length > 0 && (
               <ul className={styles.socials}>
                 {socials.map(s => (

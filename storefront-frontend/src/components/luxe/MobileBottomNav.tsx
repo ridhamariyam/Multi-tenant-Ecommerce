@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { useBrand } from '@/context/BrandContext';
 import { BagIcon, HeartIcon, HomeIcon, UserIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
 import { useWishlist } from '@/context/WishlistContext';
 
@@ -25,13 +26,14 @@ export default function MobileBottomNav() {
   const pathname = usePathname();
   const { wishlist } = useWishlist();
   const wishlistCount = wishlist.items.length;
+  const { customerAccounts } = useBrand();
 
   const items = [
     { href: '/', label: 'Home', Icon: HomeIcon },
     { href: '/products', label: 'Shop', Icon: BagIcon },
     { href: '/wishlist', label: 'Wishlist', Icon: HeartIcon, badge: wishlistCount },
     { href: '/account', label: 'Account', Icon: UserIcon },
-  ];
+  ].filter(item => customerAccounts || (item.href !== '/wishlist' && item.href !== '/account'));
 
   return (
     <nav className={listingStyles.mobileBottomNav} aria-label="Mobile" data-mobile-bottom-nav>

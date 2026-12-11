@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 
+import { useBrand } from '@/context/BrandContext';
 import { HeartIcon, MinusIcon, PlusIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
@@ -109,6 +110,7 @@ function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
 export default function ProductDetails({ product, initialVariantId }: Props) {
   const { addToCart, pending } = useCart();
   const { isVariantSaved, toggleVariant, pending: wishlistPending } = useWishlist();
+  const { customerAccounts } = useBrand();
 
   const [selection, setSelection] = useState<Selection>(() => initialSelection(product, initialVariantId));
   const [quantity, setQuantity] = useState(1);
@@ -378,16 +380,18 @@ export default function ProductDetails({ product, initialVariantId }: Props) {
           {addLabel}
         </button>
 
-        <button
-          type="button"
-          className={`${styles.wishButton} ${saved ? styles.wishActive : ''}`}
-          onClick={handleToggleWishlist}
-          disabled={wishlistPending}
-          aria-pressed={saved}
-          aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-        >
-          <HeartIcon size={16} filled={saved} />
-        </button>
+        {customerAccounts && (
+          <button
+            type="button"
+            className={`${styles.wishButton} ${saved ? styles.wishActive : ''}`}
+            onClick={handleToggleWishlist}
+            disabled={wishlistPending}
+            aria-pressed={saved}
+            aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+          >
+            <HeartIcon size={16} filled={saved} />
+          </button>
+        )}
       </div>
 
       {error && (

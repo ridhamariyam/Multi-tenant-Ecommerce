@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
 
+import { useBrand } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
@@ -46,6 +47,7 @@ interface CardView {
  * and colourway swatches.
  */
 function ProductCard(card: CardView) {
+  const { customerAccounts } = useBrand();
   return (
     <div className={styles.product}>
       <div className={styles.productMedia}>
@@ -69,14 +71,16 @@ function ProductCard(card: CardView) {
             <span className={`${styles.sticker} ${STICKER[card.sticker.tone]}`}>{card.sticker.label}</span>
           </div>
         )}
-        <button
-          type="button"
-          className={styles.wishlist}
-          aria-pressed={card.saved}
-          aria-label={card.saved ? `Remove ${card.name} from wishlist` : `Add ${card.name} to wishlist`}
-          onClick={card.onToggleSaved}>
-          <CardHeart />
-        </button>
+        {customerAccounts && (
+          <button
+            type="button"
+            className={styles.wishlist}
+            aria-pressed={card.saved}
+            aria-label={card.saved ? `Remove ${card.name} from wishlist` : `Add ${card.name} to wishlist`}
+            onClick={card.onToggleSaved}>
+            <CardHeart />
+          </button>
+        )}
         <span className={styles.quickView} aria-hidden="true">
           <QuickViewEye />
           Quick View

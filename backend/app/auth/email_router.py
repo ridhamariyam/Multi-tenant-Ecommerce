@@ -21,7 +21,7 @@ from app.core.database import get_db
 from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok
 from app.subscriptions.constants import Feature
-from app.subscriptions.entitlements import get_entitlements
+from app.subscriptions.entitlements import get_entitlements, require_feature
 from app.tenants.models import Tenant
 from app.tenants.resolver import CurrentTenant
 
@@ -73,6 +73,7 @@ async def _throttle(request: Request, tenant: Tenant, scope: str, address: str) 
 
 @router.post("/signup", response_model=ApiResponse[TokenPair], status_code=status.HTTP_201_CREATED, summary="Create a shopper account with email and password")
 async def sign_up(request: Request, data: SignUpPayload, tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
     await _throttle(request, tenant, "email-signup", data.email)
     user = await email_password.sign_up(session, tenant, address=data.email, password=data.password, name=data.name)
     tokens = await AuthService(session, tenant)._issue_tokens(user)
@@ -82,6 +83,7 @@ async def sign_up(request: Request, data: SignUpPayload, tenant: CurrentTenant, 
 
 @router.post("/login", response_model=ApiResponse[TokenPair], summary="Sign in with email and password")
 async def login(request: Request, data: LoginPayload, tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
+    await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
     key = await _throttle(request, tenant, "email-login", data.email)
     user = await email_password.authenticate(session, tenant, address=data.email, password=data.password)
     tokens = await AuthService(session, tenant)._issue_tokens(user)
@@ -133,19 +135,20 @@ class SignInMethods(BaseModel):
 
 @methods_router.get("/auth-methods", response_model=ApiResponse[SignInMethods], summary="How shoppers can sign in at this store")
 async def sign_in_methods(tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
-    """Guest checkout, email and Google on every plan; phone OTP only when the plan includes it."""
+    """Guest checkout on every plan; email, Google and phone sign-in from Growth (customer accounts)."""
     settings = get_settings()
     ent = await get_entitlements(session, tenant.id)
     from app.auth.otp import get_otp_provider
     from app.subscriptions.metering import has_room
 
     # Hidden when the plan lacks it, no provider is set up, or the month's messages (and packs) are used up.
-    phone = ent.has(Feature.PHONE_OTP) and get_otp_provider() is not None and await has_room(session, tenant.id, "message")
+    accounts = ent.has(Feature.CUSTOMER_ACCOUNTS)
+    phone = accounts and ent.has(Feature.PHONE_OTP) and get_otp_provider() is not None and await has_room(session, tenant.id, "message")
     return ok(
         SignInMethods(
             guest_checkout=True,
-            email_password=True,
-            google=bool(settings.google_client_id) or settings.google_auth_mock,
+            email_password=accounts,
+            google=accounts and (bool(settings.google_client_id) or settings.google_auth_mock),
             google_client_id=settings.google_client_id or None,
             google_mock=settings.google_auth_mock,
             phone_otp=phone,

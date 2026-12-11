@@ -18,6 +18,8 @@ export interface BrandView {
   navCategories: NavCategory[];
   /** Site settings: tagline, socials, WhatsApp, announcement bar (null fields until set). */
   site: StoreSite | null;
+  /** Shoppers may sign in and keep a wishlist; false on Basic (guest orders only). */
+  customerAccounts: boolean;
 }
 
 export interface NavCategory {
@@ -35,6 +37,7 @@ const BrandContext = createContext<BrandView>({
   theme: null,
   navCategories: [],
   site: null,
+  customerAccounts: true,
 });
 
 /** The current store's name and logo, for client components (header, footer). */
@@ -61,6 +64,7 @@ export function BrandProvider({
         theme: brand?.theme ?? null,
         navCategories,
         site,
+        customerAccounts: brand?.customerAccounts ?? true,
       }}>
       {children}
     </BrandContext.Provider>

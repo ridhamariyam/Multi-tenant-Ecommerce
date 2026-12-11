@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'react-toastify';
 
 import { BagIcon, HeartIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { useBrand } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatPriceRange } from '@/lib/format';
@@ -37,6 +38,7 @@ interface Props {
  */
 export default function CollectionCard({ product, colors, priority = false, wishlistItem }: Props) {
   const { isProductSaved, toggleProduct, removeItem, pending } = useWishlist();
+  const { customerAccounts } = useBrand();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const closeQuickAdd = useCallback(() => setQuickAddOpen(false), []);
 
@@ -83,16 +85,18 @@ export default function CollectionCard({ product, colors, priority = false, wish
 
         {badge && <span className={`${styles.badge} ${badge.dark ? styles.badgeDark : ''}`}>{badge.label}</span>}
 
-        <button
-          type="button"
-          className={`${styles.iconButton} ${styles.wishlistButton} ${saved ? styles.wishlistActive : ''}`}
-          onClick={handleToggleWishlist}
-          disabled={pending}
-          aria-pressed={saved}
-          aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-        >
-          <HeartIcon size={15} filled={saved} />
-        </button>
+        {customerAccounts && (
+          <button
+            type="button"
+            className={`${styles.iconButton} ${styles.wishlistButton} ${saved ? styles.wishlistActive : ''}`}
+            onClick={handleToggleWishlist}
+            disabled={pending}
+            aria-pressed={saved}
+            aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+          >
+            <HeartIcon size={15} filled={saved} />
+          </button>
+        )}
 
         {product.in_stock && (
           <button

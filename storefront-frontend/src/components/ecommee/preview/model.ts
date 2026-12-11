@@ -131,6 +131,8 @@ export function previewBrand(store: PreviewStore, origin: string): StorefrontBra
     onlinePayments: true,
     razorpayKeyId: null,
     platformHome: null,
+    // The preview is a Basic store: guest orders only.
+    customerAccounts: false,
   };
 }
 

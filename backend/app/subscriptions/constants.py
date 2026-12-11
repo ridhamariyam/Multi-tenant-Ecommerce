@@ -32,6 +32,7 @@ class Feature(str, Enum):
     """Everything a plan can switch on or off. The API checks these, not the console."""
 
     # Growth and above.
+    CUSTOMER_ACCOUNTS = "customer_accounts"
     LOOKBOOKS = "lookbooks"
     CUSTOM_DOMAINS = "custom_domains"
     THEME_TEMPLATES_ALL = "theme_templates_all"
@@ -55,6 +56,7 @@ class Feature(str, Enum):
 
 FEATURES = tuple(f.value for f in Feature)
 FEATURE_LABELS = {
+    Feature.CUSTOMER_ACCOUNTS.value: "Shopper sign-in and accounts",
     Feature.CUSTOM_DOMAINS.value: "Your own domain",
     Feature.LOOKBOOKS.value: "Lookbooks",
     Feature.SHIPROCKET.value: "Shiprocket shipping",
@@ -75,6 +77,7 @@ FEATURE_LABELS = {
     Feature.PRIORITY_SUPPORT.value: "Priority support",
 }
 FEATURE_DESCRIPTIONS = {
+    Feature.CUSTOMER_ACCOUNTS.value: "Shoppers sign in (email, Google or phone), see their orders and keep a wishlist. Basic takes guest orders only.",
     Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecommee.online.",
     Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
     Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
@@ -96,6 +99,7 @@ FEATURE_DESCRIPTIONS = {
 }
 # Basic: one fixed template (Classic) on the brand's subdomain. A Basic store
 # still sets its logo, colours, banners, announcement bar and WhatsApp number.
+# Shoppers order as guests only (no sign-in, account pages or wishlist).
 # Lookbooks start at Growth (limited by count, Limit.PUBLISHED_LOOKS); the
 # lookbook section is not an advanced section.
 BASIC_FEATURES: frozenset[Feature] = frozenset()

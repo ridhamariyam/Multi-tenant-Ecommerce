@@ -36,6 +36,8 @@ export interface StorefrontBrand {
   razorpayKeyId: string | null;
   /** Only on the platform's root domain: show the Ecommee website, not a shop. */
   platformHome: PlatformHome | null;
+  /** Shoppers may sign in, see their account and keep a wishlist (Growth and up). False on Basic: guest orders only. */
+  customerAccounts: boolean;
 }
 
 /** Where the Ecommee website's buttons go (from the API, so they match each environment). */
@@ -66,6 +68,8 @@ interface ResolveResponse {
   /** Absent from an API older than the theme engine. */
   theme?: ThemeDocument;
   platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
+  /** Absent from an API older than the Basic guest-only rule. */
+  customer_accounts?: boolean;
 }
 
 /**
@@ -82,7 +86,7 @@ export const FALLBACK_BRAND_NAME = 'Ecomme';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {
-    const { brand, store, payments, theme, platform_home: home } = await apiRequest<ResolveResponse>('/storefront/resolve', {
+    const { brand, store, payments, theme, platform_home: home, customer_accounts: accounts } = await apiRequest<ResolveResponse>('/storefront/resolve', {
       cache: 'no-store',
     });
     const override = devThemeOverride();
@@ -103,6 +107,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
         platformHome: home ? { signupUrl: home.signup_url, consoleUrl: home.console_url, demoUrl: home.demo_url } : null,
+        customerAccounts: accounts ?? true,
       },
     };
   } catch (error) {

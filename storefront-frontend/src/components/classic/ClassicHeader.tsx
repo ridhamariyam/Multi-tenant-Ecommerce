@@ -184,18 +184,22 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
               onClick={() => setSearchOpen(open => !open)}>
               {searchOpen ? <CloseGlyph /> : <SearchGlyph size={20} />}
             </button>
-            {user ? (
-              <Link href="/account" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="My account">
-                <PersonGlyph size={20} />
+            {/* Basic stores take guest orders only: no sign-in, account or wishlist. */}
+            {brand.customerAccounts &&
+              (user ? (
+                <Link href="/account" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="My account">
+                  <PersonGlyph size={20} />
+                </Link>
+              ) : (
+                <button type="button" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Sign in" onClick={() => openSignIn()}>
+                  <PersonGlyph size={20} />
+                </button>
+              ))}
+            {brand.customerAccounts && (
+              <Link href="/wishlist" className={styles.iconButton} aria-label="Wishlist">
+                <HeartGlyph size={20} />
               </Link>
-            ) : (
-              <button type="button" className={`${styles.iconButton} ${styles.hideOnPhone}`} aria-label="Sign in" onClick={() => openSignIn()}>
-                <PersonGlyph size={20} />
-              </button>
             )}
-            <Link href="/wishlist" className={styles.iconButton} aria-label="Wishlist">
-              <HeartGlyph size={20} />
-            </Link>
             <button
               type="button"
               className={styles.iconButton}
@@ -241,16 +245,18 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
           ))}
         </ul>
         <ul className={styles.drawerMinor}>
-          <li>
-            {user ? (
-              <Link href="/account">My account</Link>
-            ) : (
-              <button type="button" onClick={() => { setMenuOpen(false); openSignIn(); }}>
-                Sign in
-              </button>
-            )}
-          </li>
-          <li><Link href="/wishlist">Wishlist</Link></li>
+          {brand.customerAccounts && (
+            <li>
+              {user ? (
+                <Link href="/account">My account</Link>
+              ) : (
+                <button type="button" onClick={() => { setMenuOpen(false); openSignIn(); }}>
+                  Sign in
+                </button>
+              )}
+            </li>
+          )}
+          {brand.customerAccounts && <li><Link href="/wishlist">Wishlist</Link></li>}
           <li><Link href="/track-order">Track my order</Link></li>
           <li><Link href="/contact">Contact us</Link></li>
         </ul>
