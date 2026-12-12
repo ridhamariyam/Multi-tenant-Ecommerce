@@ -188,9 +188,14 @@ async def start_checkout(
     due = await quote(session, tenant.id, plan.code, billing_period)
     now = datetime.now(timezone.utc)
     # Paying during the free trial: the first charge waits for the trial's end.
+    from app.onboarding.rules import under_review
+
+    # A brand signing up on ecommee.online pays now, with its setup fee: no trial delay.
     trial_end = (
         subscription.current_period_end
-        if subscription.status == SubscriptionStatus.TRIALING.value and subscription.current_period_end > now
+        if subscription.status == SubscriptionStatus.TRIALING.value
+        and subscription.current_period_end > now
+        and not await under_review(session, tenant.id)
         else None
     )
     body: dict[str, Any] = {

@@ -1,0 +1,73 @@
+"""The client's side of sign-up: save answers step by step, then send them for review."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.brands.dependencies import BrandManager
+from app.core.database import get_db
+from app.core.exceptions import ConflictError, ValidationError
+from app.core.responses import ApiResponse, ok
+from app.onboarding import rules
+from app.onboarding.models import DRAFT, EDITABLE, SUBMITTED, StoreApplication
+from app.onboarding.schemas import ApplicationRead, ApplicationSave
+
+router = APIRouter(prefix="/brand/application", tags=["Store sign-up"])
+
+
+def read(row: StoreApplication) -> ApplicationRead:
+    return ApplicationRead(
+        status=row.status, answers=row.answers or {}, plan_code=row.plan_code, billing_period=row.billing_period,
+        review_note=row.review_note, submitted_at=row.submitted_at, live_at=row.live_at,
+        missing=rules.missing(row.answers or {}, row.plan_code), product_limit=rules.product_limit(row.plan_code),
+    )  # fmt: skip
+
+
+async def _row(session: AsyncSession, tenant_id, *, lock: bool = False) -> StoreApplication | None:
+    query = select(StoreApplication).where(StoreApplication.tenant_id == tenant_id)
+    return await session.scalar(query.with_for_update() if lock else query)
+
+
+@router.get("", response_model=ApiResponse[ApplicationRead | None], summary="This brand's sign-up, if it signed up on ecommee.online")
+async def get_application(user: BrandManager, session: AsyncSession = Depends(get_db)):
+    row = await _row(session, user.tenant_id)
+    return ok(read(row) if row else None, message="Application")
+
+
+@router.put("", response_model=ApiResponse[ApplicationRead], summary="Save answers (one or more steps)")
+async def save_application(data: ApplicationSave, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    row = await _row(session, user.tenant_id, lock=True)
+    if row is None:
+        row = StoreApplication(tenant_id=user.tenant_id, status=DRAFT, answers={}, billing_period="monthly")
+        session.add(row)
+    elif row.status not in EDITABLE:
+        raise ConflictError("Your details are with our team for review and can't be changed now.")
+    row.answers = {**(row.answers or {}), **data.answers}
+    if data.plan_code:
+        row.plan_code = data.plan_code
+    if data.billing_period:
+        row.billing_period = data.billing_period
+    await session.commit()
+    await session.refresh(row)
+    return ok(read(row), message="Saved")
+
+
+@router.post("/submit", response_model=ApiResponse[ApplicationRead], summary="Send the sign-up for review")
+async def submit_application(user: BrandManager, session: AsyncSession = Depends(get_db)):
+    row = await _row(session, user.tenant_id, lock=True)
+    if row is None:
+        raise ValidationError("Fill in your store details first.")
+    if row.status not in EDITABLE:
+        raise ConflictError("Your details are already with our team.")
+    gaps = rules.missing(row.answers or {}, row.plan_code)
+    if gaps:
+        raise ValidationError("Some details are missing: " + "; ".join(gaps) + ".")
+    row.status = SUBMITTED
+    row.submitted_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(row)
+    return ok(read(row), message="Sent for review")

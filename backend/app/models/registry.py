@@ -37,6 +37,7 @@ from app.merchants.models import MerchantAccount, MerchantRefreshToken
 from app.orders.models import Order, OrderItem, OrderTrackingEvent
 from app.marketing.models import EmailCampaign
 from app.notifications.models import MerchantPasswordReset, OutboxEmail
+from app.onboarding.models import StoreApplication
 from app.payments.gateway import PaymentGatewayAccount
 from app.payments.models import Payment
 from app.pricing.models import (
@@ -74,6 +75,7 @@ from app.virtual_models.models import VirtualModel, VirtualModelPose
 from app.wishlist.models import Wishlist, WishlistItem
 
 __all__ = [
+    "StoreApplication",
     "AiGenerationJob",
     "AiUsageLedger",
     "BillingWebhookEvent",
