@@ -1,6 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { getStore } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
+import { isBasic } from "../features/billing/basic";
+import { usePlanState } from "../features/billing/PlanGate";
 import { useApi } from "../hooks/useApi";
 
 /** In merchant mode: which brand is open, and the way back to the brand list. */
@@ -13,11 +15,13 @@ function OpenBrand({ brandId, onNavigate }: { brandId: string; onNavigate?: () =
   const { leaveBrand } = useAuth();
   const navigate = useNavigate();
   const store = useApi(() => getStore(), [brandId]);
+  // Basic includes one store: no switching between brands.
+  const single = isBasic(usePlanState().billing);
   return (
     <div className="brand-switcher">
       <span className="brand-switcher-label">Managing</span>
       <strong className="brand-switcher-name">{store.data?.name ?? "…"}</strong>
-      <button
+      {!single && <button
         type="button"
         className="brand-switcher-button"
         onClick={() => {
@@ -27,7 +31,7 @@ function OpenBrand({ brandId, onNavigate }: { brandId: string; onNavigate?: () =
         }}
       >
         Switch brand
-      </button>
+      </button>}
     </div>
   );
 }

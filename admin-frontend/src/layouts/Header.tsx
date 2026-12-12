@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { NAV_GROUPS } from "../routes";
+import { BASIC_NAV, NAV_GROUPS } from "../routes";
 import { useAdminRefresh } from "../hooks/AdminRefreshContext";
 import DashboardQuickActions from "../features/overview/DashboardQuickActions";
 import Notifications from "./Notifications";
@@ -9,7 +9,8 @@ function Header({ onToggleMenu, menuOpen, showGuide = false, onOpenGuide }: { on
   const workspace = useAdminRefresh();
   const { logout } = useAuth();
   const { pathname } = useLocation();
-  const section = NAV_GROUPS.flatMap((group) => group.items).find((item) => item.path === "/" ? pathname === "/" : pathname === item.path || pathname.startsWith(`${item.path}/`));
+  const section = [...NAV_GROUPS.flatMap((group) => group.items), ...BASIC_NAV.flatMap((entry) => entry.tabs ?? [])]
+    .find((item) => item.path === "/" ? pathname === "/" : pathname === item.path || pathname.startsWith(`${item.path}/`));
   return (
     <header className="admin-header">
       <button className="menu-toggle" onClick={onToggleMenu} aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="admin-navigation">

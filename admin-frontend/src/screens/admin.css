@@ -579,3 +579,9 @@ input, select, textarea { max-width: 100%; }
 .brand-switcher-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-soft); }
 .brand-switcher-name { overflow-wrap: anywhere; }
 .brand-switcher-button { align-self: flex-start; margin-top: 6px; padding: 4px 10px; font-size: 12px; }
+
+/* Basic console: sibling pages of one menu entry as a tab strip (scrolls sideways on phones). */
+.basic-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 20px; padding-bottom: 2px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.basic-tabs a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -3px; white-space: nowrap; }
+.basic-tabs a:hover { color: var(--accent); }
+.basic-tabs a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
