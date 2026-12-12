@@ -424,4 +424,27 @@ describe("setup checklist and courier account", () => {
     expect(JSON.parse(String(patch.init.body))).toEqual({ name: "Alzam Ibrahim", phone: "9037206737" });
     expect(fields.nextElementSibling).toHaveTextContent("9037206737");
   });
+
+  it("offers no second brand to the owner of a Basic brand", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/brands/me", () => ok([{ ...MEMBERSHIP, basic: true }])),
+    );
+    renderAt("/brands");
+
+    expect(await screen.findByText("Northwind")).toBeInTheDocument();
+    expect(screen.getByText("Basic includes one store. Upgrade to Pro to run more.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "+ Create another brand" })).not.toBeInTheDocument();
+  });
+
+  it("still offers another brand when no owned brand is Basic", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/brands/me", () => ok([{ ...MEMBERSHIP, basic: false }])),
+    );
+    renderAt("/brands");
+    expect(await screen.findByRole("button", { name: "+ Create another brand" })).toBeInTheDocument();
+  });
 });

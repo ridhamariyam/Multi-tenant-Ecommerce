@@ -36,6 +36,7 @@ import CmsSection from "./features/cms/CmsSection";
 import ShippingSection from "./features/shipping/ShippingSection";
 import TaxSection from "./features/tax/TaxSection";
 import IntegrationsSection from "./features/settings/IntegrationsSection";
+import OnlinePayments from "./features/settings/OnlinePayments";
 import UserSection from "./features/users/UserSection";
 import AuditLogSection from "./features/audit/AuditLogSection";
 import ReportsSection from "./features/reports/ReportsSection";
@@ -94,6 +95,7 @@ export function AppRoutes() {
         <Route path="gst" element={guard(P.settingsView, <TaxSection />)} />
         <Route path="return-reasons" element={guard(P.ordersView, <ReturnReasonsSection />)} />
         <Route path="integrations" element={guard(P.settingsView, <IntegrationsSection />)} />
+        <Route path="online-payments" element={guard(P.settingsView, <OnlinePayments />)} />
         <Route path="staff" element={guard(null, <UserSection />)} />
         <Route path="users" element={guard(null, <UserSection />)} />
         <Route path="roles" element={guard(null, <UserSection />)} />

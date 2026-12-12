@@ -46,6 +46,8 @@ function Brands() {
 
   const list = brands.data ?? [];
   const firstRun = brands.data !== null && list.length === 0;
+  // Basic includes one store: its owner can't add another brand.
+  const ownsBasic = list.some((m) => m.basic && m.role === "OWNER");
 
   return (
     <div className="brands-page">
@@ -77,7 +79,8 @@ function Brands() {
           </ul>
         )}
 
-        {brands.data !== null && <CreateBrand open={firstRun} onCreated={(id, token) => open(id, token)} />}
+        {brands.data !== null && !ownsBasic && <CreateBrand open={firstRun} onCreated={(id, token) => open(id, token)} />}
+        {ownsBasic && <p className="muted">Basic includes one store. Upgrade to Pro to run more.</p>}
       </main>
     </div>
   );

@@ -49,6 +49,8 @@ export interface BrandMembership {
   role: string;
   brand: Brand;
   store: Store | null;
+  /** On Basic terms: one store, the simple console. */
+  basic?: boolean;
 }
 
 export interface BrandToken {

@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 import AdminRefreshProvider from "./AdminRefreshProvider";
 import Sidebar from "./Sidebar";
 import BasicTabs from "./BasicTabs";
+import BasicUpgradeGuard from "../features/billing/BasicOnly";
 import PlanGate, { PlanProvider } from "../features/billing/PlanGate";
 
 // The signed-in shell: sidebar navigation, header and the current screen.
@@ -62,7 +63,7 @@ function GuidanceArea({ storageKey, menuOpen, onToggleMenu }: { storageKey: stri
     <Header menuOpen={menuOpen} onToggleMenu={onToggleMenu} showGuide={guidance.enabled} onOpenGuide={showCurrentPage} />
     <main className="admin-content">
       <BasicTabs />
-      <PlanGate><Outlet context={controls} /></PlanGate>
+      <PlanGate><BasicUpgradeGuard><Outlet context={controls} /></BasicUpgradeGuard></PlanGate>
     </main>
   </div></GuidanceContext.Provider>;
 }
