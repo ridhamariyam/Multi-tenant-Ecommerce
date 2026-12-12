@@ -60,7 +60,8 @@ type Renderer<T extends ThemeSection['type']> = (
 const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
   hero_slider: (section, { data, storeName, site, description }) => {
     if (data.banners.length > 0) {
-      return section.settings.layout === 'slider' ? (
+      // Themes saved before the layout setting have none: they are sliders.
+      return (section.settings.layout ?? 'slider') === 'slider' ? (
         <HeroSlider banners={data.banners} settings={section.settings} />
       ) : (
         <HeroBlocks banners={data.banners} settings={section.settings} />
