@@ -16,7 +16,8 @@ function OpenBrand({ brandId, onNavigate }: { brandId: string; onNavigate?: () =
   const navigate = useNavigate();
   const store = useApi(() => getStore(), [brandId]);
   // Basic includes one store: no switching between brands.
-  const single = isBasic(usePlanState().billing);
+  const plan = usePlanState();
+  const single = !plan.ready || isBasic(plan.billing);
   return (
     <div className="brand-switcher">
       <span className="brand-switcher-label">Managing</span>

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { P } from "../auth/permissions";
 import { mockFetch, ok, profile, route } from "../test/fetchMock";
 import { renderApp } from "../test/renderApp";
@@ -19,7 +19,7 @@ function billing(features: Record<string, boolean>) {
 }
 
 /** Merchant mode with a brand open; `billingResponse` undefined = billing never answers. */
-async function setup(path: string, opts: { features?: Record<string, boolean> | null; role?: string; permissions?: string[] } = {}) {
+async function setup(path: string, opts: { features?: Record<string, boolean> | null; role?: string; permissions?: string[]; pending?: boolean } = {}) {
   savePlatformTokens("platform-access", "platform-refresh");
   setBrandId("brand-1");
   const features = opts.features === undefined ? BASIC_FEATURES : opts.features;
@@ -30,6 +30,12 @@ async function setup(path: string, opts: { features?: Record<string, boolean> | 
     route("GET", "/brand/store", () => ok({ id: "s", name: "Shop", subdomain: "shop", url: "http://shop", theme: "classic", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null })),
     (_url, init) => ((init.method ?? "GET") === "GET" ? ok([]) : undefined),
   );
+  if (opts.pending) {
+    // Billing never answers: the plan stays unknown-and-loading.
+    const answered = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(String(input)).pathname === "/api/v1/brand/billing" ? new Promise(() => undefined) : answered(input, init));
+  }
   renderApp(path);
   return screen.findByRole("navigation", { name: "Admin sections" });
 }
@@ -74,5 +80,12 @@ describe("Basic console menu", () => {
     expect(within(nav).getByRole("link", { name: "Orders" })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Delivery" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Plan & billing" })).not.toBeInTheDocument();
+  });
+
+  it("shows no menu entries or Switch brand while the plan is still loading", async () => {
+    const nav = await setup("/orders", { pending: true });
+    await screen.findByRole("heading", { name: "Orders", level: 2 });
+    expect(within(nav).queryByRole("link", { name: "Reports & analytics" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("button", { name: "Switch brand" })).not.toBeInTheDocument();
   });
 });

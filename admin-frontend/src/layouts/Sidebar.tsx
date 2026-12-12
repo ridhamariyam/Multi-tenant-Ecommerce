@@ -13,7 +13,7 @@ import SidebarProfile from "./SidebarProfile";
 function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { can, isAdmin, brandId } = useAuth();
   const flags = useFlags();
-  const { billing } = usePlanState();
+  const { billing, ready } = usePlanState();
   const basic = isBasic(billing);
   const visible = useVisible();
   const current = useBasicEntry();
@@ -23,13 +23,13 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       <button type="button" className="sidebar-close" onClick={onNavigate} aria-label="Close menu">×</button>
       <BrandSwitcher onNavigate={onNavigate} />
       <div className="sidebar-navigation">
-      {basic && BASIC_NAV.filter(visible).map((item) => (
+      {ready && basic && BASIC_NAV.filter(visible).map((item) => (
         <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onNavigate}
           className={({ isActive }) => (isActive || current?.path === item.path ? "active" : undefined)}>
           <NavIcon path={item.path} /><span>{item.label}</span>
         </NavLink>
       ))}
-      {!basic && NAV_GROUPS.map((group) => {
+      {ready && !basic && NAV_GROUPS.map((group) => {
         const items = group.items.filter(
           (item) => (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission)),
         );

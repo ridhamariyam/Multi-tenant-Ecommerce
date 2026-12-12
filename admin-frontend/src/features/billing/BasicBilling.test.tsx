@@ -62,5 +62,6 @@ describe("Plan & billing on Basic", () => {
     render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
     expect(await screen.findByText("₹799/month")).toBeInTheDocument();
     expect(screen.queryByText(/Current plan:/)).not.toBeInTheDocument();
+    expect(screen.getByText("Your plan and what's due")).toBeInTheDocument();
   });
 });

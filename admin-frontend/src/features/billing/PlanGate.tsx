@@ -11,10 +11,12 @@ const OPEN_WHEN_PAUSED = ["/billing", "/orders", "/profile"];
 
 interface PlanState {
   billing: Billing | null;
+  /** False while the open brand's billing is first loading (the plan is not known yet). */
+  ready: boolean;
   refresh: () => void;
 }
 
-const PlanContext = createContext<PlanState>({ billing: null, refresh: () => undefined });
+const PlanContext = createContext<PlanState>({ billing: null, ready: true, refresh: () => undefined });
 export const usePlanState = () => useContext(PlanContext);
 
 /** Loads the open brand's billing once for the whole console (sidebar, banners, pages). */
@@ -22,6 +24,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const { merchant, brandId } = useAuth();
   const { pathname } = useLocation();
   const [loaded, setLoaded] = useState<Billing | null>(null);
+  // The brand whose billing has answered (or failed) at least once.
+  const [settledFor, setSettledFor] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const enabled = Boolean(merchant && brandId);
   const onBilling = pathname === "/billing";
@@ -30,16 +34,22 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!enabled) return;
     let live = true;
+    const settle = (data: Billing | null) => {
+      if (!live) return;
+      setLoaded(data);
+      setSettledFor(brandId);
+    };
     getBilling()
-      .then((r) => live && setLoaded(r.data ?? null))
-      .catch(() => live && setLoaded(null)); // staff without billing access: no banner
+      .then((r) => settle(r.data ?? null))
+      .catch(() => settle(null)); // staff without billing access: no banner
     return () => {
       live = false;
     };
   }, [enabled, brandId, onBilling, version]);
 
   const billing = enabled ? loaded : null;
-  return <PlanContext.Provider value={{ billing, refresh }}>{children}</PlanContext.Provider>;
+  const ready = !enabled || settledFor === brandId;
+  return <PlanContext.Provider value={{ billing, ready, refresh }}>{children}</PlanContext.Provider>;
 }
 
 /**
