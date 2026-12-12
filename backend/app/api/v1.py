@@ -26,6 +26,7 @@ from app.merchants import router as merchants
 from app.orders import router as orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
+from app.onboarding import admin_router as onboarding_admin
 from app.onboarding import router as onboarding
 from app.marketing import router as marketing
 from app.ai import router as ai_studio
@@ -110,5 +111,6 @@ for router in (
     tenant_tls.router,
     platform_flags.router,
     onboarding.router,
+    onboarding_admin.router,
 ):
     api_router.include_router(router)
