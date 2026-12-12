@@ -16,7 +16,7 @@ export interface PublicPlan {
   features: Record<string, boolean>;
 }
 
-/** Basic, Growth and Pro, cheapest first; empty when the API can't be reached. */
+/** The plans on sale (Basic and Pro), cheapest first; empty when the API can't be reached. */
 export async function listPlans(): Promise<PublicPlan[]> {
   try {
     const plans = await apiRequest<PublicPlan[]>('/plans', { revalidate: 300, tags: ['plans'] });

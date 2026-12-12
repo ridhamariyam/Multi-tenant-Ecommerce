@@ -21,7 +21,7 @@ TERMS = {
 async def test_the_public_price_list_hides_custom(platform):
     plans = (await platform.get("/api/v1/plans")).json()["data"]
 
-    assert [p["code"] for p in plans] == ["BASIC", "GROWTH", "PRO"]
+    assert [p["code"] for p in plans] == ["BASIC", "PRO"]
 
 
 async def test_an_operator_sets_a_custom_quote_and_it_applies_and_is_audited(platform, session, make_merchant, make_brand):

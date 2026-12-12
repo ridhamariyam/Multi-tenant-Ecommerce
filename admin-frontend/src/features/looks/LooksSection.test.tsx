@@ -57,7 +57,7 @@ describe("lookbooks", () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByText(/Lookbooks are included from the Growth plan/)).toBeInTheDocument();
+    expect(await screen.findByText(/Lookbooks are included in the Pro plan/)).toBeInTheDocument();
     expect(await screen.findByText("Monsoon")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New look" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();

@@ -113,7 +113,7 @@ describe("plan gates on the store screen", () => {
   it("Basic: Classic only, and no new domain, but an existing one stays listed", async () => {
     renderStore(() => null, BASIC, { ...STORE, theme: "classic" }, [tpl("classic", true, true), tpl("pulse", false)]);
 
-    await screen.findByText(/included from the Growth plan/);
+    await screen.findByText(/included in the Pro plan/);
     await screen.findByRole("option", { name: /Pulse/ });
     const opts = await options();
     expect(opts.filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic"]);
@@ -136,7 +136,7 @@ describe("plan gates on the store screen", () => {
 
     await screen.findByRole("button", { name: "Add domain" });
     expect((await options()).every((o) => !o.disabled)).toBe(true);
-    expect(screen.queryByText(/Upgrade to Growth/)).toBeNull();
+    expect(screen.queryByText(/Upgrade to Pro/)).toBeNull();
   });
 });
 

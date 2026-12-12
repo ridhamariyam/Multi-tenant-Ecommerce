@@ -135,7 +135,7 @@ class SignInMethods(BaseModel):
 
 @methods_router.get("/auth-methods", response_model=ApiResponse[SignInMethods], summary="How shoppers can sign in at this store")
 async def sign_in_methods(tenant: CurrentTenant, session: AsyncSession = Depends(get_db)):
-    """Guest checkout on every plan; email, Google and phone sign-in from Growth (customer accounts)."""
+    """Guest checkout on every plan; email, Google and phone sign-in on Pro (customer accounts)."""
     settings = get_settings()
     ent = await get_entitlements(session, tenant.id)
     from app.auth.otp import get_otp_provider

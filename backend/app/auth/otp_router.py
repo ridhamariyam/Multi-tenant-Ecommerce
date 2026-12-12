@@ -1,4 +1,4 @@
-"""Phone OTP sign-in (Growth and above), sent by the server so each SMS is metered.
+"""Phone OTP sign-in (not on Basic), sent by the server so each SMS is metered.
 
 send: the plan must include phone OTP; one message unit is reserved from the
 month's allowance (then packs) before MSG91 is called, and given back if the

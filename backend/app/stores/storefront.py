@@ -69,7 +69,7 @@ class StorefrontResolveRead(BaseModel):
     # Set only on the platform's own root domain (ecommee.online; localhost in
     # development): the storefront shows the Ecommee website there, not a shop.
     platform_home: PlatformHomeRead | None = None
-    # Shoppers may sign in, see their account and keep a wishlist (Growth and up).
+    # Shoppers may sign in, see their account and keep a wishlist (not on Basic).
     # False on Basic: guest orders only.
     customer_accounts: bool = True
 

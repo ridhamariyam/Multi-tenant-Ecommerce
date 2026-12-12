@@ -81,6 +81,19 @@ async def _call(method: str, path: str, body: dict | None = None) -> dict[str, A
     return payload
 
 
+async def refund_payment(payment_id: str, amount: int, notes: dict[str, str]) -> str:
+    """Refund part of a plan charge on the platform's Razorpay account; returns the refund id.
+
+    Safe to retry: a refund carrying the same notes["key"] is found and reused.
+    """
+    existing = await _call("GET", f"/payments/{payment_id}/refunds")
+    for item in existing.get("items") or []:
+        if (item.get("notes") or {}).get("key") == notes["key"]:
+            return str(item["id"])
+    created = await _call("POST", f"/payments/{payment_id}/refund", {"amount": amount, "notes": notes})
+    return str(created["id"])
+
+
 async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan, billing_period: str = "monthly") -> str:
     """The Razorpay plan for this plan's list price per period (created on first use)."""
     yearly = billing_period == "yearly"

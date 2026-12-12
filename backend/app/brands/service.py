@@ -120,6 +120,11 @@ class BrandService:
             await self.session.flush()
             await ensure_tenant_defaults(self.session, tenant)
             await start_trial(self.session, tenant.id)
+            from app.subscriptions.referrals import record_signup
+
+            await record_signup(
+                self.session, code=data.referral_code, referred_tenant_id=tenant.id, owner_account_id=self.account.id
+            )
             await self.session.commit()
             for row in (tenant, store, membership):
                 await self.session.refresh(row)

@@ -30,7 +30,7 @@ export const getMerchant = () => request<MerchantAccount>("/platform/auth/me", {
 
 // Brands: list, create, open.
 export const listMyBrands = () => request<BrandMembership[]>("/brands/me", { session: "platform" });
-export const registerBrand = (body: { name: string; subdomain?: string; description?: string | null }) =>
+export const registerBrand = (body: { name: string; subdomain?: string; description?: string | null; referral_code?: string }) =>
   request<BrandRegistered>("/brands/register", { method: "POST", body, session: "platform" });
 export const switchBrand = (brandId: string) =>
   request<BrandToken>(`/brands/${encodeURIComponent(brandId)}/switch`, { method: "POST", session: "platform" });

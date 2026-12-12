@@ -2,16 +2,19 @@
 
 - Every brand pays its plan's list price (a Custom brand: its own quote).
   There are no discounts or launch prices.
-- The one-time setup fee is due with the brand's first payment only.
+- The one-time setup fee (per plan: none on Basic, ₹999 on Pro) is due
+  with the first payment on a plan that has one, once per brand: a Basic
+  brand moving to Pro pays it then.
 - Tax: the platform's plan tax setting (0% by default: prices are final).
 - Two ways in: Razorpay Subscriptions (recorded from the charge webhook) and
   manual payments an operator records (payment link, UPI, bank transfer),
   until Subscriptions are proven live. A manual payment activates or extends
   the plan by one period; it lapses like any other (7 days after the period
   ends unpaid the store pauses; nothing is deleted).
-- Refunds: the subscription part is refundable within 7 days of payment;
-  the setup fee never is. Refunds after the window need an explicit
-  operator override and are flagged.
+- Refunds: only on plans with the first-month money-back (Pro): the
+  brand's first monthly payment on that plan is refundable within 7 days
+  (the subscription part; the setup fee never is). Any other refund needs
+  an explicit operator override and is flagged.
 - Every payment has a kind: plan, setup_fee, pack or domain_service. Only
   plan payments carry a subscription amount, extend a plan or are refunded
   here; one-time charges are recorded with record_charge.
@@ -31,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.error_codes import BillingErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.subscriptions import entitlements
-from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
+from app.subscriptions.constants import CUSTOM_PLAN, BillingPeriod, Feature, SubscriptionStatus
 from app.subscriptions.models import (
     BrandSubscription,
     CustomPlanTerms,
@@ -68,18 +71,28 @@ def _tax_inside(amount: int, percent: Decimal) -> int:
     return amount - int((Decimal(amount) * 100 / (100 + percent)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-async def has_paid_before(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
-    """Whether the brand has made a plan (or setup fee) payment: packs and domain services do not count."""
-    return bool(
-        await session.scalar(
-            select(func.count())
-            .select_from(PlanPayment)
-            .where(
-                PlanPayment.tenant_id == tenant_id,
-                PlanPayment.kind.in_((PaymentKind.PLAN.value, PaymentKind.SETUP_FEE.value)),
-            )
+async def refund_deadline(session: AsyncSession, payment: PlanPayment) -> datetime | None:
+    """Until when this payment can be refunded without an override, or None if it never can.
+
+    Only the brand's first monthly payment on a plan with the first-month
+    money-back (Pro), for 7 days.
+    """
+    if payment.kind != PaymentKind.PLAN.value or payment.billing_period != BillingPeriod.MONTHLY.value:
+        return None
+    plan = await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == payment.plan_code))
+    if plan is None or not (plan.features or {}).get(Feature.FIRST_MONTH_REFUND.value):
+        return None
+    first = await session.scalar(
+        select(PlanPayment.id)
+        .where(
+            PlanPayment.tenant_id == payment.tenant_id,
+            PlanPayment.kind == PaymentKind.PLAN.value,
+            PlanPayment.plan_code == payment.plan_code,
         )
+        .order_by(PlanPayment.paid_at, PlanPayment.created_at)
+        .limit(1)
     )
+    return payment.paid_at + REFUND_WINDOW if first == payment.id else None
 
 
 async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: SubscriptionPlan, billing_period: str) -> tuple[int, int]:
@@ -97,8 +110,7 @@ async def quote(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, bil
     plan = await plan_by_code(session, plan_code)
     price, setup = await plan_price(session, tenant_id, plan, billing_period)
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    first = not await has_paid_before(session, tenant_id) and not (sub and sub.setup_fee_paid_at)
-    setup_due = setup if first else 0
+    setup_due = 0 if sub and sub.setup_fee_paid_at else setup
     percent = (await entitlements.platform_settings(session)).plan_tax_percent
     return Quote(plan.code, billing_period, price, setup_due, _tax(price + setup_due, percent))
 
@@ -277,12 +289,17 @@ async def record_refund(
             details=[{"field": "payment_id", "message": "Not a plan payment"}],
         )
     refunded_at = refunded_at or datetime.now(timezone.utc)
-    late = refunded_at - payment.paid_at > REFUND_WINDOW
+    deadline = await refund_deadline(session, payment)
+    late = deadline is None or refunded_at > deadline
     if late and not outside_window:
+        why = (
+            "This payment is more than 7 days old, outside the refund window."
+            if deadline is not None
+            else "Only the first monthly payment on Pro can be refunded, within 7 days of paying."
+        )
         raise ValidationError(
-            "This payment is more than 7 days old, outside the refund window. "
-            "Record it anyway only if the platform agreed to an exception.",
-            details=[{"field": "outside_window", "message": "Refund window has passed"}],
+            f"{why} Record it anyway only if the platform agreed to an exception.",
+            details=[{"field": "outside_window", "message": "Not refundable without an exception"}],
         )
     refundable = payment.subscription_amount - await refunded_so_far(session, payment)
     if amount <= 0 or amount > refundable:
@@ -300,10 +317,12 @@ async def record_refund(
     return refund
 
 
-async def history(session: AsyncSession, tenant_id: uuid.UUID) -> list[tuple[PlanPayment, int]]:
+async def history(
+    session: AsyncSession, tenant_id: uuid.UUID
+) -> list[tuple[PlanPayment, int, datetime | None]]:
     rows = (
         await session.scalars(
             select(PlanPayment).where(PlanPayment.tenant_id == tenant_id).order_by(PlanPayment.paid_at.desc())
         )
     ).all()
-    return [(p, await refunded_so_far(session, p)) for p in rows]
+    return [(p, await refunded_so_far(session, p), await refund_deadline(session, p)) for p in rows]

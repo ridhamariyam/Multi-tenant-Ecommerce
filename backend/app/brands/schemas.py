@@ -32,6 +32,8 @@ class BrandRegister(BaseModel):
     currency: str = Field(
         default=DEFAULT_CURRENCY, min_length=CURRENCY_CODE_LENGTH, max_length=CURRENCY_CODE_LENGTH
     )
+    # Another brand's store address from its referral link (?ref=); unknown codes are ignored.
+    referral_code: str | None = Field(default=None, max_length=63)
 
 
     @field_validator("currency")

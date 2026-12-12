@@ -92,7 +92,7 @@ async def test_basic_cannot_add_a_domain(plan, platform, session, make_merchant,
     assert added.status_code == 403, added.text
     error = added.json()["error"]
     assert error["code"] == "FEATURE_NOT_IN_PLAN"
-    assert error["details"][0]["feature"] == "custom_domains" and error["details"][0]["upgrade_plan"] == "GROWTH"
+    assert error["details"][0]["feature"] == "custom_domains" and error["details"][0]["upgrade_plan"] == "PRO"
     assert (await platform.get(DOMAINS, headers=brand.headers)).json()["data"] == []
 
 

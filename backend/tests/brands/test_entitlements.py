@@ -57,6 +57,7 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
 JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS}
 NO_ENDPOINT_YET = {
     Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
+    Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND,
 }  # fmt: skip
 
 
@@ -69,7 +70,10 @@ def test_each_plan_has_its_features():
     from app.subscriptions.constants import DEFAULT_PLANS
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
-    pro_only = {Feature.THEME_ADVANCED_SECTIONS.value, Feature.THEME_CUSTOM_CSS.value, Feature.PRIORITY_SUPPORT.value}
+    pro_only = {
+        Feature.THEME_ADVANCED_SECTIONS.value, Feature.THEME_CUSTOM_CSS.value, Feature.PRIORITY_SUPPORT.value,
+        Feature.AI_CHAT.value, Feature.FIRST_MONTH_REFUND.value,
+    }  # fmt: skip
     assert on["BASIC"] == set()
     assert on["GROWTH"] == {f.value for f in Feature} - pro_only
     assert on["PRO"] == on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
@@ -146,7 +150,7 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
         detail = error["details"][0]
         assert detail["reason"] == "feature_not_in_plan" and detail["feature"] == feature.value
         # The cheapest plan that unlocks it, with its price, for the upgrade card.
-        assert detail["upgrade_plan"] == "GROWTH" and detail["upgrade_monthly_price"] == 149900
+        assert detail["upgrade_plan"] == "PRO" and detail["upgrade_monthly_price"] == 169900
 
 
 async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, make_brand):

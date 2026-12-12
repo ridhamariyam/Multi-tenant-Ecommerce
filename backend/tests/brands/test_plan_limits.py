@@ -78,7 +78,7 @@ async def test_the_product_limit_boundary(plan, platform, session, make_merchant
     detail = error["details"][0]
     assert (detail["limit"], detail["max"], detail["current"]) == ("products", limit, limit)
     if plan == "BASIC":
-        assert detail["upgrade_plan"] == "GROWTH"
+        assert detail["upgrade_plan"] == "PRO"
 
 
 async def test_archived_products_do_not_count_but_restoring_one_does(platform, session, make_merchant, make_brand):

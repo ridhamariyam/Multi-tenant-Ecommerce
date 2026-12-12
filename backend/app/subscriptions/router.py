@@ -229,7 +229,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     from app.subscriptions.metering import pack_credits_left
 
     pack_credits = await pack_credits_left(session, tenant_id)
-    from app.subscriptions.payments import REFUND_WINDOW, history, quote
+    from app.subscriptions.payments import history, quote
 
     paid = await history(session, tenant_id)
     plan_row = data["plan"]
@@ -278,32 +278,69 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
             if p["kind"] not in flags.disabled_pack_kinds()
         ],
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
-        payments=[_payment_read(p, refunded, REFUND_WINDOW) for p, refunded in paid],
+        payments=[_payment_read(p, refunded, deadline) for p, refunded, deadline in paid],
         next_payment=next_payment,
         order_limit=OrderLimitNotice(**over) if over else None,
     )
 
 
-def _payment_read(p, refunded: int, window) -> PaymentRead:
+def _payment_read(p, refunded: int, refundable_until: datetime | None) -> PaymentRead:
     return PaymentRead(
         id=p.id, kind=p.kind, receipt_number=p.receipt_number, plan_code=p.plan_code, billing_period=p.billing_period,
         period_start=p.period_start, period_end=p.period_end, amount=p.amount,
         subscription_amount=p.subscription_amount, setup_fee_amount=p.setup_fee_amount,
         charge_amount=p.charge_amount, tax_amount=p.tax_amount,
         refunded=refunded, provider=p.provider, reference=p.reference, paid_at=p.paid_at,
-        refundable_until=p.paid_at + window if p.kind == "plan" else None,
+        refundable_until=refundable_until,
     )  # fmt: skip
 
 
 @router.get("/plans", response_model=ApiResponse[list[PlanRead]], summary="The public price list")
 async def price_list(session: AsyncSession = Depends(get_db)):
-    """Basic, Growth and Pro. Custom is quoted per brand and never listed."""
+    """The plans on sale (Basic and Pro). Custom is quoted per brand and never listed."""
     return ok([plan_read(p) for p in await entitlements.public_plans(session)], message="Plans")
 
 
 @router.get("/brand/billing", response_model=ApiResponse[BillingRead], summary="This brand's plan, usage and plans")
 async def get_billing(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     return ok(await _billing_read(session, tenant.id), message="Billing")
+
+
+class ReferralRead(BaseModel):
+    brand_name: str
+    status: str  # signed_up | earned | given
+    signed_up_at: datetime
+    given_at: datetime | None
+    given_how: str | None
+
+
+class ReferralsRead(BaseModel):
+    code: str
+    link: str
+    free_months: int
+    referrals: list[ReferralRead]
+
+
+@router.get("/brand/referrals", response_model=ApiResponse[ReferralsRead], summary="This brand's referral link and rewards")
+async def get_referrals(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.core.config import get_settings
+    from app.stores.models import Store
+    from app.subscriptions.referrals import summary
+
+    code = await session.scalar(select(Store.subdomain).where(Store.tenant_id == tenant.id).order_by(Store.created_at).limit(1))
+    rows = await summary(session, tenant.id)
+    return ok(
+        ReferralsRead(
+            code=code or "",
+            link=f"{get_settings().console_base_url}/register?ref={code}" if code else "",
+            free_months=sum(1 for r, _ in rows if r.status == "given"),
+            referrals=[
+                ReferralRead(brand_name=name, status=r.status, signed_up_at=r.created_at, given_at=r.given_at, given_how=r.given_how)
+                for r, name in rows
+            ],
+        ),
+        message="Referrals",
+    )
 
 
 @router.post("/brand/billing/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying for a plan")
@@ -625,16 +662,16 @@ class RefundWrite(BaseModel):
     amount: int = Field(gt=0, le=MAX_PRICE)
     reason: str = Field(min_length=3, max_length=500)
     reference: str | None = Field(default=None, max_length=100)
-    # Required to record a refund after the 7-day window (an exception the platform agreed to).
+    # Required for any refund outside the first-month money-back (an exception the platform agreed to).
     outside_window: bool = False
 
 
 @router.get("/platform/admin/brands/{brand_id}/payments", response_model=ApiResponse[list[PaymentRead]], summary="A brand's plan payments")
 async def brand_payments(brand_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
-    from app.subscriptions.payments import REFUND_WINDOW, history
+    from app.subscriptions.payments import history
 
     await _tenant(session, brand_id)
-    return ok([_payment_read(p, r, REFUND_WINDOW) for p, r in await history(session, brand_id)], message="Payments")
+    return ok([_payment_read(p, r, d) for p, r, d in await history(session, brand_id)], message="Payments")
 
 
 @router.post(
@@ -647,7 +684,7 @@ async def record_manual_payment(
     brand_id: UUID, data: ManualPaymentWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
 ):
     from app.subscriptions.models import PaymentKind
-    from app.subscriptions.payments import REFUND_WINDOW, record_charge, record_payment
+    from app.subscriptions.payments import record_charge, record_payment, refund_deadline
 
     tenant = await _tenant(session, brand_id)
     paid_at = data.paid_at if data.paid_at.tzinfo else data.paid_at.replace(tzinfo=timezone.utc)
@@ -673,7 +710,7 @@ async def record_manual_payment(
         tenant_id=brand_id, request=request,
     )  # fmt: skip
     await session.commit()
-    return ok(_payment_read(payment, 0, REFUND_WINDOW), message="Payment recorded")
+    return ok(_payment_read(payment, 0, await refund_deadline(session, payment)), message="Payment recorded")
 
 
 @router.post("/platform/admin/payments/{payment_id}/refunds", response_model=ApiResponse[PaymentRead], status_code=201, summary="Record a refund")
@@ -681,14 +718,14 @@ async def record_refund_endpoint(
     payment_id: UUID, data: RefundWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
 ):
     from app.subscriptions.models import PlanPayment
-    from app.subscriptions.payments import REFUND_WINDOW, record_refund, refunded_so_far
+    from app.subscriptions.payments import record_refund, refund_deadline, refunded_so_far
 
     refund = await record_refund(
         session, payment_id, amount=data.amount, reason=data.reason, recorded_by=admin.email,
         reference=data.reference, outside_window=data.outside_window,
     )  # fmt: skip
     payment = await session.get(PlanPayment, payment_id)
-    summary = f"Refund of Rs {refund.amount / 100:.2f} on {payment.receipt_number}" + (" (outside the 7-day window)" if refund.outside_window else "")
+    summary = f"Refund of Rs {refund.amount / 100:.2f} on {payment.receipt_number}" + (" (an exception to the refund rule)" if refund.outside_window else "")
     await record_platform_action(session, payment.tenant_id, admin.email, "billing.refund_recorded", "payment", payment.id, summary=summary, request=request)
     await record_platform_event(
         session, admin.email, "billing.refund_recorded", "payment", str(payment.id), summary,
@@ -696,4 +733,7 @@ async def record_refund_endpoint(
         tenant_id=payment.tenant_id, request=request,
     )  # fmt: skip
     await session.commit()
-    return ok(_payment_read(payment, await refunded_so_far(session, payment), REFUND_WINDOW), message="Refund recorded")
+    return ok(
+        _payment_read(payment, await refunded_so_far(session, payment), await refund_deadline(session, payment)),
+        message="Refund recorded",
+    )

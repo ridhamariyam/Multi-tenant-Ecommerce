@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { rememberReferral } from "../features/referrals/referralCode";
 
 const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
 
@@ -11,7 +12,9 @@ function Register() {
   const { merchant, merchantRegister } = useAuth();
   const navigate = useNavigate();
   // From the Ecommee website's "Try Basic" preview: the store name to start the brand with.
-  const store = (useSearchParams()[0].get("store") ?? "").trim().slice(0, 100);
+  const [params] = useSearchParams();
+  const store = (params.get("store") ?? "").trim().slice(0, 100);
+  rememberReferral(params.toString());
   const brandsPath = store ? `/brands?store=${encodeURIComponent(store)}` : "/brands";
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});

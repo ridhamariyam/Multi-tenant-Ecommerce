@@ -27,3 +27,9 @@
 .billing-meter-full .billing-meter-track span { background: #b42318; }
 .billing-meter-note { margin: 0; font-size: 13px; }
 .billing-meter button { justify-self: start; }
+.billing-referral { margin-top: 18px; display: grid; gap: 10px; }
+.billing-referral h3 { margin: 0; }
+.billing-referral p { margin: 0; }
+.billing-referral-link { display: flex; gap: 8px; flex-wrap: wrap; }
+.billing-referral-link input { flex: 1 1 240px; min-width: 0; }
+.billing-referral-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; }

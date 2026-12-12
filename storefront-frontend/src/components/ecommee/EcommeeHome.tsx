@@ -14,7 +14,7 @@ const BASIC_HAS = [
   { title: 'Your own online store', text: 'At yourbrand.ecommee.online, on the Classic template, with your logo, colours, banners and announcement bar. Fast on any phone.' },
   { title: 'Online payments', text: 'UPI, cards and net banking through your own Razorpay account, paid straight to your bank.' },
   { title: 'Cash on delivery', text: 'Switch COD on with your own rules, and set your delivery charges and free-delivery amount.' },
-  { title: 'Easy checkout', text: 'Shoppers buy as a guest or with an account, keep a wishlist, track their order and leave reviews.' },
+  { title: 'Easy checkout', text: 'Shoppers buy as a guest in a few taps, with no sign-up, and track their order by its number.' },
   { title: 'One console for everything', text: 'Products with sizes and stock, categories, orders, customers, coupons and reviews, on your phone or laptop.' },
   { title: 'Invoices and your pages', text: 'An invoice for every order, plus your own About, FAQ, privacy, terms and shipping pages, and a WhatsApp button.' },
 ];
@@ -28,6 +28,7 @@ const STEPS = [
 
 /** Feature keys from the plans API, in the words a store owner uses. */
 const FEATURE_LABELS: Record<string, string> = {
+  customer_accounts: 'Shopper accounts, wishlist and reviews',
   custom_domains: 'Your own domain',
   theme_templates_all: 'Every store template',
   theme_editor: 'Theme editor with live preview',
@@ -43,6 +44,8 @@ const FEATURE_LABELS: Record<string, string> = {
   team_roles: 'Team logins and roles',
   audit_log: 'Activity log',
   ai_studio: 'AI studio',
+  ai_chat: 'AI shopping assistant',
+  first_month_refund: '7-day money-back on your first month',
   theme_advanced_sections: 'Video and size-chart sections',
   theme_custom_css: 'Custom CSS',
   priority_support: 'Priority support',
@@ -67,19 +70,19 @@ function added(plan: PublicPlan, previous: PublicPlan): string[] {
   return Object.keys(FEATURE_LABELS).filter(key => plan.features[key] && !previous.features[key]).map(key => FEATURE_LABELS[key]);
 }
 
-/** The templates on offer. Basic draws Classic; Growth and Pro choose any. */
+/** The templates on offer. Basic draws Classic; Pro chooses any. */
 const TEMPLATES = [
   {
     key: 'classic',
     name: 'Classic',
     text: 'Full-width banner, category cards and product carousels, with your colours on the header and footer. The Basic plan’s template.',
-    plan: 'Basic, Growth and Pro',
+    plan: 'Basic and Pro',
   },
   {
     key: 'pulse',
     name: 'Pulse',
     text: 'Bold and product-led: a short banner, category chips and product rails first, in white, ink and electric blue.',
-    plan: 'Growth and Pro',
+    plan: 'Pro',
   },
 ];
 
@@ -167,8 +170,8 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
         <div className={styles.inner}>
           <h2>Store templates</h2>
           <p className={styles.sectionLead}>
-            Basic stores use Classic, in your own colours. Growth and Pro can choose any template and change it any
-            time. For Growth and Pro templates, call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+            Basic stores use Classic, in your own colours. Pro stores can choose any template and change it any time.
+            For Pro templates, call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
           </p>
           <ul className={styles.templates}>
             {TEMPLATES.map(t => (
@@ -235,7 +238,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                   <small> / month</small>
                 </p>
                 <p className={styles.yearly}>
-                  {basic.yearly_price > 0 && `or ${rupees(basic.yearly_price)} a year. `}
+                  {basic.yearly_price > 0 && `or ${rupees(basic.yearly_price)} a year (one month free). `}
                   {basic.setup_fee > 0 && `${rupees(basic.setup_fee)} one-time setup.`}
                 </p>
                 <ul className={styles.planLines}>
@@ -243,7 +246,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                     <li key={line}>{line}</li>
                   ))}
                   <li>Online payments and cash on delivery</li>
-                  <li>Orders, products, stock, coupons and reviews</li>
+                  <li>Orders, products, stock and coupons</li>
                 </ul>
                 {missing.length > 0 && (
                   <details className={styles.notIncluded}>
@@ -263,7 +266,14 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
               {upper.map((plan, i) => (
                 <li key={plan.code} className={styles.plan}>
                   <h3>{plan.name}</h3>
-                  <p className={styles.priceContact}>Call for details</p>
+                  <p className={styles.price}>
+                    {rupees(plan.monthly_price)}
+                    <small> / month</small>
+                  </p>
+                  <p className={styles.yearly}>
+                    {plan.yearly_price > 0 && `or ${rupees(plan.yearly_price)} a year (one month free). `}
+                    {plan.setup_fee > 0 && `${rupees(plan.setup_fee)} one-time setup.`}
+                  </p>
                   <ul className={styles.planLines}>
                     <li className={styles.planPlus}>Everything in {(i === 0 ? basic : upper[i - 1]).name}, plus:</li>
                     {[
@@ -285,6 +295,12 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                 </li>
               ))}
             </ul>
+          )}
+          {basic && (
+            <p className={styles.sectionLead}>
+              Refer a brand, get a month free: share your link from Plan &amp; billing in your console. When the brand
+              you refer pays for a plan, your next month is on us. No limit.
+            </p>
           )}
         </div>
       </section>
@@ -315,7 +331,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
             <li>
               <strong>People who help</strong>
               <span>
-                Questions about Growth, Pro or templates? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+                Questions about Pro or templates? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
               </span>
             </li>
           </ul>

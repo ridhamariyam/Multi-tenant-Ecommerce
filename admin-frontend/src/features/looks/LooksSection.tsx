@@ -21,7 +21,7 @@ const MAX_PINS = 6;
 export default function LooksSection() {
   const looks = useApi(listLooks, []);
   const [editing, setEditing] = useState<Look | "new" | null>(null);
-  // Lookbooks start at Growth. A Basic brand still sees its old looks (its store hides them).
+  // Lookbooks are on Pro (Growth, hidden, keeps them). A Basic brand still sees its old looks (its store hides them).
   const { billing } = usePlanState();
   const allowed = planAllows(billing, "lookbooks");
   return (
@@ -29,7 +29,7 @@ export default function LooksSection() {
       <PageHeader title="Lookbooks" subtitle="Pin products on a styled photo. Published looks appear on your store's home page." />
       {!allowed ? (
         <div className="store-upgrade" role="note">
-          <span>Lookbooks are included from the Growth plan. Your store's home page shows your products instead.</span>
+          <span>Lookbooks are included in the Pro plan. Your store's home page shows your products instead.</span>
           <Link className="btn primary" to="/billing">Upgrade</Link>
         </div>
       ) : editing ? (

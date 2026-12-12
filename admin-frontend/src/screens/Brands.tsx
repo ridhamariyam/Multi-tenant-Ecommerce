@@ -6,6 +6,7 @@ import { listMyBrands, registerBrand } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
 import { useApi } from "../hooks/useApi";
 import type { BrandMembership } from "../types/platform";
+import { forgetReferral, referralCode } from "../features/referrals/referralCode";
 import "./brands.css";
 
 const SUBDOMAIN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -141,7 +142,13 @@ function CreateBrand({ open, onCreated }: { open: boolean; onCreated: (brandId: 
     setBusy(true);
     setError(null);
     try {
-      const created = await registerBrand({ name: name.trim(), ...(effectiveSubdomain.length >= 2 ? { subdomain: effectiveSubdomain } : {}) });
+      const ref = referralCode();
+      const created = await registerBrand({
+        name: name.trim(),
+        ...(effectiveSubdomain.length >= 2 ? { subdomain: effectiveSubdomain } : {}),
+        ...(ref ? { referral_code: ref } : {}),
+      });
+      forgetReferral();
       onCreated(created.data.brand.id, created.data.token.access_token);
     } catch (e) {
       if (e instanceof ApiError && e.details.length) {

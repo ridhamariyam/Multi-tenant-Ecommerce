@@ -83,7 +83,7 @@ async def widget_login(
     it attests to into a session.
     """
     settings = get_settings()
-    # Shopper sign-in (any method) starts at Growth; Basic takes guest orders only.
+    # Shopper sign-in (any method) is not on Basic; Basic takes guest orders only.
     await require_feature(session, tenant.id, Feature.PHONE_OTP)
     await require_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS)
 

@@ -307,7 +307,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
             </a>
           </div>
           <p className={styles.tryOther}>
-            Want more templates, your own domain or Shiprocket? Growth and Pro are set up with you: call{' '}
+            Want any template, shopper accounts or your own domain? Pro is set up with you: call{' '}
             <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a> or{' '}
             <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer">
               message us on WhatsApp

@@ -378,3 +378,41 @@ class PlanRefund(IdMixin, TenantMixin, TimestampMixin, Base):
     outside_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     recorded_by: Mapped[str] = mapped_column(String(255), nullable=False)
 
+
+
+REFERRAL_STATUSES = ("signed_up", "earned", "given")
+
+
+class ReferralReward(IdMixin, TimestampMixin, Base):
+    """One brand that signed up with another brand's referral link.
+
+    signed_up: the referred brand registered with the link.
+    earned: it paid for a plan and kept the payment for the 7-day refund window.
+    given: the referrer got its free month (its paid period extended by a
+    month, or, on Razorpay, one month of its latest charge refunded).
+    Spans two brands, so it is not tenant-scoped.
+    """
+
+    __tablename__ = "referral_rewards"
+
+    __table_args__ = (
+        CheckConstraint("status IN ('signed_up', 'earned', 'given')", name="status_valid"),
+        CheckConstraint("given_how IS NULL OR given_how IN ('extended', 'refunded')", name="given_how_valid"),
+        CheckConstraint("referrer_tenant_id <> referred_tenant_id", name="not_self"),
+        Index("ix_referral_rewards_referrer_tenant_id", "referrer_tenant_id"),
+        Index("ix_referral_rewards_status", "status"),
+    )
+
+    referrer_tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    referred_tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="signed_up", server_default=text("'signed_up'"))
+    earned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    given_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    given_how: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # The referrer's payment a refunded free month came out of, and Razorpay's refund id.
+    given_payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    refund_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)

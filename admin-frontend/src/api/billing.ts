@@ -122,6 +122,21 @@ export interface BillingCheckout {
 }
 
 export const getBilling = () => request<Billing>("/brand/billing");
+
+export interface Referral {
+  brand_name: string;
+  status: "signed_up" | "earned" | "given";
+  signed_up_at: string;
+  given_at: string | null;
+  given_how: "extended" | "refunded" | null;
+}
+export interface Referrals {
+  code: string;
+  link: string;
+  free_months: number;
+  referrals: Referral[];
+}
+export const getReferrals = () => request<Referrals>("/brand/referrals");
 export const startCheckout = (planCode: string) =>
   request<BillingCheckout>("/brand/billing/checkout", { method: "POST", body: { plan_code: planCode } });
 export const confirmCheckout = (body: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) =>

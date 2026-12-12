@@ -164,8 +164,8 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
           <Field
             label="Template"
             hint={allTemplates ? undefined : store.theme === CLASSIC
-              ? "Your plan includes the Classic template. Upgrade to Growth to choose another."
-              : "Your store keeps its current template. Upgrade to Growth to switch to another one."}
+              ? "Your plan includes the Classic template. Upgrade to Pro to choose another."
+              : "Your store keeps its current template. Upgrade to Pro to switch to another one."}
           >
             <select value={form.theme} onChange={set("theme")}>
               {!templates.some((t) => t.key === form.theme) && <option value={form.theme}>{form.theme}</option>}
@@ -233,7 +233,7 @@ function DomainsPanel({ target }: { target: string }) {
         </form>
       ) : (
         <div className="store-upgrade" role="note">
-          <span>Your own domain is included from the Growth plan. Your store stays at your Ecomme address.</span>
+          <span>Your own domain is included in the Pro plan. Your store stays at your Ecomme address.</span>
           <Link className="btn primary" to="/billing">Upgrade</Link>
         </div>
       )}

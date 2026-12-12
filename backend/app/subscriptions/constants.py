@@ -49,6 +49,8 @@ class Feature(str, Enum):
     AUDIT_LOG = "audit_log"
     AI_STUDIO = "ai_studio"
     # Pro and above.
+    AI_CHAT = "ai_chat"
+    FIRST_MONTH_REFUND = "first_month_refund"
     THEME_ADVANCED_SECTIONS = "theme_advanced_sections"
     THEME_CUSTOM_CSS = "theme_custom_css"
     PRIORITY_SUPPORT = "priority_support"
@@ -72,6 +74,8 @@ FEATURE_LABELS = {
     Feature.AI_STUDIO.value: "AI studio",
     Feature.THEME_TEMPLATES_ALL.value: "Every store template",
     Feature.THEME_EDITOR.value: "Theme editor",
+    Feature.AI_CHAT.value: "AI shopping assistant",
+    Feature.FIRST_MONTH_REFUND.value: "7-day money-back on your first month",
     Feature.THEME_ADVANCED_SECTIONS.value: "Advanced store sections",
     Feature.THEME_CUSTOM_CSS.value: "Custom CSS",
     Feature.PRIORITY_SUPPORT.value: "Priority support",
@@ -93,6 +97,8 @@ FEATURE_DESCRIPTIONS = {
     Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
     Feature.THEME_TEMPLATES_ALL.value: "Choose any of the store templates, not only Classic.",
     Feature.THEME_EDITOR.value: "Add, remove, reorder and restyle your store's sections, with a live preview.",
+    Feature.AI_CHAT.value: "A chat on your store that helps shoppers find products.",
+    Feature.FIRST_MONTH_REFUND.value: "Paid monthly and not happy? Get your first month's plan price back within 7 days of paying. The setup fee is not refunded.",
     Feature.THEME_ADVANCED_SECTIONS.value: "Video and size-chart sections on your store pages.",
     Feature.THEME_CUSTOM_CSS.value: "Add your own CSS on top of your store's theme.",
     Feature.PRIORITY_SUPPORT.value: "Your help requests go to the front of our queue.",
@@ -103,7 +109,10 @@ FEATURE_DESCRIPTIONS = {
 # Lookbooks start at Growth (limited by count, Limit.PUBLISHED_LOOKS); the
 # lookbook section is not an advanced section.
 BASIC_FEATURES: frozenset[Feature] = frozenset()
-PRO_ONLY_FEATURES = frozenset({Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT})
+PRO_ONLY_FEATURES = frozenset({
+    Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND,
+    Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
+})  # fmt: skip
 GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES
 
 
@@ -144,23 +153,24 @@ def _features(*on: Feature) -> dict[str, bool]:
 
 
 ALL_FEATURES = _features(*Feature)
-SETUP_FEE = 50000  # ₹500, once, with the first payment
+# The one-time setup fee is per plan, paid once with the first payment:
+# none on Basic, ₹999 on Pro. Growth is hidden (no new sign-ups) since 2026-12-12.
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
-        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": SETUP_FEE,
+        "code": "BASIC", "name": "Basic", "monthly_price": 79900, "yearly_price": 878900, "setup_fee": 0,
         "product_limit": 50, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },
     {
-        "code": "GROWTH", "name": "Growth", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": SETUP_FEE,
+        "code": "GROWTH", "name": "Growth", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 50000,
         "product_limit": 500, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 500,
         "monthly_order_limit": 1000, "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
-        "is_public": True, "features": _features(*GROWTH_FEATURES),
+        "is_public": False, "features": _features(*GROWTH_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 299900, "yearly_price": 2999000, "setup_fee": SETUP_FEE,
+        "code": "PRO", "name": "Pro", "monthly_price": 169900, "yearly_price": 1868900, "setup_fee": 99900,
         "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 2000,
         "monthly_order_limit": None, "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": ALL_FEATURES,
@@ -181,7 +191,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     },
 )  # fmt: skip
 
-PUBLIC_PLAN_CODES = ("BASIC", "GROWTH", "PRO")
+PUBLIC_PLAN_CODES = ("BASIC", "PRO")
 CUSTOM_PLAN = "CUSTOM"
 # Every new brand starts here, on a free trial with no payment details.
 NEW_BRAND_PLAN = "BASIC"

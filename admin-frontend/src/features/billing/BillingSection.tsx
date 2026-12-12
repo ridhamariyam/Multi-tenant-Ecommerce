@@ -8,6 +8,7 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import { formatMoney } from "../../utils/formatters";
+import ReferralCard from "../referrals/ReferralCard";
 import MeteredUsage from "./MeteredUsage";
 import { authorizeSubscription, payOrder } from "./razorpayCheckout";
 import { usePlanState } from "./PlanGate";
@@ -205,9 +206,10 @@ function BillingView({ initial }: { initial: Billing }) {
           ? `Plan prices are before ${Number(data.tax_percent)}% tax. `
           : "Prices are final: no tax is added. "}
         Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial,
-        the first charge is on the day the trial ends. The one-time setup fee is charged with your first payment only.
+        the first charge is on the day the trial ends. Pro has a one-time setup fee, charged once with your first Pro payment.
         Plans renew until you cancel. Your store always keeps its brandname.ecommee.online address.
       </p>
+      <ReferralCard />
     </>
   );
 }

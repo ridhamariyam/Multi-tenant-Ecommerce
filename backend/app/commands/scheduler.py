@@ -44,6 +44,7 @@ def _jobs() -> list[Job]:
     from app.commands.expire_orders import expire_orders
     from app.commands.send_emails import send_emails
     from app.commands.send_review_requests import send_review_requests
+    from app.commands.settle_referrals import settle_referrals
     from app.commands.sync_order_sheets import sync_order_sheets
     from app.commands.sync_shipments import sync_shipments
     from app.core import flags
@@ -60,6 +61,7 @@ def _jobs() -> list[Job]:
         *([Job("shipment-sync", every("shipment-sync", 900), 600, sync_shipments)] if flags.enabled(flags.PlatformFlag.SHIPROCKET) else []),
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
+        Job("referrals", every("referrals", 3600), 300, settle_referrals),
     ]
 
 

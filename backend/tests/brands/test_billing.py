@@ -94,11 +94,11 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert data["plan"]["code"] == "BASIC" and data["subscription"]["status"] == "TRIALING"
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
     assert data["trial_days_left"] == 7 and data["paused"] is False
-    assert [p["code"] for p in data["plans"]] == ["BASIC", "GROWTH", "PRO"]
-    basic, growth, pro = data["plans"]
-    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
-    assert (growth["monthly_price"], growth["yearly_price"], growth["setup_fee"]) == (149900, 1499000, 50000)
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (299900, 2999000, 50000)
+    # Requirement 2026-12-12: Basic ₹799 (no setup) and Pro ₹1,699 + ₹999 setup; Growth hidden.
+    assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
+    basic, pro = data["plans"]
+    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (79900, 878900, 0)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (169900, 1868900, 99900)
     assert data["tax_percent"] == "0.00"
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is True
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
@@ -181,8 +181,8 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
 
     # No tax is added while the platform's plan tax setting is 0% (was +18% GST).
-    assert plan_call[2]["item"]["amount"] == 69900  # Basic, ₹699
-    assert started["amount"] == 69900 and started["amount_before_tax"] == 69900
+    assert plan_call[2]["item"]["amount"] == 79900  # Basic, ₹799
+    assert started["amount"] == 79900 and started["amount_before_tax"] == 79900
     assert create[2]["start_at"] == trial_end and started["trial_days"] in (6, 7)
     assert create[2]["notes"]["tenant_id"] == str(brand.id)
 
@@ -309,10 +309,10 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
 
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
 
-    basic, growth, pro = data["plans"]
-    assert [p["product_limit"] for p in (basic, growth, pro)] == [50, 500, 5000]
-    assert [p["monthly_order_limit"] for p in (basic, growth, pro)] == [100, 1000, None]
-    assert [p["monthly_message_quota"] for p in (basic, growth, pro)] == [0, 500, 2000]
+    basic, pro = data["plans"]
+    assert [p["product_limit"] for p in (basic, pro)] == [50, 5000]
+    assert [p["monthly_order_limit"] for p in (basic, pro)] == [100, None]
+    assert [p["monthly_message_quota"] for p in (basic, pro)] == [0, 2000]
     orders = next(l for l in data["limits"] if l["key"] == "orders")
     assert orders == {"key": "orders", "label": "orders a month", "used": 0, "limit": 100, "soft": True}
     assert all(not l["soft"] for l in data["limits"] if l["key"] != "orders")
