@@ -4,7 +4,7 @@ import { useFlags } from "../flags/FlagsContext";
 import { isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
 import { BASIC_NAV, NAV_GROUPS } from "../routes";
-import { useBasicEntry, useVisible } from "./BasicTabs";
+import { useBasicEntry, useEntryTarget } from "./BasicTabs";
 import NavIcon from "./NavIcon";
 import BrandSwitcher from "./BrandSwitcher";
 import SidebarProfile from "./SidebarProfile";
@@ -15,7 +15,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const flags = useFlags();
   const { billing, ready } = usePlanState();
   const basic = isBasic(billing);
-  const visible = useVisible();
+  const target = useEntryTarget();
   const current = useBasicEntry();
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
@@ -23,8 +23,8 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       <button type="button" className="sidebar-close" onClick={onNavigate} aria-label="Close menu">×</button>
       <BrandSwitcher onNavigate={onNavigate} />
       <div className="sidebar-navigation">
-      {ready && basic && BASIC_NAV.filter(visible).map((item) => (
-        <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onNavigate}
+      {ready && basic && BASIC_NAV.filter((item) => target(item) !== null).map((item) => (
+        <NavLink key={item.path} to={target(item)!} end={target(item) === "/"} onClick={onNavigate}
           className={({ isActive }) => (isActive || current?.path === item.path ? "active" : undefined)}>
           <NavIcon path={item.path} /><span>{item.label}</span>
         </NavLink>

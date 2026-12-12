@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { getStore } from "../api/platform";
+import { getStore, listMyBrands } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
 import { isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
@@ -17,7 +17,10 @@ function OpenBrand({ brandId, onNavigate }: { brandId: string; onNavigate?: () =
   const store = useApi(() => getStore(), [brandId]);
   // Basic includes one store: no switching between brands.
   const plan = usePlanState();
-  const single = !plan.ready || isBasic(plan.billing);
+  const basic = plan.ready && isBasic(plan.billing);
+  const brands = useApi(() => (basic ? listMyBrands() : Promise.resolve({ success: true, message: "", data: [], meta: null })), [brandId, basic]);
+  // Basic includes one store: no switching, unless the account already runs several brands.
+  const single = !plan.ready || (basic && (brands.data?.length ?? 0) <= 1);
   return (
     <div className="brand-switcher">
       <span className="brand-switcher-label">Managing</span>

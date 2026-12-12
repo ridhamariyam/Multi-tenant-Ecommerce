@@ -44,6 +44,17 @@ export interface OrderLimitNotice {
   upgrade_plan_name: string | null;
 }
 
+/** What the next plan payment will charge (the server's quote: tax and any unpaid setup fee included). */
+export interface NextPayment {
+  plan_code: string;
+  billing_period: "monthly" | "yearly";
+  subscription_amount: number;
+  setup_fee: number;
+  tax: number;
+  total: number;
+  due_at: string | null;
+}
+
 export interface Billing {
   plan: Plan | null;
   effective_plan: Plan | null;
@@ -70,6 +81,7 @@ export interface Billing {
   /** Tax added to plan prices, as a decimal string ("0.00" = prices are final). */
   tax_percent: string;
   packs: Pack[];
+  next_payment?: NextPayment | null;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;
@@ -137,8 +149,11 @@ export interface Referrals {
   referrals: Referral[];
 }
 export const getReferrals = () => request<Referrals>("/brand/referrals");
-export const startCheckout = (planCode: string) =>
-  request<BillingCheckout>("/brand/billing/checkout", { method: "POST", body: { plan_code: planCode } });
+export const startCheckout = (planCode: string, billingPeriod?: "monthly" | "yearly") =>
+  request<BillingCheckout>("/brand/billing/checkout", {
+    method: "POST",
+    body: billingPeriod ? { plan_code: planCode, billing_period: billingPeriod } : { plan_code: planCode },
+  });
 export const confirmCheckout = (body: { razorpay_payment_id: string; razorpay_subscription_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/confirm", { method: "POST", body });
 export const startPackCheckout = (code: string) =>

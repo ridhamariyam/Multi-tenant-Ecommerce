@@ -3,12 +3,18 @@ import { useAuth } from "../auth/AuthContext";
 import { isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
 import { BASIC_NAV, onPath } from "../routes";
-import type { BasicTab } from "../routes";
+import type { BasicEntry, BasicTab } from "../routes";
 
 /** The tabs a signed-in account may open: the same rules as the sidebar. */
 export function useVisible() {
   const { can, isAdmin, brandId } = useAuth();
   return (item: BasicTab) => (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
+}
+
+/** Where a menu entry opens for this account: its own page, else its first page they may open; null = hidden. */
+export function useEntryTarget() {
+  const visible = useVisible();
+  return (entry: BasicEntry) => (visible(entry) ? entry.path : entry.tabs?.find(visible)?.path ?? null);
 }
 
 /** On Basic: the menu entry the current page belongs to (by its own path or one of its tabs). */

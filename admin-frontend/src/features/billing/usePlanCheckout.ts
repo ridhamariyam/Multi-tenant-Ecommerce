@@ -15,8 +15,8 @@ export function usePlanCheckout(onPaid: (next: Billing) => void, shared?: Return
   const own = useAction();
   const action = shared ?? own;
 
-  async function pay(planCode: string) {
-    const started = await action.run(() => startCheckout(planCode), null, "Could not start the payment");
+  async function pay(planCode: string, billingPeriod?: "monthly" | "yearly") {
+    const started = await action.run(() => startCheckout(planCode, billingPeriod), null, "Could not start the payment");
     if (!started?.data) return;
     const c = started.data;
     let result;

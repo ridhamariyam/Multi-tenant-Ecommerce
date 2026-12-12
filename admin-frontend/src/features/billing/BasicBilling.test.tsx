@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { Billing } from "../../api/billing";
@@ -9,11 +10,13 @@ import BillingSection from "./BillingSection";
 
 const NONE = { lookbooks: false, team_roles: false };
 
-function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true): Billing {
+type Extra = { next_payment?: unknown; plans?: unknown[] };
+function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
   return {
     plan: { ...plan, currency: "INR", features: NONE }, effective_plan: { ...plan, currency: "INR", features: NONE },
     subscription: { status: sub.status, billing_provider: "manual", current_period_start: "2026-12-12T00:00:00Z", current_period_end: sub.end, cancel_at_period_end: false, trial_used: true, lapsed: false, billing_period: sub.period ?? "monthly", setup_fee_paid: sub.setupPaid },
-    usage: {}, limits: [], features: [], plans: [{ code: "PRO", name: "Pro" }], online_billing: online, paused: false, trial_ends_at: null, trial_days_left: 7, tax_percent: "0.00", packs: [],
+    usage: {}, limits: [], features: [], plans: [], online_billing: online, paused: false, trial_ends_at: null, trial_days_left: 7, tax_percent: "0.00", packs: [], next_payment: null,
+    ...extra,
   } as unknown as Billing;
 }
 
@@ -27,7 +30,7 @@ describe("Plan & billing on Basic", () => {
     expect(screen.getByText("Free trial until 19 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("Due on 19 Dec 2026")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pay ₹799" })).toBeInTheDocument();
-    expect(screen.queryByText("Pro")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pro/)).not.toBeInTheDocument();
     expect(screen.queryByText(/refer/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/setup/i)).not.toBeInTheDocument();
   });
@@ -63,5 +66,32 @@ describe("Plan & billing on Basic", () => {
     expect(await screen.findByText("₹799/month")).toBeInTheDocument();
     expect(screen.queryByText(/Current plan:/)).not.toBeInTheDocument();
     expect(screen.getByText("Your plan and what's due")).toBeInTheDocument();
+  });
+
+  it("shows the amount the server will charge, tax included", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: false }, true,
+      { next_payment: { plan_code: "BASIC", billing_period: "monthly", subscription_amount: 79900, setup_fee: 0, tax: 14382, total: 94282, due_at: "2026-12-19T10:35:30Z" } }));
+    expect(screen.getByText("₹942.82", { selector: ".basic-billing-amount" })).toBeInTheDocument();
+    expect(screen.getByText("includes ₹143.82 tax")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay ₹942.82" })).toBeInTheDocument();
+  });
+
+  it("pays a yearly plan as yearly", async () => {
+    const { calls } = mockFetch(route("POST", "/brand/billing/checkout", () => ({ status: 503, body: { success: false, error: { code: "X", message: "stop here" } } })));
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: true, period: "yearly" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₹8,789" }));
+    const post = calls.find((c) => c.url.pathname === "/api/v1/brand/billing/checkout")!;
+    expect(JSON.parse(String(post.init.body))).toEqual({ plan_code: "BASIC", billing_period: "yearly" });
+  });
+
+  it("offers Pro in one line when Pro is on sale online", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, true,
+      { plans: [{ code: "BASIC", name: "Basic", monthly_price: 79900, is_public: true }, { code: "PRO", name: "Pro", monthly_price: 169900, is_public: true }] }));
+    expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
+  });
+
+  it("points to a call for Pro when it can't be bought online", () => {
+    show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: false }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, false));
+    expect(screen.getByText("Want Pro? Call 9037206737.")).toBeInTheDocument();
   });
 });

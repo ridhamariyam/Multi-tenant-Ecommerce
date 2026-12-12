@@ -42,3 +42,4 @@
 .basic-billing-due { display: grid; gap: 2px; padding: 14px 16px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .basic-billing-amount { font-size: 1.8rem; line-height: 1.2; }
 .basic-billing .primary { justify-self: start; min-height: 44px; padding-inline: 24px; }
+.basic-billing .basic-billing-upgrade { justify-self: start; min-height: 40px; }

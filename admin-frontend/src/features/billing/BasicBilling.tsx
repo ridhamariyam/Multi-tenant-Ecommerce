@@ -21,8 +21,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
 
   const yearly = sub?.billing_period === "yearly";
   const price = yearly ? plan.yearly_price : plan.monthly_price;
-  const setup = sub?.setup_fee_paid ? 0 : plan.setup_fee;
-  const due = price + setup;
+  // The server's quote is what Razorpay charges (plan tax, unpaid setup fee); recompute only without one.
+  const next = data.next_payment;
+  const setup = next ? next.setup_fee : sub?.setup_fee_paid ? 0 : plan.setup_fee;
+  const tax = next ? next.tax : 0;
+  const due = next ? next.total : price + setup;
+  const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
   const canPayOnline = plan.is_public && data.online_billing && (!byRazorpay || data.paused);
 
@@ -42,15 +46,23 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
           {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup</span>}
+          {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
       )}
       {canPayOnline ? (
-        <button className="primary" disabled={action.busy} onClick={() => pay(plan.code)}>Pay {rupees(due)}</button>
+        <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>
       ) : byRazorpay && !data.paused ? (
         <p className="muted">Paid automatically through Razorpay on the due date.</p>
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp. Questions? Call 9037206737.</p>
       )}
+      {pro && data.online_billing && plan.code !== "PRO" ? (
+        <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => pay("PRO")}>
+          Upgrade to Pro · {rupees(pro.monthly_price)}/month
+        </button>
+      ) : !data.online_billing ? (
+        <p className="muted">Want Pro? Call 9037206737.</p>
+      ) : null}
     </section>
   );
 }
