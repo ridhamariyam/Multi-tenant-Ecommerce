@@ -20,11 +20,13 @@ async def _plans(session) -> dict[str, SubscriptionPlan]:
     return {p.code: p for p in rows}
 
 
-async def test_the_public_price_list(platform):
+async def test_the_public_price_list(platform, session):
     plans = {p["code"]: p for p in (await platform.get("/api/v1/plans")).json()["data"]}
+    pro = (await _plans(session))["PRO"]
 
+    assert list(plans) == ["BASIC"]  # only Basic is on sale (2026-12-12)
     assert (plans["BASIC"]["monthly_price"], plans["BASIC"]["yearly_price"], plans["BASIC"]["setup_fee"]) == (69900, 699000, 50000)
-    assert (plans["PRO"]["monthly_price"], plans["PRO"]["yearly_price"], plans["PRO"]["setup_fee"]) == (169900, 1699000, 99900)
+    assert (pro.monthly_price, pro.yearly_price, pro.setup_fee, pro.is_public) == (169900, 1699000, 99900, False)
 
 
 def test_the_offer_ends_at_midnight_in_india_on_new_year():

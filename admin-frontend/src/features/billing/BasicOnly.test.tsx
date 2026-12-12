@@ -31,17 +31,17 @@ async function open(path: string, featuresOn: boolean) {
 afterEach(() => clearAllSessions());
 
 describe("pages Basic doesn't include", () => {
-  it("shows an upgrade notice instead of the page on Basic", async () => {
+  it("shows a not-in-Basic notice instead of the page on Basic, with nothing to buy", async () => {
     const main = await open("/campaigns", false);
-    expect(await within(main).findByRole("heading", { name: "This is part of Pro" })).toBeInTheDocument();
-    expect(within(main).getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/billing");
+    expect(await within(main).findByRole("heading", { name: "Not included in Basic" })).toBeInTheDocument();
+    expect(within(main).queryByRole("link", { name: "See plans" })).not.toBeInTheDocument();
     expect(within(main).queryByRole("heading", { name: "Email campaigns" })).not.toBeInTheDocument();
   });
 
   it("shows the page when the plan includes more than Basic", async () => {
     const main = await open("/campaigns", true);
     expect(await within(main).findByRole("heading", { name: "Email campaigns", level: 2 })).toBeInTheDocument();
-    expect(within(main).queryByText("This is part of Pro")).not.toBeInTheDocument();
+    expect(within(main).queryByText("Not included in Basic")).not.toBeInTheDocument();
   });
 
   it("opens Online payments with only the Razorpay settings", async () => {

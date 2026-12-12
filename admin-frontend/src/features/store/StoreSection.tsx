@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { addDomain, checkDomain, galleryTemplates, getStore, listDomains, publishStore, removeDomain, updateStore } from "../../api/platform";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Field from "../../components/common/Field";
@@ -164,14 +163,14 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
           <Field
             label="Template"
             hint={allTemplates ? undefined : store.theme === CLASSIC
-              ? "Your plan includes the Classic template. Upgrade to Pro to choose another."
-              : "Your store keeps its current template. Upgrade to Pro to switch to another one."}
+              ? "Your plan includes the Classic template."
+              : "Your store keeps its current template."}
           >
             <select value={form.theme} onChange={set("theme")}>
               {!templates.some((t) => t.key === form.theme) && <option value={form.theme}>{form.theme}</option>}
               {templates.map((t) => (
                 <option key={t.key} value={t.key} disabled={!t.available}>
-                  {t.name}{t.description ? ` — ${t.description}` : ""}{t.available ? "" : " (Upgrade)"}
+                  {t.name}{t.description ? ` — ${t.description}` : ""}{t.available ? "" : " (not in your plan)"}
                 </option>
               ))}
             </select>
@@ -233,8 +232,7 @@ function DomainsPanel({ target }: { target: string }) {
         </form>
       ) : (
         <div className="store-upgrade" role="note">
-          <span>Your own domain is included in the Pro plan. Your store stays at your Ecomme address.</span>
-          <Link className="btn primary" to="/billing">Upgrade</Link>
+          <span>Your own domain isn't included in your plan. Your store stays at your Ecomme address.</span>
         </div>
       )}
       <StatusMessage status={action.status} />

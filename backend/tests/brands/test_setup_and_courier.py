@@ -29,7 +29,7 @@ def shiprocket_login(monkeypatch):
 
 
 async def test_a_brand_connects_its_own_shiprocket_account(platform, session, make_merchant, make_brand, shiprocket_login):
-    brand = await make_brand(await make_merchant("ship@brands.example.com"), "Ship Brand")
+    brand = await make_brand(await make_merchant("ship@brands.example.com"), "Ship Brand", plan="GROWTH")
 
     before = (await platform.get(ACCOUNT, headers=brand.headers)).json()["data"]
     refused = await platform.put(ACCOUNT, json={"api_email": "api@ship.example", "api_password": "wrong"}, headers=brand.headers)
@@ -71,8 +71,8 @@ async def test_staff_without_settings_access_cannot_read_the_account(platform, m
 async def test_a_brand_webhook_needs_its_own_token_and_touches_only_its_shipments(
     platform, session, make_merchant, make_brand, shiprocket_login
 ):
-    a = await make_brand(await make_merchant("hook-a@brands.example.com"), "Hook A")
-    b = await make_brand(await make_merchant("hook-b@brands.example.com"), "Hook B")
+    a = await make_brand(await make_merchant("hook-a@brands.example.com"), "Hook A", plan="GROWTH")
+    b = await make_brand(await make_merchant("hook-b@brands.example.com"), "Hook B", plan="GROWTH")
     token_a = (await platform.put(ACCOUNT, json={"api_email": "a@ship.example", "api_password": "pass-a"}, headers=a.headers)).json()["data"]["webhook_token"]
     token_b = (await platform.put(ACCOUNT, json={"api_email": "b@ship.example", "api_password": "pass-b"}, headers=b.headers)).json()["data"]["webhook_token"]
     body = json.dumps({"awb": "AWB-UNKNOWN-1", "current_status": "DELIVERED", "shipment_status_id": 7}).encode()

@@ -383,7 +383,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const { action, pay } = usePlanCheckout(() => { void run({}, submit); });
   useEffect(() => {
     getBilling().then((r) => {
-      setPlans(r.data.plans.filter((p) => p.code === "BASIC" || p.code === "PRO"));
+      setPlans(r.data.plans.filter((p) => p.is_public && (p.code === "BASIC" || p.code === "PRO")));
       setOnline(r.data.online_billing);
     }).catch(() => setPlans([]));
   }, []);

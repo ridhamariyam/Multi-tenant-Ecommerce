@@ -58,10 +58,10 @@ async def test_every_brand_is_quoted_its_plans_list_price(plan, period, price, s
     assert (q.subscription_amount, q.setup_fee, q.tax, q.total) == (price, setup, 0, price + setup)
 
 
-async def test_only_basic_and_pro_are_on_sale(platform):
+async def test_only_basic_is_on_sale(platform):
     listed = (await platform.get("/api/v1/plans")).json()["data"]
 
-    assert [p["code"] for p in listed] == ["BASIC", "PRO"]
+    assert [p["code"] for p in listed] == ["BASIC"]
 
 
 async def test_a_store_pays_one_setup_fee_even_when_it_moves_from_basic_to_pro(platform, session, make_merchant, make_brand):
@@ -151,7 +151,8 @@ async def test_a_manually_paid_plan_lapses_seven_days_after_its_period(platform,
     assert renewed.status_code == 201 and reopened.status_code == 200
 
 
-async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_first(platform, session, make_merchant, make_brand, monkeypatch):
+async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_first(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
+    await put_on_sale("PRO")
     settings = get_settings()
     monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_Platform1")
     monkeypatch.setattr(settings, "razorpay_key_secret", "platform-key-secret")

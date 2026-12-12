@@ -15,6 +15,7 @@ from app.core.responses import ApiResponse, ok
 from app.onboarding import rules
 from app.onboarding.models import DRAFT, EDITABLE, SUBMITTED, StoreApplication
 from app.onboarding.schemas import ApplicationRead, ApplicationSave
+from app.subscriptions.entitlements import public_plans
 
 router = APIRouter(prefix="/brand/application", tags=["Store sign-up"])
 
@@ -41,6 +42,10 @@ async def get_application(user: BrandManager, session: AsyncSession = Depends(ge
 @router.put("", response_model=ApiResponse[ApplicationRead], summary="Save answers (one or more steps)")
 async def save_application(data: ApplicationSave, user: BrandManager, session: AsyncSession = Depends(get_db)):
     row = await _row(session, user.tenant_id, lock=True)
+    # Only a plan on sale can be chosen; a plan chosen before it came off sale stays.
+    if data.plan_code and data.plan_code != (row.plan_code if row else None):
+        if data.plan_code not in {p.code for p in await public_plans(session)}:
+            raise ValidationError("That plan isn't open for sign-up right now. Choose Basic.")
     if row is None:
         row = StoreApplication(tenant_id=user.tenant_id, status=DRAFT, answers={}, billing_period="monthly")
         session.add(row)

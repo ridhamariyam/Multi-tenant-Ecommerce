@@ -114,6 +114,15 @@ PRO_ONLY_FEATURES = frozenset({
     Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
 })  # fmt: skip
 GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES
+# Listed features that do not work in production yet (2026-12-12): no AI chat
+# exists; AI studio and Shiprocket are parked behind FEATURE_* flags; phone OTP
+# needs MSG91 and Sheets export a Google service account, neither configured.
+# Pro does not include them until they ship; turn each back on (constants +
+# migration) when it works live.
+COMING_SOON_FEATURES = frozenset({
+    Feature.AI_CHAT, Feature.AI_STUDIO, Feature.SHIPROCKET, Feature.PHONE_OTP, Feature.SHEETS_EXPORT,
+})  # fmt: skip
+PRO_FEATURES = frozenset(Feature) - COMING_SOON_FEATURES
 
 
 class Limit(str, Enum):
@@ -156,6 +165,8 @@ ALL_FEATURES = _features(*Feature)
 # The one-time setup fee is per plan, paid once with the first payment:
 # ₹500 on Basic, ₹999 on Pro. Yearly is ten months' price until 31 Dec 2026
 # (app.subscriptions.yearly_offer). Growth is hidden (no new sign-ups) since 2026-12-12.
+# Only Basic is on sale (2026-12-12): Pro is hidden too (is_public false, so no
+# self-serve checkout or sign-up); existing Pro and Custom stores keep their plan.
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
@@ -172,9 +183,9 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     },
     {
         "code": "PRO", "name": "Pro", "monthly_price": 169900, "yearly_price": 1699000, "setup_fee": 99900,
-        "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 2000,
-        "monthly_order_limit": None, "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
-        "is_public": True, "features": ALL_FEATURES,
+        "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "is_public": False, "features": _features(*PRO_FEATURES),
     },
     # Per-tenant quote: prices, limits and features live in custom_plan_terms.
     {
@@ -192,7 +203,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     },
 )  # fmt: skip
 
-PUBLIC_PLAN_CODES = ("BASIC", "PRO")
+PUBLIC_PLAN_CODES = ("BASIC",)
 CUSTOM_PLAN = "CUSTOM"
 # Every new brand starts here, on a free trial with no payment details.
 NEW_BRAND_PLAN = "BASIC"

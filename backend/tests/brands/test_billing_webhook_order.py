@@ -105,8 +105,9 @@ async def test_duplicate_cancellations_are_no_ops(platform, session, make_mercha
 
 
 async def test_a_new_subscription_after_cancellation_activates(
-    platform, session, make_merchant, make_brand, razorpay_billing
+    platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale
 ):
+    await put_on_sale("PRO")
     brand, old_id = await _paid_brand(platform, make_merchant, make_brand, "back@brands.example.com")
     t = int(time.time())
     await _send(platform, "subscription.cancelled", old_id, event_id="evt_end", created_at=t + 1000, status="cancelled")
@@ -143,9 +144,11 @@ async def test_out_of_order_events_do_not_overwrite_newer_state(
 
 
 async def test_webhook_retries_do_not_duplicate_credit_grants(
-    platform, session, make_merchant, make_brand, razorpay_billing
+    platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale
 ):
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "credits@brands.example.com", plan="PRO")
+    # Growth still grants AI credits each period (Pro's are 0 until the AI studio works live).
+    await put_on_sale("GROWTH")
+    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "credits@brands.example.com", plan="GROWTH")
     t = int(time.time())
     period = {"current_start": t + 86400 * 14, "current_end": t + 86400 * 44, "status": "active"}
 
@@ -158,7 +161,7 @@ async def test_webhook_retries_do_not_duplicate_credit_grants(
 
     grants = await session.scalar(
         select(func.count()).select_from(AiUsageLedger).where(
-            AiUsageLedger.tenant_id == brand.id, AiUsageLedger.reference.like("plan:PRO:%")
+            AiUsageLedger.tenant_id == brand.id, AiUsageLedger.reference.like("plan:GROWTH:%")
         )
     )
     assert results == ["applied", "duplicate", "applied"]

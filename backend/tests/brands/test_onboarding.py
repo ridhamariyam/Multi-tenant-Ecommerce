@@ -64,8 +64,15 @@ async def test_basic_takes_at_most_five_products_and_each_needs_a_photo(platform
 
     assert "Products: Basic includes up to 5 products" in saved["missing"]
     assert "Products: add a photo, name and price for every product" in saved["missing"]
-    on_pro = (await platform.put(APP, json={"plan_code": "PRO"}, headers=brand.headers)).json()["data"]
-    assert "Products: Basic includes up to 5 products" not in on_pro["missing"]
+
+
+async def test_only_a_plan_on_sale_can_be_chosen(platform, make_merchant, make_brand):
+    brand = await _new(platform, make_merchant, make_brand, "plans@onboard.example.com")
+    refused = await platform.put(APP, json={"plan_code": "PRO"}, headers=brand.headers)
+
+    assert refused.status_code == 400, refused.text
+    assert "isn't open for sign-up" in refused.json()["message"]
+    assert (await platform.get(APP, headers=brand.headers)).json()["data"] is None
 
 
 async def test_a_complete_application_is_submitted_and_then_locked(platform, make_merchant, make_brand):

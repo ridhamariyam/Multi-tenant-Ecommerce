@@ -72,7 +72,7 @@ export default function EcommeeSite({
           </div>
           <div className={styles.footerCol}>
             <h2>Contact</h2>
-            <a href={SALES_TEL}>{SALES_PHONE_LABEL} (Pro)</a>
+            <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>
             {site.email && <a href={`mailto:${site.email}`}>{site.email}</a>}
             {site.phone && <a href={`tel:${site.phone.replace(/\s+/g, '')}`}>{site.phone}</a>}
             {site.whatsapp && (

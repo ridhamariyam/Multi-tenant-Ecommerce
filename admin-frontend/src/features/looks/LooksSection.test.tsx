@@ -35,7 +35,7 @@ describe("lookbooks", () => {
     });
   });
 
-  it("on Basic, the Lookbooks page is replaced by the Pro upgrade notice (old looks are kept, not shown)", async () => {
+  it("on Basic, the Lookbooks page is replaced by the not-in-Basic notice (old looks are kept, not shown)", async () => {
     savePlatformTokens("platform-access", "platform-refresh");
     saveTokens("brand-access", null);
     setBrandId("brand-1");
@@ -57,10 +57,10 @@ describe("lookbooks", () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole("heading", { name: "This is part of Pro" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Not included in Basic" })).toBeInTheDocument();
     expect(screen.queryByText("Monsoon")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New look" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/billing");
+    expect(screen.queryByRole("link", { name: "See plans" })).not.toBeInTheDocument();
   });
 });

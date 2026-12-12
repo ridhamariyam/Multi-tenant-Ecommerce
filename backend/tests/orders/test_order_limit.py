@@ -51,7 +51,7 @@ async def test_orders_over_the_limit_are_accepted_and_the_owner_is_emailed_once(
     assert await _limit_emails(session, tenant) == 1  # once a month, not once an order
     banner = await order_limit.notice(session, tenant.id)
     assert banner is not None and (banner["used"], banner["limit"]) == (3, 1)
-    assert banner["upgrade_plan"] == "PRO"  # Pro has no order limit
+    assert banner["upgrade_plan"] is None  # no plan on sale lifts it while only Basic is sold
     assert (await usage(session, tenant.id))[Limit.ORDERS.value] == 3
 
 

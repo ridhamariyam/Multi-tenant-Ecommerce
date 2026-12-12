@@ -96,6 +96,26 @@ async def make_brand(platform: AsyncClient, session: AsyncSession):
 
 
 @pytest_asyncio.fixture(loop_scope="session")
+async def put_on_sale(session: AsyncSession):
+    """Put a hidden plan back on sale for one test (only Basic is on sale since 2026-12-12).
+
+    For tests of buying, switching and renewing a plan other than Basic, so that
+    code stays covered for when Pro is sold again.
+    """
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+    from app.subscriptions.service import ensure_default_plans
+
+    async def _put(code: str) -> None:
+        await ensure_default_plans(session)
+        await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == code).values(is_public=True))
+        await session.commit()
+
+    return _put
+
+
+@pytest_asyncio.fixture(loop_scope="session")
 async def brand_a(make_merchant, make_brand) -> Brand:
     return await make_brand(await make_merchant("owner-a@brands.example.com"), "Brand Alpha")
 

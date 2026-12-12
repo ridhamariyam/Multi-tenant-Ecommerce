@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.subscriptions.constants import ALL_FEATURES, Feature, SubscriptionStatus
+from app.subscriptions.constants import ALL_FEATURES, COMING_SOON_FEATURES, Feature, SubscriptionStatus
 from app.subscriptions.models import CustomPlanTerms
 from app.subscriptions.service import SubscriptionService
 
@@ -76,7 +76,9 @@ def test_each_plan_has_its_features():
     }  # fmt: skip
     assert on["BASIC"] == set()
     assert on["GROWTH"] == {f.value for f in Feature} - pro_only
-    assert on["PRO"] == on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
+    # Pro leaves out what doesn't work live yet (AI chat and studio, Shiprocket, phone OTP, Sheets).
+    assert on["PRO"] == {f.value for f in Feature} - {f.value for f in COMING_SOON_FEATURES}
+    assert on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
 
 
 def test_lookbooks_start_at_growth_and_are_limited_by_count():
@@ -96,7 +98,7 @@ PLANS = {
     "TRIAL": set(),
     "BASIC": set(),
     "GROWTH": set(ENDPOINTS),
-    "PRO": set(ENDPOINTS),
+    "PRO": set(ENDPOINTS) - COMING_SOON_FEATURES,
     "CUSTOM_ALL": set(ENDPOINTS),
     "CUSTOM_SHIPROCKET_ONLY": {Feature.SHIPROCKET},
 }
@@ -149,8 +151,8 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
         assert error["code"] == "FEATURE_NOT_IN_PLAN"
         detail = error["details"][0]
         assert detail["reason"] == "feature_not_in_plan" and detail["feature"] == feature.value
-        # The cheapest plan that unlocks it, with its price, for the upgrade card.
-        assert detail["upgrade_plan"] == "PRO" and detail["upgrade_monthly_price"] == 169900
+        # The cheapest plan on sale that unlocks it, for an upgrade card: none while only Basic is on sale.
+        assert detail["upgrade_plan"] is None and detail.get("upgrade_monthly_price") is None
 
 
 async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, make_brand):

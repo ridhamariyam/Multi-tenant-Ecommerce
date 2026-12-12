@@ -89,7 +89,10 @@ const TEMPLATES = [
 export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHome; plans: PublicPlan[] }>) {
   const basic = plans.find(p => p.code === 'BASIC') ?? null;
   const upper = plans.filter(p => p.code !== 'BASIC');
-  const missing = basic ? Object.keys(FEATURE_LABELS).filter(key => !basic.features[key]).map(key => FEATURE_LABELS[key]) : [];
+  // Only plans the API lists are on sale; while that is Basic alone, nothing here mentions the others.
+  const othersOnSale = upper.length > 0;
+  const missing = basic && othersOnSale ? Object.keys(FEATURE_LABELS).filter(key => !basic.features[key]).map(key => FEATURE_LABELS[key]) : [];
+  const templates = othersOnSale ? TEMPLATES : TEMPLATES.filter(t => t.key === 'classic').map(t => ({ ...t, plan: 'Basic' }));
   return (
     <main>
       <section className={styles.hero}>
@@ -170,11 +173,17 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
         <div className={styles.inner}>
           <h2>Store templates</h2>
           <p className={styles.sectionLead}>
-            Basic stores use Classic, in your own colours. Pro stores can choose any template and change it any time.
-            For Pro templates, call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+            {othersOnSale ? (
+              <>
+                Basic stores use Classic, in your own colours. Pro stores can choose any template and change it any time.
+                For Pro templates, call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+              </>
+            ) : (
+              'Every store uses Classic, in your own colours.'
+            )}
           </p>
           <ul className={styles.templates}>
-            {TEMPLATES.map(t => (
+            {templates.map(t => (
               <li key={t.key} className={styles.template}>
                 <div className={`${styles.templateArt} ${t.key === 'classic' ? styles.artClassic : styles.artPulse}`} aria-hidden="true">
                   <span className={styles.artBar} />
@@ -331,7 +340,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
             <li>
               <strong>People who help</strong>
               <span>
-                Questions about Pro or templates? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+                Questions? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
               </span>
             </li>
           </ul>

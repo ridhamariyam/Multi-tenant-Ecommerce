@@ -434,7 +434,7 @@ describe("setup checklist and courier account", () => {
     renderAt("/brands");
 
     expect(await screen.findByText("Northwind")).toBeInTheDocument();
-    expect(screen.getByText("Basic includes one store. Upgrade to Pro to run more.")).toBeInTheDocument();
+    expect(screen.getByText("Basic includes one store.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "+ Create another brand" })).not.toBeInTheDocument();
   });
 

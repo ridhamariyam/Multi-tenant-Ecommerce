@@ -80,7 +80,7 @@ function Brands() {
         )}
 
         {brands.data !== null && !ownsBasic && <CreateBrand open={firstRun} onCreated={(id, token) => open(id, token)} />}
-        {ownsBasic && <p className="muted">Basic includes one store. Upgrade to Pro to run more.</p>}
+        {ownsBasic && <p className="muted">Basic includes one store.</p>}
       </main>
     </div>
   );

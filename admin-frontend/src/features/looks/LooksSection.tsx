@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { MouseEvent } from "react";
-import { Link } from "react-router-dom";
 import { archiveLook, createLook, listLooks, publishLook, updateLook } from "../../api/looks";
 import type { Look, LookPin } from "../../api/looks";
 import { listProducts, uploadUnattachedImage } from "../../api/products";
@@ -29,8 +28,7 @@ export default function LooksSection() {
       <PageHeader title="Lookbooks" subtitle="Pin products on a styled photo. Published looks appear on your store's home page." />
       {!allowed ? (
         <div className="store-upgrade" role="note">
-          <span>Lookbooks are included in the Pro plan. Your store's home page shows your products instead.</span>
-          <Link className="btn primary" to="/billing">Upgrade</Link>
+          <span>Lookbooks aren't included in your plan. Your store's home page shows your products instead.</span>
         </div>
       ) : editing ? (
         <LookEditor look={editing === "new" ? null : editing} onDone={() => { setEditing(null); looks.reload(); }} />

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.subscriptions import billing
 from app.subscriptions.models import BrandSubscription
+from app.subscriptions.constants import DEFAULT_PLANS
 from tests.brands.conftest import create_product
 
 BILLING = "/api/v1/brand/billing"
@@ -95,13 +96,15 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
     assert data["trial_days_left"] == 7 and data["paused"] is False
     # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup, Pro ₹1,699 + ₹999 setup; yearly is
-    # ten months' price until 31 Dec 2026; Growth hidden.
-    assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
-    basic, pro = data["plans"]
+    # ten months' price until 31 Dec 2026; Growth hidden. Only Basic is on sale for now.
+    assert [p["code"] for p in data["plans"]] == ["BASIC"]
+    basic = data["plans"][0]
     assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (169900, 1699000, 99900)
+    pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (169900, 1699000, 99900, False)
     assert data["tax_percent"] == "0.00"
-    assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is True
+    # The AI studio is coming soon: on no plan on sale (2026-12-12).
+    assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is False
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
 
 
@@ -205,7 +208,8 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     assert data["subscription"]["status"] == "ACTIVE" and data["paused"] is False
 
 
-async def test_paying_after_the_trial_reopens_the_store(platform, session, make_merchant, make_brand, razorpay_billing):
+async def test_paying_after_the_trial_reopens_the_store(platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale):
+    await put_on_sale("PRO")
     brand = await make_brand(await make_merchant("late@brands.example.com"), "Late Brand", plan="TRIAL")
     await _publish(platform, brand)
     await _expire_trial(session, brand)
@@ -254,7 +258,8 @@ async def test_cancelling_during_the_trial_keeps_the_trial(platform, session, ma
     assert data["paused"] is False and data["trial_days_left"] >= 6  # the 7-day trial runs on
 
 
-async def test_switching_plans_cancels_the_old_subscription(platform, session, make_merchant, make_brand, razorpay_billing):
+async def test_switching_plans_cancels_the_old_subscription(platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale):
+    await put_on_sale("PRO")
     brand = await make_brand(await make_merchant("again@brands.example.com"), "Again Brand", plan="TRIAL")
     first = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
     await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", first["subscription_id"]), headers=brand.headers)
@@ -311,10 +316,13 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
 
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
 
-    basic, pro = data["plans"]
+    basic = data["plans"][0]
+    pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
     assert [p["product_limit"] for p in (basic, pro)] == [50, 5000]
     assert [p["monthly_order_limit"] for p in (basic, pro)] == [100, None]
-    assert [p["monthly_message_quota"] for p in (basic, pro)] == [0, 2000]
+    # Pro's messages and AI images are 0 until phone OTP and the AI studio work live (2026-12-12).
+    assert [p["monthly_message_quota"] for p in (basic, pro)] == [0, 0]
+    assert pro["monthly_ai_images"] == pro["monthly_ai_credits"] == 0
     orders = next(l for l in data["limits"] if l["key"] == "orders")
     assert orders == {"key": "orders", "label": "orders a month", "used": 0, "limit": 100, "soft": True}
     assert all(not l["soft"] for l in data["limits"] if l["key"] != "orders")

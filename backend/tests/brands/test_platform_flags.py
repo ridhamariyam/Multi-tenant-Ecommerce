@@ -92,7 +92,7 @@ async def test_background_jobs_see_parked_features_as_missing(parked, session, m
     from app.subscriptions.constants import Feature
     from app.subscriptions.entitlements import has_feature
 
-    brand = await make_brand(await make_merchant("jobs@flags.example.com"), "Parked Jobs", plan="PRO")
+    brand = await make_brand(await make_merchant("jobs@flags.example.com"), "Parked Jobs", plan="GROWTH")
 
     assert await has_feature(session, brand.id, Feature.SHIPROCKET) is False
     assert await has_feature(session, brand.id, Feature.AI_STUDIO) is False
