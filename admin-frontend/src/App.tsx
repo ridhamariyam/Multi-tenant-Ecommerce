@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { AuthProvider } from "./auth/AuthContext";
 import { FlagsProvider, useFlag } from "./flags/FlagsContext";
@@ -7,7 +7,6 @@ import { P } from "./auth/permissions";
 import AdminLayout from "./layouts/AdminLayout";
 import Login from "./screens/Login";
 import { ForgotPassword, ResetPassword } from "./screens/PasswordReset";
-import Register from "./screens/Register";
 import Brands from "./screens/Brands";
 import PlatformConsole from "./features/platform/PlatformConsole";
 import StoreSection from "./features/store/StoreSection";
@@ -20,6 +19,7 @@ import AiStudioSection from "./features/ai/AiStudioSection";
 import LooksSection from "./features/looks/LooksSection";
 import { Profile, Settings } from "./screens/Account";
 import Home from "./features/overview/Home";
+import StartWizard from "./features/onboarding/StartWizard";
 import OrderSection from "./features/orders/OrderSection";
 import OrderDetail from "./features/orders/OrderDetail";
 import CustomerSection from "./features/customers/CustomerSection";
@@ -48,13 +48,20 @@ const guard = (permission: string | null, element: ReactNode) => (
   </RequirePermission>
 );
 
+/** The old sign-up page: sign-up now happens in "Start your store" (keeps ?ref= and ?store=). */
+function RegisterToStart() {
+  const { search } = useLocation();
+  return <Navigate to={`/start${search}`} replace />;
+}
+
 export function AppRoutes() {
   const aiStudio = useFlag("ai_studio");
   return (
     <Routes>
       <Route path="/signin" element={<Login />} />
       <Route path="/login" element={<Navigate to="/signin" replace />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/register" element={<RegisterToStart />} />
+      <Route path="/start" element={<StartWizard />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/brands" element={<Brands />} />

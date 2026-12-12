@@ -6,7 +6,7 @@
  */
 export const SINGLE_SEGMENT_ROUTES = new Set([
   // public / account
-  "signin", "login", "register", "forgot-password", "reset-password", "brands", "platform",
+  "signin", "login", "register", "start", "forgot-password", "reset-password", "brands", "platform",
   // workspace
   "profile", "settings", "notifications", "dashboard", "setup", "reports", "analytics",
   "orders", "customers", "campaigns", "payments", "cod", "coupons", "discounts",

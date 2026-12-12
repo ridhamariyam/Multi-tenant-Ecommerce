@@ -54,7 +54,7 @@ class StorefrontPaymentsRead(BaseModel):
 class PlatformHomeRead(BaseModel):
     """Where the Ecommee website's buttons go."""
 
-    signup_url: str  # the console's merchant registration
+    signup_url: str  # "Start your store": sign-up, details, payment, review
     console_url: str  # the console's sign-in
     demo_url: str  # the demo store
 
@@ -85,7 +85,7 @@ def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
         return None
     console = settings.console_base_url
     demo = "http://demo.localhost:3000" if local or root == "localhost" else f"https://demo.{root}"
-    return PlatformHomeRead(signup_url=f"{console}/register", console_url=f"{console}/", demo_url=demo)
+    return PlatformHomeRead(signup_url=f"{console}/start", console_url=f"{console}/", demo_url=demo)
 
 
 @router.get(

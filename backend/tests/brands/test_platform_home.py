@@ -26,7 +26,7 @@ async def test_the_root_host_is_the_platform_home(platform, platform_store):
     assert response.status_code == 200, response.text
     home = response.json()["data"]["platform_home"]
     console = get_settings().console_base_url
-    assert home == {"signup_url": f"{console}/register", "console_url": f"{console}/", "demo_url": "http://demo.localhost:3000"}
+    assert home == {"signup_url": f"{console}/start", "console_url": f"{console}/", "demo_url": "http://demo.localhost:3000"}
 
 
 async def test_a_brand_host_is_a_shop(platform, brand_a):

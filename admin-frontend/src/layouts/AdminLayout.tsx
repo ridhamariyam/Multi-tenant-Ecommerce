@@ -10,6 +10,7 @@ import Sidebar from "./Sidebar";
 import BasicTabs from "./BasicTabs";
 import BasicUpgradeGuard from "../features/billing/BasicOnly";
 import PlanGate, { PlanProvider } from "../features/billing/PlanGate";
+import ApplicationGate from "../features/onboarding/ApplicationGate";
 
 // The signed-in shell: sidebar navigation, header and the current screen.
 function AdminLayout() {
@@ -28,11 +29,11 @@ function AdminLayout() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
   return (
-    <AdminRefreshProvider><PlanProvider><div className="admin-layout">
+    <ApplicationGate><AdminRefreshProvider><PlanProvider><div className="admin-layout">
       <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <button type="button" className="sidebar-backdrop" aria-label="Dismiss menu" onClick={() => setMenuOpen(false)} />}
       <GuidanceArea key={guidanceKey} storageKey={guidanceKey} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)} />
-    </div></PlanProvider></AdminRefreshProvider>
+    </div></PlanProvider></AdminRefreshProvider></ApplicationGate>
   );
 }
 
