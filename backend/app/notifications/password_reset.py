@@ -1,4 +1,4 @@
-"""Merchant password reset by email link (single use, 1 hour)."""
+"""Merchant password links by email: reset (1 hour) and first-time set (7 days), single use."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from urllib.parse import quote
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.security import hash_password
+from app.auth.security import hash_password, verify_password
 from app.core.config import get_settings
 from app.core.exceptions import ValidationError
 from app.merchants.models import MerchantAccount, MerchantRefreshToken
@@ -18,6 +18,8 @@ from app.notifications import email
 from app.notifications.models import MerchantPasswordReset
 
 TOKEN_LIFETIME = timedelta(hours=1)
+INVITE_LIFETIME = timedelta(days=7)
+WRONG_PASSWORD = "Your current password is not right."
 INVALID_LINK = "This reset link is invalid or has expired. Ask for a new one."
 
 
@@ -50,6 +52,58 @@ async def request_reset(session: AsyncSession, address: str) -> None:
         text="\n\n".join(paragraphs + [link]),
         html_body=email.simple_html("Reset your password", paragraphs, ("Choose a new password", link)),
     )
+    await session.commit()
+
+
+async def invite(session: AsyncSession, account: MerchantAccount, store_name: str) -> str:
+    """Email a set-your-password link to an account the platform team made. Returns the link.
+
+    Adds to the caller's transaction (the caller commits). Nobody knows the
+    account's first password, so this link is how its owner gets in.
+    """
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    session.add(MerchantPasswordReset(account_id=account.id, token_hash=_hash(token), expires_at=now + INVITE_LIFETIME))
+    link = f"{get_settings().console_base_url}/reset-password?token={quote(token)}"
+    paragraphs = [
+        f"Hi {account.name or 'there'},",
+        f"Your online store {store_name} is ready on Ecommee.",
+        "Choose your password with the button below, then sign in with this email address. "
+        "The link works once, for 7 days. You can change your password later from your dashboard (Profile).",
+    ]
+    await email.enqueue(
+        session,
+        kind="merchant-invite",
+        dedupe_key=f"merchant-invite:{_hash(token)}",
+        to=account.email,
+        subject=f"Your store {store_name} is ready: choose your password",
+        text="\n\n".join(paragraphs + [link]),
+        html_body=email.simple_html("Your store is ready", paragraphs, ("Choose your password", link)),
+    )
+    return link
+
+
+async def change_password(
+    session: AsyncSession, account: MerchantAccount, current: str, new_password: str, keep_refresh_token: str | None
+) -> None:
+    """A signed-in owner changes their password; their other sessions end."""
+    if not await verify_password(current, account.password_hash):
+        raise ValidationError(WRONG_PASSWORD, details=[{"field": "current_password", "message": WRONG_PASSWORD}])
+    now = datetime.now(timezone.utc)
+    account.password_hash = await hash_password(new_password)
+    await session.execute(
+        update(MerchantPasswordReset)
+        .where(MerchantPasswordReset.account_id == account.id, MerchantPasswordReset.used_at.is_(None))
+        .values(used_at=now)
+    )
+    others = update(MerchantRefreshToken).where(
+        MerchantRefreshToken.account_id == account.id, MerchantRefreshToken.revoked_at.is_(None)
+    )
+    if keep_refresh_token:
+        from app.auth.security import hash_refresh_token
+
+        others = others.where(MerchantRefreshToken.token_hash != hash_refresh_token(keep_refresh_token))
+    await session.execute(others.values(revoked_at=now))
     await session.commit()
 
 

@@ -125,3 +125,19 @@ async def reset_password(
     await _throttle(request, "merchant-reset", data.token[:16])
     await password_reset.reset_password(session, data.token, data.password)
     return ok(None, message="Password changed. Sign in with your new password.")
+
+
+class ChangePassword(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+    # This browser's refresh token: it stays signed in, every other session ends.
+    refresh_token: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/password/change", response_model=ApiResponse[None], summary="Change the signed-in account's password")
+async def change_password(
+    request: Request, data: ChangePassword, account: CurrentAccount, session: AsyncSession = Depends(get_db)
+) -> ApiResponse[None]:
+    await _throttle(request, "merchant-change-password", str(account.id))
+    await password_reset.change_password(session, account, data.current_password, data.new_password, data.refresh_token)
+    return ok(None, message="Password changed.")

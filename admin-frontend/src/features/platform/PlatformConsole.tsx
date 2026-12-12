@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
   assignTemplate,
+  createClientStore,
   platformTemplates,
   platformBrands,
   platformCheckDomain,
@@ -25,6 +26,7 @@ import {
   savePlatformSettings,
 } from "../../api/billing";
 import type { FeatureInfo, Plan, PlanTerms, PlatformSettings } from "../../api/billing";
+import type { ClientStoreCreated, ClientStoreInput } from "../../api/platform";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Modal from "../../components/common/Modal";
@@ -106,10 +108,14 @@ function BrandsTab() {
   const [query, setQuery] = useState({ page: 1, search: "", status: "" });
   const brands = useApi(() => platformBrands({ page: query.page, page_size: 20, search: query.search || undefined, status: query.status || undefined }), [query]);
   const [suspending, setSuspending] = useState<PlatformBrand | null>(null);
+  const [settingUp, setSettingUp] = useState(false);
   const action = useAction();
 
   return (
     <section aria-label="Brands">
+      <div className="platform-client-bar">
+        <button type="button" className="primary" onClick={() => setSettingUp(true)}>Set up a client store</button>
+      </div>
       <form
         className="platform-filters"
         onSubmit={(e) => { e.preventDefault(); setQuery({ ...query, page: 1, search: search.trim() }); }}
@@ -163,6 +169,7 @@ function BrandsTab() {
         })}
       </ul>
       <Pagination meta={brands.meta} onPageChange={(page) => setQuery({ ...query, page })} />
+      {settingUp && <ClientStoreDialog onClose={() => { setSettingUp(false); brands.reload(); }} />}
       {suspending && (
         <SuspendDialog
           brand={suspending}
@@ -171,6 +178,94 @@ function BrandsTab() {
         />
       )}
     </section>
+  );
+}
+
+const EMPTY_CLIENT: ClientStoreInput = {
+  owner_name: "", owner_email: "", owner_phone: "", store_name: "", subdomain: "", description: "", support_phone: "",
+};
+
+/** A store for a client who paid us directly: their account gets no password; they choose one from the emailed link. */
+function ClientStoreDialog({ onClose }: { onClose: () => void }) {
+  const [form, setForm] = useState<ClientStoreInput>(EMPTY_CLIENT);
+  const [made, setMade] = useState<ClientStoreCreated | null>(null);
+  const [copied, setCopied] = useState(false);
+  const action = useAction();
+  const set = (key: keyof ClientStoreInput, value: string) =>
+    setForm({ ...form, [key]: key === "subdomain" ? value.toLowerCase().replace(/[^a-z0-9-]/g, "") : value });
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const blankToNull = (v?: string | null) => (v && v.trim() ? v.trim() : null);
+    const result = await action.run(
+      () => createClientStore({
+        ...form,
+        owner_name: form.owner_name.trim(),
+        owner_email: form.owner_email.trim(),
+        store_name: form.store_name.trim(),
+        owner_phone: blankToNull(form.owner_phone),
+        description: blankToNull(form.description),
+        support_phone: blankToNull(form.support_phone),
+      }),
+      null,
+      "Could not set up the store",
+    );
+    if (result) setMade(result.data);
+  }
+  const field = (key: keyof ClientStoreInput, label: string, props: Record<string, unknown> = {}) => (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input value={form[key] ?? ""} onChange={(e) => set(key, e.target.value)} {...props} />
+    </label>
+  );
+  if (made) {
+    const store = made.brand.store;
+    return (
+      <Modal title={`${made.brand.brand.name} is set up`} onClose={onClose}>
+        <div className="form">
+          {store && <p>Store: <a href={store.url} target="_blank" rel="noreferrer">{store.url.replace(/^https?:\/\//, "")} ↗</a> (on trial until you set the plan below).</p>}
+          {made.set_password_link ? (
+            <>
+              <p>
+                We emailed the owner a link to choose their password (it works once, for 7 days). You can also send it on
+                WhatsApp. Nobody else knows their password; they can change it later under Profile.
+              </p>
+              <div className="platform-client-link">
+                <input readOnly aria-label="Set-password link" value={made.set_password_link} onFocus={(e) => e.target.select()} />
+                <button type="button" onClick={async () => {
+                  try { await navigator.clipboard.writeText(made.set_password_link ?? ""); setCopied(true); } catch { setCopied(false); }
+                }}>{copied ? "Copied" : "Copy"}</button>
+              </div>
+            </>
+          ) : (
+            <p>That email already had an Ecommee account, so the store was added to it. The owner signs in with their usual password.</p>
+          )}
+          <p className="muted">Next: set the plan in this list (Custom for special prices; terms under Plans → Custom quotes).</p>
+          <div className="platform-dialog-actions"><button type="button" className="primary" onClick={onClose}>Done</button></div>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title="Set up a client store" onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <p>For a client who paid you directly. They get an email to choose their own password.</p>
+        {field("owner_name", "Owner name", { required: true, maxLength: 150 })}
+        {field("owner_email", "Owner email", { required: true, type: "email" })}
+        {field("owner_phone", "Owner WhatsApp", { type: "tel", maxLength: 20 })}
+        {field("store_name", "Store name", { required: true, maxLength: 150 })}
+        {field("subdomain", "Store address (letters, numbers, hyphens)", { required: true, minLength: 2, maxLength: 63, placeholder: "yourshop" })}
+        {field("support_phone", "Customer support WhatsApp (if different)", { type: "tel", maxLength: 20 })}
+        <label className="field">
+          <span className="field-label">About the shop</span>
+          <textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={2000} rows={3} />
+        </label>
+        <StatusMessage status={action.status} />
+        <div className="platform-dialog-actions">
+          <button type="button" onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={action.busy}>Set up store</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

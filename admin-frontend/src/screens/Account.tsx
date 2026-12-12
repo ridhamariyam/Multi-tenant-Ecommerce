@@ -1,4 +1,9 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useOutletContext } from "react-router-dom";
+import { changePassword } from "../api/platform";
+import StatusMessage from "../components/common/StatusMessage";
+import { useAction } from "../hooks/useAction";
 import { useAuth } from "../auth/AuthContext";
 import { P } from "../auth/permissions";
 import PageHeader from "../components/common/PageHeader";
@@ -15,7 +20,48 @@ export function Profile() {
       <div><dt>Phone</dt><dd>{user?.phone || "—"}</dd></div>
       <div><dt>Role</dt><dd>{user?.role}</dd></div>
     </dl></div>
+    <ChangePassword />
   </>;
+}
+
+const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
+
+function ChangePassword() {
+  const [form, setForm] = useState({ current: "", next: "", again: "" });
+  const [problem, setProblem] = useState<string | null>(null);
+  const action = useAction();
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (form.next.length < MIN_PASSWORD) return setProblem(`Use at least ${MIN_PASSWORD} characters.`);
+    if (form.next !== form.again) return setProblem("The new passwords do not match.");
+    setProblem(null);
+    const done = await action.run(
+      () => changePassword(form.current, form.next),
+      "Password changed. You stay signed in here; other devices are signed out.",
+      "Could not change the password",
+    );
+    if (done !== undefined) setForm({ current: "", next: "", again: "" });
+  }
+  const field = (key: keyof typeof form, label: string, autoComplete: string) => (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input type="password" autoComplete={autoComplete} value={form[key]} required
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <section className="panel account-panel" aria-labelledby="change-password-title">
+      <h3 id="change-password-title">Change password</h3>
+      <form className="form" onSubmit={submit}>
+        {field("current", "Current password", "current-password")}
+        {field("next", "New password", "new-password")}
+        {field("again", "New password again", "new-password")}
+        {problem && <div className="status status-error" role="alert">{problem}</div>}
+        <StatusMessage status={action.status} />
+        <button className="primary" disabled={action.busy}>Change password</button>
+      </form>
+    </section>
+  );
 }
 
 export function Settings() {

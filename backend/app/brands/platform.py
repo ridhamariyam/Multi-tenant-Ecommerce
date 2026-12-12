@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.brands.constants import MemberStatus
 from app.brands.models import BrandMember
-from app.brands.schemas import BrandRead
+from app.brands.schemas import BrandRead, BrandRegister, LowerEmail
+from app.stores.models import SUBDOMAIN_PATTERN
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode, StoreErrorCode
 from app.core.exceptions import NotFoundError
@@ -63,6 +64,26 @@ class TemplateRead(BaseModel):
 
 class SuspendBrand(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
+
+
+class ClientStoreCreate(BaseModel):
+    """A store the platform team sets up for a client who paid offline."""
+
+    owner_name: str = Field(min_length=1, max_length=150)
+    owner_email: LowerEmail
+    owner_phone: str | None = Field(default=None, max_length=20)
+    store_name: str = Field(min_length=1, max_length=150)
+    subdomain: str = Field(min_length=2, max_length=63, pattern=SUBDOMAIN_PATTERN)
+    description: str | None = Field(default=None, max_length=2000)
+    support_phone: str | None = Field(default=None, max_length=20)
+
+
+class ClientStoreCreated(BaseModel):
+    brand: PlatformBrandRead
+    # New account: the emailed set-password link, to send on WhatsApp too. None
+    # when the email already had an account (its owner signs in as usual).
+    set_password_link: str | None
+    existing_account: bool
 
 
 async def _brand(session: AsyncSession, brand_id: UUID) -> Tenant:
@@ -332,4 +353,61 @@ async def overview(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
             merchant_accounts=accounts or 0,
         ),
         message="Platform overview",
+    )
+
+
+@router.post(
+    "/clients",
+    response_model=ApiResponse[ClientStoreCreated],
+    status_code=201,
+    summary="Set up a store for a client: their account (no password) and brand, with a set-password email",
+)
+async def create_client_store(
+    data: ClientStoreCreate, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+) -> ApiResponse[ClientStoreCreated]:
+    import secrets
+
+    from app.auth.security import hash_password
+    from app.brands.service import BrandService
+    from app.notifications import password_reset
+    from app.subscriptions.audit import record_platform_event
+
+    from app.stores.service import check_subdomain_available
+
+    # Refuse a taken address before anything is made, so a failure leaves no account behind.
+    await check_subdomain_available(session, data.subdomain)
+    account = await session.scalar(select(MerchantAccount).where(MerchantAccount.email == data.owner_email))
+    existing = account is not None
+    if account is None:
+        # A random password nobody is told: the owner sets their own from the emailed link.
+        account = MerchantAccount(
+            email=data.owner_email,
+            name=data.owner_name.strip(),
+            phone=data.owner_phone,
+            password_hash=await hash_password(secrets.token_urlsafe(32)),
+        )
+        session.add(account)
+        await session.flush()
+    registered = await BrandService(session, account).register(
+        BrandRegister(
+            name=data.store_name,
+            subdomain=data.subdomain,
+            description=data.description,
+            contact_email=data.owner_email,
+            phone=data.support_phone or data.owner_phone,
+        )
+    )  # commits the account and brand together
+    tenant = await _brand(session, registered.brand.id)
+    link = None if existing else await password_reset.invite(session, account, tenant.name)
+    summary = f"Store {tenant.name} set up for {data.owner_email} by the platform team"
+    await record_platform_action(session, tenant.id, admin.email, "brand.created_for_client", "brand", tenant.id, summary=summary, request=request)
+    await record_platform_event(
+        session, admin.email, "brand.created_for_client", "brand", str(tenant.id), summary,
+        {"owner_email": data.owner_email, "subdomain": data.subdomain, "new_account": not existing},
+        tenant_id=tenant.id, request=request,
+    )  # fmt: skip
+    await session.commit()
+    return ok(
+        ClientStoreCreated(brand=await _platform_read(session, tenant), set_password_link=link, existing_account=existing),
+        message="Store created",
     )

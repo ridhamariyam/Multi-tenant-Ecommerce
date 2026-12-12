@@ -18,6 +18,7 @@ import type {
   TemplateInfo,
 } from "../types/platform";
 import { request } from "./client";
+import { getPlatformRefreshToken } from "../utils/storage";
 
 // Merchant account (one login for every brand the person belongs to).
 export const registerMerchant = (body: { name: string; email: string; password: string; phone?: string | null }) =>
@@ -89,3 +90,30 @@ export const assignTemplate = (brandId: string, template: string) =>
     session: "platform",
   });
 export const platformSystem = () => request<SystemHealth>("/platform/admin/system", { session: "platform" });
+
+/** The signed-in account changes its password; this browser stays signed in, other sessions end. */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  request<null>("/platform/auth/password/change", {
+    method: "POST",
+    body: { current_password: currentPassword, new_password: newPassword, refresh_token: getPlatformRefreshToken() },
+    session: "platform",
+  });
+
+export interface ClientStoreInput {
+  owner_name: string;
+  owner_email: string;
+  owner_phone?: string | null;
+  store_name: string;
+  subdomain: string;
+  description?: string | null;
+  support_phone?: string | null;
+}
+export interface ClientStoreCreated {
+  brand: PlatformBrand;
+  /** New account only: the emailed set-password link, to send on WhatsApp too. */
+  set_password_link: string | null;
+  existing_account: boolean;
+}
+/** Operators set up a store for a client: their account (no password yet) and brand. */
+export const createClientStore = (body: ClientStoreInput) =>
+  request<ClientStoreCreated>("/platform/admin/clients", { method: "POST", body, session: "platform" });
