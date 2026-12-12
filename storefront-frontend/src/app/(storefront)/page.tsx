@@ -84,7 +84,7 @@ export default async function Home() {
         ]}
       />
       {demo ? (
-        <SizeDemoHome blocks={demo.home} storeName={demo.name} />
+        <SizeDemoHome blocks={demo.home} storeName={demo.name} products={{ newest: data.newest, featured: data.featured }} />
       ) : theme.template === 'classic' ? (
         <ClassicHome theme={theme} storeName={storeName} description={brand?.description ?? null} site={site} data={data} />
       ) : (

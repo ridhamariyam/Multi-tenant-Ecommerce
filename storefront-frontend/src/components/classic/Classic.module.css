@@ -801,3 +801,406 @@
 
 /* ------------------------------------------- text banner (demo store) */
 
+
+/* ------------------------------------------ menu dropdowns (any look) */
+
+.navItemMenu {
+  position: relative;
+}
+
+.navItemMenu > .navLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav .navMenu {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 220px;
+  max-width: none;
+  margin: 0;
+  padding: 8px 0;
+  background: #ffffff;
+  border: 1px solid #ececec;
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(24, 18, 31, 0.12);
+  list-style: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.18s var(--c-ease-link), transform 0.18s var(--c-ease-link), visibility 0.18s;
+}
+
+/* A bridge over the gap so the pointer can travel from the link to the menu. */
+.nav .navMenu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  height: 18px;
+}
+
+.navItemMenu:hover > .navMenu,
+.navItemMenu:focus-within > .navMenu {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.navMenu a {
+  display: block;
+  padding: 9px 20px;
+  color: #111111;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navMenu a:hover,
+.navMenu a:focus-visible {
+  background: #f5f5f7;
+  outline: none;
+}
+
+.drawerLinks .drawerChild a {
+  padding: 10px 20px 10px 36px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.locale {
+  margin-right: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Footer: logo and about column, payment chips. */
+.footerAbout {
+  grid-column: 1 / -1;
+}
+
+.footerAbout p {
+  max-width: 36ch;
+  margin: 16px 0 0;
+  color: #d9d9d9;
+  font-size: 15px;
+  line-height: 23px;
+}
+
+.footerLogo {
+  display: block;
+  width: auto;
+  max-width: 200px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.paymentChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paymentChips li {
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+@media (min-width: 1024px) {
+  .footerGridAbout {
+    grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)) 1.4fr;
+  }
+
+  .footerAbout {
+    grid-column: auto;
+  }
+}
+
+/* ======================================================================
+ * The violet look (Pantone 267 C #5F259F, white, dark violet #30134D).
+ * Only on stores whose content sets look: 'violet' (the layout puts
+ * data-classic-look on the page); every other Classic store is untouched.
+ * ==================================================================== */
+
+:global([data-classic-look='violet']) .root {
+  --c-ink: var(--v-ink);
+  --c-line: var(--v-line);
+  --c-header: #ffffff;
+  --c-footer: var(--v-dark);
+  font-family: Inter, var(--t-font-body, Helvetica), Arial, sans-serif;
+}
+
+:global([data-classic-look='violet']) .promo {
+  background: var(--v-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global([data-classic-look='violet']) .promoInner {
+  min-height: 34px;
+}
+
+:global([data-classic-look='violet']) .header {
+  background: #ffffff;
+  color: var(--v-ink);
+}
+
+:global([data-classic-look='violet']) .headerMain {
+  border-bottom: 1px solid var(--v-line);
+}
+
+:global([data-classic-look='violet']) .logo {
+  color: var(--v-primary);
+}
+
+:global([data-classic-look='violet']) .logoImage {
+  max-width: 180px;
+  max-height: 44px;
+}
+
+:global([data-classic-look='violet']) .search {
+  height: 46px;
+  border: 1px solid var(--v-line);
+  border-radius: 6px;
+  background: var(--v-card);
+  color: var(--v-muted);
+  transition: border-color 0.15s var(--c-ease-link), background-color 0.15s var(--c-ease-link);
+}
+
+:global([data-classic-look='violet']) .search:focus-within {
+  border-color: var(--v-primary);
+  background: #ffffff;
+}
+
+:global([data-classic-look='violet']) .search input {
+  height: 44px;
+  color: var(--v-ink);
+  font-size: 15px;
+}
+
+:global([data-classic-look='violet']) .search input::placeholder {
+  color: var(--v-muted);
+}
+
+:global([data-classic-look='violet']) .iconButton {
+  color: var(--v-ink);
+}
+
+:global([data-classic-look='violet']) .iconButton:hover {
+  color: var(--v-primary);
+  opacity: 1;
+}
+
+:global([data-classic-look='violet']) .iconButton:focus-visible,
+:global([data-classic-look='violet']) .navLink:focus-visible {
+  outline-color: var(--v-accent);
+}
+
+:global([data-classic-look='violet']) .bagCount {
+  background: var(--v-primary);
+  color: #ffffff;
+}
+
+:global([data-classic-look='violet']) .locale {
+  color: var(--v-muted);
+}
+
+:global([data-classic-look='violet']) .nav {
+  border-top: 0;
+  background: var(--v-dark);
+}
+
+:global([data-classic-look='violet']) .nav > ul {
+  column-gap: 40px;
+  padding-block: 13px;
+}
+
+:global([data-classic-look='violet']) .navLink {
+  position: relative;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transition: color 0.15s var(--c-ease-link);
+}
+
+:global([data-classic-look='violet']) .navLink::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -13px;
+  height: 3px;
+  background: var(--v-accent);
+  transform: scaleX(0);
+  transition: transform 0.2s var(--c-ease-link);
+}
+
+:global([data-classic-look='violet']) .navLink:hover,
+:global([data-classic-look='violet']) .navItemMenu:focus-within > .navLink {
+  opacity: 1;
+  color: #e9dcf7;
+}
+
+:global([data-classic-look='violet']) .navLink:hover::after,
+:global([data-classic-look='violet']) .navLink[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+:global([data-classic-look='violet']) .navLink[aria-current='page'] {
+  text-decoration: none;
+}
+
+:global([data-classic-look='violet']) .navLink[data-highlight] {
+  color: #d9b3f5;
+}
+
+:global([data-classic-look='violet']) .nav .navMenu {
+  border-color: var(--v-line);
+}
+
+:global([data-classic-look='violet']) .navMenu a {
+  color: var(--v-ink);
+}
+
+:global([data-classic-look='violet']) .navMenu a:hover,
+:global([data-classic-look='violet']) .navMenu a:focus-visible {
+  background: var(--v-card);
+  color: var(--v-primary);
+}
+
+:global([data-classic-look='violet']) .drawer {
+  color: var(--v-ink);
+}
+
+:global([data-classic-look='violet']) .drawerTop {
+  background: var(--v-dark);
+}
+
+:global([data-classic-look='violet']) .drawerLinks a {
+  border-bottom-color: var(--v-line);
+  color: var(--v-ink);
+}
+
+:global([data-classic-look='violet']) .drawerLinks a[data-highlight] {
+  color: var(--v-accent);
+}
+
+:global([data-classic-look='violet']) .drawerMinor a,
+:global([data-classic-look='violet']) .drawerMinor button {
+  color: var(--v-ink);
+}
+
+/* Footer: dark violet, subtle white dividers, white input with a violet button. */
+:global([data-classic-look='violet']) .footer {
+  background: var(--v-dark);
+}
+
+:global([data-classic-look='violet']) .footerGrid {
+  padding-bottom: 48px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+:global([data-classic-look='violet']) .footerColumn h2 {
+  margin-bottom: 18px;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:global([data-classic-look='violet']) .footerColumn a,
+:global([data-classic-look='violet']) .footerColumn li {
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 15px;
+}
+
+:global([data-classic-look='violet']) .footerColumn a:hover {
+  color: #ffffff;
+}
+
+:global([data-classic-look='violet']) .newsletterPitch {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 400;
+}
+
+:global([data-classic-look='violet']) .newsletterCopy {
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+:global([data-classic-look='violet']) .newsletterForm {
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+:global([data-classic-look='violet']) .newsletterForm input {
+  height: 46px;
+  padding: 12px 56px 12px 14px;
+  border: 0;
+  background: #ffffff;
+  color: var(--v-ink);
+  font-size: 15px;
+}
+
+:global([data-classic-look='violet']) .newsletterForm input::placeholder {
+  color: var(--v-muted);
+}
+
+:global([data-classic-look='violet']) .newsletterForm button {
+  top: 4px;
+  right: 4px;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  background: var(--v-primary);
+  color: #ffffff;
+  transform: none;
+  transition: background-color 0.15s var(--c-ease-link);
+}
+
+:global([data-classic-look='violet']) .newsletterForm button:hover {
+  background: var(--v-accent);
+}
+
+:global([data-classic-look='violet']) .footerBottom {
+  align-items: center;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@media (min-width: 1024px) {
+  :global([data-classic-look='violet']) .footerBottom {
+    padding: 28px var(--c-gutter) 36px;
+  }
+}

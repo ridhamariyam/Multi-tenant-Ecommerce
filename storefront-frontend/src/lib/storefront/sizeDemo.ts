@@ -1,3 +1,4 @@
+import { CAMALEON_DEMO, CAMALEON_STORE_SLUG } from './camaleonDemo';
 import { DEMO_STORE_SLUG, SLYD_DEMO } from './slydDemo';
 
 
@@ -35,15 +36,51 @@ export type DemoBlock =
   | { kind: 'text_banner'; tone: 'dark' | 'light'; eyebrow: string; title: string; text: string; href: string | null; cta: string | null }
   | { kind: 'products'; title: string; products: DemoProduct[] }
   | { kind: 'banner_grid'; columns: 2 | 3; items: { picture: DemoPicture; title: string; href: string; cta: string }[] }
-  | { kind: 'app_band'; title: string; badges: { src: string; alt: string; href: string }[] };
+  | { kind: 'app_band'; title: string; badges: { src: string; alt: string; href: string }[] }
+  /** Hero carousel with a heading, text and button on each slide (violet look). */
+  | { kind: 'hero_slides'; slides: { picture: DemoPicture; heading: string; text: string; href: string; cta: string }[] }
+  /** The store's own products from its catalogue (hidden while it has none). */
+  | { kind: 'store_products'; title: string; source: 'newest' | 'featured'; href: string }
+  /** A row of five equal promo tiles: picture, title, small button. */
+  | { kind: 'tiles'; title: string; items: { picture: DemoPicture; title: string; href: string; cta: string }[] }
+  /** A wall of the brands the store sells: logo cards, each a search for that brand. */
+  | { kind: 'brands'; title: string; text: string; brands: { name: string; logo: string; bg: string }[] }
+  /** A wide campaign banner: text left on the dark colour, picture right. */
+  | { kind: 'campaign'; eyebrow: string; title: string; text: string; picture: DemoPicture; href: string; cta: string };
+
+/** A main-menu link; children open as a dropdown, highlight colours it (e.g. Sale). */
+export interface DemoNavLink extends DemoLink {
+  children?: DemoLink[];
+  highlight?: boolean;
+}
+
+/**
+ * The violet look (Pantone 267 C, white and dark violet): white header,
+ * dark-violet menu and footer, violet buttons and badges. Only stores whose
+ * demo content asks for it get it; everything is scoped under
+ * [data-classic-look='violet'].
+ */
+export const VIOLET_LOOK = {
+  primary: '#5F259F',
+  dark: '#30134D',
+  accent: '#9333CC',
+  background: '#FFFFFF',
+  card: '#F5F5F7',
+  ink: '#18121F',
+  muted: '#6B6572',
+  line: '#E8E4EC',
+  hover: '#4B1B80',
+} as const;
 
 export interface ClassicHeaderDemo {
   logo: string;
   logoAlt: string;
   promo: { text: string; link: string | null }[];
   region: string;
-  nav: DemoLink[];
+  nav: DemoNavLink[];
   searchPlaceholder: string;
+  /** Country and currency, shown in the header (violet look). */
+  locale?: string;
 }
 
 export interface ClassicFooterDemo {
@@ -59,6 +96,10 @@ export interface ClassicFooterDemo {
   copyright: string;
   region: string;
   payments: { src: string; alt: string }[];
+  /** Logo and a line about the store, as the footer's first column. */
+  about?: { logo: string; alt: string; text: string };
+  /** Payment methods as text chips, when there are no logo files. */
+  paymentLabels?: string[];
 }
 
 export interface SizeDemo {
@@ -70,6 +111,8 @@ export interface SizeDemo {
    * and whether the logo picture is drawn white (for a dark header).
    */
   accent?: { bg: string; ink: string; band: string; dark: string; whiteLogo: boolean };
+  /** An alternative Classic look; see VIOLET_LOOK. */
+  look?: 'violet';
   header: ClassicHeaderDemo;
   home: DemoBlock[];
   footer: ClassicFooterDemo;
@@ -329,6 +372,8 @@ export const SIZE_DEMO: SizeDemo = {
  * gets Slyd with our own pictures, and other stores get nothing.
  */
 export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
+  // Client stores with their own Classic content, in development and production.
+  if (storeSlug === CAMALEON_STORE_SLUG) return CAMALEON_DEMO;
   if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
   return SIZE_DEMO
 }

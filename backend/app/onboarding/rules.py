@@ -9,6 +9,7 @@ Answers are one JSON document, one key per wizard step:
 
 from __future__ import annotations
 
+import math
 import uuid
 from typing import Any
 
@@ -30,9 +31,10 @@ def _text(value: Any) -> bool:
 
 def _number(value: Any) -> bool:
     try:
-        return float(value) >= 0
+        number = float(value)
     except (TypeError, ValueError):
         return False
+    return math.isfinite(number) and number >= 0
 
 
 def missing(answers: dict, plan_code: str | None) -> list[str]:
@@ -77,3 +79,28 @@ async def under_review(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
 
     status = await session.scalar(select(StoreApplication.status).where(StoreApplication.tenant_id == tenant_id))
     return status is not None and status != LIVE
+
+
+async def paid(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether the brand has paid for its plan (a payment recorded, or an active Razorpay subscription)."""
+    from sqlalchemy import func
+
+    from app.subscriptions.constants import SubscriptionStatus
+    from app.subscriptions.models import BrandSubscription, PlanPayment
+
+    if await session.scalar(select(func.count()).select_from(PlanPayment).where(PlanPayment.tenant_id == tenant_id)):
+        return True
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
+    return bool(sub and sub.billing_provider == "razorpay" and sub.status == SubscriptionStatus.ACTIVE.value)
+
+
+async def established(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """A brand already trading (store open, or orders taken) did not come through sign-up and must not start one."""
+    from sqlalchemy import func
+
+    from app.orders.models import Order
+    from app.stores.models import Store
+
+    if await session.scalar(select(Store.id).where(Store.tenant_id == tenant_id, Store.published.is_(True))):
+        return True
+    return bool(await session.scalar(select(func.count()).select_from(Order).where(Order.tenant_id == tenant_id)))

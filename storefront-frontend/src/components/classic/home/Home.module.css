@@ -1196,3 +1196,644 @@
   width: 100%;
   height: 100%;
 }
+
+/* ----------------------------------------------- promo tiles (5 in a row) */
+
+.tiles {
+  padding-block: calc(var(--h-scale) * 56px) calc(var(--h-scale) * 24px);
+}
+
+.tilesList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(62%, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.tilesList::-webkit-scrollbar {
+  display: none;
+}
+
+.tilesList > li {
+  scroll-snap-align: start;
+}
+
+@media (min-width: 750px) {
+  .tilesList {
+    grid-auto-columns: minmax(31%, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .tilesList {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+  }
+}
+
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f4f4f4;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.tileMedia,
+.tileMedia picture,
+.tileMedia img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tileMedia img {
+  transition: transform 0.6s var(--h-ease);
+}
+
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(48, 19, 77, 0) 40%, rgba(48, 19, 77, 0.78) 100%);
+}
+
+.tileBody {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+}
+
+.tileTitle {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.tileCta {
+  padding: 7px 14px;
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--h-dark);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  transition: background-color 0.2s var(--h-ease), color 0.2s var(--h-ease);
+}
+
+@media (hover: hover) {
+  .tile:hover .tileMedia img {
+    transform: scale(1.05);
+  }
+
+  .tile:hover .tileCta {
+    background: var(--h-dark);
+    color: #ffffff;
+  }
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--h-dark);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------ campaign banner */
+
+.campaign {
+  padding-block: calc(var(--h-scale) * 48px);
+}
+
+.campaignBox {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: 6px;
+  background: radial-gradient(120% 140% at 85% 50%, #5f259f 0%, #30134d 45%, #0d0616 100%);
+  color: #ffffff;
+}
+
+@media (min-width: 750px) {
+  .campaignBox {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 360px;
+  }
+}
+
+.campaignBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 36px 28px;
+}
+
+@media (min-width: 1024px) {
+  .campaignBody {
+    padding: 56px 64px;
+  }
+}
+
+.campaignEyebrow {
+  margin: 0;
+  color: #d9b3f5;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.campaignTitle {
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.campaignText {
+  max-width: 40ch;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.campaignBody .pill {
+  margin-top: 10px;
+}
+
+.campaignMedia {
+  position: relative;
+  min-height: 260px;
+}
+
+.campaignMedia picture,
+.campaignMedia img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ======================================================================
+ * The violet look (see Classic.module.css). Product-first, crisp type,
+ * 4–6px corners, white with Pantone 267 and dark violet.
+ * ==================================================================== */
+
+:global([data-classic-look='violet']) .root {
+  --h-ink: var(--v-ink);
+  --h-ink-70: var(--v-muted);
+  --h-line: var(--v-line);
+  --h-dark: var(--v-dark);
+  font-family: Inter, var(--t-font-body, Helvetica), Arial, sans-serif;
+}
+
+/* Headings: bold, dark violet. */
+:global([data-classic-look='violet']) .heading {
+  color: var(--v-dark);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+@media (min-width: 1024px) {
+  :global([data-classic-look='violet']) .heading {
+    font-size: 26px;
+    line-height: 32px;
+  }
+}
+
+/* Buttons: 6px corners; light buttons are white with dark violet text. */
+:global([data-classic-look='violet']) .pill {
+  min-height: 46px;
+  padding: 0 26px;
+  border-radius: 6px;
+  font-size: 15px;
+  letter-spacing: 0;
+  transition: background-color 0.2s var(--h-ease), color 0.2s var(--h-ease), border-color 0.2s var(--h-ease);
+}
+
+:global([data-classic-look='violet']) .pillLight {
+  --pill-ink: var(--v-dark);
+}
+
+:global([data-classic-look='violet']) .pillOutline {
+  --pill-ink: var(--v-primary);
+  --pill-border: var(--v-primary);
+}
+
+@media (hover: hover) {
+  :global([data-classic-look='violet']) .pillOutline:hover {
+    --pill-bg: var(--v-primary);
+    --pill-border: var(--v-primary);
+    --pill-ink: #ffffff;
+  }
+
+  :global([data-classic-look='violet']) .pillLight:hover {
+    --pill-bg: var(--v-card);
+  }
+}
+
+/* Hero: a wide landscape banner, tall enough for the words on tablets. */
+@media (min-width: 750px) {
+  :global([data-classic-look='violet']) .heroSlide {
+    aspect-ratio: 16 / 8;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global([data-classic-look='violet']) .heroSlide {
+    aspect-ratio: 1920 / 680;
+  }
+}
+
+/* Hero: bold white heading left over a dark shade, a violet button with an arrow. */
+:global([data-classic-look='violet']) .heroContent {
+  justify-content: center;
+  gap: 14px;
+  padding: 32px var(--h-page) 64px;
+  background: linear-gradient(90deg, rgba(24, 18, 31, 0.72) 0%, rgba(24, 18, 31, 0.35) 45%, rgba(24, 18, 31, 0) 75%);
+}
+
+@media (max-width: 749px) {
+  :global([data-classic-look='violet']) .heroContent {
+    justify-content: flex-end;
+    background: linear-gradient(0deg, rgba(24, 18, 31, 0.82) 0%, rgba(24, 18, 31, 0.3) 55%, rgba(24, 18, 31, 0) 80%);
+  }
+}
+
+:global([data-classic-look='violet']) .heroHeading {
+  max-width: 14ch;
+  font-size: clamp(34px, 4.6vw, 72px);
+  line-height: 0.98;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+
+:global([data-classic-look='violet']) .heroText {
+  max-width: 40ch;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 17px;
+  line-height: 26px;
+  text-shadow: none;
+}
+
+:global([data-classic-look='violet']) .heroContent .pill {
+  --pill-bg: var(--v-primary);
+  --pill-border: var(--v-primary);
+  --pill-ink: #ffffff;
+  margin-top: 12px;
+}
+
+:global([data-classic-look='violet']) .heroContent .pill::after {
+  content: '→';
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.2s var(--h-ease);
+}
+
+@media (hover: hover) {
+  :global([data-classic-look='violet']) .heroContent .pill:hover {
+    --pill-bg: var(--v-hover);
+    --pill-border: var(--v-hover);
+  }
+
+  :global([data-classic-look='violet']) .heroContent .pill:hover::after {
+    transform: translateX(4px);
+  }
+}
+
+:global([data-classic-look='violet']) .heroDots {
+  left: 50%;
+  right: auto;
+  bottom: 22px;
+  transform: translateX(-50%);
+}
+
+:global([data-classic-look='violet']) .heroDots button {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  opacity: 0.45;
+  transition: opacity 0.15s var(--h-ease), width 0.2s var(--h-ease);
+}
+
+:global([data-classic-look='violet']) .heroDots button[aria-current='true'] {
+  width: 36px;
+  opacity: 1;
+}
+
+/* Category cards: rounded corners, grey ground, circular arrows. */
+:global([data-classic-look='violet']) .card {
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--v-card);
+}
+
+:global([data-classic-look='violet']) .cardArrow {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--v-line);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--v-dark);
+  box-shadow: 0 2px 8px rgba(24, 18, 31, 0.08);
+}
+
+:global([data-classic-look='violet']) .cardArrow:hover {
+  background: var(--v-primary);
+  border-color: var(--v-primary);
+  color: #ffffff;
+}
+
+/* Product rails: five across on desktop, three on tablet, two on phones. */
+:global([data-classic-look='violet']) .products {
+  padding-top: calc(var(--h-scale) * 48px);
+}
+
+:global([data-classic-look='violet']) .products .track {
+  --per: 2.15;
+}
+
+@media (min-width: 750px) {
+  :global([data-classic-look='violet']) .products .track {
+    --per: 3.15;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global([data-classic-look='violet']) .products .track {
+    --per: 5;
+  }
+}
+
+:global([data-classic-look='violet']) .productsGrid {
+  gap: 28px 16px;
+}
+
+@media (min-width: 1024px) {
+  :global([data-classic-look='violet']) .productsGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+:global([data-classic-look='violet']) .productsLink {
+  color: var(--v-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:global([data-classic-look='violet']) .productsLink::after {
+  content: ' →';
+}
+
+:global([data-classic-look='violet']) .productsLink:hover {
+  color: var(--v-hover);
+  text-decoration: underline;
+}
+
+:global([data-classic-look='violet']) .productsArrows {
+  gap: 8px;
+}
+
+:global([data-classic-look='violet']) .productArrow {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--v-line);
+  border-radius: 50%;
+  color: var(--v-dark);
+  transition: background-color 0.15s var(--h-ease), color 0.15s var(--h-ease), border-color 0.15s var(--h-ease);
+}
+
+:global([data-classic-look='violet']) .productArrow:hover {
+  border-color: var(--v-primary);
+  background: var(--v-primary);
+  color: #ffffff;
+  opacity: 1;
+}
+
+/* Product card: light-grey picture, subtle zoom, bold brand, dark-violet price. */
+:global([data-classic-look='violet']) .product {
+  gap: 12px;
+}
+
+:global([data-classic-look='violet']) .productPicture {
+  aspect-ratio: 1 / 1;
+  border-radius: 6px;
+  background: var(--v-card);
+}
+
+:global([data-classic-look='violet']) .productPicture img {
+  background: var(--v-card);
+  mix-blend-mode: multiply;
+  transition: transform 0.5s var(--h-ease), opacity 0.3s var(--h-ease);
+}
+
+@media (hover: hover) {
+  :global([data-classic-look='violet']) .product:hover .productPicture img {
+    transform: scale(1.04);
+  }
+}
+
+:global([data-classic-look='violet']) .sticker {
+  padding: 3px 8px;
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+}
+
+:global([data-classic-look='violet']) .stickerNew,
+:global([data-classic-look='violet']) .stickerAccent {
+  background: var(--v-primary);
+  color: #ffffff;
+}
+
+:global([data-classic-look='violet']) .productBrand {
+  order: -1;
+  color: var(--v-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 800;
+}
+
+:global([data-classic-look='violet']) .productName {
+  color: var(--v-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+:global([data-classic-look='violet']) .productPrice {
+  margin-top: 4px;
+  color: var(--v-dark);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 700;
+}
+
+/* Banner grid: rounded pictures with a slow zoom, bold titles. */
+:global([data-classic-look='violet']) .gridMedia {
+  border-radius: 6px;
+  background: var(--v-card);
+}
+
+:global([data-classic-look='violet']) .gridMedia img {
+  transition: transform 0.6s var(--h-ease);
+}
+
+@media (hover: hover) {
+  :global([data-classic-look='violet']) .gridItem:hover .gridMedia img {
+    transform: scale(1.04);
+  }
+}
+
+:global([data-classic-look='violet']) .gridBody {
+  gap: 12px;
+}
+
+/* Text banners: dark violet or white with a violet rule. */
+:global([data-classic-look='violet']) .textBannerBox {
+  border-radius: 6px;
+}
+
+:global([data-classic-look='violet']) .textBannerDark {
+  background: var(--v-dark);
+  color: #ffffff;
+}
+
+:global([data-classic-look='violet']) .textBannerLight {
+  border: 1px solid var(--v-line);
+  background: var(--v-card);
+  color: var(--v-dark);
+}
+
+:global([data-classic-look='violet']) .textBannerEyebrow {
+  color: var(--v-accent);
+}
+
+:global([data-classic-look='violet']) .textBannerDark .textBannerEyebrow {
+  color: #d9b3f5;
+}
+
+:global([data-classic-look='violet']) .textBannerCta {
+  border-radius: 6px;
+}
+
+/* The app band, if a store has one: white with dark violet. */
+:global([data-classic-look='violet']) .app {
+  background: #ffffff;
+  border-top: 1px solid var(--v-line);
+  color: var(--v-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-classic-look='violet']) .root img {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ brand wall */
+
+.brands {
+  padding-block: calc(var(--h-scale) * 56px) calc(var(--h-scale) * 24px);
+  scroll-margin-top: 24px;
+}
+
+.brandsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 24px;
+}
+
+.brandsText {
+  margin: 0;
+  color: var(--h-ink-70);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.brandsList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 750px) {
+  .brandsList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .brandsList {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.brandCard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 1px solid var(--h-line);
+  border-radius: 6px;
+  transition: border-color 0.2s var(--h-ease), transform 0.2s var(--h-ease), box-shadow 0.2s var(--h-ease);
+}
+
+.brandCard img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media (hover: hover) {
+  .brandCard:hover {
+    border-color: var(--h-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(24, 18, 31, 0.1);
+  }
+}
+
+.brandCard:focus-visible {
+  outline: 2px solid var(--h-dark);
+  outline-offset: 2px;
+}
+
+:global([data-classic-look='violet']) .brandCard:hover {
+  border-color: var(--v-primary);
+}

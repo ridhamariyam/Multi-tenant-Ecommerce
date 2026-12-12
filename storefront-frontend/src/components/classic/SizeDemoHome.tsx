@@ -1,12 +1,19 @@
 import Link from 'next/link';
 
 import type { DemoBlock } from '@/lib/storefront/sizeDemo';
+import type { ProductSummaryStorefront } from '@/types/catalogue';
 
-import { AppBand, BannerGrid, ImageBanner, Picture, TextBanner } from './home/Blocks';
+import { AppBand, BannerGrid, BrandWall, Campaign, ImageBanner, Picture, TextBanner, Tiles } from './home/Blocks';
 import { CardsCarousel, ProductsCarousel } from './home/Carousels';
 import { Hero } from './home/Hero';
 import styles from './home/Home.module.css';
-import { DemoProductCard } from './home/ProductCards';
+import { DemoProductCard, StoreProductCard } from './home/ProductCards';
+
+/** The store's own products, for store_products blocks. */
+export interface DemoStoreProducts {
+  newest: ProductSummaryStorefront[];
+  featured: ProductSummaryStorefront[];
+}
 
 /**
  * The size.co.uk homepage, block for block, from local demo content
@@ -14,8 +21,70 @@ import { DemoProductCard } from './home/ProductCards';
  * components (components/classic/home/).
  */
 
-function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | undefined; first: boolean }) {
+function Block({
+  block,
+  next,
+  first,
+  products,
+}: {
+  block: DemoBlock;
+  next: DemoBlock | undefined;
+  first: boolean;
+  products: DemoStoreProducts;
+}) {
   switch (block.kind) {
+    case 'hero_slides':
+      return (
+        <Hero
+          autoplay
+          slides={block.slides.map((slide, i) => ({
+            media: <Picture src={slide.picture.src} mobile={slide.picture.mobile} alt={slide.picture.alt} eager={first && i === 0} />,
+            href: slide.href,
+            heading: slide.heading,
+            text: slide.text,
+            cta: slide.cta,
+          }))}
+        />
+      );
+    case 'store_products': {
+      const list = products[block.source];
+      if (list.length === 0) return null;
+      return (
+        <ProductsCarousel title={block.title} link={block.href}>
+          {list.map((product, i) => (
+            <li key={product.id}>
+              <StoreProductCard product={product} eager={first && i < 4} />
+            </li>
+          ))}
+        </ProductsCarousel>
+      );
+    }
+    case 'tiles':
+      return (
+        <Tiles
+          title={block.title}
+          items={block.items.map(item => ({
+            key: item.title,
+            media: <Picture src={item.picture.src} mobile={item.picture.mobile} alt={item.picture.alt} />,
+            title: item.title,
+            href: item.href,
+            cta: item.cta,
+          }))}
+        />
+      );
+    case 'brands':
+      return <BrandWall title={block.title} text={block.text} brands={block.brands} />;
+    case 'campaign':
+      return (
+        <Campaign
+          eyebrow={block.eyebrow}
+          title={block.title}
+          text={block.text}
+          media={<Picture src={block.picture.src} mobile={block.picture.mobile} alt={block.picture.alt} />}
+          href={block.href}
+          cta={block.cta}
+        />
+      );
     case 'hero_video':
       return (
         <Hero
@@ -100,13 +169,23 @@ function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | und
   }
 }
 
-export default function SizeDemoHome({ blocks, storeName }: { blocks: DemoBlock[]; storeName: string }) {
+const NO_PRODUCTS: DemoStoreProducts = { newest: [], featured: [] };
+
+export default function SizeDemoHome({
+  blocks,
+  storeName,
+  products = NO_PRODUCTS,
+}: {
+  blocks: DemoBlock[];
+  storeName: string;
+  products?: DemoStoreProducts;
+}) {
   return (
     <div className={styles.root}>
       <h1 className={styles.srOnly}>{storeName}</h1>
       {blocks.map((block, i) => (
         <div key={i} data-section={block.kind}>
-          <Block block={block} next={blocks[i + 1]} first={i === 0} />
+          <Block block={block} next={blocks[i + 1]} first={i === 0} products={products} />
         </div>
       ))}
     </div>

@@ -99,3 +99,16 @@ async def test_ask_for_changes_reopens_it_with_a_note(platform, session, make_me
     assert mine["status"] == "CHANGES_REQUESTED" and mine["review_note"] == "Please upload a clearer logo."
     sent = (await session.scalars(select(OutboxEmail).where(OutboxEmail.to_address == "fixit@review.example.com"))).all()
     assert any("clearer logo" in (e.text_body or "") for e in sent)
+
+
+async def test_set_up_store_refuses_answers_that_are_not_complete(platform, session, make_merchant, make_brand):
+    admin = await make_merchant("half@review.example.com", platform_admin=True)
+    brand = await make_brand(await make_merchant("draft@review.example.com"), "Half Shop", plan="TRIAL")
+    await platform.put(APP, json={"answers": {"shop": COMPLETE["shop"], "catalogue": {"categories": ["Shirts"], "products": [{"name": "No photo", "price": ""}]}}}, headers=brand.headers)
+
+    response = await platform.post(f"{ADMIN}/{brand.id}/setup", headers=admin.headers)
+
+    assert response.status_code == 400
+    assert "missing" in response.json()["message"]
+    assert await session.scalar(select(func.count()).select_from(Product).where(Product.tenant_id == brand.id)) == 0
+    assert await session.scalar(select(func.count()).select_from(ContentPage).where(ContentPage.tenant_id == brand.id)) == 0

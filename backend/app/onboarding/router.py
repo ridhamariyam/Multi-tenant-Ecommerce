@@ -19,8 +19,9 @@ from app.onboarding.schemas import ApplicationRead, ApplicationSave
 router = APIRouter(prefix="/brand/application", tags=["Store sign-up"])
 
 
-def read(row: StoreApplication) -> ApplicationRead:
+def read(row: StoreApplication, paid: bool = False) -> ApplicationRead:
     return ApplicationRead(
+        paid=paid,
         status=row.status, answers=row.answers or {}, plan_code=row.plan_code, billing_period=row.billing_period,
         review_note=row.review_note, submitted_at=row.submitted_at, live_at=row.live_at,
         missing=rules.missing(row.answers or {}, row.plan_code), product_limit=rules.product_limit(row.plan_code),
@@ -35,13 +36,15 @@ async def _row(session: AsyncSession, tenant_id, *, lock: bool = False) -> Store
 @router.get("", response_model=ApiResponse[ApplicationRead | None], summary="This brand's sign-up, if it signed up on ecommee.online")
 async def get_application(user: BrandManager, session: AsyncSession = Depends(get_db)):
     row = await _row(session, user.tenant_id)
-    return ok(read(row) if row else None, message="Application")
+    return ok(read(row, await rules.paid(session, user.tenant_id)) if row else None, message="Application")
 
 
 @router.put("", response_model=ApiResponse[ApplicationRead], summary="Save answers (one or more steps)")
 async def save_application(data: ApplicationSave, user: BrandManager, session: AsyncSession = Depends(get_db)):
     row = await _row(session, user.tenant_id, lock=True)
     if row is None:
+        if await rules.established(session, user.tenant_id):
+            raise ConflictError("Your store is already open. Sign in to your console to manage it.")
         row = StoreApplication(tenant_id=user.tenant_id, status=DRAFT, answers={}, billing_period="monthly")
         session.add(row)
     elif row.status not in EDITABLE:
@@ -53,7 +56,7 @@ async def save_application(data: ApplicationSave, user: BrandManager, session: A
         row.billing_period = data.billing_period
     await session.commit()
     await session.refresh(row)
-    return ok(read(row), message="Saved")
+    return ok(read(row, await rules.paid(session, user.tenant_id)), message="Saved")
 
 
 @router.post("/submit", response_model=ApiResponse[ApplicationRead], summary="Send the sign-up for review")
@@ -70,4 +73,4 @@ async def submit_application(user: BrandManager, session: AsyncSession = Depends
     row.submitted_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(row)
-    return ok(read(row), message="Sent for review")
+    return ok(read(row, await rules.paid(session, user.tenant_id)), message="Sent for review")

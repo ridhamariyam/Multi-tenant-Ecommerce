@@ -9,7 +9,7 @@ import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand, getStoreSite } from '@/lib/storefront/brand';
-import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import { sizeDemo, VIOLET_LOOK } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
 import { EMPTY_WISHLIST, getWishlist } from '@/lib/wishlist/read';
@@ -71,6 +71,32 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
           '--t-brand-dark': demo.accent.dark,
           ...(demo.accent.whiteLogo && { '--t-logo-filter': 'brightness(0) invert(1)' }),
         }),
+        // The violet look: its palette for every page (listing, product, cart, checkout, account).
+        ...(demo.look === 'violet' && {
+          '--t-bg': VIOLET_LOOK.background,
+          '--t-surface': VIOLET_LOOK.card,
+          '--t-text': VIOLET_LOOK.ink,
+          '--t-muted': VIOLET_LOOK.muted,
+          '--t-accent': VIOLET_LOOK.primary,
+          '--t-on-accent': '#ffffff',
+          '--t-accent-ink': VIOLET_LOOK.primary,
+          '--t-line': VIOLET_LOOK.line,
+          '--t-radius': '6px',
+          '--t-radius-card': '6px',
+          '--t-brand-dark': VIOLET_LOOK.dark,
+          '--t-classic-accent': VIOLET_LOOK.primary,
+          '--t-classic-accent-ink': '#ffffff',
+          '--t-classic-band-ink': VIOLET_LOOK.dark,
+          '--t-classic-dark': VIOLET_LOOK.dark,
+          '--v-primary': VIOLET_LOOK.primary,
+          '--v-dark': VIOLET_LOOK.dark,
+          '--v-accent': VIOLET_LOOK.accent,
+          '--v-card': VIOLET_LOOK.card,
+          '--v-ink': VIOLET_LOOK.ink,
+          '--v-muted': VIOLET_LOOK.muted,
+          '--v-line': VIOLET_LOOK.line,
+          '--v-hover': VIOLET_LOOK.hover,
+        }),
       }
     : brand
       ? themeStyle(brand.themeDocument.tokens, brand)
@@ -79,7 +105,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
-      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style}>
+      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-classic-look={demo?.look}>
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}

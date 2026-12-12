@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { getBilling } from "../../api/billing";
@@ -379,8 +379,12 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const [period, setPeriod] = useState<"monthly" | "yearly">(app?.billing_period ?? "monthly");
   const [missing, setMissing] = useState<string[]>([]);
   const { busy, error, run } = useRunner();
+  // Paid already (now, or before the team asked for changes): sending again needs no second payment.
+  const [paid, setPaid] = useState(!!app?.paid);
+  const justPaid = useRef(false);
   const submit = async () => onSubmitted((await submitApplication()).data);
-  const { action, pay } = usePlanCheckout(() => { void run({}, submit); });
+  const { action, pay } = usePlanCheckout(() => { justPaid.current = true; setPaid(true); });
+  const payOnline = online && !paid;
   useEffect(() => {
     getBilling().then((r) => {
       setPlans(r.data.plans.filter((p) => p.code === "BASIC" || p.code === "PRO"));
@@ -392,14 +396,19 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const total = chosen ? price + chosen.setup_fee : 0;
   return (
     <Step title="Plan & pay" lead="Choose your plan. The first payment includes the one-time setup: we build your store for you." busy={busy || action.busy} error={error}
-      onBack={onBack} submit={online ? `Pay ${rupees(total)}` : "Send for review"} onSubmit={(e) => {
+      onBack={onBack} submit={payOnline ? `Pay ${rupees(total)}` : "Send for review"} onSubmit={(e) => {
         e.preventDefault();
         void run(plan ? {} : { plan: "Choose a plan." }, async () => {
           const saved = await save({}, { plan_code: plan, billing_period: period });
           setMissing(saved.missing);
           if (saved.missing.length) return;
-          if (online) await pay(plan, period);
-          else await submit();
+          if (payOnline) {
+            // pay() resolves after confirming; the send below stays inside this run, so the button stays busy.
+            justPaid.current = false;
+            await pay(plan, period);
+            if (!justPaid.current) return; // closed, declined or not confirmed: the status line says why
+          }
+          await submit();
         });
       }}>
       <StatusMessage status={action.status} />
