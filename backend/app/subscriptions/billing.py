@@ -34,7 +34,7 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.payments import razorpay
-from app.subscriptions.constants import SubscriptionStatus
+from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
 from app.subscriptions.service import (
     SubscriptionService,
@@ -120,6 +120,37 @@ async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan, bi
     return str(created["id"])
 
 
+async def _custom_razorpay_plan(session: AsyncSession, tenant: Tenant, plan: SubscriptionPlan, billing_period: str) -> str:
+    """A Razorpay plan at this brand's own Custom price.
+
+    Made fresh for each checkout and never stored on the shared Custom plan row:
+    every Custom brand has its own price, and a changed quote must be charged
+    on the next checkout.
+    """
+    from app.subscriptions.payments import plan_price
+
+    price, _ = await plan_price(session, tenant.id, plan, billing_period)
+    if price <= 0:
+        raise ValidationError("This brand's Custom price is not set.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
+    _, amount = await with_plan_tax(session, price)
+    created = await _call(
+        "POST",
+        "/plans",
+        {
+            "period": "yearly" if billing_period == "yearly" else "monthly",
+            "interval": 1,
+            "item": {"name": f"Ecomme {tenant.name} ({billing_period})", "amount": amount, "currency": plan.currency},
+            "notes": {
+                "plan_code": plan.code,
+                "tenant_id": str(tenant.id),
+                "billing_period": billing_period,
+                "price_before_tax": str(price),
+            },
+        },
+    )
+    return str(created["id"])
+
+
 async def start_checkout(
     session: AsyncSession, tenant: Tenant, plan_code: str, billing_period: str = "monthly"
 ) -> dict[str, Any]:
@@ -131,14 +162,17 @@ async def start_checkout(
     from app.subscriptions.payments import quote
 
     plan = await plan_by_code(session, plan_code)
-    if not plan.is_active or not plan.is_public or plan.monthly_price <= 0:
-        # Custom quotes are billed by payment link and recorded by the platform team.
+    custom = plan.code == CUSTOM_PLAN
+    if not plan.is_active or (not custom and (not plan.is_public or plan.monthly_price <= 0)):
         raise ValidationError("Choose one of the listed plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
     if billing_period not in ("monthly", "yearly"):
         raise ValidationError("Choose monthly or yearly billing.")
     subscription = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant.id))
     if subscription is None:
         raise ConflictError("This brand has no subscription record.")
+    if custom and subscription.plan_id != plan.id:
+        # A Custom price is quoted per brand by the platform team; only a brand put on it pays it.
+        raise ValidationError("Choose one of the listed plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
     if (
         subscription.plan_id == plan.id
         and subscription.billing_provider == "razorpay"
@@ -146,7 +180,11 @@ async def start_checkout(
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
 
-    razorpay_plan_id = await ensure_razorpay_plan(session, plan, billing_period)
+    razorpay_plan_id = (
+        await _custom_razorpay_plan(session, tenant, plan, billing_period)
+        if custom
+        else await ensure_razorpay_plan(session, plan, billing_period)
+    )
     due = await quote(session, tenant.id, plan.code, billing_period)
     now = datetime.now(timezone.utc)
     # Paying during the free trial: the first charge waits for the trial's end.

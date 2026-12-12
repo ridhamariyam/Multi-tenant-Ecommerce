@@ -31,7 +31,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const byRazorpay = sub?.billing_provider === "razorpay";
   // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
   const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > openedAt;
-  const canPayOnline = plan.is_public && data.online_billing && (!byRazorpay || data.paused);
+  // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
+  const canPayOnline = (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
 
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";

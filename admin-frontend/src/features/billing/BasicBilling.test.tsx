@@ -35,11 +35,17 @@ describe("Plan & billing on Basic", () => {
     expect(screen.queryByText(/setup/i)).not.toBeInTheDocument();
   });
 
-  it("asks a Custom-priced store to pay by the link we send", () => {
+  it("lets a Custom-priced store pay its own price online", () => {
     show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: false }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: true }));
     expect(screen.getByText("₹699/month")).toBeInTheDocument();
     expect(screen.getByText("₹699", { selector: ".basic-billing-amount" })).toBeInTheDocument();
     expect(screen.queryByText(/setup/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay ₹699" })).toBeInTheDocument();
+    expect(screen.queryByText(/We'll send you a payment link/)).not.toBeInTheDocument();
+  });
+
+  it("asks a Custom-priced store to pay by the link we send when online payment is off", () => {
+    show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: false }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: true }, false));
     expect(screen.getByText(/We'll send you a payment link on WhatsApp/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pay/ })).not.toBeInTheDocument();
   });
