@@ -119,3 +119,26 @@ export interface ClientStoreCreated {
 /** Operators set up a store for a client: their account (no password yet) and brand. */
 export const createClientStore = (body: ClientStoreInput) =>
   request<ClientStoreCreated>("/platform/admin/clients", { method: "POST", body, session: "platform" });
+
+// Sign-ups from ecommee.online ("Start your store") and their review.
+export interface ApplicationRow {
+  brand_id: string; brand_name: string; subdomain: string | null; owner_name: string | null; owner_email: string | null;
+  owner_phone: string | null; status: "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "LIVE"; plan_code: string | null;
+  billing_period: string; paid: boolean; submitted_at: string | null; live_at: string | null;
+}
+export interface ApplicationDetail extends ApplicationRow {
+  answers: import("./onboarding").Answers; review_note: string | null; set_up_at: string | null; missing: string[];
+}
+export interface ApplicationsSummary { waiting: number; live_last_7_days: number; revenue_this_month: number }
+const APPS = "/platform/admin/applications";
+export const applicationsSummary = () => request<ApplicationsSummary>(`${APPS}/summary`, { session: "platform" });
+export const listApplications = (status?: string) =>
+  request<ApplicationRow[]>(APPS, { query: status ? { status } : {}, session: "platform" });
+export const getApplicationDetail = (brandId: string) =>
+  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}`, { session: "platform" });
+export const setUpApplicationStore = (brandId: string) =>
+  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/setup`, { method: "POST", session: "platform" });
+export const makeApplicationLive = (brandId: string) =>
+  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/live`, { method: "POST", session: "platform" });
+export const askForChanges = (brandId: string, note: string) =>
+  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/changes`, { method: "POST", body: { note }, session: "platform" });

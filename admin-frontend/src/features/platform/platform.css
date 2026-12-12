@@ -38,3 +38,32 @@ fieldset.platform-plan-flags legend { font-weight: 600; margin-bottom: 4px; widt
 .platform-client-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .platform-client-link { display: flex; gap: 8px; }
 .platform-client-link input { flex: 1; min-width: 0; }
+
+/* Applications: sign-ups from ecommee.online waiting for the team. */
+.applications { display: grid; gap: 14px; }
+.applications-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.applications-tiles li { display: grid; gap: 4px; padding: 16px; }
+.applications-tiles li:nth-child(1) { background: #feeee5; }
+.applications-tiles li:nth-child(2) { background: #e0f6f1; }
+.applications-tiles li:nth-child(3) { background: #e7f0fc; }
+.applications-tiles strong { font-size: 1.8rem; }
+.applications-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border-radius: 999px; padding: 6px 14px; border: 1px solid var(--line); background: var(--surface, #fff); }
+.chip.active { background: var(--text); color: #fff; }
+.application-status { padding: 2px 10px; border-radius: 999px; font-size: .85rem; background: #eee; }
+.application-status.status-submitted { background: #feeee5; }
+.application-status.status-changes_requested { background: #fff4e5; }
+.application-status.status-live { background: #e0f6f1; }
+.application-panel { display: grid; gap: 14px; }
+.application-head { display: flex; gap: 14px; align-items: center; }
+.application-head h2 { margin: 0; }
+.application-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.application-colour { width: 28px; height: 28px; border-radius: 50%; margin-left: auto; border: 1px solid var(--line); }
+.application-facts { display: grid; gap: 8px 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 0; }
+.application-facts dt { font-size: .8rem; color: var(--muted); }
+.application-facts dd { margin: 0; }
+.application-products { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.application-products li { display: grid; gap: 2px; }
+.application-products img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.application-actions { display: grid; gap: 10px; grid-template-columns: auto auto 1fr auto; align-items: end; }
+@media (max-width: 760px) { .application-actions { grid-template-columns: 1fr; } }

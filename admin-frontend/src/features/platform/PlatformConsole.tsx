@@ -35,10 +35,11 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/platform";
+import ApplicationsTab from "./ApplicationsTab";
 import "./platform.css";
 
-type Tab = "brands" | "domains" | "plans" | "usage" | "system";
-const TAB_LABELS: Record<Tab, string> = { brands: "Brands", domains: "Domains", plans: "Plans", usage: "Usage", system: "System" };
+type Tab = "applications" | "brands" | "domains" | "plans" | "usage" | "system";
+const TAB_LABELS: Record<Tab, string> = { applications: "Applications", brands: "Brands", domains: "Domains", plans: "Plans", usage: "Usage", system: "System" };
 
 /**
  * The Ecomme operator console: platform totals, brands (suspend / reinstate)
@@ -48,7 +49,7 @@ const TAB_LABELS: Record<Tab, string> = { brands: "Brands", domains: "Domains", 
  */
 export default function PlatformConsole() {
   const { merchant, checking } = useAuth();
-  const [tab, setTab] = useState<Tab>("brands");
+  const [tab, setTab] = useState<Tab>("applications");
 
   if (checking) return <div className="state">Checking your session…</div>;
   if (!merchant) return <Navigate to="/signin" replace />;
@@ -67,13 +68,13 @@ export default function PlatformConsole() {
         <h1>Platform</h1>
         <Overview />
         <div className="tabs" role="tablist" aria-label="Platform sections">
-          {(["brands", "domains", "plans", "usage", "system"] as Tab[]).map((t) => (
+          {(["applications", "brands", "domains", "plans", "usage", "system"] as Tab[]).map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
               {TAB_LABELS[t]}
             </button>
           ))}
         </div>
-        {tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
+        {tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
       </main>
     </div>
   );

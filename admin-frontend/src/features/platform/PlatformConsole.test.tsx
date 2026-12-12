@@ -26,6 +26,12 @@ const brandRow = (status = "ACTIVE", reason: string | null = null) => ({
 const meta = { page: 1, page_size: 20, total_items: 1, total_pages: 1 };
 const pageOf = <T,>(items: T[]) => ({ body: { success: true, message: "OK", data: items, meta } });
 
+// The Platform console opens on Applications (sign-ups); these tests are about other tabs.
+const NO_SIGNUPS = [
+  route("GET", "/platform/admin/applications/summary", () => ok({ waiting: 0, live_last_7_days: 0, revenue_this_month: 0 })),
+  route("GET", "/platform/admin/applications", () => ok([])),
+];
+
 function renderAt(path: string) {
   savePlatformTokens("platform-access", "platform-refresh");
   return render(
@@ -55,12 +61,14 @@ describe("platform console", () => {
       route("GET", "/platform/auth/me", () => ok(account(true))),
       route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
       route("GET", "/platform/admin/brands", () => pageOf([row])),
+      ...NO_SIGNUPS,
       route("POST", "/platform/admin/brands/b-1/suspend", (_u, init) => {
         row = brandRow("SUSPENDED", JSON.parse(String(init.body)).reason);
         return ok(row);
       }),
     );
     renderAt("/platform");
+    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
 
     expect(await screen.findByText("Domains to verify")).toBeInTheDocument();
     const card = (await screen.findByText("Northwind")).closest("li")!;
@@ -81,6 +89,7 @@ describe("platform console", () => {
       route("GET", "/platform/auth/me", () => ok(account(true))),
       route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
       route("GET", "/platform/admin/brands", () => pageOf([row])),
+      ...NO_SIGNUPS,
       route("GET", "/platform/admin/plans", () => ok([])),
       route("GET", "/platform/admin/templates", () => ok([
         { key: "classic", name: "Classic", description: "", in_gallery: true, every_plan: true },
@@ -92,6 +101,7 @@ describe("platform console", () => {
       }),
     );
     renderAt("/platform");
+    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
 
     const select = await screen.findByLabelText("Template for Northwind");
     expect(await within(select).findByRole("option", { name: "Pulse (not in gallery)" })).toBeInTheDocument();
