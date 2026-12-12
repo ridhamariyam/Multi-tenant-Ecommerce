@@ -2,7 +2,7 @@
 
 - Every brand pays its plan's list price (a Custom brand: its own quote).
   There are no discounts or launch prices.
-- The one-time setup fee (per plan: none on Basic, ₹999 on Pro) is due
+- The one-time setup fee (per plan: ₹500 on Basic, ₹999 on Pro) is due
   with the first payment on a plan that has one, once per brand: a Basic
   brand moving to Pro pays it then.
 - Tax: the platform's plan tax setting (0% by default: prices are final).

@@ -181,7 +181,7 @@ function BillingView({ initial }: { initial: Billing }) {
           ? `Plan prices are before ${Number(data.tax_percent)}% tax. `
           : "Prices are final: no tax is added. "}
         Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial,
-        the first charge is on the day the trial ends. Pro has a one-time setup fee, charged once with your first Pro payment.
+        the first charge is on the day the trial ends. Each store pays a one-time setup fee once, with its first payment.
         Plans renew until you cancel. Your store always keeps its brandname.ecommee.online address.
       </p>
       <ReferralCard />

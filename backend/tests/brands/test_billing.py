@@ -94,11 +94,12 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert data["plan"]["code"] == "BASIC" and data["subscription"]["status"] == "TRIALING"
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
     assert data["trial_days_left"] == 7 and data["paused"] is False
-    # Requirement 2026-12-12: Basic ₹799 (no setup) and Pro ₹1,699 + ₹999 setup; Growth hidden.
+    # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup, Pro ₹1,699 + ₹999 setup; yearly is
+    # ten months' price until 31 Dec 2026; Growth hidden.
     assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
     basic, pro = data["plans"]
-    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (79900, 878900, 0)
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (169900, 1868900, 99900)
+    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (169900, 1699000, 99900)
     assert data["tax_percent"] == "0.00"
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is True
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
@@ -181,8 +182,9 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
 
     # No tax is added while the platform's plan tax setting is 0% (was +18% GST).
-    assert plan_call[2]["item"]["amount"] == 79900  # Basic, ₹799
-    assert started["amount"] == 79900 and started["amount_before_tax"] == 79900
+    assert plan_call[2]["item"]["amount"] == 69900  # Basic, ₹699
+    assert started["amount"] == 69900 and started["amount_before_tax"] == 69900
+    assert started["setup_fee"] == 50000 and started["first_charge"] == 119900
     assert create[2]["start_at"] == trial_end and started["trial_days"] in (6, 7)
     assert create[2]["notes"]["tenant_id"] == str(brand.id)
 

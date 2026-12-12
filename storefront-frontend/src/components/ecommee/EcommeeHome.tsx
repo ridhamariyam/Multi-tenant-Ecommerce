@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { PublicPlan } from '@/lib/api/plans';
 import type { PlatformHome } from '@/lib/storefront/brand';
 
-import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP } from './contact';
+import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP, yearlyLine } from './contact';
 import styles from './Ecommee.module.css';
 
 /**
@@ -238,7 +238,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                   <small> / month</small>
                 </p>
                 <p className={styles.yearly}>
-                  {basic.yearly_price > 0 && `or ${rupees(basic.yearly_price)} a year (one month free). `}
+                  {yearlyLine(basic)}
                   {basic.setup_fee > 0 && `${rupees(basic.setup_fee)} one-time setup.`}
                 </p>
                 <ul className={styles.planLines}>
@@ -271,7 +271,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                     <small> / month</small>
                   </p>
                   <p className={styles.yearly}>
-                    {plan.yearly_price > 0 && `or ${rupees(plan.yearly_price)} a year (one month free). `}
+                    {yearlyLine(plan)}
                     {plan.setup_fee > 0 && `${rupees(plan.setup_fee)} one-time setup.`}
                   </p>
                   <ul className={styles.planLines}>

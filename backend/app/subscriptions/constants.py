@@ -154,11 +154,12 @@ def _features(*on: Feature) -> dict[str, bool]:
 
 ALL_FEATURES = _features(*Feature)
 # The one-time setup fee is per plan, paid once with the first payment:
-# none on Basic, ₹999 on Pro. Growth is hidden (no new sign-ups) since 2026-12-12.
+# ₹500 on Basic, ₹999 on Pro. Yearly is ten months' price until 31 Dec 2026
+# (app.subscriptions.yearly_offer). Growth is hidden (no new sign-ups) since 2026-12-12.
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
-        "code": "BASIC", "name": "Basic", "monthly_price": 79900, "yearly_price": 878900, "setup_fee": 0,
+        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": 50000,
         "product_limit": 50, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
@@ -170,7 +171,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
         "is_public": False, "features": _features(*GROWTH_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 169900, "yearly_price": 1868900, "setup_fee": 99900,
+        "code": "PRO", "name": "Pro", "monthly_price": 169900, "yearly_price": 1699000, "setup_fee": 99900,
         "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 2000,
         "monthly_order_limit": None, "monthly_ai_images": 50, "monthly_ai_credits": 250, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": ALL_FEATURES,

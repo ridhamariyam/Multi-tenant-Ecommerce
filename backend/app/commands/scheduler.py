@@ -40,6 +40,7 @@ class Job:
 
 def _jobs() -> list[Job]:
     # Imported here so --check stays fast and needs no database settings.
+    from app.commands.end_yearly_offer import end_offer
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
     from app.commands.send_emails import send_emails
@@ -62,6 +63,7 @@ def _jobs() -> list[Job]:
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         Job("referrals", every("referrals", 3600), 300, settle_referrals),
+        Job("yearly-offer", every("yearly-offer", 3600), 120, end_offer),
     ]
 
 
