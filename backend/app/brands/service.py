@@ -197,15 +197,34 @@ class BrandService:
                 .order_by(Tenant.name)
             )
         ).all()
+        from app.subscriptions.entitlements import is_basic
+
         return [
             BrandMembershipRead(
                 membership_id=member.id,
                 role=member.role,
                 brand=BrandRead.model_validate(tenant),
                 store=store_read(store) if store else None,
+                basic=await is_basic(self.session, tenant.id),
             )
             for member, tenant, store in rows
         ]
+
+    async def owns_a_basic_brand(self) -> bool:
+        """Whether this account owns (actively) any brand on Basic terms."""
+        from app.subscriptions.entitlements import is_basic
+
+        owned = await self.session.scalars(
+            select(BrandMember.tenant_id).where(
+                BrandMember.account_id == self.account.id,
+                BrandMember.role == BrandRole.OWNER.value,
+                BrandMember.status == MemberStatus.ACTIVE.value,
+            )
+        )
+        for tenant_id in owned.all():
+            if await is_basic(self.session, tenant_id):
+                return True
+        return False
 
     async def membership(self, brand_id: UUID) -> tuple[BrandMember, Tenant]:
         """This account's active membership of the brand.

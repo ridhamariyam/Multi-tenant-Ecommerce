@@ -85,6 +85,8 @@ class BrandMembershipRead(BaseModel):
     role: str
     brand: BrandRead
     store: StoreRead | None
+    # On Basic terms (one store, the simple console).
+    basic: bool = False
 
 
 class BrandRegistered(BaseModel):

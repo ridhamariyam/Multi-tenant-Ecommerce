@@ -277,3 +277,13 @@ def feature_required(feature: Feature):
 
     gate.__name__ = f"requires_{feature.value}"
     return Depends(gate)
+
+
+async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether the brand is on Basic terms: a known plan with no plan features on.
+
+    True for the BASIC plan and for Custom quotes built on Basic. A brand with
+    no plan (unrestricted) is not Basic.
+    """
+    ent = await get_entitlements(session, tenant_id)
+    return not ent.unrestricted and ent.plan_code is not None and not ent.features

@@ -22,6 +22,8 @@ from app.brands.service import BrandService
 from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.error_codes import BrandErrorCode
+from app.core.exceptions import ConflictError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import CurrentAccount
 
@@ -46,7 +48,14 @@ async def register_brand(
         limit=settings.brand_registration_rate_limit_attempts,
         window_seconds=settings.brand_registration_rate_limit_window_seconds,
     )
-    return ok(await BrandService(session, account).register(data), message="Brand created")
+    service = BrandService(session, account)
+    # Basic includes one store. (The platform team's client-store setup does not go through here.)
+    if await service.owns_a_basic_brand():
+        raise ConflictError(
+            "Basic includes one store. Upgrade to Pro to run another brand.",
+            error_code=BrandErrorCode.ONE_BRAND_ON_BASIC,
+        )
+    return ok(await service.register(data), message="Brand created")
 
 
 @router.get(
