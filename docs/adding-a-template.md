@@ -6,7 +6,10 @@ components**. Every template runs on one engine, so products, cart, checkout,
 accounts and the theme history work the same in all of them.
 
 Today's templates are **Classic** (the default, every plan, and Basic's only
-template) and **Pulse** (Growth and above).
+template), and for Pro (theme_templates_all): **Pulse**, **Sol**, **Loom**,
+**Gallery**, **Rive** and **Swell**. Section types beyond the originals:
+`marquee` (scrolling text band) and `stats` (big numbers); the hero has
+`layout` slider/split/stacked and the category grid a `panels` style.
 
 ## What a template is
 

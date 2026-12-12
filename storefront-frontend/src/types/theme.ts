@@ -4,8 +4,8 @@
  * the storefront can trust this shape; keep the two files in step.
  */
 
-export type ThemeTemplate = 'classic' | 'pulse';
-export type ThemeFont = 'Inter' | 'Montserrat' | 'Playfair Display';
+export type ThemeTemplate = 'classic' | 'pulse' | 'sol' | 'loom' | 'gallery' | 'rive' | 'swell';
+export type ThemeFont = 'Inter' | 'Montserrat' | 'Playfair Display' | 'Cormorant Garamond' | 'DM Sans' | 'Space Grotesk';
 export type ThemeRadius = 'none' | 'small' | 'medium' | 'large' | 'pill';
 export type ThemeSpacing = 'compact' | 'regular' | 'airy';
 
@@ -20,11 +20,13 @@ export interface HeroSliderSettings {
   height: 'short' | 'tall';
   autoplay: boolean;
   button_label: string;
+  /** slider: one at a time; split: the first two side by side; stacked: all, full width. */
+  layout: 'slider' | 'split' | 'stacked';
 }
 
 export interface CategoryGridSettings {
   title: string;
-  style: 'tiles' | 'circles';
+  style: 'tiles' | 'circles' | 'panels';
   limit: number;
 }
 
@@ -71,6 +73,14 @@ export interface RichTextSettings {
   use_store_description: boolean;
 }
 
+export interface MarqueeSettings {
+  text: string;
+}
+
+export interface StatsSettings {
+  items: { value: string; label: string }[];
+}
+
 interface SectionOf<T extends string, S> {
   id: string;
   type: T;
@@ -87,7 +97,9 @@ export type ThemeSection =
   | SectionOf<'testimonials', TestimonialsSettings>
   | SectionOf<'instagram', InstagramSettings>
   | SectionOf<'trust_badges', TrustBadgesSettings>
-  | SectionOf<'rich_text', RichTextSettings>;
+  | SectionOf<'rich_text', RichTextSettings>
+  | SectionOf<'marquee', MarqueeSettings>
+  | SectionOf<'stats', StatsSettings>;
 
 export type ThemeSectionType = ThemeSection['type'];
 

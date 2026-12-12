@@ -6,13 +6,14 @@ import type { HomeData } from '@/lib/storefront/home';
 import type { ThemeDocument, ThemeSection } from '@/types/theme';
 
 import Carousel from './Carousel';
+import HeroBlocks from './HeroBlocks';
 import HeroSlider from './HeroSlider';
 import { InstagramGlyph, StarGlyph, TrustGlyph } from './icons';
 import ProductTile from './ProductTile';
 import styles from './Theme.module.css';
 
 /**
- * The home page of the Classic and Pulse templates: the published theme's
+ * The home page of every template except Classic: the published theme's
  * enabled sections, in order. A section whose content isn't there yet (no
  * looks, no reviews, no Instagram link) is left out rather than shown empty.
  * The section registry (SECTIONS below) is the one place a new section type is
@@ -58,7 +59,13 @@ type Renderer<T extends ThemeSection['type']> = (
 
 const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
   hero_slider: (section, { data, storeName, site, description }) => {
-    if (data.banners.length > 0) return <HeroSlider banners={data.banners} settings={section.settings} />;
+    if (data.banners.length > 0) {
+      return section.settings.layout === 'slider' ? (
+        <HeroSlider banners={data.banners} settings={section.settings} />
+      ) : (
+        <HeroBlocks banners={data.banners} settings={section.settings} />
+      );
+    }
     // No banners yet: the store's name over its accent colour, so a new store still opens well.
     return (
       <section className={styles.heroFallback} data-height={section.settings.height}>
@@ -72,13 +79,36 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     );
   },
 
-  category_grid: (section, { data }) => {
+  category_grid: (section, { data, storeName }) => {
     const categories = data.categories.slice(0, section.settings.limit);
     if (categories.length === 0) return null;
+    const { style } = section.settings;
+    if (style === 'panels') {
+      return (
+        <section className={styles.panelSection}>
+          <h2 className={styles.visuallyHidden}>{named(section.settings.title, storeName)}</h2>
+          <ul className={styles.panels} data-count={categories.length}>
+            {categories.map(category => (
+              <li key={category.id}>
+                <Link href={category.href} className={styles.panel}>
+                  {category.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- store uploads, any host
+                    <img src={category.image} alt="" loading="lazy" />
+                  ) : (
+                    <span className={styles.tilePlaceholder} aria-hidden="true">{category.name.slice(0, 1)}</span>
+                  )}
+                  <span className={styles.panelLabel}>Shop {category.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    }
     return (
       <section className={styles.section}>
-        <SectionHead title={section.settings.title} />
-        <ul className={section.settings.style === 'circles' ? styles.circles : styles.categoryGrid}>
+        <SectionHead title={named(section.settings.title, storeName)} />
+        <ul className={style === 'circles' ? styles.circles : styles.categoryGrid}>
           {categories.map(category => (
             <li key={category.id}>
               <Link href={category.href} className={styles.category}>
@@ -99,8 +129,9 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     );
   },
 
-  product_rail: (section, { data, eagerProducts }) => {
-    const { title, source, layout, limit, link } = section.settings;
+  product_rail: (section, { data, eagerProducts, storeName }) => {
+    const { source, layout, limit, link } = section.settings;
+    const title = named(section.settings.title, storeName);
     const products = (source === 'featured' ? data.featured : data.newest).slice(0, limit);
     if (products.length === 0) return null;
     return (
@@ -127,12 +158,12 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     );
   },
 
-  lookbook: (section, { data }) => {
+  lookbook: (section, { data, storeName }) => {
     const looks = data.looks.filter(look => look.cover).slice(0, section.settings.limit);
     if (looks.length === 0) return null;
     return (
       <section className={`${styles.section} ${styles.lookbook}`}>
-        <SectionHead title={section.settings.title} />
+        <SectionHead title={named(section.settings.title, storeName)} />
         <ul className={styles.lookGrid}>
           {looks.map(look => (
             <li key={look.id} className={styles.look}>
@@ -232,16 +263,43 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     </section>
   ),
 
-  rich_text: (section, { description }) => {
+  rich_text: (section, { description, storeName }) => {
     const text = section.settings.text || (section.settings.use_store_description ? description : null);
     if (!text && !section.settings.title) return null;
     return (
       <section className={`${styles.section} ${styles.richText}`}>
-        {section.settings.title && <h2 className={styles.sectionTitle}>{section.settings.title}</h2>}
-        {text && <p>{text}</p>}
+        {section.settings.title && <h2 className={styles.sectionTitle}>{named(section.settings.title, storeName)}</h2>}
+        {text && <p>{named(text, storeName)}</p>}
       </section>
     );
   },
+
+  marquee: (section, { storeName }) => {
+    const text = named(section.settings.text, storeName);
+    // The text a few times over, twice, so the loop never shows a gap; screen readers get it once (aria-label).
+    const run = Array(4).fill(text).join('   ·   ');
+    return (
+      <section className={styles.marquee} aria-label={text}>
+        <div className={styles.marqueeTrack} aria-hidden="true">
+          <span>{run}</span>
+          <span>{run}</span>
+        </div>
+      </section>
+    );
+  },
+
+  stats: section => (
+    <section className={styles.stats} aria-label="At a glance">
+      <ul data-count={section.settings.items.length}>
+        {section.settings.items.map(item => (
+          <li key={item.value + item.label}>
+            <span className={styles.statValue}>{item.value}</span>
+            <span className={styles.statLabel}>{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ),
 };
 
 function render(section: ThemeSection, ctx: Context): ReactNode {

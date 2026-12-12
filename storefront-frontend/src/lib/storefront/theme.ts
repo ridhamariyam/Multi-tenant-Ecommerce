@@ -66,7 +66,7 @@ export function themeStyle(
   const { colors } = tokens;
   const accent = brand?.primaryColor || colors.accent;
   const surface = brand?.secondaryColor || colors.surface;
-  const heading = fontStack(tokens.fonts.heading, tokens.fonts.heading === 'Playfair Display' ? 'Georgia, serif' : 'Helvetica, Arial, sans-serif');
+  const heading = fontStack(tokens.fonts.heading, (tokens.fonts.heading === 'Playfair Display' || tokens.fonts.heading === 'Cormorant Garamond') ? 'Georgia, serif' : 'Helvetica, Arial, sans-serif');
   const body = fontStack(tokens.fonts.body, 'Helvetica, Arial, sans-serif');
   const radius = RADIUS[tokens.radius];
 

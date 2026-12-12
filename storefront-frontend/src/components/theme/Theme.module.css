@@ -1357,3 +1357,658 @@
     bottom: calc(80px + env(safe-area-inset-bottom));
   }
 }
+
+/* ------------------------------------------------- hero: split and stacked */
+/* Split: the first two banners side by side (stacked on phones). Stacked:
+   every banner full width, one under the other. Text sits low on the photo. */
+
+.heroSplit,
+.heroStack {
+  display: grid;
+  gap: var(--hero-gap, 0px);
+  background: var(--t-bg);
+}
+
+.heroBlock {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  max-height: 86vh;
+  background: var(--t-surface);
+  border-radius: var(--hero-radius, 0px);
+}
+
+.heroBlock picture,
+.heroBlock img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.heroBlockCopy {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 64px 20px 28px;
+  background: linear-gradient(to top, rgb(0 0 0 / 50%), transparent);
+  color: #fff;
+}
+
+.heroBlockHeading {
+  font-family: var(--t-font-heading);
+  font-size: clamp(24px, 4vw, 44px);
+  line-height: 1.1;
+}
+
+.heroBlockText {
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.heroBlockCta {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: inherit;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 2px;
+}
+
+@media (min-width: 720px) {
+  .heroSplit[data-count='2'] {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .heroSplit[data-count='2'] .heroBlock {
+    aspect-ratio: auto;
+    height: min(86vh, 920px);
+    max-height: none;
+  }
+
+  .heroSplit[data-count='2'][data-height='short'] .heroBlock {
+    height: min(60vh, 620px);
+  }
+
+  .heroSplit[data-count='1'] .heroBlock,
+  .heroStack .heroBlock {
+    aspect-ratio: 16 / 7;
+  }
+
+  .heroStack[data-height='short'] .heroBlock {
+    aspect-ratio: 16 / 5;
+  }
+
+  .heroBlockCopy {
+    padding: 80px 48px 44px;
+  }
+}
+
+/* ------------------------------------------------------- category panels */
+/* Tall photos side by side, each with a "Shop …" button on it. */
+
+.panelSection {
+  width: 100%;
+}
+
+.panels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--panel-gap, 0px);
+}
+
+.panel {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--t-surface);
+  border-radius: var(--panel-radius, 0px);
+  color: #fff;
+  text-decoration: none;
+}
+
+.panel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.6s ease;
+}
+
+.panel:hover img {
+  transform: scale(1.03);
+}
+
+.panelLabel {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 11px 26px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 18%);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  backdrop-filter: blur(2px);
+}
+
+.panel .tilePlaceholder {
+  color: var(--t-muted);
+}
+
+@media (min-width: 720px) {
+  .panels[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panels[data-count='3'],
+  .panels[data-count='5'],
+  .panels[data-count='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .panels[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .panels[data-count='3'] .panel,
+  .panels[data-count='4'] .panel {
+    aspect-ratio: 3 / 4;
+  }
+}
+
+/* ------------------------------------------------------------ marquee */
+
+.marquee {
+  overflow: hidden;
+  background: var(--t-accent);
+  color: var(--t-on-accent);
+  padding: 14px 0;
+}
+
+.marqueeTrack {
+  display: flex;
+  width: max-content;
+  animation: marquee 28s linear infinite;
+}
+
+.marqueeTrack span {
+  flex: none;
+  padding-right: 3em;
+  font-family: var(--t-font-heading);
+  font-size: clamp(20px, 3.4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marqueeTrack {
+    animation: none;
+  }
+}
+
+/* -------------------------------------------------------------- stats */
+
+.stats {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.stats ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.stats li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 18px;
+  border-radius: var(--t-radius-card);
+  background: var(--t-surface);
+}
+
+.statValue {
+  font-family: var(--t-font-heading);
+  font-size: clamp(34px, 6vw, 64px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.statLabel {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t-muted);
+}
+
+/* -------------------------------------------- centred logo (Sol and Rive) */
+
+@media (min-width: 1024px) {
+  :global(body[data-template='sol']) .headerInner,
+  :global(body[data-template='rive']) .headerInner {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  :global(body[data-template='sol']) .nav,
+  :global(body[data-template='rive']) .nav {
+    order: 1;
+    justify-self: start;
+  }
+
+  :global(body[data-template='sol']) .logo,
+  :global(body[data-template='rive']) .logo {
+    order: 2;
+    justify-self: center;
+  }
+
+  :global(body[data-template='sol']) .actions,
+  :global(body[data-template='rive']) .actions {
+    order: 3;
+    justify-self: end;
+  }
+}
+
+/* --------------------------------------------------------------------- Sol */
+/* Bright and friendly: a gutter around the split hero with soft corners, a
+   big serif welcome line, pill buttons and coral colour blocks. */
+
+:global(body[data-template='sol']) .heroSplit {
+  --hero-gap: 8px;
+  --hero-radius: 18px;
+  padding: 0 8px;
+}
+
+:global(body[data-template='sol']) .heroBlockHeading {
+  font-family: var(--t-font-body);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+:global(body[data-template='sol']) .heroBlockCta {
+  border: 0;
+  padding: 11px 22px;
+  border-radius: 999px;
+  background: var(--t-surface);
+  color: var(--t-text);
+  letter-spacing: 0.04em;
+}
+
+:global(body[data-template='sol']) .richText {
+  max-width: 1100px;
+  text-align: left;
+}
+
+:global(body[data-template='sol']) .richText p {
+  font-family: var(--t-font-heading);
+  font-size: clamp(26px, 3.6vw, 46px);
+  line-height: 1.18;
+  color: var(--t-text);
+}
+
+:global(body[data-template='sol']) .sectionHead {
+  align-items: flex-start;
+  text-align: left;
+}
+
+:global(body[data-template='sol']) .sectionHead::after {
+  display: none;
+}
+
+:global(body[data-template='sol']) .sectionTitle {
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 500;
+}
+
+:global(body[data-template='sol']) .button,
+:global(body[data-template='sol']) .buttonInverse {
+  border-radius: 999px;
+}
+
+:global(body[data-template='sol']) .promo {
+  border-radius: 18px;
+  align-items: flex-start;
+  text-align: left;
+}
+
+:global(body[data-template='sol']) .promoTitle {
+  font-style: italic;
+  font-weight: 500;
+}
+
+:global(body[data-template='sol']) .logoText {
+  font-family: var(--t-font-body);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+/* -------------------------------------------------------------------- Loom */
+/* Calm and crafted: warm stone, square corners, small letter-spaced labels,
+   a quiet story block, best-seller rows and a deep brown footer. */
+
+:global(body[data-template='loom']) .heroStack {
+  --hero-gap: 4px;
+}
+
+:global(body[data-template='loom']) .heroBlockHeading,
+:global(body[data-template='loom']) .sectionTitle,
+:global(body[data-template='loom']) .promoTitle {
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:global(body[data-template='loom']) .heroBlockHeading {
+  font-size: clamp(20px, 2.6vw, 30px);
+}
+
+:global(body[data-template='loom']) .sectionTitle {
+  font-size: clamp(16px, 2vw, 20px);
+}
+
+:global(body[data-template='loom']) .panels {
+  --panel-gap: 4px;
+}
+
+:global(body[data-template='loom']) .panelLabel {
+  border-radius: 0;
+  background: var(--t-bg);
+  color: var(--t-text);
+  border-color: var(--t-bg);
+  letter-spacing: 0.16em;
+}
+
+:global(body[data-template='loom']) .richText p {
+  font-size: 18px;
+  line-height: 1.8;
+}
+
+:global(body[data-template='loom']) .button,
+:global(body[data-template='loom']) .buttonInverse {
+  letter-spacing: 0.16em;
+}
+
+:global(body[data-template='loom']) .promo {
+  background: var(--t-surface);
+  color: var(--t-text);
+}
+
+:global(body[data-template='loom']) .promo .buttonInverse {
+  background: var(--t-text);
+  color: var(--t-bg);
+}
+
+:global(body[data-template='loom']) .logoText {
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+:global(body[data-template='loom']) .footer {
+  background: #2b2620;
+}
+
+/* ----------------------------------------------------------------- Gallery */
+/* Editorial and quiet: photos carry the page; small left-aligned type, thin
+   rules, text links instead of buttons, a white footer. */
+
+:global(body[data-template='gallery']) .heroStack {
+  --hero-gap: 0px;
+}
+
+:global(body[data-template='gallery']) .heroBlockCopy {
+  background: none;
+  padding-bottom: 32px;
+}
+
+:global(body[data-template='gallery']) .heroBlockHeading {
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+:global(body[data-template='gallery']) .heroBlockCta {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+:global(body[data-template='gallery']) .sectionHead {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  text-align: left;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--t-line);
+}
+
+:global(body[data-template='gallery']) .sectionHead::after {
+  display: none;
+}
+
+:global(body[data-template='gallery']) .sectionTitle {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+:global(body[data-template='gallery']) .sectionLink {
+  font-size: 14px;
+  color: var(--t-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+:global(body[data-template='gallery']) .richText {
+  max-width: 640px;
+  text-align: left;
+}
+
+:global(body[data-template='gallery']) .richText p {
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.4;
+  color: var(--t-text);
+}
+
+:global(body[data-template='gallery']) .lookGrid {
+  gap: 0;
+}
+
+:global(body[data-template='gallery']) .tileName,
+:global(body[data-template='gallery']) .tilePrice {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+:global(body[data-template='gallery']) .button {
+  background: transparent;
+  color: var(--t-text);
+  border: 1px solid var(--t-text);
+}
+
+:global(body[data-template='gallery']) .logoText {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:global(body[data-template='gallery']) .footer {
+  background: var(--t-bg);
+  color: var(--t-text);
+  border-top: 1px solid var(--t-line);
+}
+
+/* -------------------------------------------------------------------- Rive */
+/* Soft and elegant: cream and navy, Cormorant headings in italic accents,
+   centred titles, airy grid, gentle rounded corners. */
+
+:global(body[data-template='rive']) .sectionTitle,
+:global(body[data-template='rive']) .heroHeading,
+:global(body[data-template='rive']) .promoTitle,
+:global(body[data-template='rive']) .heroFallbackTitle {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global(body[data-template='rive']) .sectionTitle {
+  font-size: clamp(30px, 4vw, 46px);
+  font-style: italic;
+}
+
+:global(body[data-template='rive']) .heroHeading {
+  font-size: clamp(34px, 5vw, 64px);
+}
+
+:global(body[data-template='rive']) .heroCopy {
+  align-items: center;
+  text-align: center;
+}
+
+:global(body[data-template='rive']) .richText p {
+  font-family: var(--t-font-heading);
+  font-size: clamp(20px, 2.4vw, 26px);
+  line-height: 1.55;
+  color: var(--t-text);
+}
+
+:global(body[data-template='rive']) .button,
+:global(body[data-template='rive']) .buttonInverse {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+
+:global(body[data-template='rive']) .tileName {
+  font-family: var(--t-font-heading);
+  font-size: 18px;
+}
+
+:global(body[data-template='rive']) .logoText {
+  font-family: var(--t-font-heading);
+  font-size: 30px;
+  font-weight: 500;
+  font-style: italic;
+}
+
+:global(body[data-template='rive']) .footer {
+  background: var(--t-surface);
+  color: var(--t-text);
+}
+
+/* ------------------------------------------------------------------- Swell */
+/* Loud and playful: chunky rounded blocks, heavy grotesk type, the accent
+   everywhere, a scrolling band and stat cards. */
+
+:global(body[data-template='swell']) .sectionHead {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  text-align: left;
+}
+
+:global(body[data-template='swell']) .sectionHead::after {
+  display: none;
+}
+
+:global(body[data-template='swell']) .sectionTitle,
+:global(body[data-template='swell']) .heroHeading,
+:global(body[data-template='swell']) .promoTitle,
+:global(body[data-template='swell']) .heroFallbackTitle {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+:global(body[data-template='swell']) .sectionTitle {
+  font-size: clamp(30px, 5vw, 56px);
+}
+
+:global(body[data-template='swell']) .heroHeading {
+  font-size: clamp(40px, 7vw, 96px);
+  line-height: 0.95;
+}
+
+:global(body[data-template='swell']) .hero {
+  margin: 0 12px;
+  width: auto;
+  border-radius: 28px;
+  overflow: hidden;
+}
+
+:global(body[data-template='swell']) .panels {
+  --panel-gap: 12px;
+  --panel-radius: 28px;
+  padding: 0 12px;
+}
+
+:global(body[data-template='swell']) .panelLabel {
+  background: var(--t-accent);
+  color: var(--t-on-accent);
+  border-color: var(--t-accent);
+}
+
+:global(body[data-template='swell']) .stats li {
+  background: var(--t-text);
+  color: var(--t-bg);
+  border-radius: 28px;
+}
+
+:global(body[data-template='swell']) .statLabel {
+  color: color-mix(in srgb, var(--t-bg) 70%, transparent);
+}
+
+:global(body[data-template='swell']) .richText {
+  max-width: 980px;
+}
+
+:global(body[data-template='swell']) .richText p {
+  font-size: clamp(20px, 2.6vw, 30px);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--t-text);
+}
+
+:global(body[data-template='swell']) .button,
+:global(body[data-template='swell']) .buttonInverse {
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+:global(body[data-template='swell']) .promo {
+  border-radius: 28px;
+}
+
+:global(body[data-template='swell']) .logoText {
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+:global(body[data-template='swell']) .footer {
+  background: #111111;
+}

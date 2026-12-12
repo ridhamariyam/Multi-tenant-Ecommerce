@@ -69,7 +69,7 @@ def test_preset_returns_a_copy():
         lambda d: d["tokens"]["colors"].update(text="navy"),  # not a hex colour
         lambda d: d["tokens"]["fonts"].update(body="Comic Sans MS"),  # font not loaded
         lambda d: d.update(template="neon"),
-        lambda d: d["sections"].append({"id": "x", "type": "marquee", "settings": {}}),
+        lambda d: d["sections"].append({"id": "x", "type": "ticker", "settings": {}}),
         lambda d: d["sections"].append(
             {"id": "bad-link", "type": "promo_banner", "settings": {"title": "Hi", "link": "javascript:alert(1)"}}
         ),
@@ -200,11 +200,12 @@ async def test_the_gallery_lists_classic_and_pulse_with_what_the_plan_allows(pla
     def rows(response):
         return [(t["key"], t["current"], t["available"]) for t in response.json()["data"]]
 
+    others = ["pulse", "sol", "loom", "gallery", "rive", "swell"]
     assert rows(await platform.get(f"{THEME}/templates", headers=basic.headers)) == [
-        ("classic", True, True), ("pulse", False, False)
+        ("classic", True, True), *[(k, False, False) for k in others]
     ]
     assert rows(await platform.get(f"{THEME}/templates", headers=growth.headers)) == [
-        ("classic", True, True), ("pulse", False, True)
+        ("classic", True, True), *[(k, False, True) for k in others]
     ]
 
 
@@ -326,4 +327,28 @@ async def test_template_assignment_is_operator_only(platform, make_merchant, bra
     assert (await platform.post(url, json={"template": "pulse"}, headers=brand_a.headers)).status_code == 401
     admin = await make_merchant("op-list@platform.example.com", platform_admin=True)
     listed = (await platform.get("/api/v1/platform/admin/templates", headers=admin.headers)).json()["data"]
-    assert [(t["key"], t["in_gallery"], t["every_plan"]) for t in listed] == [("classic", True, True), ("pulse", True, False)]
+    assert [(t["key"], t["in_gallery"], t["every_plan"]) for t in listed] == [
+        ("classic", True, True), *[(k, True, False) for k in ("pulse", "sol", "loom", "gallery", "rive", "swell")]
+    ]
+
+
+@pytest.mark.parametrize("template", ["sol", "loom", "gallery", "rive", "swell"])
+async def test_a_pro_brand_can_switch_to_each_new_template(template, platform, make_merchant, make_brand):
+    # Requirement 2026-12-12: Pro chooses any template, including the five editorial ones.
+    pro = await make_brand(await make_merchant(f"new-{template}@theme.example.com"), f"New {template}", plan="PRO")
+    basic = await make_brand(await make_merchant(f"new-{template}-basic@theme.example.com"), f"Basic {template}", plan="BASIC")
+
+    drafted = await platform.post(f"{THEME}/draft/template", json={"template": template}, headers=pro.headers)
+    refused = await platform.post(f"{THEME}/draft/template", json={"template": template}, headers=basic.headers)
+
+    assert drafted.status_code == 200, drafted.text
+    assert drafted.json()["data"]["draft"] == PRESETS[template]
+    assert refused.status_code == 403
+
+
+def test_the_new_section_types_validate_and_refuse_bad_settings():
+    document = preset("swell")
+    ThemeDocument.model_validate(document)
+    document["sections"].append({"id": "too-many", "type": "stats", "settings": {"items": [{"value": "1", "label": "x"}] * 5}})
+    with pytest.raises(ValidationError):
+        ThemeDocument.model_validate(document)

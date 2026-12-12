@@ -67,11 +67,14 @@ class HeroSliderSettings(_Closed):
     height: Literal["short", "tall"] = "tall"
     autoplay: bool = True
     button_label: Title = "Shop now"
+    # slider: one banner at a time; split: the first two side by side;
+    # stacked: every banner full width, one under the other.
+    layout: Literal["slider", "split", "stacked"] = "slider"
 
 
 class CategoryGridSettings(_Closed):
     title: Title = "Shop by category"
-    style: Literal["tiles", "circles"] = "tiles"
+    style: Literal["tiles", "circles", "panels"] = "tiles"  # panels: tall photos, label on a button
     limit: int = Field(default=6, ge=2, le=12)
 
 
@@ -137,6 +140,31 @@ class RichTextSettings(_Closed):
     use_store_description: bool = True
 
 
+class MarqueeSettings(_Closed):
+    """A band of text that scrolls sideways (still for anyone who asks for reduced motion)."""
+
+    text: Text = "Free shipping across India · Cash on delivery · Easy exchanges"
+
+
+class StatItem(_Closed):
+    value: Annotated[str, StringConstraints(min_length=1, max_length=12, strip_whitespace=True)]
+    label: Annotated[str, StringConstraints(min_length=1, max_length=60, strip_whitespace=True)]
+
+
+def _default_stats() -> list[StatItem]:
+    return [
+        StatItem(value="100%", label="Made in India"),
+        StatItem(value="7 days", label="Easy exchanges"),
+        StatItem(value="COD", label="Pay on delivery"),
+    ]
+
+
+class StatsSettings(_Closed):
+    """Big numbers with a short label under each."""
+
+    items: list[StatItem] = Field(default_factory=_default_stats, min_length=1, max_length=4)
+
+
 class _SectionBase(_Closed):
     id: SectionId
     enabled: bool = True
@@ -187,6 +215,16 @@ class RichTextSection(_SectionBase):
     settings: RichTextSettings = Field(default_factory=RichTextSettings)
 
 
+class MarqueeSection(_SectionBase):
+    type: Literal["marquee"]
+    settings: MarqueeSettings = Field(default_factory=MarqueeSettings)
+
+
+class StatsSection(_SectionBase):
+    type: Literal["stats"]
+    settings: StatsSettings = Field(default_factory=StatsSettings)
+
+
 SECTION_SETTINGS: dict[str, type[BaseModel]] = {
     "hero_slider": HeroSliderSettings,
     "category_grid": CategoryGridSettings,
@@ -197,12 +235,14 @@ SECTION_SETTINGS: dict[str, type[BaseModel]] = {
     "instagram": InstagramSettings,
     "trust_badges": TrustBadgesSettings,
     "rich_text": RichTextSettings,
+    "marquee": MarqueeSettings,
+    "stats": StatsSettings,
 }
 SECTION_TYPES = tuple(SECTION_SETTINGS)
 Section = Annotated[
     Union[
         HeroSliderSection, CategoryGridSection, ProductRailSection, LookbookSection, PromoBannerSection,
-        TestimonialsSection, InstagramSection, TrustBadgesSection, RichTextSection,
+        TestimonialsSection, InstagramSection, TrustBadgesSection, RichTextSection, MarqueeSection, StatsSection,
     ],
     Field(discriminator="type"),
 ]  # fmt: skip

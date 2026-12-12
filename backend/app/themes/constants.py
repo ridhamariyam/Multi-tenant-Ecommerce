@@ -9,9 +9,16 @@ from __future__ import annotations
 
 # Templates a store can use today: presets of one engine (app.themes.presets).
 # Classic is every plan's template and Basic's only one.
-TEMPLATES = ("classic", "pulse")
+# Pro (theme_templates_all) also gets five editorial templates added 2026-12-12:
+# sol, loom, gallery, rive and swell.
+TEMPLATES = ("classic", "pulse", "sol", "loom", "gallery", "rive", "swell")
 CLASSIC = "classic"
 PULSE = "pulse"
+SOL = "sol"
+LOOM = "loom"
+GALLERY = "gallery"
+RIVE = "rive"
+SWELL = "swell"
 
 # Templates that existed before (migration e2a4c6e8f0b1). They stay valid in
 # store_theme_versions so history is kept, but nothing can use them again.
@@ -26,8 +33,7 @@ LEGACY_THEMES = {
     "luxe": CLASSIC,
     "ethnic": CLASSIC,
     "street": PULSE,
-    CLASSIC: CLASSIC,
-    PULSE: PULSE,
+    **{t: t for t in TEMPLATES},
 }
 
 # 2: the original Classic/Pulse section set. Version 1 documents (the retired
@@ -38,7 +44,8 @@ MAX_SECTIONS = 40
 VERSION_HISTORY_LIMIT = 50
 
 # Google Fonts the storefront loads; a theme may only name these.
-FONTS = ("Inter", "Montserrat", "Playfair Display")
+FONTS = ("Inter", "Montserrat", "Playfair Display", "Cormorant Garamond", "DM Sans", "Space Grotesk")
+SERIF_FONTS = ("Playfair Display", "Cormorant Garamond")
 RADII = ("none", "small", "medium", "large", "pill")
 SPACINGS = ("compact", "regular", "airy")
 

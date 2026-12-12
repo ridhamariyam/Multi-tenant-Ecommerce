@@ -232,6 +232,10 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
       </section>
     );
   },
+
+  // Sections of the newer templates; Classic's preset doesn't use them.
+  marquee: () => null,
+  stats: () => null,
 };
 
 function render(section: ThemeSection, ctx: Context): ReactNode {
