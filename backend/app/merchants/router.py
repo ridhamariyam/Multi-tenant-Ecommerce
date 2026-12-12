@@ -13,6 +13,7 @@ from app.merchants.dependencies import CurrentAccount
 from app.merchants.schemas import (
     MerchantAccountRead,
     MerchantLogin,
+    MerchantProfileUpdate,
     MerchantRefresh,
     MerchantRegister,
     MerchantSession,
@@ -94,6 +95,14 @@ async def logout(data: MerchantRefresh, session: AsyncSession = Depends(get_db))
 @router.get("/me", response_model=ApiResponse[MerchantAccountRead], summary="The signed-in account")
 async def me(account: CurrentAccount) -> ApiResponse[MerchantAccountRead]:
     return ok(MerchantAccountRead.model_validate(account), message="Account")
+
+
+@router.patch("/me", response_model=ApiResponse[MerchantAccountRead], summary="Edit the signed-in account's name and phone")
+async def update_me(
+    data: MerchantProfileUpdate, account: CurrentAccount, session: AsyncSession = Depends(get_db)
+) -> ApiResponse[MerchantAccountRead]:
+    updated = await MerchantAuthService(session).update_profile(account, data)
+    return ok(updated, message="Profile saved")
 
 
 class ForgotPassword(BaseModel):

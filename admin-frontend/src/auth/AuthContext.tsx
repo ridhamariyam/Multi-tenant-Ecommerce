@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { getMe, login as loginRequest, logout as logoutRequest } from "../api/auth";
 import type { LoginRole } from "../api/auth";
 import { setUnauthorizedHandler } from "../api/client";
-import { getMerchant, loginMerchant, logoutMerchant, registerMerchant, switchBrand } from "../api/platform";
+import { getMerchant, loginMerchant, logoutMerchant, registerMerchant, switchBrand, updateMerchant } from "../api/platform";
 import type { MerchantAccount } from "../types/platform";
 import type { UserProfile } from "../types/user";
 import {
@@ -45,6 +45,8 @@ interface AuthState {
   /** Close the open brand and go back to the brand list. */
   leaveBrand: () => void;
   logout: (notice?: string) => void;
+  /** Save the merchant account's name and phone (the open brand's staff row takes the name too). */
+  saveProfile: (data: { name: string; phone: string | null }) => Promise<void>;
   can: (permission: string) => boolean;
   isAdmin: boolean;
 }
@@ -157,6 +159,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me.data);
   }, [logout]);
 
+  const saveProfile = useCallback(async (data: { name: string; phone: string | null }) => {
+    const saved = (await updateMerchant(data)).data;
+    setMerchant(saved);
+    setUser((current) => (current ? { ...current, name: saved.name ?? current.name } : current));
+  }, []);
+
   const value = useMemo<AuthState>(
     () => ({
       user,
@@ -170,10 +178,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       openBrand,
       leaveBrand,
       logout,
+      saveProfile,
       can: (permission) => !!user && user.permissions.includes(permission),
       isAdmin: user?.role === "ADMIN",
     }),
-    [user, merchant, brandId, checking, notice, login, merchantLogin, merchantRegister, openBrand, leaveBrand, logout]
+    [user, merchant, brandId, checking, notice, login, merchantLogin, merchantRegister, openBrand, leaveBrand, logout, saveProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

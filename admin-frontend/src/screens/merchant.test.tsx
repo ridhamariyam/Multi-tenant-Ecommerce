@@ -394,4 +394,34 @@ describe("setup checklist and courier account", () => {
     const put = calls.find((c) => c.init.method === "PUT" && c.url.pathname.endsWith("/provider/account"))!;
     expect(JSON.parse(String(put.init.body))).toEqual({ api_email: "api@brand.example", api_password: "s3cret" });
   });
+
+  it("shows the account's phone on Profile and saves an edited name and phone", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    saveTokens("brand-access", null);
+    setBrandId("brand-1");
+    const withPhone = { ...ACCOUNT, phone: "+91 90000 11111" };
+    const { calls } = mockFetch(
+      route("GET", "/platform/auth/me", () => ok(withPhone)),
+      route("PATCH", "/platform/auth/me", (_url, init) => ok({ ...withPhone, ...JSON.parse(String(init.body)) })),
+      route("GET", "/auth/me", () => ok({ ...ADMIN, phone: null })),
+      route("GET", "/brand/store", () => ok(STORE)),
+      route("GET", /\/api\/v1\/admin\//, () => ok([])),
+    );
+    renderAt("/profile");
+
+    const fields = await screen.findByText("Phone");
+    await waitFor(() => expect(fields.nextElementSibling).toHaveTextContent("+91 90000 11111"));
+    const name = await screen.findByLabelText("Name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Alzam Ibrahim");
+    const phone = screen.getByLabelText("Phone (WhatsApp)");
+    await userEvent.clear(phone);
+    await userEvent.type(phone, "9037206737");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+    const patch = calls.find((c) => c.init.method === "PATCH")!;
+    expect(JSON.parse(String(patch.init.body))).toEqual({ name: "Alzam Ibrahim", phone: "9037206737" });
+    expect(fields.nextElementSibling).toHaveTextContent("9037206737");
+  });
 });

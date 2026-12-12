@@ -28,6 +28,8 @@ export const loginMerchant = (email: string, password: string) =>
 export const logoutMerchant = (refreshToken: string) =>
   request<null>("/platform/auth/logout", { method: "POST", body: { refresh_token: refreshToken }, auth: false });
 export const getMerchant = () => request<MerchantAccount>("/platform/auth/me", { session: "platform" });
+export const updateMerchant = (body: { name: string; phone: string | null }) =>
+  request<MerchantAccount>("/platform/auth/me", { method: "PATCH", body, session: "platform" });
 
 // Brands: list, create, open.
 export const listMyBrands = () => request<BrandMembership[]>("/brands/me", { session: "platform" });

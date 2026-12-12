@@ -388,6 +388,8 @@ async def create_client_store(
         )
         session.add(account)
         await session.flush()
+    elif data.owner_phone and not account.phone:
+        account.phone = data.owner_phone  # the phone given here shows on the owner's profile
     registered = await BrandService(session, account).register(
         BrandRegister(
             name=data.store_name,

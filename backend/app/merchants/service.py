@@ -21,6 +21,7 @@ from app.merchants.models import MerchantAccount, MerchantRefreshToken
 from app.merchants.schemas import (
     MerchantAccountRead,
     MerchantLogin,
+    MerchantProfileUpdate,
     MerchantRegister,
     MerchantSession,
 )
@@ -42,6 +43,19 @@ class MerchantAuthService:
         return await self.session.scalar(
             select(MerchantAccount).where(MerchantAccount.email == email.strip().lower())
         )
+
+    async def update_profile(self, account: MerchantAccount, data: MerchantProfileUpdate) -> MerchantAccountRead:
+        """Save the account's name and phone; its staff row in each brand takes the new name too."""
+        from app.brands.models import BrandMember
+        from app.users.models import User
+
+        account.name = data.name
+        account.phone = data.phone
+        user_ids = select(BrandMember.user_id).where(BrandMember.account_id == account.id)
+        await self.session.execute(update(User).where(User.id.in_(user_ids)).values(name=data.name))
+        await self.session.commit()
+        await self.session.refresh(account)
+        return MerchantAccountRead.model_validate(account)
 
     async def register(self, data: MerchantRegister) -> MerchantSession:
         if await self.get_by_email(data.email) is not None:

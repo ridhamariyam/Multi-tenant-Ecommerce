@@ -34,6 +34,27 @@ class MerchantRefresh(BaseModel):
     refresh_token: str = Field(min_length=1)
 
 
+class MerchantProfileUpdate(BaseModel):
+    """The signed-in account's own name and phone. A blank phone clears it."""
+
+    name: str = Field(min_length=1, max_length=150)
+    phone: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Enter your name")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None
+
+
 class MerchantAccountRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

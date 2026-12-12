@@ -11,17 +11,55 @@ import type { GuidanceControls } from "../components/guidance/guidanceConfig";
 import ContextualGuidance from "../components/guidance/ContextualGuidance";
 
 export function Profile() {
-  const { user } = useAuth();
+  const { user, merchant } = useAuth();
+  // Signed in with an Ecomme account: its name and phone are the ones to show and edit.
+  const name = merchant?.name ?? user?.name;
+  const phone = merchant ? merchant.phone : user?.phone;
   return <>
     <PageHeader title="Profile" subtitle="Your Ecomme workspace account" />
     <div className="panel account-panel"><dl className="account-fields">
-      <div><dt>Name</dt><dd>{user?.name || "—"}</dd></div>
-      <div><dt>Email</dt><dd>{user?.email || "—"}</dd></div>
-      <div><dt>Phone</dt><dd>{user?.phone || "—"}</dd></div>
-      <div><dt>Role</dt><dd>{user?.role}</dd></div>
+      <div><dt>Name</dt><dd>{name || "—"}</dd></div>
+      <div><dt>Email</dt><dd>{merchant?.email || user?.email || "—"}</dd></div>
+      <div><dt>Phone</dt><dd>{phone || "—"}</dd></div>
+      {user && <div><dt>Role</dt><dd>{user.role}</dd></div>}
     </dl></div>
+    {merchant && <EditProfile key={merchant.id} name={merchant.name ?? ""} phone={merchant.phone ?? ""} />}
     <ChangePassword />
   </>;
+}
+
+function EditProfile({ name, phone }: { name: string; phone: string }) {
+  const { saveProfile } = useAuth();
+  const [form, setForm] = useState({ name, phone });
+  const action = useAction();
+  const changed = form.name.trim() !== name || form.phone.trim() !== phone;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await action.run(
+      () => saveProfile({ name: form.name.trim(), phone: form.phone.trim() || null }),
+      "Profile saved.",
+      "Could not save your profile",
+    );
+  }
+  return (
+    <section className="panel account-panel" aria-labelledby="edit-profile-title">
+      <h3 id="edit-profile-title">Edit profile</h3>
+      <form className="form" onSubmit={submit}>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input autoComplete="name" value={form.name} required maxLength={150}
+            onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label className="field">
+          <span className="field-label">Phone (WhatsApp)</span>
+          <input type="tel" autoComplete="tel" value={form.phone} maxLength={20} placeholder="+91 90000 00000"
+            onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </label>
+        <StatusMessage status={action.status} />
+        <button className="primary" disabled={action.busy || !changed || !form.name.trim()}>Save profile</button>
+      </form>
+    </section>
+  );
 }
 
 const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
