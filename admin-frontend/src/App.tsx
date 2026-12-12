@@ -19,7 +19,7 @@ import CampaignsSection from "./features/marketing/CampaignsSection";
 import AiStudioSection from "./features/ai/AiStudioSection";
 import LooksSection from "./features/looks/LooksSection";
 import { Profile, Settings } from "./screens/Account";
-import DashboardOverview from "./features/overview/DashboardOverview";
+import Home from "./features/overview/Home";
 import OrderSection from "./features/orders/OrderSection";
 import OrderDetail from "./features/orders/OrderDetail";
 import CustomerSection from "./features/customers/CustomerSection";
@@ -66,7 +66,7 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route index element={guard(P.dashboard, <DashboardOverview />)} />
+        <Route index element={guard(P.dashboard, <Home />)} />
         <Route path="dashboard" element={<Navigate to="/" replace />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />

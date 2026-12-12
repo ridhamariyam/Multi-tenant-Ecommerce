@@ -11,6 +11,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 export default function BasicBilling({ data: initial }: { data: Billing }) {
   const planState = usePlanState();
   const [data, setData] = useState(initial);
+  const [openedAt] = useState(() => Date.now());
   const { action, pay } = usePlanCheckout((next) => {
     setData(next);
     planState.refresh();
@@ -29,7 +30,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
   // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
-  const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > Date.now();
+  const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > openedAt;
   const canPayOnline = plan.is_public && data.online_billing && (!byRazorpay || data.paused);
 
   let status = "";

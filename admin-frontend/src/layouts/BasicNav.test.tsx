@@ -26,6 +26,9 @@ async function setup(path: string, opts: { features?: Record<string, boolean> | 
   mockFetch(
     route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
     route("GET", "/auth/me", () => ok(profile({ role: opts.role ?? "ADMIN", permissions: opts.permissions ?? ALL }))),
+    route("GET", "/admin/dashboard", () => ok(OVERVIEW)),
+    route("GET", "/admin/reports/sales", () => ok({ rows: [], summary: { orders: 0, revenue: "0", average_order_value: "0" }, currency: "INR" })),
+    route("GET", "/brand/setup", () => ok({ required_done: 1, required_total: 1, items: [] })),
     route("GET", "/brands/me", () => ok(Array.from({ length: opts.brands ?? 1 }, (_, i) => ({ membership_id: `m${i}`, role: "OWNER", basic: i === 0, brand: { id: `brand-${i + 1}`, name: `B${i}` }, store: null })))),
     route("GET", "/brand/billing", () => (features === null ? { status: 403, body: { success: false, error: { code: "X", message: "no" } } } : ok(billing(features)))),
     route("GET", "/brand/store", () => ok({ id: "s", name: "Shop", subdomain: "shop", url: "http://shop", theme: "classic", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null })),
@@ -40,6 +43,21 @@ async function setup(path: string, opts: { features?: Record<string, boolean> | 
   renderApp(path);
   return screen.findByRole("navigation", { name: "Admin sections" });
 }
+
+const METRIC = { order_count: 0, revenue: "0", previous_order_count: 0, previous_revenue: "0", order_count_change_pct: null, revenue_change_pct: null };
+const OVERVIEW = {
+  sales: { today: METRIC, week: METRIC, month: METRIC, total_order_count: 0, total_revenue: "0" },
+  orders: { today: 0, pending: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0 }, products: { total: 0 },
+  inventory: { low_stock_count: 0, out_of_stock_count: 0, low_stock_variants: [], out_of_stock_variants: [] },
+  customers: { total: 0, new_today: 0, new_this_month: 0 },
+  payments: { paid_count: 0, pending_count: 0, failed_count: 0, refunded_count: 0, today_paid_amount: "0" }, recent_orders: [],
+  insights: {
+    attention: { new_orders: 0, awaiting_packing: 0, awaiting_shipment: 0, in_transit: 0, advance_pending: 0 },
+    comparison: { today_orders: 0, today_revenue: "0", yesterday_orders: 0, yesterday_revenue: "0", last_week_orders: 0, last_week_revenue: "0", orders_vs_yesterday_pct: null, revenue_vs_yesterday_pct: null, orders_vs_last_week_pct: null, revenue_vs_last_week_pct: null },
+    last_30_days: { revenue: "0", orders: 0, average_order_value: "0", return_rate: null, cancellation_rate: null, cod_orders: 0, prepaid_orders: 0, cod_share_pct: null, new_customers: 0, returning_customers: 0 },
+    visitors_today: null, visitors_note: "",
+  },
+};
 
 const BASIC_MENU = ["Home", "Orders", "Products", "Customers", "Coupons", "Reviews", "My store", "Payments", "Delivery", "GST & invoices", "Plan & billing"];
 
@@ -98,5 +116,16 @@ describe("Basic console menu", () => {
   it("shows My store to staff who can only edit website pages, opening Website pages", async () => {
     const nav = await setup("/orders", { role: "STAFF", permissions: [P.ordersView, P.cmsView] });
     expect(await within(nav).findByRole("link", { name: "My store" })).toHaveAttribute("href", "/cms");
+  });
+
+  it("opens the simple Basic dashboard at Home", async () => {
+    await setup("/");
+    expect(await screen.findByRole("heading", { name: "Hello, Owner" })).toBeInTheDocument();
+    expect(screen.queryByText("Welcome back, Admin")).not.toBeInTheDocument();
+  });
+
+  it("keeps the full dashboard for other plans", async () => {
+    await setup("/", { features: PRO_FEATURES });
+    expect(await screen.findByText("Welcome back, Admin")).toBeInTheDocument();
   });
 });
