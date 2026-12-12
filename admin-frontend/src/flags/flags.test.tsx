@@ -48,7 +48,7 @@ describe("parked features", () => {
     renderWithServerFlags("/ai-studio");
 
     const nav = await screen.findByRole("navigation", { name: "Admin sections" });
-    expect(within(nav).getByRole("link", { name: "Products" })).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: "Products" })).toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "AI studio" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /AI studio/i })).not.toBeInTheDocument();
   });
