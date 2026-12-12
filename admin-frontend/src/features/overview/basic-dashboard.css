@@ -29,7 +29,8 @@
 .basic-chart h3 { margin: 0 0 8px; }
 .basic-chart-total { margin: 0 0 6px; font-size: 1.2rem; }
 
-.basic-bars { width: 100%; height: auto; display: block; }
+.basic-bars { display: block; max-width: 100%; }
+.basic-chart-empty { margin: 4px 0 0; }
 .basic-bars .basic-axis { stroke: var(--line); stroke-width: 1; }
 .basic-bar path { fill: #257de0; }
 .basic-bar:hover path { fill: #1a5fb0; }

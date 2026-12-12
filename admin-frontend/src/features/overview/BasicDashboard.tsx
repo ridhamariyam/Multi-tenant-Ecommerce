@@ -5,6 +5,7 @@ import { getReport } from "../../api/reports";
 import { useAuth } from "../../auth/AuthContext";
 import { P } from "../../auth/permissions";
 import { useApi } from "../../hooks/useApi";
+import { useElementWidth } from "../../hooks/useElementWidth";
 import SetupCard from "../setup/SetupCard";
 import { utcDate } from "./dashboardData";
 import type { SalesReport } from "./dashboardData";
@@ -105,16 +106,19 @@ export default function BasicDashboard() {
 function SalesBars({ days, report }: { days: string[]; report: SalesReport }) {
   const byDay = new Map(report.rows.map((row) => [row.period.slice(0, 10), row]));
   const points = days.map((day) => ({ day, revenue: Number(byDay.get(day)?.revenue ?? 0), orders: byDay.get(day)?.orders ?? 0 }));
+  const [ref, measured] = useElementWidth<HTMLDivElement>(700);
   const max = Math.max(1, ...points.map((p) => p.revenue));
-  const W = 700, H = 220, top = 24, bottom = 28, gap = 14;
+  // Drawn at the real width and a fixed height, so text stays its normal size on any screen.
+  const W = Math.max(280, measured), H = 200, top = 24, bottom = 28, gap = Math.min(18, W / 30);
   const slot = W / points.length;
   const bar = slot - gap;
   const total = points.reduce((sum, p) => sum + p.revenue, 0);
   const peak = points.reduce((a, b) => (b.revenue > a.revenue ? b : a), points[0]);
   return (
-    <>
+    <div ref={ref}>
       <p className="basic-chart-total"><strong>{rupees(total)}</strong> <span className="muted">in 7 days</span></p>
-      <svg className="basic-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Sales, last 7 days: ${rupees(total)} in total`}>
+      {total === 0 && <p className="muted basic-chart-empty">No sales yet in the last 7 days. They'll show here day by day.</p>}
+      <svg className="basic-bars" width={W} height={total === 0 ? 60 : H} viewBox={`0 ${total === 0 ? H - 60 : 0} ${W} ${total === 0 ? 60 : H}`} role="img" aria-label={`Sales, last 7 days: ${rupees(total)} in total`}>
         <line x1="0" x2={W} y1={H - bottom} y2={H - bottom} className="basic-axis" />
         {points.map((p, i) => {
           const h = p.revenue > 0 ? Math.max(4, ((H - top - bottom) * p.revenue) / max) : 0;
@@ -136,7 +140,7 @@ function SalesBars({ days, report }: { days: string[]; report: SalesReport }) {
         <thead><tr><th>Day</th><th>Sales</th><th>Orders</th></tr></thead>
         <tbody>{points.map((p) => <tr key={p.day}><td>{p.day}</td><td>{rupees(p.revenue)}</td><td>{p.orders}</td></tr>)}</tbody>
       </table>
-    </>
+    </div>
   );
 }
 

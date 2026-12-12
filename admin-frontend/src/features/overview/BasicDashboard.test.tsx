@@ -18,11 +18,11 @@ const overview = {
   },
 };
 
-function setup(gateway: { connected: boolean }) {
+function setup(gateway: { connected: boolean }, salesRows?: unknown[]) {
   return mockFetch(
     route("GET", "/admin/dashboard", () => ok(overview)),
     route("GET", "/admin/payment-gateway", () => ok({ source: gateway.connected ? "own" : "none", connected: gateway.connected, is_enabled: gateway.connected, key_id: null, mode: null, has_webhook_secret: false, verified_at: null, webhook_url: "" })),
-    route("GET", "/admin/reports/sales", () => ok({ currency: "INR", summary: { orders: 5, revenue: "3597.00", average_order_value: "719.40" }, rows: [{ period: days[6], orders: 2, revenue: "2398.00", average_order_value: "1199" }, { period: days[5], orders: 1, revenue: "1199.00", average_order_value: "1199" }] })),
+    route("GET", "/admin/reports/sales", () => ok({ currency: "INR", summary: { orders: 5, revenue: "3597.00", average_order_value: "719.40" }, rows: salesRows ?? [{ period: days[6], orders: 2, revenue: "2398.00", average_order_value: "1199" }, { period: days[5], orders: 1, revenue: "1199.00", average_order_value: "1199" }] })),
     route("GET", "/admin/reports/sales-by-product", () => ok([{ product_id: "p1", product_name: "Denim jeans", units_sold: 3, net_sales: "2997.00" }, { product_id: "p2", product_name: "Kids T-shirt", units_sold: 2, net_sales: "600.00" }])),
   );
 }
@@ -80,5 +80,12 @@ describe("Basic dashboard", () => {
     const best = await screen.findByRole("list", { name: "Best sellers, last 7 days" });
     expect(within(best).getAllByRole("listitem")[0]).toHaveTextContent("Denim jeans");
     expect(within(best).getAllByRole("listitem")[0]).toHaveTextContent("₹2,997");
+  });
+
+  it("says so plainly when there were no sales", async () => {
+    setup({ connected: true }, []);
+    show();
+    const section = await screen.findByRole("region", { name: "Sales, last 7 days" });
+    expect(await within(section).findByText("No sales yet in the last 7 days. They'll show here day by day.")).toBeInTheDocument();
   });
 });
