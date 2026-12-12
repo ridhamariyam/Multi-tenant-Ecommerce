@@ -12,6 +12,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    # Fails when a commit in this PR (or push) adds a key, password or token.
+    # Only the new commits are scanned: history before this job existed holds
+    # one leak (45f9f94, rotated 2026-12-12) that would otherwise fail every run.
+    # A false positive: add `gitleaks:allow` as a comment on that line.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commits to scan
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            echo "range=$PR_BASE..$PR_HEAD" >> "$GITHUB_OUTPUT"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            echo "range=$AFTER~1..$AFTER" >> "$GITHUB_OUTPUT"
+          else
+            echo "range=$BEFORE..$AFTER" >> "$GITHUB_OUTPUT"
+          fi
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git --redact --verbose --exit-code 1 --log-opts="--no-merges ${{ steps.range.outputs.range }}" /repo
+
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 60
