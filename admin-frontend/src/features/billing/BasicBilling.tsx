@@ -28,6 +28,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const due = next ? next.total : price + setup;
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
+  // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
+  const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > Date.now();
   const canPayOnline = plan.is_public && data.online_billing && (!byRazorpay || data.paused);
 
   let status = "";
@@ -49,7 +51,9 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
       )}
-      {canPayOnline ? (
+      {notDueYet && !byRazorpay ? (
+        <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
+      ) : canPayOnline ? (
         <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>
       ) : byRazorpay && !data.paused ? (
         <p className="muted">Paid automatically through Razorpay on the due date.</p>

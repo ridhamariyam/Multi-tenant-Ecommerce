@@ -94,4 +94,17 @@ describe("Plan & billing on Basic", () => {
     show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: false }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, false));
     expect(screen.getByText("Want Pro? Call 9037206737.")).toBeInTheDocument();
   });
+
+  it("keeps a paid month closed for payment until its due date, but still offers Pro", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2099-01-19T10:35:30Z", setupPaid: true }, true,
+      { plans: [{ code: "PRO", name: "Pro", monthly_price: 169900, is_public: true }] }));
+    expect(screen.queryByRole("button", { name: /^Pay/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Next payment opens on 19 Jan 2099")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
+  });
+
+  it("opens the payment on the due date", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2020-01-19T10:35:30Z", setupPaid: true }));
+    expect(screen.getByRole("button", { name: "Pay ₹799" })).toBeInTheDocument();
+  });
 });
