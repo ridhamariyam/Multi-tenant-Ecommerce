@@ -35,7 +35,7 @@ describe("lookbooks", () => {
     });
   });
 
-  it("on Basic, offers an upgrade instead of the editor and keeps old looks visible", async () => {
+  it("on Basic, the Lookbooks page is replaced by the Pro upgrade notice (old looks are kept, not shown)", async () => {
     savePlatformTokens("platform-access", "platform-refresh");
     saveTokens("brand-access", null);
     setBrandId("brand-1");
@@ -57,10 +57,10 @@ describe("lookbooks", () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByText(/Lookbooks are included in the Pro plan/)).toBeInTheDocument();
-    expect(await screen.findByText("Monsoon")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "This is part of Pro" })).toBeInTheDocument();
+    expect(screen.queryByText("Monsoon")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New look" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/billing");
+    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/billing");
   });
 });
