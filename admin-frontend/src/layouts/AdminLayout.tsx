@@ -7,7 +7,7 @@ import type { GuidanceControls, GuidancePreference } from "../components/guidanc
 import { useAuth } from "../auth/AuthContext";
 import AdminRefreshProvider from "./AdminRefreshProvider";
 import Sidebar from "./Sidebar";
-import PlanGate from "../features/billing/PlanGate";
+import PlanGate, { PlanProvider } from "../features/billing/PlanGate";
 
 // The signed-in shell: sidebar navigation, header and the current screen.
 function AdminLayout() {
@@ -26,11 +26,11 @@ function AdminLayout() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
   return (
-    <AdminRefreshProvider><div className="admin-layout">
+    <AdminRefreshProvider><PlanProvider><div className="admin-layout">
       <Sidebar open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <button type="button" className="sidebar-backdrop" aria-label="Dismiss menu" onClick={() => setMenuOpen(false)} />}
       <GuidanceArea key={guidanceKey} storageKey={guidanceKey} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)} />
-    </div></AdminRefreshProvider>
+    </div></PlanProvider></AdminRefreshProvider>
   );
 }
 

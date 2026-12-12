@@ -17,13 +17,8 @@ interface PlanState {
 const PlanContext = createContext<PlanState>({ billing: null, refresh: () => undefined });
 export const usePlanState = () => useContext(PlanContext);
 
-/**
- * Merchant mode only: a trial countdown on every screen and, when the brand
- * is paused (trial over and unpaid, or subscription ended), a "choose a plan"
- * screen in place of everything except billing and orders. The server is the
- * authority (the storefront is closed there); this only explains it.
- */
-export default function PlanGate({ children }: { children: ReactNode }) {
+/** Loads the open brand's billing once for the whole console (sidebar, banners, pages). */
+export function PlanProvider({ children }: { children: ReactNode }) {
   const { merchant, brandId } = useAuth();
   const { pathname } = useLocation();
   const [loaded, setLoaded] = useState<Billing | null>(null);
@@ -44,11 +39,23 @@ export default function PlanGate({ children }: { children: ReactNode }) {
   }, [enabled, brandId, onBilling, version]);
 
   const billing = enabled ? loaded : null;
+  return <PlanContext.Provider value={{ billing, refresh }}>{children}</PlanContext.Provider>;
+}
+
+/**
+ * Merchant mode only: a trial countdown on every screen and, when the brand
+ * is paused (trial over and unpaid, or subscription ended), a "choose a plan"
+ * screen in place of everything except billing and orders. The server is the
+ * authority (the storefront is closed there); this only explains it.
+ */
+export default function PlanGate({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { billing } = usePlanState();
   const open = OPEN_WHEN_PAUSED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const trialing = billing?.subscription?.status === "TRIALING" && billing.subscription.billing_provider === "manual";
 
   return (
-    <PlanContext.Provider value={{ billing, refresh }}>
+    <>
       {billing && !billing.paused && trialing && billing.trial_days_left !== null && (
         <div className="plan-banner" role="status">
           <span>
@@ -77,7 +84,7 @@ export default function PlanGate({ children }: { children: ReactNode }) {
         </div>
       )}
       {billing?.paused && !open ? <Paywall billing={billing} /> : children}
-    </PlanContext.Provider>
+    </>
   );
 }
 
