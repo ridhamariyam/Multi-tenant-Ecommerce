@@ -1,0 +1,56 @@
+import { useState } from "react";
+import type { Billing } from "../../api/billing";
+import StatusMessage from "../../components/common/StatusMessage";
+import { usePlanState } from "./PlanGate";
+import { usePlanCheckout } from "./usePlanCheckout";
+
+const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** Plan & billing on Basic: the plan and what is due, nothing else. */
+export default function BasicBilling({ data: initial }: { data: Billing }) {
+  const planState = usePlanState();
+  const [data, setData] = useState(initial);
+  const { action, pay } = usePlanCheckout((next) => {
+    setData(next);
+    planState.refresh();
+  });
+  const plan = data.effective_plan;
+  const sub = data.subscription;
+  if (!plan) return null;
+
+  const yearly = sub?.billing_period === "yearly";
+  const price = yearly ? plan.yearly_price : plan.monthly_price;
+  const setup = sub?.setup_fee_paid ? 0 : plan.setup_fee;
+  const due = price + setup;
+  const byRazorpay = sub?.billing_provider === "razorpay";
+  const canPayOnline = plan.is_public && data.online_billing && (!byRazorpay || data.paused);
+
+  let status = "";
+  if (data.paused) status = "Your store is paused until you pay";
+  else if (sub?.status === "TRIALING") status = `Free trial until ${day(sub.current_period_end)}`;
+  else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
+
+  return (
+    <section className="panel basic-billing" aria-labelledby="basic-billing-plan">
+      <StatusMessage status={action.status} />
+      <h3 id="basic-billing-plan">{plan.name}</h3>
+      <p className="basic-billing-price">{rupees(price)}/{yearly ? "year" : "month"}</p>
+      {status && <p className="muted">{status}</p>}
+      {sub && (
+        <div className="basic-billing-due">
+          <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
+          <strong className="basic-billing-amount">{rupees(due)}</strong>
+          {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup</span>}
+        </div>
+      )}
+      {canPayOnline ? (
+        <button className="primary" disabled={action.busy} onClick={() => pay(plan.code)}>Pay {rupees(due)}</button>
+      ) : byRazorpay && !data.paused ? (
+        <p className="muted">Paid automatically through Razorpay on the due date.</p>
+      ) : (
+        <p className="muted">We'll send you a payment link on WhatsApp. Questions? Call 9037206737.</p>
+      )}
+    </section>
+  );
+}

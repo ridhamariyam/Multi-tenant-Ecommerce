@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cancelSubscription, confirmCheckout, confirmPack, getBilling, startCheckout, startPackCheckout } from "../../api/billing";
+import { cancelSubscription, confirmPack, getBilling, startPackCheckout } from "../../api/billing";
 import type { Billing, Pack, Plan } from "../../api/billing";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
@@ -10,7 +10,10 @@ import { useApi } from "../../hooks/useApi";
 import { formatMoney } from "../../utils/formatters";
 import ReferralCard from "../referrals/ReferralCard";
 import MeteredUsage from "./MeteredUsage";
-import { authorizeSubscription, payOrder } from "./razorpayCheckout";
+import { payOrder } from "./razorpayCheckout";
+import { isBasic } from "./basic";
+import BasicBilling from "./BasicBilling";
+import { usePlanCheckout } from "./usePlanCheckout";
 import { usePlanState } from "./PlanGate";
 import { useFlag } from "../../flags/FlagsContext";
 import "./billing.css";
@@ -34,7 +37,7 @@ export default function BillingSection() {
       <PageHeader title="Plan & billing" subtitle="Your plan, its limits, and payments to Ecomme" />
       {billing.error && <div className="status status-error" role="alert">{billing.error}</div>}
       {!billing.data && !billing.error && <div className="state">Loading…</div>}
-      {billing.data && <BillingView initial={billing.data} />}
+      {billing.data && (isBasic(billing.data) ? <BasicBilling data={billing.data} /> : <BillingView initial={billing.data} />)}
     </div>
   );
 }
@@ -54,36 +57,8 @@ function BillingView({ initial }: { initial: Billing }) {
   const sub = data.subscription;
   const paid = sub?.billing_provider === "razorpay";
 
-  async function upgrade(plan: Plan) {
-    const started = await action.run(() => startCheckout(plan.code), null, "Could not start the payment");
-    if (!started?.data) return;
-    const c = started.data;
-    let result;
-    try {
-      result = await authorizeSubscription(
-        {
-          keyId: c.key_id,
-          subscriptionId: c.subscription_id,
-          description: c.first_charge_at
-            ? `${c.plan_name} — first charge ${date(c.first_charge_at)}, then monthly`
-            : `${c.plan_name} — monthly`,
-          email: merchant?.email,
-        },
-        (message) => action.setStatus({ type: "error", text: message }),
-      );
-    } catch (e) {
-      action.setStatus({ type: "error", text: e instanceof Error ? e.message : String(e) });
-      return;
-    }
-    if (result.kind === "dismissed") {
-      action.setStatus({ type: "error", text: "Payment window closed. Your plan has not changed." });
-      return;
-    }
-    const { kind: _kind, ...signed } = result;
-    void _kind;
-    const confirmed = await action.run(() => confirmCheckout(signed), `You're on ${c.plan_name}.`, "Could not confirm the payment");
-    if (confirmed?.data) update(confirmed.data);
-  }
+  const checkout = usePlanCheckout(update, action);
+  const upgrade = (plan: Plan) => checkout.pay(plan.code);
 
   async function buyPack(pack: Pack) {
     const started = await action.run(() => startPackCheckout(pack.code), null, "Could not start the payment");

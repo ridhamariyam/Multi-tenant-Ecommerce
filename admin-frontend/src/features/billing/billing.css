@@ -33,3 +33,12 @@
 .billing-referral-link { display: flex; gap: 8px; flex-wrap: wrap; }
 .billing-referral-link input { flex: 1 1 240px; min-width: 0; }
 .billing-referral-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; }
+
+/* Basic: one card with the plan and what is due. */
+.basic-billing { max-width: 480px; display: grid; gap: 10px; }
+.basic-billing h3 { margin: 0; font-size: 1.4rem; }
+.basic-billing p { margin: 0; }
+.basic-billing-price { font-size: 1.1rem; font-weight: 600; }
+.basic-billing-due { display: grid; gap: 2px; padding: 14px 16px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.basic-billing-amount { font-size: 1.8rem; line-height: 1.2; }
+.basic-billing .primary { justify-self: start; min-height: 44px; padding-inline: 24px; }
