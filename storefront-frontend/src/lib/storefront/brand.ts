@@ -20,6 +20,8 @@ import type { ThemeDocument } from '@/types/theme';
 export interface StorefrontBrand {
   name: string;
   slug: string;
+  /** <subdomain>.<platform root>; null for a store without one. */
+  subdomain: string | null;
   description: string | null;
   logoUrl: string | null;
   faviconUrl: string | null;
@@ -58,6 +60,7 @@ interface ResolveResponse {
   brand: { name: string; slug: string; description: string | null; logo_url: string | null; currency: string };
   store: {
     name: string;
+    subdomain: string | null;
     theme: string;
     logo_url: string | null;
     favicon_url: string | null;
@@ -96,6 +99,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
       brand: {
         name: store.name || brand.name,
         slug: brand.slug,
+        subdomain: store.subdomain ?? null,
         description: brand.description,
         logoUrl: store.logo_url ?? brand.logo_url,
         faviconUrl: store.favicon_url,

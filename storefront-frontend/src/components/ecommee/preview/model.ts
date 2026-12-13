@@ -120,6 +120,7 @@ export function previewBrand(store: PreviewStore, origin: string): StorefrontBra
   return {
     name: store.name.trim() || 'Your Brand',
     slug: 'preview',
+    subdomain: null,
     description: store.tagline.trim() || null,
     logoUrl: store.logo ? absolute(store.logo, origin) : null,
     faviconUrl: null,

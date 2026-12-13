@@ -1,4 +1,5 @@
 import { DEMO_STORE_SLUG, SLYD_DEMO } from './slydDemo';
+import { storeTemplate } from './storeTemplate';
 
 
 const A = '/size-demo';
@@ -33,16 +34,18 @@ export type DemoBlock =
   | { kind: 'cards'; title: string; cards: { image: string; href: string; alt: string }[] }
   | { kind: 'image_banner'; picture: DemoPicture; href: string | null }
   | { kind: 'text_banner'; tone: 'dark' | 'light'; eyebrow: string; title: string; text: string; href: string | null; cta: string | null }
-  | { kind: 'products'; title: string; products: DemoProduct[] }
+  /** `fromStore`: filled at render with up to that many of the store's newest products (and dropped if it has none). */
+  | { kind: 'products'; title: string; products: DemoProduct[]; fromStore?: number }
   | { kind: 'banner_grid'; columns: 2 | 3; items: { picture: DemoPicture; title: string; href: string; cta: string }[] }
   | { kind: 'app_band'; title: string; badges: { src: string; alt: string; href: string }[] };
 
+/** Header content; a field left out falls back to the store's own (logo, categories, announcement). */
 export interface ClassicHeaderDemo {
-  logo: string;
-  logoAlt: string;
-  promo: { text: string; link: string | null }[];
+  logo?: string;
+  logoAlt?: string;
+  promo?: { text: string; link: string | null }[];
   region: string;
-  nav: DemoLink[];
+  nav?: DemoLink[];
   searchPlaceholder: string;
 }
 
@@ -72,7 +75,8 @@ export interface SizeDemo {
   accent?: { bg: string; ink: string; band: string; dark: string; whiteLogo: boolean };
   header: ClassicHeaderDemo;
   home: DemoBlock[];
-  footer: ClassicFooterDemo;
+  /** Left out: the store's own footer (its contact details, socials and policies). */
+  footer?: ClassicFooterDemo;
 }
 
 const SHOP = '/products';
@@ -323,12 +327,17 @@ export const SIZE_DEMO: SizeDemo = {
 };
 
 /**
- * The size-style demo content for this store. In development every store,
- * the demo store (slug "demo") included, shows the exact size.co.uk
- * reference. In production (size?'s pictures never ship) the live demo store
- * gets Slyd with our own pictures, and other stores get nothing.
+ * The Classic (size-style) home, header and footer for this store.
+ *
+ * - The demo store: the size.co.uk reference in development, Slyd with our
+ *   own pictures live (size?'s content never goes to a real shop).
+ * - Every other store: the Slyd starter with the store's own name, logo,
+ *   categories and products, plus that store's own refinements, if any, from
+ *   clientTemplates.ts. One client's changes never show on another's store.
+ * - No store (unknown host): nothing.
  */
-export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
-  if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
-  return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
+export function sizeDemo(store?: { slug: string; subdomain?: string | null; name: string } | null): SizeDemo | null {
+  if (!store) return null;
+  if (store.slug === DEMO_STORE_SLUG) return process.env.NODE_ENV === 'production' ? SLYD_DEMO : SIZE_DEMO;
+  return storeTemplate(store);
 }
