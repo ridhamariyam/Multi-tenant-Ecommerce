@@ -21,6 +21,7 @@ import {
   listPlanFeatures,
   listPlans,
   platformUsage,
+  recordPayment,
   saveCustomTerms,
   savePlan,
   savePlatformSettings,
@@ -109,6 +110,7 @@ function BrandsTab() {
   const [query, setQuery] = useState({ page: 1, search: "", status: "" });
   const brands = useApi(() => platformBrands({ page: query.page, page_size: 20, search: query.search || undefined, status: query.status || undefined }), [query]);
   const [suspending, setSuspending] = useState<PlatformBrand | null>(null);
+  const [paying, setPaying] = useState<PlatformBrand | null>(null);
   const [settingUp, setSettingUp] = useState(false);
   const action = useAction();
 
@@ -150,6 +152,9 @@ function BrandsTab() {
                 <span className={`badge ${suspended ? "badge-bad" : "badge-ok"}`}>{suspended ? "Suspended" : "Active"}</span>
                 {row.store && <span className={`badge ${row.store.published ? "badge-ok" : "badge-warn"}`}>{row.store.published ? "Live" : "Unpublished"}</span>}
               </div>
+              {row.plan_code && (
+                <button type="button" onClick={() => setPaying(row)} disabled={action.busy}>Record payment</button>
+              )}
               {suspended ? (
                 <ConfirmButton
                   className="primary"
@@ -171,6 +176,13 @@ function BrandsTab() {
       </ul>
       <Pagination meta={brands.meta} onPageChange={(page) => setQuery({ ...query, page })} />
       {settingUp && <ClientStoreDialog onClose={() => { setSettingUp(false); brands.reload(); }} />}
+      {paying && (
+        <RecordPaymentDialog
+          brand={paying}
+          onClose={() => setPaying(null)}
+          onDone={(text) => { setPaying(null); action.setStatus({ type: "success", text }); brands.reload(); }}
+        />
+      )}
       {suspending && (
         <SuspendDialog
           brand={suspending}
@@ -264,6 +276,97 @@ function ClientStoreDialog({ onClose }: { onClose: () => void }) {
         <div className="platform-dialog-actions">
           <button type="button" onClick={onClose}>Cancel</button>
           <button className="primary" disabled={action.busy}>Set up store</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Today's date in India, as yyyy-mm-dd for a date input. */
+function todayInIndia(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+/**
+ * Operator: record money a brand paid us outside online checkout (UPI, bank
+ * transfer, payment link). A plan payment activates the plan or extends it by
+ * one billing period, which keeps the store open; a setup fee is recorded on
+ * its own. Receipts are numbered by the server.
+ */
+function RecordPaymentDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClose: () => void; onDone: (text: string) => void }) {
+  const planCode = brand.plan_code ?? "";
+  const [kind, setKind] = useState<"plan" | "setup_fee">("plan");
+  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [rupees, setRupees] = useState("");
+  const [paidOn, setPaidOn] = useState(todayInIndia);
+  const [reference, setReference] = useState("");
+  const [note, setNote] = useState("");
+  const action = useAction();
+  const amount = Math.round(Number(rupees) * 100);
+  const valid = Number.isFinite(amount) && amount > 0 && reference.trim().length >= 3 && !!paidOn;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    const input = {
+      kind, plan_code: planCode, billing_period: period, amount,
+      // Midday in India, so the date never shifts a day either way.
+      paid_at: `${paidOn}T12:00:00+05:30`,
+      reference: reference.trim(), note: note.trim() || null,
+    };
+    const response = await action.run(() => recordPayment(brand.brand.id, input), null, "Could not record the payment");
+    if (!response) return;
+    const paid = response.data;
+    const until = paid.period_end
+      ? ` Paid until ${new Date(paid.period_end).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" })}.`
+      : "";
+    onDone(`Receipt ${paid.receipt_number} recorded for ${brand.brand.name}.${until}`);
+  }
+
+  return (
+    <Modal title={`Record a payment from ${brand.brand.name}`} onClose={onClose}>
+      <form className="form" onSubmit={submit}>
+        <p>
+          For money received outside online checkout. A plan payment activates the {planCode} plan or extends it by one
+          {" "}{period === "yearly" ? "year" : "month"}, so the store stays open. If the setup fee is still unpaid, it is
+          taken out of the first plan payment.
+        </p>
+        <label className="field">
+          <span className="field-label">What was paid</span>
+          <select value={kind} onChange={(e) => setKind(e.target.value as "plan" | "setup_fee")}>
+            <option value="plan">Plan ({planCode})</option>
+            <option value="setup_fee">Setup fee only</option>
+          </select>
+        </label>
+        {kind === "plan" && (
+          <label className="field">
+            <span className="field-label">Billing period</span>
+            <select value={period} onChange={(e) => setPeriod(e.target.value as "monthly" | "yearly")}>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span className="field-label">Amount received (₹)</span>
+          <input type="number" inputMode="decimal" min="1" step="0.01" value={rupees} onChange={(e) => setRupees(e.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Paid on</span>
+          <input type="date" value={paidOn} max={todayInIndia()} onChange={(e) => setPaidOn(e.target.value)} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Reference (UPI ref, bank ref or payment link id)</span>
+          <input value={reference} onChange={(e) => setReference(e.target.value)} minLength={3} maxLength={100} required />
+        </label>
+        <label className="field">
+          <span className="field-label">Note (optional)</span>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} rows={2} />
+        </label>
+        <StatusMessage status={action.status} />
+        <div className="platform-dialog-actions">
+          <button type="button" onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={!valid || action.busy}>Record payment</button>
         </div>
       </form>
     </Modal>

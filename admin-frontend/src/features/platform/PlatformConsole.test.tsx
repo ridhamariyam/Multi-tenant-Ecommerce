@@ -83,6 +83,45 @@ describe("platform console", () => {
     expect((suspend.init.headers as Record<string, string>).Authorization).toBe("Bearer platform-access");
   });
 
+  it("records a payment received outside checkout, which extends the brand's plan", async () => {
+    const row = { ...brandRow(), plan_code: "CUSTOM", subscription_status: "TRIALING" };
+    const { calls } = mockFetch(
+      route("GET", "/platform/auth/me", () => ok(account(true))),
+      route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
+      route("GET", "/platform/admin/brands", () => pageOf([row])),
+      route("GET", "/platform/admin/plans", () => ok([])),
+      route("GET", "/platform/admin/templates", () => ok([])),
+      ...NO_SIGNUPS,
+      route("POST", "/platform/admin/brands/b-1/payments", () => ({
+        status: 201,
+        body: {
+          success: true, message: "Payment recorded",
+          data: { id: "p-1", kind: "plan", receipt_number: "ECM-20261213-000001", plan_code: "CUSTOM", billing_period: "monthly", period_end: "2027-01-19T00:00:00Z", amount: 69900 },
+        },
+      })),
+    );
+    renderAt("/platform");
+    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
+
+    const card = (await screen.findByText("Northwind")).closest("li")!;
+    await userEvent.click(within(card).getByRole("button", { name: "Record payment" }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Record payment" });
+    expect(save).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText("Amount received (₹)"), "699");
+    await userEvent.clear(within(dialog).getByLabelText("Paid on"));
+    await userEvent.type(within(dialog).getByLabelText("Paid on"), "2026-12-13");
+    await userEvent.type(within(dialog).getByLabelText(/^Reference/), "UPI 4321 9876");
+    await userEvent.click(save);
+
+    expect(await screen.findByText(/Receipt ECM-20261213-000001 recorded for Northwind/)).toBeInTheDocument();
+    const post = calls.find((c) => c.init.method === "POST" && c.url.pathname.endsWith("/payments"))!;
+    expect(JSON.parse(String(post.init.body))).toEqual({
+      kind: "plan", plan_code: "CUSTOM", billing_period: "monthly", amount: 69900,
+      paid_at: "2026-12-13T12:00:00+05:30", reference: "UPI 4321 9876", note: null,
+    });
+  });
+
   it("assigns any registered template to a brand, including ones not in the gallery", async () => {
     let row = brandRow();
     const { calls } = mockFetch(

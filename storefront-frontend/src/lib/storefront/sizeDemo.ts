@@ -29,7 +29,7 @@ export interface DemoPicture {
 
 export type DemoBlock =
   | { kind: 'hero_video'; video: string; poster: string; mobile: string; href: string; cta: string }
-  | { kind: 'hero_image'; picture: DemoPicture; href: string; cta: string }
+  | { kind: 'hero_image'; picture: DemoPicture | DemoPicture[]; href: string; cta: string }
   | { kind: 'cards'; title: string; cards: { image: string; href: string; alt: string }[] }
   | { kind: 'image_banner'; picture: DemoPicture; href: string | null }
   | { kind: 'text_banner'; tone: 'dark' | 'light'; eyebrow: string; title: string; text: string; href: string | null; cta: string | null }
@@ -330,5 +330,5 @@ export const SIZE_DEMO: SizeDemo = {
  */
 export function sizeDemo(storeSlug?: string | null): SizeDemo | null {
   if (process.env.NODE_ENV !== 'production') return SIZE_DEMO;
-  return SIZE_DEMO
+  return storeSlug === DEMO_STORE_SLUG ? SLYD_DEMO : null;
 }

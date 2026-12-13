@@ -184,6 +184,32 @@ export const assignPlan = (brandId: string, planCode: string, billingPeriod: "mo
     body: { plan_code: planCode, billing_period: billingPeriod },
     session: "platform",
   });
+export interface ManualPaymentInput {
+  kind: "plan" | "setup_fee";
+  plan_code: string;
+  billing_period: "monthly" | "yearly";
+  /** Paise received. */
+  amount: number;
+  paid_at: string;
+  reference: string;
+  note?: string | null;
+}
+export interface RecordedPayment {
+  id: string;
+  kind: string;
+  receipt_number: string;
+  plan_code: string | null;
+  billing_period: string | null;
+  period_end: string | null;
+  amount: number;
+}
+/** Operator: a plan payment or setup fee received outside online checkout; a plan payment activates or extends the plan. */
+export const recordPayment = (brandId: string, input: ManualPaymentInput) =>
+  request<RecordedPayment>(`/platform/admin/brands/${encodeURIComponent(brandId)}/payments`, {
+    method: "POST",
+    body: input,
+    session: "platform",
+  });
 export const getCustomTerms = (brandId: string) =>
   request<Plan | null>(`/platform/admin/brands/${encodeURIComponent(brandId)}/custom-terms`, { session: "platform" });
 export const saveCustomTerms = (brandId: string, body: PlanTerms & { note?: string | null }) =>

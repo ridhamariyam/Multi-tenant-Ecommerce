@@ -36,19 +36,20 @@ function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | und
           ]}
         />
       );
-    case 'hero_image':
+    case 'hero_image': {
+      const pictures = Array.isArray(block.picture) ? block.picture : [block.picture];
       return (
         <Hero
+          autoplay={pictures.length > 1}
           last={next?.kind === 'app_band' || !next}
-          slides={[
-            {
-              media: <Picture src={block.picture.src} mobile={block.picture.mobile} alt={block.picture.alt} eager={first} />,
-              href: block.href,
-              cta: block.cta,
-            },
-          ]}
+          slides={pictures.map((picture, i) => ({
+            media: <Picture src={picture.src} mobile={picture.mobile} alt={picture.alt} eager={first && i === 0} />,
+            href: block.href,
+            cta: block.cta,
+          }))}
         />
       );
+    }
     case 'cards':
       return (
         <CardsCarousel label={block.title}>
