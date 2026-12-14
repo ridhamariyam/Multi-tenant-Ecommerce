@@ -1,4 +1,4 @@
-import { DEMO_STORE_SLUG, SLYD_DEMO } from './slydDemo';
+import { DEMO_STORE_SLUG } from './slydDemo';
 import { storeTemplate } from './storeTemplate';
 
 
@@ -329,8 +329,8 @@ export const SIZE_DEMO: SizeDemo = {
 /**
  * The Classic (size-style) home, header and footer for this store.
  *
- * - The demo store: the size.co.uk reference in development, Slyd with our
- *   own pictures live (size?'s content never goes to a real shop).
+ * - The demo store: always SIZE_DEMO (Slyd), in development and live. It is
+ *   the reference template: do not change it.
  * - Every other store: the Slyd starter with the store's own name, logo,
  *   categories and products, plus that store's own refinements, if any, from
  *   clientTemplates.ts. One client's changes never show on another's store.
@@ -338,6 +338,7 @@ export const SIZE_DEMO: SizeDemo = {
  */
 export function sizeDemo(store?: { slug: string; subdomain?: string | null; name: string } | null): SizeDemo | null {
   if (!store) return null;
-  if (store.slug === DEMO_STORE_SLUG) return process.env.NODE_ENV === 'production' ? SLYD_DEMO : SIZE_DEMO;
+  // The demo store's template is fixed: never change what it shows.
+  if (store.slug === DEMO_STORE_SLUG) return SIZE_DEMO;
   return storeTemplate(store);
 }
