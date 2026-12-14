@@ -117,3 +117,18 @@ async def test_owner_updates_the_brand_profile(platform, brand_a):
     )
     assert response.status_code == 200
     assert response.json()["data"]["name"] == "Brand Alpha Studio"
+
+
+async def test_a_store_address_listed_in_auto_live_goes_live_on_registration(platform, make_merchant, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "auto_live_subdomains", " readymade , other ")
+    owner = await make_merchant("ready@brands.example.com")
+    response = await platform.post(REGISTER, json={"name": "Ready Made", "subdomain": "readymade"}, headers=owner.headers)
+    assert response.status_code == 201, response.text
+    store = response.json()["data"]["store"]
+    assert store["published"] is True
+
+    other = await make_merchant("waits@brands.example.com")
+    response = await platform.post(REGISTER, json={"name": "Waits Here", "subdomain": "waitshere"}, headers=other.headers)
+    assert response.json()["data"]["store"]["published"] is False

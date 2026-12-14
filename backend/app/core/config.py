@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # <subdomain>.<platform_root_domain>; "localhost" works in development
     # because browsers resolve *.localhost to the loopback address.
     platform_root_domain: str = "localhost"
+    # Store addresses (comma-separated) that go live as soon as their brand is
+    # registered, with no "Make live" step: a client whose store was built in
+    # advance (src/clients/ in the storefront). Empty: every store waits.
+    auto_live_subdomains: str = ""
     # What a brand's own domain must point at. Subdomains (shop.yourbrand.com)
     # use a CNAME to PLATFORM_CNAME_TARGET (default: the brand's own
     # <subdomain>.<root>); bare domains (yourbrand.com) need A records to
@@ -331,6 +335,10 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
+
+    @property
+    def auto_live_subdomain_set(self) -> set[str]:
+        return {part.strip().lower() for part in self.auto_live_subdomains.split(",") if part.strip()}
 
     @property
     def platform_payment_slugs(self) -> set[str]:
