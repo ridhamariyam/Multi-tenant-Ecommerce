@@ -16,7 +16,7 @@ export async function visitedHost(): Promise<string | null> {
   if (typeof window !== 'undefined') return null;
   try {
     const { headers } = await import('next/headers');
-    return (await headers()).get('host');
+    return shopperHost(await headers());
   } catch (error) {
     // Let Next's own signals (dynamic rendering, redirects) through.
     unstable_rethrow(error);
@@ -47,4 +47,20 @@ export async function visitorIp(): Promise<string | null> {
 /** First address in an X-Forwarded-For value (the original client). */
 export function forwardedClientIp(value: string | null | undefined): string | null {
   return value?.split(',')[0]?.trim() || null;
+}
+
+/**
+ * The storefront domain a request is for.
+ *
+ * In local development only, a tunnel (VS Code / devtunnels) rewrites Host to
+ * localhost:3000 and puts the public address in X-Forwarded-Host; honour that so
+ * a tunnel address registered as a brand's domain opens that brand's store.
+ * In production the Host header is authoritative (Caddy sets it).
+ */
+export function shopperHost(h: { get(name: string): string | null }): string | null {
+  if (process.env.NODE_ENV !== 'production') {
+    const forwarded = h.get('x-forwarded-host')?.split(',')[0]?.trim();
+    if (forwarded) return forwarded;
+  }
+  return h.get('host');
 }

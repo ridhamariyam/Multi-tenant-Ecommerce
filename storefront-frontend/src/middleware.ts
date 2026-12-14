@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { authApi } from '@/lib/api/auth';
-import { forwardedClientIp } from '@/lib/api/visited-host';
+import { forwardedClientIp, shopperHost } from '@/lib/api/visited-host';
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_MAX_AGE_SECONDS,
@@ -41,6 +41,17 @@ function matches(pathname: string, prefixes: string[]): boolean {
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  /* Local development through a tunnel only: Next's /api/v1 proxy forwards the
+     Host header (localhost:3000), so pass the tunnel's public address on as the
+     host instead, or the API would not know which brand's store the call is for. */
+  if (pathname.startsWith('/api/v1')) {
+    const forwarded = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    if (process.env.NODE_ENV === 'production' || !forwarded) return NextResponse.next();
+    const headers = new Headers(request.headers);
+    headers.set('host', forwarded);
+    return NextResponse.next({ request: { headers } });
+  }
+
   let accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value ?? null;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value ?? null;
 
@@ -57,7 +68,7 @@ export async function middleware(request: NextRequest) {
   if (isTokenExpired(accessToken) && refreshToken) {
     try {
       const tokens = await authApi.refresh(refreshToken, {
-        host: request.headers.get('host'),
+        host: shopperHost(request.headers),
         ip: forwardedClientIp(request.headers.get('x-forwarded-for')),
       });
       accessToken = tokens.access_token;
@@ -114,6 +125,6 @@ export const config = {
      * Everything except Next's own assets and files with an extension, so
      * the refresh runs on navigations rather than on every image request.
      */
-    '/((?!api/v1|_next/static|_next/image|favicon.ico|assets|.*\\.).*)',
+    '/((?!_next/static|_next/image|favicon.ico|assets|.*\\.).*)',
   ],
 };
