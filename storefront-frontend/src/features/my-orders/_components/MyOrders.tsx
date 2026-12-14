@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import { formatDate, formatMoney } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
 import { ORDER_FILTERS, orderStatusMeta } from '@/lib/orders/status';

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { ChevronDownIcon, CloseIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { ChevronDownIcon, CloseIcon } from '@/components/luxe/Icons';
 
 import styles from './Collection.module.css';
 import { type CollectionFilters, EMPTY_FILTERS } from './collectionQuery';

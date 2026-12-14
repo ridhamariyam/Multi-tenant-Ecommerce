@@ -1,4 +1,4 @@
-import pageStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import pageStyles from '@/components/luxe/Home.module.css';
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
 import ClassicFooter from '@/components/classic/ClassicFooter';
 import ClassicHeader from '@/components/classic/ClassicHeader';
@@ -10,6 +10,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import type { RetailSkin } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
 import { EMPTY_WISHLIST, getWishlist } from '@/lib/wishlist/read';
@@ -58,9 +59,10 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   // The size-style home is Classic's look; any other template draws its own.
   const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : sizeDemo(brand);
   // The demo wears Classic's own palette, not the store's colours.
+  const skin = demo?.skin;
   const style = demo
     ? {
-        ...themeStyle(PRESETS.classic.tokens, null),
+        ...themeStyle(skin ? skinTokens(skin) : PRESETS.classic.tokens, null),
         // The size.co.uk reference wears its own palette; Slyd and client stores keep Classic's accent.
         ...(demo.accent && {
           '--t-classic-accent': demo.accent.bg,
@@ -71,6 +73,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
           '--t-brand-dark': demo.accent.dark,
           ...(demo.accent.whiteLogo && { '--t-logo-filter': 'brightness(0) invert(1)' }),
         }),
+        ...(skin && skinStyle(skin)),
       }
     : brand
       ? themeStyle(brand.themeDocument.tokens, brand)
@@ -79,11 +82,37 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
-      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style}>
+      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-skin={skin ? 'retail' : undefined}>
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}
       </div>
     </StorefrontShell>
   );
+}
+
+/** The store's pages (shop, product, bag, checkout) in the skin's palette: white, its colour for buttons, grey cards, 4px corners. */
+function skinTokens(skin: RetailSkin) {
+  const { tokens } = PRESETS.classic;
+  return {
+    ...tokens,
+    colors: { background: '#ffffff', surface: skin.card, text: skin.text, muted: skin.muted, accent: skin.primary },
+    radius: 'small' as const,
+  };
+}
+
+/** The retail look's own names (Classic header, home and footer read them under [data-skin='retail']). */
+function skinStyle(skin: RetailSkin) {
+  return {
+    '--s-primary': skin.primary,
+    '--s-dark': skin.dark,
+    '--s-accent': skin.accent,
+    '--s-hover': skin.hover,
+    '--s-card': skin.card,
+    '--s-text': skin.text,
+    '--s-muted': skin.muted,
+    '--s-line': skin.line,
+    '--t-text': skin.text,
+    '--t-brand-dark': skin.dark,
+  };
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { CloseIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { CloseIcon } from '@/components/luxe/Icons';
 import type { SizeChart } from '@/types/catalogue';
 
 import styles from './ProductDetails.module.css';

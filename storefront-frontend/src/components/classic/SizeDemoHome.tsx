@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import type { DemoBlock } from '@/lib/storefront/sizeDemo';
 
-import { AppBand, BannerGrid, ImageBanner, Picture, TextBanner } from './home/Blocks';
+import { AppBand, BannerGrid, BrandsSection, GrainBanner, ImageBanner, InfoStrip, Picture, TextBanner } from './home/Blocks';
 import { CardsCarousel, ProductsCarousel } from './home/Carousels';
 import { Hero } from './home/Hero';
 import styles from './home/Home.module.css';
@@ -46,6 +46,8 @@ function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | und
             media: <Picture src={picture.src} mobile={picture.mobile} alt={picture.alt} eager={first && i === 0} />,
             href: block.href,
             cta: block.cta,
+            heading: block.heading,
+            text: block.text,
           }))}
         />
       );
@@ -54,11 +56,18 @@ function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | und
       return (
         <CardsCarousel label={block.title}>
           {block.cards.map(card => (
-            <li key={card.image}>
-              <Link href={card.href} className={`${styles.card} ${styles.cardBaked}`} aria-label={card.alt}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- local demo asset */}
-                <img src={card.image} alt="" loading="lazy" />
-              </Link>
+            <li key={card.image ?? `${card.href}-${card.label}`}>
+              {card.image ? (
+                <Link href={card.href} className={card.label ? styles.card : `${styles.card} ${styles.cardBaked}`} aria-label={card.alt}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local demo asset or store upload */}
+                  <img src={card.image} alt="" loading="lazy" />
+                  {card.label && <span className={styles.cardLabel}>{card.label}</span>}
+                </Link>
+              ) : (
+                <Link href={card.href} className={`${styles.card} ${styles.cardText}`} aria-label={card.alt}>
+                  <span className={styles.cardTextLabel}>{card.label}</span>
+                </Link>
+              )}
             </li>
           ))}
         </CardsCarousel>
@@ -68,14 +77,24 @@ function Block({ block, next, first }: { block: DemoBlock; next: DemoBlock | und
         <ImageBanner
           href={block.href}
           spaced={next?.kind !== 'banner_grid'}
+          maxWidth={block.maxWidth}
+          cta={block.cta}
+          ctaOver={block.ctaOver}
+          band={block.band}
           picture={<Picture src={block.picture.src} mobile={block.picture.mobile} alt={block.picture.alt} eager={first} />}
         />
       );
+    case 'brands':
+      return <BrandsSection eyebrow={block.eyebrow} title={block.title} text={block.text} brands={block.brands} />;
+    case 'grain_banner':
+      return <GrainBanner background={block.background} title={block.title} text={block.text} href={block.href} />;
+    case 'info_strip':
+      return <InfoStrip title={block.title} text={block.text} columns={block.columns} href={block.href} />;
     case 'text_banner':
       return <TextBanner tone={block.tone} eyebrow={block.eyebrow} title={block.title} text={block.text} href={block.href} cta={block.cta} />;
     case 'products':
       return (
-        <ProductsCarousel title={block.title}>
+        <ProductsCarousel title={block.title} link={block.link}>
           {block.products.map((product, i) => (
             <li key={product.id}>
               <DemoProductCard product={product} eager={first && i < 4} />

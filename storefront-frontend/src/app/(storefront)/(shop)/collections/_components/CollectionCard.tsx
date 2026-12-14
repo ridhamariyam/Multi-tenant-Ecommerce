@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { toast } from 'react-toastify';
 
-import { BagIcon, HeartIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { BagIcon, HeartIcon } from '@/components/luxe/Icons';
 import { useBrand } from '@/context/BrandContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';

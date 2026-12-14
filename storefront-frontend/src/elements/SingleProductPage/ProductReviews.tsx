@@ -11,7 +11,7 @@ import { mediaUrl } from '@/lib/media';
 import { createReview, deleteReview, refreshProductReviews } from '@/lib/reviews/actions';
 import { MAX_IMAGES_PER_REVIEW, MAX_RATING, type RatingSummary, type Review, type ReviewImage } from '@/types/reviews';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import styles from './luxe/Reviews.module.css';
 
 /** Mirror the backend limits so problems surface before anything is sent. */

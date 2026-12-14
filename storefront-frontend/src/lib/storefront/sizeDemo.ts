@@ -1,5 +1,5 @@
 import { DEMO_STORE_SLUG } from './slydDemo';
-import { storeTemplate } from './storeTemplate';
+import { storeTemplate } from '@/clients/shared/storeTemplate';
 
 
 const A = '/size-demo';
@@ -30,12 +30,32 @@ export interface DemoPicture {
 
 export type DemoBlock =
   | { kind: 'hero_video'; video: string; poster: string; mobile: string; href: string; cta: string }
-  | { kind: 'hero_image'; picture: DemoPicture | DemoPicture[]; href: string; cta: string }
-  | { kind: 'cards'; title: string; cards: { image: string; href: string; alt: string }[] }
-  | { kind: 'image_banner'; picture: DemoPicture; href: string | null }
+  /** `heading`/`text`: words over the picture (left out: the picture alone). */
+  | { kind: 'hero_image'; picture: DemoPicture | DemoPicture[]; href: string; cta: string; heading?: string; text?: string }
+  /** Pictures with their words baked in; a card with a label gets it drawn over the picture. `fromStore`: fill with up to that many of the store's own categories (a store with none keeps these cards). */
+  /** A card without `image` is a text card: its `label` on the store's colour (until there's a photo). */
+  | { kind: 'cards'; title: string; cards: { image?: string; href: string; alt: string; label?: string }[]; fromStore?: number }
+  /** `maxWidth`: at most that many px wide, centred (a tall poster); left out: the full row. */
+  /** `band`: a colour; the picture sits centred in a band of it as tall as a grain_banner, on every screen. */
+  | { kind: 'image_banner'; picture: DemoPicture; href: string | null; maxWidth?: number; cta?: string; ctaOver?: boolean; band?: string }
   | { kind: 'text_banner'; tone: 'dark' | 'light'; eyebrow: string; title: string; text: string; href: string | null; cta: string | null }
+  /**
+   * The brands a store carries: a centred heading over a grid of logo cards. `href` only when that brand has
+   * products in the store (no links to empty pages). `width`/`height`: the logo file's size (no layout shift).
+   */
+  | {
+      kind: 'brands';
+      eyebrow: string;
+      title: string;
+      text: string;
+      brands: { name: string; logo: string; width: number; height: number; href?: string }[];
+    }
+  /** A slim campaign banner of real text: big heading and one uppercase line, centred on a fine-grain background colour. */
+  | { kind: 'grain_banner'; background: string; title: string; text: string; href: string | null }
+  /** A strip of real text: a title and line on the left, then short columns (a small label over a few big lines), with dividers. */
+  | { kind: 'info_strip'; title: string; text: string; columns: { label: string; lines: string[]; foot?: { label: string; lines: string[] } }[]; href: string | null }
   /** `fromStore`: filled at render with up to that many of the store's newest products (and dropped if it has none). */
-  | { kind: 'products'; title: string; products: DemoProduct[]; fromStore?: number }
+  | { kind: 'products'; title: string; products: DemoProduct[]; fromStore?: number; link?: string }
   | { kind: 'banner_grid'; columns: 2 | 3; items: { picture: DemoPicture; title: string; href: string; cta: string }[] }
   | { kind: 'app_band'; title: string; badges: { src: string; alt: string; href: string }[] };
 
@@ -55,13 +75,17 @@ export interface ClassicFooterDemo {
   pitchStrong: string;
   copy: string;
   privacyLabel: string;
+  /** Empty: no email box (a store that doesn't send a newsletter). */
   emailPlaceholder: string;
   /** A review-site score; leave null unless the store really has one. */
   rating: { score: string; reviews: string } | null;
-  socials: { network: 'facebook' | 'instagram' | 'tiktok' | 'youtube'; label: string }[];
+  /** `href` left out: the icon links nowhere (the demo). */
+  socials: { network: 'facebook' | 'instagram' | 'tiktok' | 'youtube'; label: string; href?: string }[];
   copyright: string;
   region: string;
   payments: { src: string; alt: string }[];
+  /** A small mark before the copyright line; left out, none. */
+  logo?: { src: string; alt: string };
 }
 
 export interface SizeDemo {
@@ -77,6 +101,23 @@ export interface SizeDemo {
   home: DemoBlock[];
   /** Left out: the store's own footer (its contact details, socials and policies). */
   footer?: ClassicFooterDemo;
+  /**
+   * The retail look (white header, coloured nav bar and footer, grey product
+   * cards, 6px corners) in this palette, on every page of the store. Left out:
+   * Classic as it is.
+   */
+  skin?: RetailSkin;
+}
+
+export interface RetailSkin {
+  primary: string;
+  dark: string;
+  accent: string;
+  hover: string;
+  card: string;
+  text: string;
+  muted: string;
+  line: string;
 }
 
 const SHOP = '/products';
@@ -333,7 +374,7 @@ export const SIZE_DEMO: SizeDemo = {
  *   the reference template: do not change it.
  * - Every other store: the Slyd starter with the store's own name, logo,
  *   categories and products, plus that store's own refinements, if any, from
- *   clientTemplates.ts. One client's changes never show on another's store.
+ *   src/clients/. One client's changes never show on another's store.
  * - No store (unknown host): nothing.
  */
 export function sizeDemo(store?: { slug: string; subdomain?: string | null; name: string } | null): SizeDemo | null {

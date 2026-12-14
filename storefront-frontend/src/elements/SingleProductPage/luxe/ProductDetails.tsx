@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 
 import { useBrand } from '@/context/BrandContext';
-import { HeartIcon, MinusIcon, PlusIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { HeartIcon, MinusIcon, PlusIcon } from '@/components/luxe/Icons';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';

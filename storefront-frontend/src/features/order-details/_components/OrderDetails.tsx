@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { toast } from 'react-toastify';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import { useCart } from '@/context/CartContext';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';

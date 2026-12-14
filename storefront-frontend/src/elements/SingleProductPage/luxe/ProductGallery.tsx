@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@/components/luxe/Icons';
 import { mediaUrl } from '@/lib/media';
 import type { ProductImageStorefront } from '@/types/catalogue';
 

@@ -111,7 +111,7 @@ async function loadBanners(): Promise<HomeBanner[]> {
     }));
 }
 
-async function loadCategories(limit: number): Promise<HomeCategory[]> {
+export async function loadCategories(limit: number): Promise<HomeCategory[]> {
   const page = await catalogueApi.listCategories({ page_size: 100 }).catch(() => null);
   const topLevel = (page?.items ?? []).filter(item => !item.parent_id).slice(0, limit);
   const tiles = await Promise.all(

@@ -61,12 +61,14 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
               <Link href="/policies/privacy">{demo.privacyLabel}</Link>
             </p>
             {/* Demo only: the address isn't sent anywhere. */}
-            <form className={styles.newsletterForm} onSubmit={event => event.preventDefault()}>
-              <input type="email" placeholder={demo.emailPlaceholder} aria-label="Email Address" />
-              <button type="submit" aria-label="Sign up">
-                <ChevronGlyph />
-              </button>
-            </form>
+            {demo.emailPlaceholder && (
+              <form className={styles.newsletterForm} onSubmit={event => event.preventDefault()}>
+                <input type="email" placeholder={demo.emailPlaceholder} aria-label="Email Address" />
+                <button type="submit" aria-label="Sign up">
+                  <ChevronGlyph />
+                </button>
+              </form>
+            )}
             {demo.rating && (
             <div className={styles.rating}>
               <span className={styles.ratingBrand}>
@@ -87,7 +89,7 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
             <ul className={styles.socials}>
               {demo.socials.map(s => (
                 <li key={s.network}>
-                  <a href="#" aria-label={s.label}>
+                  <a href={s.href ?? '#'} aria-label={s.label} {...(s.href && { target: '_blank', rel: 'noopener noreferrer' })}>
                     {DEMO_GLYPHS[s.network]}
                   </a>
                 </li>
@@ -97,6 +99,10 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
         </div>
         <div className={styles.footerBottom}>
           <div className={styles.footerBottomLeft}>
+            {demo.logo && (
+              // eslint-disable-next-line @next/next/no-img-element -- local client asset
+              <img className={styles.footerLogo} src={demo.logo.src} alt={demo.logo.alt} />
+            )}
             <p>{demo.copyright}</p>
             {demo.region && (
               <span className={styles.footerRegion}>

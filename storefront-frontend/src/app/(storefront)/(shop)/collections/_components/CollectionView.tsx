@@ -10,7 +10,7 @@ import { sizeLabel } from '@/lib/catalogue/size';
 import { DEFAULT_OG_IMAGE, plainText } from '@/lib/seo';
 import type { CategoryStorefront, ProductSort, ProductSummaryStorefront } from '@/types/catalogue';
 
-import homeStyles from '../../../(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import CollectionCard from './CollectionCard';
 import CollectionToolbar from './CollectionToolbar';
 import styles from './Collection.module.css';

@@ -9,7 +9,7 @@ import {
   BagIcon,
   HeartIcon,
   StarIcon,
-} from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+} from '@/components/luxe/Icons';
 import listingStyles from '@/components/luxe/Listing.module.css';
 import { useWishlist } from '@/context/WishlistContext';
 import { mediaUrl } from '@/lib/media';

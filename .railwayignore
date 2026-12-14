@@ -12,3 +12,5 @@ storefront-frontend/public/size-demo/
 backend/var/
 e2e/
 loadtest/
+# Pictures each client sent (their web-sized copies one level up ship).
+storefront-frontend/src/clients/*/originals/

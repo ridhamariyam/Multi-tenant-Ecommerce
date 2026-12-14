@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import styles from './Home.module.css';
 
@@ -14,10 +14,174 @@ export function Picture({ src, mobile, alt, eager = false }: { src: string; mobi
 }
 
 /** Size's contained banner: a picture inside the gutter, at its own aspect. */
-export function ImageBanner({ picture, href, spaced = false }: { picture: ReactNode; href: string | null; spaced?: boolean }) {
+export function ImageBanner({
+  picture,
+  href,
+  spaced = false,
+  maxWidth,
+  cta,
+  ctaOver = false,
+  band,
+}: {
+  picture: ReactNode;
+  href: string | null;
+  spaced?: boolean;
+  maxWidth?: number;
+  /** A button under the picture (only with a link). */
+  cta?: string;
+  /** The button over the picture, near its foot, in place of under it. */
+  ctaOver?: boolean;
+  /** A colour: the picture sits centred in a band of it, as tall as the grain banner on every screen. */
+  band?: string;
+}) {
+  const button = cta && href && (
+    <div className={`${styles.bannerCta} ${ctaOver ? styles.bannerCtaOver : ''}`}>
+      <Link href={href} className={`${styles.pill} ${styles.pillSolid}`}>
+        {cta}
+      </Link>
+    </div>
+  );
+  const plain = href ? <Link href={href}>{picture}</Link> : picture;
+  const linked = band ? (
+    <div className={styles.bannerBandFrame}>
+      <div className={styles.bannerBand} style={{ '--band-bg': band } as CSSProperties}>
+        {plain}
+      </div>
+    </div>
+  ) : (
+    plain
+  );
+  const body = ctaOver && button ? (
+    <div className={styles.bannerOverlay}>
+      {linked}
+      {button}
+    </div>
+  ) : (
+    linked
+  );
   return (
     <section className={`${styles.row} ${styles.banner} ${spaced ? styles.bannerSpaced : ''}`}>
-      {href ? <Link href={href}>{picture}</Link> : picture}
+      {maxWidth ? (
+        <div className={styles.bannerNarrow} style={{ maxWidth }}>
+          {body}
+        </div>
+      ) : (
+        body
+      )}
+      {!ctaOver && button}
+    </section>
+  );
+}
+
+type Brand = { name: string; logo: string; width: number; height: number; href?: string };
+
+/** One brand's logo in a white card; a link only when the brand has a page in the store. */
+export function BrandCard({ brand }: { brand: Brand }) {
+  const logo = (
+    // eslint-disable-next-line @next/next/no-img-element -- the brand's own logo file, any shape
+    <img src={brand.logo} alt={`${brand.name} logo`} width={brand.width} height={brand.height} loading="lazy" decoding="async" />
+  );
+  return brand.href ? (
+    <Link href={brand.href} className={styles.brandCard} aria-label={`Shop ${brand.name}`}>
+      {logo}
+    </Link>
+  ) : (
+    <div className={styles.brandCard}>{logo}</div>
+  );
+}
+
+/** "Shop by brand": the brands a store carries, as a responsive grid of logo cards (6 / 4 / 2 a row). */
+export function BrandsSection({ eyebrow, title, text, brands }: { eyebrow: string; title: string; text: string; brands: Brand[] }) {
+  return (
+    <section className={`${styles.row} ${styles.brands}`} aria-labelledby="brands-title">
+      <div className={styles.brandsHead}>
+        <p className={styles.brandsEyebrow}>{eyebrow}</p>
+        <h2 id="brands-title" className={styles.brandsTitle}>
+          {title}
+        </h2>
+        <p className={styles.brandsText}>{text}</p>
+      </div>
+      <ul className={styles.brandsGrid}>
+        {brands.map(brand => (
+          <li key={brand.name}>
+            <BrandCard brand={brand} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * size.co.uk's slim campaign banner ("Extended returns"), as real text: a big
+ * off-white heading and one uppercase line, centred on a colour with a fine
+ * film grain (drawn in CSS, no picture).
+ */
+export function GrainBanner({ background, title, text, href }: { background: string; title: string; text: string; href: string | null }) {
+  const box = (
+    <div className={styles.grainBox} style={{ '--grain-bg': background } as CSSProperties}>
+      <h2 className={styles.grainTitle}>{title}</h2>
+      <p className={styles.grainText}>{text}</p>
+    </div>
+  );
+  return (
+    <section className={`${styles.row} ${styles.grain}`}>
+      {href ? (
+        <Link href={href} className={styles.grainLink}>
+          {box}
+        </Link>
+      ) : (
+        box
+      )}
+    </section>
+  );
+}
+
+/** A strip of real text in the store's colours (sharp at any size): title and line, then columns with dividers; stacked on phones. */
+export function InfoStrip({
+  title,
+  text,
+  columns,
+  href,
+}: {
+  title: string;
+  text: string;
+  columns: { label: string; lines: string[]; foot?: { label: string; lines: string[] } }[];
+  href: string | null;
+}) {
+  const box = (
+    <div className={styles.infoStrip}>
+      <div className={styles.infoIntro}>
+        <h2 className={styles.infoTitle}>{title}</h2>
+        <p className={styles.infoText}>{text}</p>
+      </div>
+      {columns.map(column => (
+        <div key={column.label} className={styles.infoColumn}>
+          <p className={styles.infoLabel}>{column.label}</p>
+          {column.lines.map(line => (
+            <p key={line} className={styles.infoLine}>{line}</p>
+          ))}
+          {column.foot && (
+            <>
+              <p className={styles.infoLabel}>{column.foot.label}</p>
+              {column.foot.lines.map(line => (
+                <p key={line} className={styles.infoLineSmall}>{line}</p>
+              ))}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <section className={`${styles.row} ${styles.info}`}>
+      {href ? (
+        <Link href={href} className={styles.infoLink}>
+          {box}
+        </Link>
+      ) : (
+        box
+      )}
     </section>
   );
 }

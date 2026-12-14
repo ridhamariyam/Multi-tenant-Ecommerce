@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 
-import { CloseIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { CloseIcon } from '@/components/luxe/Icons';
 import productStyles from '@/elements/SingleProductPage/luxe/Product.module.css';
 import { useCart } from '@/context/CartContext';
 import { mediaUrl } from '@/lib/media';

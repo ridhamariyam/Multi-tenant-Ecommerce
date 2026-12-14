@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-import { ChevronDownIcon, CloseIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { ChevronDownIcon, CloseIcon } from '@/components/luxe/Icons';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
 

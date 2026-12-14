@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { useBrand } from '@/context/BrandContext';
-import { BagIcon, HeartIcon, HomeIcon, UserIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { BagIcon, HeartIcon, HomeIcon, UserIcon } from '@/components/luxe/Icons';
 import { useWishlist } from '@/context/WishlistContext';
 
 // Shared with the Product Listing page, which already needs it for its own

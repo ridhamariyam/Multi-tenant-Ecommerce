@@ -17,7 +17,7 @@ import { brandName } from '@/lib/storefront/brand';
 
 import { ProductJsonLd } from './productSeo';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import styles from '@/elements/SingleProductPage/luxe/ProductDetails.module.css';
 
 const RELATED_COUNT = 4;

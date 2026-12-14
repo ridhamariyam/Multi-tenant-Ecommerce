@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import { signInUrl } from '@/lib/auth/sign-in-url';
 import { formatDate, formatMoney } from '@/lib/format';
 import { orderStatusMeta } from '@/lib/orders/status';

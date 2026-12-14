@@ -4,8 +4,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { toast } from 'react-toastify';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
-import { BagIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import homeStyles from '@/components/luxe/Home.module.css';
+import { BagIcon } from '@/components/luxe/Icons';
 // Reused from the Product Listing page -- same breadcrumb/heading banner
 // every luxe page opens with (see ShopWishList for the identical pattern).
 import listingStyles from '@/components/luxe/Listing.module.css';

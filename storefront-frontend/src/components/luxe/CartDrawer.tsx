@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 
-import { CloseIcon, MinusIcon, PlusIcon } from '@/app/(storefront)/(home)/home/_components/luxe/Icons';
+import { CloseIcon, MinusIcon, PlusIcon } from '@/components/luxe/Icons';
 import { useCart } from '@/context/CartContext';
 import { getCartDrawerContent } from '@/lib/cart/actions';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';

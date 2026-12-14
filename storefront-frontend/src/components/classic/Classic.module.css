@@ -791,6 +791,13 @@
   line-height: 21px;
 }
 
+/* The store's mark before the copyright line. */
+.footerLogo {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
 .footerRegion {
   display: inline-flex;
   align-items: center;
@@ -801,3 +808,216 @@
 
 /* ------------------------------------------- text banner (demo store) */
 
+
+/* ------------------------------------------------------------------------
+ * Retail skin: a store's template opts in (SizeDemo.skin); the page wrapper
+ * then carries data-skin="retail" and the palette as --s-* variables. Its
+ * coloured announcement bar, white header with a grey search field, dark nav
+ * bar and dark footer with thin white dividers, 6px corners. Classic without
+ * the skin is unchanged.
+ * --------------------------------------------------------------------- */
+
+:global([data-skin='retail']) .root {
+  --c-ink: var(--s-text);
+  --c-grey: var(--s-muted);
+  --c-line: var(--s-line);
+  --c-accent: var(--s-primary);
+  --c-accent-ink: #ffffff;
+}
+
+:global([data-skin='retail']) .promo {
+  background: var(--s-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+:global([data-skin='retail']) .promoInner {
+  min-height: 34px;
+}
+
+:global([data-skin='retail']) .header {
+  background: #ffffff;
+  color: var(--s-text);
+  border-bottom: 1px solid var(--s-line);
+}
+
+:global([data-skin='retail']) .logo {
+  color: var(--s-primary);
+}
+
+:global([data-skin='retail']) .logoImage {
+  max-width: 200px;
+  max-height: 48px;
+}
+
+@media (max-width: 639px) {
+  :global([data-skin='retail']) .logoImage {
+    max-width: 150px;
+    max-height: 38px;
+  }
+}
+
+:global([data-skin='retail']) .logoText {
+  color: var(--s-primary);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+:global([data-skin='retail']) .search {
+  height: 46px;
+  border: 1px solid var(--s-line);
+  border-radius: 6px;
+  background: var(--s-card);
+  color: var(--s-text);
+  transition: border-color 0.15s var(--c-ease-link), background-color 0.15s var(--c-ease-link);
+}
+
+:global([data-skin='retail']) .search:focus-within {
+  border-color: var(--s-primary);
+  background: #ffffff;
+}
+
+:global([data-skin='retail']) .search input {
+  height: 44px;
+  color: var(--s-text);
+  font-size: 15px;
+}
+
+:global([data-skin='retail']) .search input::placeholder {
+  color: var(--s-muted);
+}
+
+:global([data-skin='retail']) .iconButton {
+  color: var(--s-text);
+  border-radius: 6px;
+  transition: color 0.15s var(--c-ease-link), background-color 0.15s var(--c-ease-link);
+}
+
+:global([data-skin='retail']) .iconButton:hover {
+  opacity: 1;
+  color: var(--s-primary);
+  background: var(--s-card);
+}
+
+:global([data-skin='retail']) .iconButton:focus-visible,
+:global([data-skin='retail']) .navLink:focus-visible {
+  outline-color: var(--s-primary);
+}
+
+:global([data-skin='retail']) .bagCount {
+  background: var(--s-primary);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .nav {
+  border-top: 0;
+  background: var(--s-dark);
+}
+
+:global([data-skin='retail']) .nav ul {
+  column-gap: 40px;
+  padding-block: 13px;
+}
+
+:global([data-skin='retail']) .navLink {
+  position: relative;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* A thin underline grows in on hover, in place of the fade. */
+:global([data-skin='retail']) .navLink::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s var(--c-ease-link);
+}
+
+:global([data-skin='retail']) .navLink:hover {
+  opacity: 1;
+}
+
+:global([data-skin='retail']) .navLink:hover::after,
+:global([data-skin='retail']) .navLink[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+:global([data-skin='retail']) .navLink[aria-current='page'] {
+  text-decoration: none;
+}
+
+:global([data-skin='retail']) .drawerTop {
+  color: var(--s-primary);
+}
+
+:global([data-skin='retail']) .drawerLinks a:hover,
+:global([data-skin='retail']) .drawerMinor a:hover {
+  color: var(--s-primary);
+}
+
+:global([data-skin='retail']) .footer {
+  background: var(--s-dark);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .footerGrid {
+  padding-bottom: 40px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+:global([data-skin='retail']) .footerColumn h2 {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+:global([data-skin='retail']) .footerColumn a,
+:global([data-skin='retail']) .footerColumn li {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+:global([data-skin='retail']) .footerColumn a:hover {
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .newsletterPitch strong {
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .newsletterCopy {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+:global([data-skin='retail']) .socials a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  color: #ffffff;
+  transition: background-color 0.15s var(--c-ease-link), border-color 0.15s var(--c-ease-link);
+}
+
+:global([data-skin='retail']) .socials a:hover {
+  opacity: 1;
+  border-color: var(--s-primary);
+  background: var(--s-primary);
+}
+
+:global([data-skin='retail']) .footerBottom {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+:global([data-skin='retail']) .payments img {
+  border-radius: 4px;
+}

@@ -1,35 +1,29 @@
 /**
- * Per-client refinements of the Slyd starter (storeTemplate.ts).
+ * Client stores: one folder per client, code shared by all of them in shared/.
  *
- * Keyed by the store's brand slug or its subdomain (either matches). A
- * refinement gets the starter for that store and returns the store's version;
- * it applies to that store only. Client pictures live in
- * public/client-<n>--<Name>/ (web-sized JPGs; originals are not deployed).
+ *   src/clients/
+ *     index.ts                    this registry: store slug -> the client's refinement
+ *     shared/                     common to every client store
+ *       starter.ts                the Slyd starter every Basic store begins with
+ *       storeTemplate.ts          starter + the store's own refinement
+ *       types.ts                  ClientRefine
+ *       payments/                 payment-method icons (Visa, Google Pay, ...)
+ *     client-<n>--<Name>/         one client: everything that is theirs
+ *       template.ts               their refinement of the starter
+ *       *.jpg                     their pictures (web-sized; imported, so bundled)
+ *       originals/                files they sent; never imported, never shipped
  *
- * To refine a new client: add `'<slug>': base => ({ ...base, ... })` here.
+ * The Classic components (src/components/classic/) and the demo store
+ * (src/lib/storefront/sizeDemo.ts) stay where they are: shared by every store.
+ *
+ * To add a client: make client-<n>--<Name>/template.ts exporting a
+ * ClientRefine, and register it below under the store's slug (or subdomain).
  */
-import type { SizeDemo } from './sizeDemo';
+import { camaleonPayyans } from './client-1--Cameleonpayyans/template';
+import type { ClientRefine } from './shared/types';
 
-type Refine = (starter: SizeDemo) => SizeDemo;
+export type { ClientRefine } from './shared/types';
 
-const CAMALEON = '/client-1--Cameleonpayyans';
-
-export const CLIENT_TEMPLATES: Record<string, Refine> = {
-  // Camaleon Payyans: their own three banners as the opening slideshow.
-  camaleonpayyans: base => ({
-    ...base,
-    home: [
-      {
-        kind: 'hero_image',
-        picture: [
-          { src: `${CAMALEON}/banner-1.jpg`, mobile: `${CAMALEON}/banner-1-mobile.jpg`, alt: 'Navy and white check shirt with stone chinos' },
-          { src: `${CAMALEON}/banner-2.jpg`, mobile: `${CAMALEON}/banner-2-mobile.jpg`, alt: 'Navy buffalo check shirt with beige trousers' },
-          { src: `${CAMALEON}/banner-3.jpg`, mobile: `${CAMALEON}/banner-3-mobile.jpg`, alt: 'Olive plaid flannel shirt, folded on a basketball' },
-        ],
-        href: '/products',
-        cta: 'Shop Now',
-      },
-      ...base.home.slice(1),
-    ],
-  }),
+export const CLIENT_TEMPLATES: Record<string, ClientRefine> = {
+  camaleonpayyans: camaleonPayyans,
 };

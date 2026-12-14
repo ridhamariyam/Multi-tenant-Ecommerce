@@ -1,4 +1,4 @@
-import homeStyles from '../../../(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import styles from '@/elements/SingleProductPage/luxe/ProductDetails.module.css';
 
 /** Placeholder in the product page's own layout while the product loads. */

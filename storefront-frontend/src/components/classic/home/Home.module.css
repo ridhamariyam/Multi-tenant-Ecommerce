@@ -320,6 +320,66 @@
   height: auto;
 }
 
+/* A picture in a band of colour as tall as the grain banner (same min-height rule), so the two match on every screen. */
+.bannerBandFrame {
+  container-type: inline-size;
+}
+
+.bannerBand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: max(112px, 13.88cqw);
+  background: var(--band-bg);
+}
+
+/* A tall poster: centred at its own max width. */
+.bannerNarrow {
+  margin-inline: auto;
+}
+
+/* A button under a banner, centred. */
+.banner .bannerCta {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+/* The button over the picture instead: centred near its foot. */
+.bannerOverlay {
+  position: relative;
+}
+
+.banner .bannerCtaOver {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 8%;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.banner .bannerCtaOver a {
+  pointer-events: auto;
+}
+
+.banner .bannerCta a {
+  display: inline-flex;
+  width: auto;
+}
+
+/* Solid in the dark colour; lifts to the hover colour. */
+.pillSolid {
+  --pill-bg: var(--h-dark);
+  --pill-ink: #ffffff;
+  --pill-border: var(--h-dark);
+}
+
+@media (hover: hover) {
+  .pillSolid:hover {
+    opacity: 0.85;
+  }
+}
+
 /* Size-style text banner (stores without banner artwork). */
 .textBanner {
   margin-block: 32px;
@@ -397,6 +457,318 @@
 .textBannerLink:hover .textBannerCta,
 .textBannerLink:focus-visible .textBannerCta {
   opacity: 0.75;
+}
+
+/* Shop by brand: centred heading, logo cards 2 / 4 / 6 a row (flex-wrapped, so a short last row is centred). */
+.brands {
+  padding-block: calc(var(--h-scale) * 72px) calc(var(--h-scale) * 56px);
+}
+
+.brandsHead {
+  max-width: 640px;
+  margin: 0 auto 32px;
+  text-align: center;
+}
+
+.brandsEyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--h-accent-ink);
+}
+
+.brandsTitle {
+  margin: 0;
+  font-family: var(--t-font-heading, inherit);
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--h-dark);
+}
+
+.brandsText {
+  margin: 12px 0 0;
+  color: var(--h-ink-70);
+}
+
+/* Rows of 2 / 4 / 6, a short last row centred. */
+.brandsGrid {
+  /* Phones: small logo chips, 4 a row (3 on the narrowest), not picture tiles. */
+  --per: 4;
+  --gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.brandsGrid > li {
+  flex: 0 0 calc((100% - (var(--per) - 1) * var(--gap)) / var(--per));
+  min-width: 0;
+}
+
+@media (max-width: 359px) {
+  .brandsGrid {
+    --per: 3;
+  }
+}
+
+@media (min-width: 750px) {
+  .brandsGrid {
+    --per: 4;
+    --gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .brandsGrid {
+    --per: 6;
+    --gap: 20px;
+  }
+}
+
+.brandCard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 2;
+  padding: 8px 10px;
+  border: 1px solid var(--h-line);
+  border-radius: 6px;
+  background: #ffffff;
+  transition: border-color 250ms var(--h-ease), box-shadow 250ms var(--h-ease);
+}
+
+@media (min-width: 750px) {
+  .brandCard {
+    padding: 18px 20px;
+  }
+}
+
+.brandCard img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transition: transform 250ms var(--h-ease);
+}
+
+.brandCard:hover,
+.brandCard:focus-visible {
+  border-color: var(--h-accent-ink);
+  box-shadow: 0 6px 18px rgba(48, 19, 77, 0.08);
+  outline: none;
+}
+
+.brandCard:hover img,
+.brandCard:focus-visible img {
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brandCard,
+  .brandCard img {
+    transition: none;
+  }
+}
+
+/*
+ * Grain banner: size.co.uk's slim "Extended returns" banner as real text.
+ * In the reference's proportions at every width (1571 x 218, heading 66px,
+ * line 24px, ~16px apart): sizes are shares of the banner's width (cqw), with
+ * floors so phones stay readable; there the line may wrap, the heading never.
+ * The grain is two SVG noise layers: a fine film grain over the whole colour,
+ * and a sparse layer of tiny light specks.
+ */
+.grain {
+  margin-block: 32px;
+  container-type: inline-size;
+}
+
+.grainLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.grainBox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: max(6px, 1.02cqw);
+  min-height: max(112px, 13.88cqw);
+  padding: 20px 16px;
+  overflow: hidden;
+  background-color: var(--grain-bg);
+  color: #f5f4ed;
+  text-align: center;
+  isolation: isolate;
+}
+
+.grainBox::before,
+.grainBox::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.grainBox::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  opacity: 0.09;
+}
+
+.grainBox::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='1' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 14 -10.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 420px 420px;
+  opacity: 0.35;
+}
+
+.grainTitle {
+  margin: 0;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: max(18px, 4.2cqw);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.grainText {
+  margin: 0;
+  max-width: 100%;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: max(11px, 1.53cqw);
+  line-height: 1.3;
+  font-weight: 400;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+@media (min-width: 1024px) {
+  .grain {
+    margin-block: 48px;
+  }
+}
+
+/* Info strip: real text on the dark colour (the brand colour under the retail skin). */
+.info {
+  margin-block: 32px;
+}
+
+.infoLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.infoStrip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--h-dark);
+  color: #ffffff;
+  text-align: center;
+}
+
+.infoIntro,
+.infoColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 28px 24px;
+}
+
+.infoColumn {
+  border-top: 1px solid rgba(255, 255, 255, 0.28);
+  margin-inline: 24px;
+  padding-inline: 0;
+}
+
+.infoTitle {
+  margin: 0 0 6px;
+  font-size: clamp(26px, 2.6vw, 40px);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.infoText {
+  max-width: 38ch;
+  margin: 0;
+  font-size: 16px;
+  line-height: 23px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.infoLabel {
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.infoLabel:not(:first-child) {
+  margin-top: 10px;
+}
+
+.infoLine {
+  margin: 0;
+  font-size: clamp(20px, 1.7vw, 28px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.infoLineSmall {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 800;
+}
+
+@media (min-width: 1024px) {
+  .info {
+    margin-block: 48px;
+  }
+
+  .infoStrip {
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    padding: 44px 0;
+  }
+
+  .infoIntro {
+    align-items: flex-start;
+    padding: 0 40px 0 56px;
+    text-align: left;
+  }
+
+  .infoColumn {
+    margin: 0;
+    padding: 0 24px;
+    border-top: 0;
+  }
+
+  /* Dividers between the last columns, like the shop's own strip. */
+  .infoColumn + .infoColumn {
+    border-left: 1px solid rgba(255, 255, 255, 0.4);
+  }
 }
 
 /* Accent promo strip (theme promo_banner). */
@@ -533,6 +905,35 @@
 }
 
 /* A store's category name over its picture (Size bakes it into the art). */
+/* A card with no photo yet: its label on the dark colour (the brand colour in the retail skin). */
+.cardText {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--h-dark);
+  color: #ffffff;
+  text-decoration: none;
+  text-align: center;
+}
+
+:global([data-skin='retail']) .cardText {
+  background: var(--s-primary);
+  transition: background-color 0.2s var(--h-ease);
+}
+
+:global([data-skin='retail']) .cardText:hover {
+  background: var(--s-hover);
+}
+
+.cardTextLabel {
+  font-size: clamp(18px, 1.6vw, 24px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
 .cardLabel {
   position: absolute;
   inset: auto 0 0;
@@ -945,6 +1346,7 @@
   }
 }
 
+
 .gridItem {
   display: grid;
   align-content: start;
@@ -1195,4 +1597,333 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* ------------------------------------------------------------------------
+ * Retail skin (see Classic.module.css): bold dark headings, 6px corners,
+ * grey product cards five to a row on desktop with a slight zoom on hover,
+ * round carousel arrows, coloured buttons and a dark overlay under hero words.
+ * --------------------------------------------------------------------- */
+
+:global([data-skin='retail']) .root {
+  --h-ink: var(--s-text);
+  --h-ink-70: var(--s-muted);
+  --h-line: var(--s-line);
+  --h-accent: #ffffff;
+  --h-accent-ink: var(--s-primary);
+  --h-dark: var(--s-dark);
+}
+
+:global([data-skin='retail']) .heading {
+  color: var(--s-dark);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+:global([data-skin='retail']) .pill {
+  min-height: 44px;
+  padding: 0 28px;
+  border-radius: 6px;
+  font-size: 15px;
+  letter-spacing: 0;
+  transition: background-color 0.2s var(--h-ease), color 0.2s var(--h-ease), border-color 0.2s var(--h-ease);
+}
+
+/* The hero's button: solid brand colour with an arrow. */
+:global([data-skin='retail']) .heroContent .pillLight {
+  --pill-bg: var(--s-primary);
+  --pill-ink: #ffffff;
+  --pill-border: var(--s-primary);
+}
+
+:global([data-skin='retail']) .heroContent .pillLight::after {
+  content: '→';
+  font-weight: 400;
+  transition: transform 0.2s var(--h-ease);
+}
+
+@media (hover: hover) {
+  :global([data-skin='retail']) .heroContent .pillLight:hover {
+    --pill-bg: var(--s-hover);
+    --pill-border: var(--s-hover);
+  }
+
+  :global([data-skin='retail']) .heroContent .pillLight:hover::after {
+    transform: translateX(3px);
+  }
+}
+
+:global([data-skin='retail']) .pillOutline {
+  --pill-ink: var(--s-primary);
+  --pill-border: var(--s-primary);
+}
+
+@media (hover: hover) {
+  :global([data-skin='retail']) .pillOutline:hover {
+    --pill-bg: var(--s-primary);
+    --pill-ink: #ffffff;
+  }
+}
+
+:global([data-skin='retail']) .pillOutline:focus-visible {
+  --pill-bg: var(--s-primary);
+}
+
+/* Hero: a dark wash from the left keeps the words readable on any picture. */
+:global([data-skin='retail']) .heroContent {
+  justify-content: center;
+  gap: 12px;
+}
+
+:global([data-skin='retail']) .heroSlide:has(.heroHeading) .heroContent {
+  background: linear-gradient(90deg, rgba(24, 18, 31, 0.72) 0%, rgba(24, 18, 31, 0.38) 45%, rgba(24, 18, 31, 0) 75%);
+}
+
+:global([data-skin='retail']) .heroSlide:not(:has(.heroHeading)) .heroContent {
+  justify-content: flex-end;
+}
+
+:global([data-skin='retail']) .heroHeading {
+  max-width: 14ch;
+  font-size: clamp(34px, 4.6vw, 72px);
+  line-height: 0.98;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+
+:global([data-skin='retail']) .heroText {
+  max-width: 40ch;
+  font-size: 17px;
+  line-height: 26px;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: none;
+}
+
+:global([data-skin='retail']) .heroContent .pill {
+  margin-top: 16px;
+}
+
+:global([data-skin='retail']) .heroDots {
+  left: 50%;
+  right: auto;
+  bottom: 20px;
+  transform: translateX(-50%);
+}
+
+:global([data-skin='retail']) .heroDots button {
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* Products: five a row on desktop, three on tablets, two on phones. */
+:global([data-skin='retail']) .products {
+  margin-bottom: calc(var(--h-scale) * 56px);
+}
+
+@media (min-width: 750px) {
+  :global([data-skin='retail']) .products .track {
+    --per: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  :global([data-skin='retail']) .products .track {
+    --per: 5;
+  }
+}
+
+:global([data-skin='retail']) .productsTools {
+  gap: 20px;
+}
+
+:global([data-skin='retail']) .productsLink {
+  color: var(--s-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:global([data-skin='retail']) .productsLink::after {
+  content: ' →';
+}
+
+:global([data-skin='retail']) .productsLink:hover {
+  color: var(--s-hover);
+  text-decoration: underline;
+}
+
+:global([data-skin='retail']) .productsArrows {
+  gap: 8px;
+}
+
+:global([data-skin='retail']) .productArrow,
+:global([data-skin='retail']) .cardArrow {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--s-line);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--s-dark);
+  transition: background-color 0.15s var(--h-ease), color 0.15s var(--h-ease), border-color 0.15s var(--h-ease);
+}
+
+:global([data-skin='retail']) .productArrow:hover,
+:global([data-skin='retail']) .cardArrow:hover {
+  opacity: 1;
+  border-color: var(--s-primary);
+  background: var(--s-primary);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .product {
+  gap: 12px;
+}
+
+:global([data-skin='retail']) .productPicture {
+  aspect-ratio: 4 / 5;
+  border-radius: 6px;
+  background: var(--s-card);
+}
+
+:global([data-skin='retail']) .productPicture img {
+  object-fit: cover;
+  background: var(--s-card);
+  transition: transform 0.4s var(--h-ease);
+}
+
+:global([data-skin='retail']) .productMedia:hover .productPicture img {
+  transform: scale(1.04);
+}
+
+:global([data-skin='retail']) .sticker {
+  padding: 3px 8px;
+  border-radius: 4px;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+}
+
+:global([data-skin='retail']) .stickerNew,
+:global([data-skin='retail']) .stickerAccent {
+  background: var(--s-primary);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .productText {
+  gap: 2px;
+}
+
+:global([data-skin='retail']) .productBrand {
+  color: var(--s-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+:global([data-skin='retail']) .productName {
+  color: var(--s-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+:global([data-skin='retail']) .productPrice {
+  margin-top: 4px;
+  color: var(--s-dark);
+  font-weight: 700;
+}
+
+/* Picture tiles: rounded, a faint brand wash, zoom on hover. */
+:global([data-skin='retail']) .gridMedia,
+:global([data-skin='retail']) .card {
+  border-radius: 6px;
+}
+
+:global([data-skin='retail']) .gridMedia::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(48, 19, 77, 0) 55%, rgba(48, 19, 77, 0.28) 100%);
+  pointer-events: none;
+}
+
+:global([data-skin='retail']) .gridMedia img {
+  transition: transform 0.4s var(--h-ease);
+}
+
+:global([data-skin='retail']) .gridItem:hover .gridMedia img {
+  transform: scale(1.04);
+}
+
+:global([data-skin='retail']) .gridBody {
+  gap: 12px;
+}
+
+:global([data-skin='retail']) .gridBody .heading {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+/* Text banners: the brand colour, or a light grey card; rounded. */
+:global([data-skin='retail']) .textBannerBox {
+  border-radius: 6px;
+}
+
+:global([data-skin='retail']) .textBannerDark {
+  background: var(--s-dark);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .textBannerDark .textBannerEyebrow {
+  color: #d9c2f0;
+}
+
+:global([data-skin='retail']) .textBannerLight {
+  background: var(--s-card);
+  color: var(--s-dark);
+  box-shadow: none;
+}
+
+:global([data-skin='retail']) .textBannerLight .textBannerEyebrow {
+  color: var(--s-primary);
+}
+
+:global([data-skin='retail']) .textBannerCta {
+  border-radius: 6px;
+}
+
+:global([data-skin='retail']) .textBannerLight .textBannerCta {
+  border-color: var(--s-primary);
+  background: var(--s-primary);
+  color: #ffffff;
+}
+
+:global([data-skin='retail']) .textBannerLink:hover .textBannerCta {
+  opacity: 1;
+}
+
+:global([data-skin='retail']) .textBannerLink:hover .textBannerLight .textBannerCta {
+  border-color: var(--s-hover);
+  background: var(--s-hover);
+}
+
+:global([data-skin='retail']) .textBannerLink:hover .textBannerDark .textBannerCta {
+  background: #ffffff;
+  color: var(--s-dark);
+}
+
+/* Info strip in the retail skin: the brand colour, rounded. */
+:global([data-skin='retail']) .infoStrip {
+  border-radius: 6px;
+  background: var(--s-primary);
+}
+
+:global([data-skin='retail']) .infoLabel {
+  color: #e3d3f5;
+}
+
+:global([data-skin='retail']) .banner img {
+  border-radius: 6px;
 }

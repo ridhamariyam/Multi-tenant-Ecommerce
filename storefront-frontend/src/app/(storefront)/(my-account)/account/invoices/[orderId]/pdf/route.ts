@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { shopperHost } from '@/lib/api/visited-host';
 import { getAccessToken } from '@/lib/auth/session';
 import { signInUrl } from '@/lib/auth/sign-in-url';
 import { serverApiUrl } from '@/lib/env';
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         Accept: 'application/pdf',
         Authorization: `Bearer ${token}`,
         // Which brand's store this is; the customer's token only works there.
-        'X-Forwarded-Host': request.headers.get('host') ?? '',
+        'X-Forwarded-Host': shopperHost(request.headers) ?? '',
       },
       cache: 'no-store',
     });

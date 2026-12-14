@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 import collectionStyles from '@/app/(storefront)/(shop)/collections/_components/Collection.module.css';
 import CollectionCard from '@/app/(storefront)/(shop)/collections/_components/CollectionCard';
 import type { ProductSummaryStorefront } from '@/types/catalogue';

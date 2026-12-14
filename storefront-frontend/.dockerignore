@@ -6,3 +6,5 @@ certificates
 !.env.example
 npm-debug.log*
 
+# Pictures each client sent; never imported, never shipped.
+src/clients/*/originals

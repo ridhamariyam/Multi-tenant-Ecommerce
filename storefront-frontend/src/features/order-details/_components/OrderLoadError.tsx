@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import homeStyles from '@/app/(storefront)/(home)/home/_components/luxe/Home.module.css';
+import homeStyles from '@/components/luxe/Home.module.css';
 
 import styles from './OrderDetails.module.css';
 
