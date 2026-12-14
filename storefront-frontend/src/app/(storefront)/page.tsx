@@ -98,13 +98,16 @@ export default async function Home() {
   );
 }
 
-/** Fill the template's `fromStore` product rows with the store's newest products; drop a row the store can't fill. */
+/**
+ * Fill the template's `fromStore` product rows with the store's newest products, in turn: the
+ * first row takes the newest, the next row the ones after. A row the store can't fill is dropped.
+ */
 async function withStoreProducts(blocks: DemoBlock[], storeName: string, currency: string): Promise<DemoBlock[]> {
-  const wanted = Math.max(0, ...blocks.map(b => (b.kind === 'products' && b.fromStore) || 0));
+  const wanted = blocks.reduce((n, b) => n + ((b.kind === 'products' && b.fromStore) || 0), 0);
   if (!wanted) return blocks;
   let products: DemoProduct[] = [];
   try {
-    const page = await catalogueApi.listProducts({ page_size: wanted, sort: 'newest' });
+    const page = await catalogueApi.listProducts({ page_size: Math.min(wanted, 100), sort: 'newest' });
     products = page.items.map(p => {
       const image = mediaUrl(p.primary_image?.url) ?? '';
       return {
@@ -119,9 +122,13 @@ async function withStoreProducts(blocks: DemoBlock[], storeName: string, currenc
       };
     }).filter(p => p.image);
   } catch {
-    // The home still renders without the row; the shop page lists everything.
+    // The home still renders without the rows; the shop page lists everything.
   }
-  return blocks.flatMap(b =>
-    b.kind === 'products' && b.fromStore ? (products.length ? [{ ...b, products: products.slice(0, b.fromStore) }] : []) : [b],
-  );
+  let next = 0;
+  return blocks.flatMap(b => {
+    if (b.kind !== 'products' || !b.fromStore) return [b];
+    const row = products.slice(next, next + b.fromStore);
+    next += row.length;
+    return row.length ? [{ ...b, products: row }] : [];
+  });
 }

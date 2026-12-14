@@ -61,7 +61,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   const style = demo
     ? {
         ...themeStyle(PRESETS.classic.tokens, null),
-        // The size.co.uk reference wears its own palette; Slyd keeps Classic's accent.
+        // The size.co.uk reference wears its own palette; Slyd and client stores keep Classic's accent.
         ...(demo.accent && {
           '--t-classic-accent': demo.accent.bg,
           '--t-classic-accent-ink': demo.accent.ink,
