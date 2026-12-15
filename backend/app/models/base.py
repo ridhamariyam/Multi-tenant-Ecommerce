@@ -32,6 +32,20 @@ class TenantMixin:
     )
 
 
+class KeptTenantMixin:
+    """Rows owned by one store that are never deleted with it: money records.
+
+    A brand with any of them can't be hard-deleted (the delete fails); pause or
+    unpublish it instead. See migration c4e6a8b0d2f1.
+    """
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

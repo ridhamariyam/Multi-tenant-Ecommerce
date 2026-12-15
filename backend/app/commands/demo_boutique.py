@@ -59,6 +59,7 @@ from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.core.storage import get_storage, upload_key
 from app.merchants.models import MerchantAccount
+from app.payments.models import Payment
 from app.pricing.models import ShippingSettings
 from app.stores.models import Store
 from app.subscriptions.constants import SubscriptionStatus
@@ -214,7 +215,11 @@ async def reset(session) -> bool:
         raise NotTheDemoBrand(f'The brand at "{SLUG}" ({tenant.name}) is not the demo boutique: refusing to delete it')
     name, tenant_id = tenant.name, tenant.id
     session.expunge(tenant)
-    # A plain DELETE: the database's ON DELETE CASCADE removes every brand row.
+    # Payment rows are never deleted with a brand (ON DELETE RESTRICT). The
+    # demo's are test orders' payments, not real money, so they go first. Any
+    # plan payment the demo brand had would still stop the reset, as it should.
+    await session.execute(delete(Payment).where(Payment.tenant_id == tenant_id))
+    # Then a plain DELETE: ON DELETE CASCADE removes every other brand row.
     await session.execute(delete(Tenant).where(Tenant.id == tenant_id))
     await session.commit()
     print(f"reset  deleted {name} ({SLUG}) and everything in it")
