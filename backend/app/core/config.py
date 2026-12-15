@@ -289,6 +289,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("email_from_name", "smtp_from_name"),
     )
     email_max_attempts: int = Field(default=6, ge=1, le=20)
+    # "clients": only Ecomme -> client (merchant) emails are queued and sent;
+    # shopper emails (order confirmations, cart reminders...) are held back
+    # until brands send from their own address. "all": every email.
+    email_audience: Literal["all", "clients"] = "all"
     # Where merchants sign in (password-reset links). Unset = https://app.<root>/admin.
     console_url: str | None = None
 

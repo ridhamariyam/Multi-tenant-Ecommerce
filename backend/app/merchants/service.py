@@ -80,6 +80,9 @@ class MerchantAuthService:
             ) from exc
         await self.session.refresh(account)
         session = await self._issue(account)
+        from app.notifications.client_notices import account_created
+
+        await account_created(self.session, account)
         await self.session.commit()
         return session
 

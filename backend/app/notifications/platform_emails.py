@@ -29,7 +29,10 @@ async def owner_address(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[st
         .join(BrandMember, BrandMember.account_id == MerchantAccount.id)
         .where(BrandMember.tenant_id == tenant_id, BrandMember.role == "OWNER")
     )
-    return owner or (tenant.contact_email if tenant else None), (tenant.name if tenant else "your brand")
+    to = owner or (tenant.contact_email if tenant else None)
+    if to and to.strip().lower().endswith(".invalid"):  # e.g. the demo store's owner: nobody reads it
+        to = None
+    return to, (tenant.name if tenant else "your brand")
 
 
 async def pack_receipt(session: AsyncSession, order, pack: dict, payment_id: str) -> None:

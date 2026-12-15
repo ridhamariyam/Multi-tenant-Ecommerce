@@ -86,8 +86,21 @@ async def after_order_placed(session: AsyncSession, tenant_id: uuid.UUID) -> Non
             info = await notice(session, tenant_id)
             if info is not None:
                 await _email_owner(session, tenant_id, info)
+            else:
+                await _nearly_at_limit(session, tenant_id)
     except Exception:  # noqa: BLE001 - see docstring
         log.exception("order limit check failed", extra={"tenant_id": str(tenant_id)})
+
+
+async def _nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    from app.notifications.client_notices import orders_nearly_at_limit
+    from app.subscriptions.constants import Limit
+    from app.subscriptions.entitlements import get_entitlements
+
+    ent = await get_entitlements(session, tenant_id)
+    cap = ent.limit(Limit.ORDERS)
+    if cap:
+        await orders_nearly_at_limit(session, tenant_id, await orders_this_month(session, tenant_id), cap, ent.plan_name)
 
 
 async def _email_owner(session: AsyncSession, tenant_id: uuid.UUID, info: dict) -> None:

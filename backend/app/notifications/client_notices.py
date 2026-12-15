@@ -1,0 +1,328 @@
+"""Emails from Ecomme to a brand's owner about their account, money and sales.
+
+Event emails are queued inside the caller's transaction:
+  account_created   a merchant signs up
+  payment_received  a plan payment is recorded (Razorpay or by the team)
+
+The sweeps run from the scheduler and are safe to repeat (every email has a
+dedupe key, so each goes out once):
+  queue_new_order_alerts  one email per new sale (COD placed, or online paid)
+  queue_account_notices   trial ending, renewal due, payment overdue,
+                          products used up, last month's order summary
+
+All of them go to the owner's merchant email (platform_emails.owner_address).
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import uuid
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+from sqlalchemy import and_, func, literal, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.notifications import email
+from app.notifications.platform_emails import owner_address, rupees
+
+log = logging.getLogger(__name__)
+
+NEW_ORDER_WINDOW = timedelta(days=1)  # older sales never get a "new order" email
+TRIAL_WARN_DAYS = (3, 1)
+RENEWAL_WARN_DAYS = 5
+USAGE_THRESHOLDS = (80, 100)
+
+
+def _console(path: str = "") -> str:
+    return f"{get_settings().console_base_url}{path}"
+
+
+def _money(amount: Decimal | int | None) -> str:
+    return f"₹{Decimal(amount or 0):,.2f}".replace(".00", "")
+
+
+async def _send(
+    session: AsyncSession, *, kind: str, key: str, to: str, headline: str, paragraphs: list[str],
+    button: tuple[str, str] | None, tenant_id: uuid.UUID | None,
+) -> bool:  # fmt: skip
+    return await email.enqueue(
+        session, kind=kind, dedupe_key=key, to=to, subject=headline, text="\n\n".join([headline, *paragraphs]),
+        html_body=email.simple_html(headline, paragraphs, button), tenant_id=tenant_id,
+    )  # fmt: skip
+
+
+# ---------------------------------------------------------------- events
+
+
+async def account_created(session: AsyncSession, account) -> None:
+    """Welcome email for a merchant who signed up. Caller commits."""
+    name = (account.name or "").strip().split(" ")[0] or "there"
+    await _send(
+        session, kind="account-created", key=f"account-created:{account.id}", to=account.email,
+        headline="Your Ecomme account is ready",
+        paragraphs=[
+            f"Hi {name}, welcome to Ecomme. Your account {account.email} has been created.",
+            "Sign in to your console to set up your store, add products and start taking orders.",
+        ],
+        button=("Open your console", _console()), tenant_id=None,
+    )  # fmt: skip
+
+
+CHARGE_NAMES = {"setup_fee": "one-time setup fee", "domain_service": "custom domain set-up"}
+
+
+async def payment_received(session: AsyncSession, payment, plan_name: str | None = None) -> None:
+    """Receipt email for a plan payment or a one-time charge (setup fee). Caller commits."""
+    to, brand = await owner_address(session, payment.tenant_id)
+    if not to:
+        return
+    if payment.kind == "plan":
+        period = f"{payment.period_start:%d %b %Y} to {payment.period_end:%d %b %Y}"
+        detail = f"Plan: {plan_name} ({payment.billing_period}), covering {period}."
+        if payment.setup_fee_amount:
+            detail += f" Includes the one-time setup fee of {rupees(payment.setup_fee_amount)}."
+    else:
+        detail = f"For: {CHARGE_NAMES.get(payment.kind, 'one-time charge')}."
+    await _send(
+        session, kind="payment-received", key=f"payment-received:{payment.id}", to=to,
+        headline=f"Payment received for {brand}",
+        paragraphs=[
+            f"Thank you. We've received {rupees(payment.amount)} for {brand}.", detail,
+            f"Receipt number: {payment.receipt_number}. You can download the receipt from Plan & billing.",
+        ],
+        button=("Open Plan & billing", _console("/billing")), tenant_id=payment.tenant_id,
+    )  # fmt: skip
+
+
+async def orders_nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID, used: int, cap: int, plan_name: str) -> None:
+    """80% of the month's order allowance (the 100% email is order_limit's). Caller commits."""
+    if not cap or used * 100 < cap * 80 or used > cap:
+        return
+    to, brand = await owner_address(session, tenant_id)
+    if not to:
+        return
+    from app.subscriptions.entitlements import current_period_key
+
+    await _send(
+        session, kind="order-limit-80", key=f"order-limit-80:{tenant_id}:{current_period_key()}", to=to,
+        headline=f"{brand} has used {used * 100 // cap}% of this month's orders",
+        paragraphs=[
+            f"{brand} has taken {used:,} orders this month. Your {plan_name} plan includes {cap:,} orders a month, "
+            f"so {cap - used:,} remain.",
+            "Orders are never refused: over the limit we'll suggest a plan that fits.",
+        ],
+        button=("See plans", _console("/billing")), tenant_id=tenant_id,
+    )  # fmt: skip
+
+
+# ---------------------------------------------------------------- sweeps
+
+
+async def queue_new_order_alerts(session: AsyncSession, *, limit: int = 200, now: datetime | None = None) -> int:
+    """One "you got an order" email per sale from the last day. Commits."""
+    from app.integrations.order_sheets import is_sale
+    from app.notifications.models import OutboxEmail
+    from app.orders.constants import PaymentMethod
+    from app.orders.models import Order
+
+    now = now or datetime.now(timezone.utc)
+    key = literal("new-order:") + func.cast(Order.id, OutboxEmail.dedupe_key.type)
+    orders = (
+        await session.scalars(
+            select(Order)
+            .where(is_sale(), Order.created_at >= now - NEW_ORDER_WINDOW, ~select(OutboxEmail.id).where(OutboxEmail.dedupe_key == key).exists())
+            .order_by(Order.created_at)
+            .limit(limit)
+        )
+    ).all()  # fmt: skip
+    queued = 0
+    for order in orders:
+        to, brand = await owner_address(session, order.tenant_id)
+        if not to:
+            continue
+        paid = "Cash on delivery" if order.payment_method == PaymentMethod.CASH_ON_DELIVERY.value else "Paid online"
+        if await _send(
+            session, kind="new-order", key=f"new-order:{order.id}", to=to,
+            headline=f"New order {order.order_number} for {brand}",
+            paragraphs=[
+                f"You have a new order on {brand}: {order.order_number}, {_money(order.total_amount)} ({paid}).",
+                "Open it in your console to pack and ship it.",
+            ],
+            button=("Open the order", _console(f"/orders/{order.id}")), tenant_id=order.tenant_id,
+        ):  # fmt: skip
+            queued += 1
+    await session.commit()
+    return queued
+
+
+async def queue_account_notices(session: AsyncSession, *, now: datetime | None = None) -> int:
+    """Trial, renewal, overdue, product-usage and monthly-summary emails. Commits."""
+    now = now or datetime.now(timezone.utc)
+    queued = 0
+    for job in (_subscription_notices, _product_usage_notices, _monthly_summaries):
+        try:
+            queued += await job(session, now)
+            await session.commit()
+        except Exception:  # noqa: BLE001 - one failing kind must not stop the others
+            await session.rollback()
+            log.exception("client notices failed", extra={"job": job.__name__})
+    return queued
+
+
+def _days_left(end: datetime, now: datetime) -> int:
+    return max(0, math.ceil((end - now).total_seconds() / 86400))
+
+
+async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
+    from app.subscriptions.constants import PAST_DUE_GRACE_DAYS, SubscriptionStatus
+    from app.subscriptions.models import BrandSubscription, SubscriptionPlan
+    from app.subscriptions.payments import quote
+
+    queued = 0
+    rows = (await session.execute(select(BrandSubscription, SubscriptionPlan).join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id))).all()
+    for sub, plan in rows:
+        if plan.code == "PLATFORM":
+            continue
+        end, tid = sub.current_period_end, sub.tenant_id
+        left = _days_left(end, now)
+        due_on = f"{end:%d %b %Y}"
+        to, brand = await owner_address(session, tid)
+        if not to:
+            continue
+        billing = ("Open Plan & billing", _console("/billing"))
+
+        trialing, active = sub.status == SubscriptionStatus.TRIALING.value, sub.status == SubscriptionStatus.ACTIVE.value
+        # No Razorpay subscriptions are in use: every client pays by hand, so
+        # plans set by the team ("manual") and recorded payments ("offline") both
+        # get "payment due" reminders. Only Razorpay-billed plans are charged.
+        pays_by_hand = sub.billing_provider != "razorpay"
+
+        if trialing:
+            if sub.billing_provider == "razorpay":
+                continue  # paid for during the trial: Razorpay charges when it ends
+            if end > now:
+                mark = next((d for d in sorted(TRIAL_WARN_DAYS) if left <= d), None)
+                if mark is not None:
+                    queued += await _send(
+                        session, kind="trial-ending", key=f"trial-ending:{tid}:{end:%Y-%m-%d}:{mark}", to=to,
+                        headline=f"{left} day{'s' if left != 1 else ''} left in {brand}'s free trial",
+                        paragraphs=[f"Your free trial ends on {due_on}.",
+                                    "Choose a plan and pay before then so your store stays open."],
+                        button=billing, tenant_id=tid,
+                    )  # fmt: skip
+            elif now - end <= timedelta(days=PAST_DUE_GRACE_DAYS):  # an unpaid trial pauses the store at once
+                queued += await _send(
+                    session, kind="payment-overdue", key=f"trial-ended:{tid}:{end:%Y-%m-%d}", to=to,
+                    headline=f"{brand}'s free trial has ended",
+                    paragraphs=[f"Your free trial ended on {due_on}, so your store is paused (nothing is deleted).",
+                                "Choose a plan and pay to open it again."],
+                    button=billing, tenant_id=tid,
+                )  # fmt: skip
+            continue
+
+        if active and end > now:
+            if left > RENEWAL_WARN_DAYS or sub.cancel_at_period_end:
+                continue
+            try:
+                q = await quote(session, tid, plan.code, sub.billing_period)  # no setup fee once it's paid
+                amount = rupees(q.total)
+                if q.setup_fee:
+                    amount += f" ({rupees(q.subscription_amount)} plan + {rupees(q.setup_fee)} one-time setup fee)"
+            except Exception:  # noqa: BLE001 - e.g. a Custom plan without terms: no amount line
+                amount = None
+            if pays_by_hand:
+                lines = [f"Your {plan.name} plan for {brand} runs until {due_on}.",
+                         f"Payment of {amount} is due by {due_on} to keep your store open." if amount else f"Your next payment is due by {due_on}."]  # fmt: skip
+                headline = f"Payment due in {left} day{'s' if left != 1 else ''} for {brand}"
+            else:
+                lines = [f"Your {plan.name} plan for {brand} renews on {due_on}.",
+                         f"{amount} will be charged automatically." if amount else "Your saved payment method will be charged."]  # fmt: skip
+                headline = f"{brand} renews in {left} day{'s' if left != 1 else ''}"
+            queued += await _send(session, kind="renewal-due", key=f"renewal-due:{tid}:{end:%Y-%m-%d}", to=to,
+                                  headline=headline, paragraphs=lines, button=billing, tenant_id=tid)  # fmt: skip
+            continue
+
+        if sub.billing_provider == "manual":
+            continue  # a plan set by hand rolls on by itself and never pauses: nothing to warn about
+        if sub.status == SubscriptionStatus.PAST_DUE.value or active:  # active here: the paid period has ended
+            since = sub.past_due_since or end
+            pause_on = since + timedelta(days=PAST_DUE_GRACE_DAYS)
+            if pause_on <= now:
+                continue  # already paused; the console says so
+            queued += await _send(
+                session, kind="payment-overdue", key=f"payment-overdue:{tid}:{since:%Y-%m-%d}", to=to,
+                headline=f"{brand}: your payment is overdue",
+                paragraphs=[f"Your {plan.name} plan's payment was due on {since:%d %b %Y}.",
+                            f"Pay by {pause_on:%d %b %Y} to keep your store open. After that it's paused (nothing is deleted)."],
+                button=billing, tenant_id=tid,
+            )  # fmt: skip
+    return queued
+
+
+async def _product_usage_notices(session: AsyncSession, now: datetime) -> int:
+    from app.catalogue.constants import CatalogueStatus
+    from app.catalogue.models import Product
+    from app.subscriptions.constants import Limit
+    from app.subscriptions.entitlements import get_entitlements
+
+    queued = 0
+    counts = (
+        await session.execute(
+            select(Product.tenant_id, func.count())
+            .where(Product.status != CatalogueStatus.ARCHIVED.value)
+            .group_by(Product.tenant_id)
+        )
+    ).all()
+    for tid, used in counts:
+        cap = (await get_entitlements(session, tid)).limit(Limit.PRODUCTS)
+        if not cap:
+            continue
+        mark = next((t for t in sorted(USAGE_THRESHOLDS, reverse=True) if used * 100 >= cap * t), None)
+        if mark is None:
+            continue
+        to, brand = await owner_address(session, tid)
+        if not to:
+            continue
+        left = max(0, cap - used)
+        headline = f"{brand} has used all {cap:,} products on its plan" if mark == 100 else f"{brand} has used {used:,} of {cap:,} products"
+        queued += await _send(
+            session, kind=f"usage-products-{mark}", key=f"usage-products:{tid}:{cap}:{mark}", to=to, headline=headline,
+            paragraphs=[f"You have {used:,} products; your plan includes {cap:,}, so {left:,} remain.",
+                        "Upgrade your plan to add more."],
+            button=("See plans", _console("/billing")), tenant_id=tid,
+        )  # fmt: skip
+    return queued
+
+
+async def _monthly_summaries(session: AsyncSession, now: datetime) -> int:
+    """Last calendar month's sales, once per brand per month (only brands that sold)."""
+    from app.integrations.order_sheets import is_sale
+    from app.orders.models import Order
+    from app.subscriptions.order_limit import month_start
+
+    end = month_start(now)
+    start = month_start(end - timedelta(days=1))
+    label = f"{start:%B %Y}"
+    queued = 0
+    rows = (
+        await session.execute(
+            select(Order.tenant_id, func.count(), func.coalesce(func.sum(Order.total_amount), 0))
+            .where(is_sale(), and_(Order.created_at >= start, Order.created_at < end))
+            .group_by(Order.tenant_id)
+        )
+    ).all()
+    for tid, count, total in rows:
+        to, brand = await owner_address(session, tid)
+        if not to:
+            continue
+        queued += await _send(
+            session, kind="monthly-summary", key=f"monthly-summary:{tid}:{start:%Y-%m}", to=to,
+            headline=f"{brand} got {count:,} order{'s' if count != 1 else ''} in {label}",
+            paragraphs=[f"In {label}, {brand} took {count:,} order{'s' if count != 1 else ''} worth {_money(total)} in total.",
+                        "See the details in Reports."],
+            button=("Open Reports", _console("/reports")), tenant_id=tid,
+        )  # fmt: skip
+    return queued

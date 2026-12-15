@@ -44,6 +44,24 @@ def is_configured() -> bool:
     return bool(get_settings().smtp_host)
 
 
+# Emails from Ecomme to a brand's owner or team (never to shoppers).
+CLIENT_KINDS = frozenset({
+    "account-created", "merchant-password-reset", "merchant-invite", "application-live", "application-changes",
+    "payment-received", "pack-receipt", "trial-ending", "renewal-due", "payment-overdue",
+    "new-order", "monthly-summary", "order-limit", "order-limit-80", "usage-products-80", "usage-products-100",
+    "quota-80", "quota-100", "smtp-check",
+})  # fmt: skip
+
+
+def clients_only() -> bool:
+    return get_settings().email_audience == "clients"
+
+
+def allowed(kind: str) -> bool:
+    """Whether this kind of email is queued and sent at all (EMAIL_AUDIENCE)."""
+    return not clients_only() or kind in CLIENT_KINDS
+
+
 async def enqueue(
     session: AsyncSession,
     *,
@@ -57,7 +75,12 @@ async def enqueue(
     from_name: str | None = None,
     reply_to: str | None = None,
 ) -> bool:
-    """Add one email unless an email with this dedupe key exists. Caller commits."""
+    """Add one email unless an email with this dedupe key exists. Caller commits.
+
+    Returns False without queueing when EMAIL_AUDIENCE keeps this kind back.
+    """
+    if not allowed(kind):
+        return False
     settings = get_settings()
     result = await session.execute(
         insert(OutboxEmail)
@@ -246,10 +269,13 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
         return {"sent": 0, "failed": 0, "skipped_unconfigured": 1}
     settings = get_settings()
     now = datetime.now(timezone.utc)
+    due = [OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.send_after <= now]
+    if clients_only():  # shopper emails queued earlier stay PENDING, unsent
+        due.append(OutboxEmail.kind.in_(CLIENT_KINDS))
     rows = (
         await session.scalars(
             select(OutboxEmail)
-            .where(OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.send_after <= now)
+            .where(*due)
             .order_by(OutboxEmail.send_after)
             .limit(limit)
             .with_for_update(skip_locked=True)

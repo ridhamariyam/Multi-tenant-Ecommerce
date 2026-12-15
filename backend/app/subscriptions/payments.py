@@ -201,6 +201,9 @@ async def record_payment(
     if activate:
         await apply_plan_limits(session, tenant_id)
         await grant_allowance(session, tenant_id, plan, period_start)
+    from app.notifications.client_notices import payment_received
+
+    await payment_received(session, payment, plan.name)
     return payment
 
 
@@ -254,6 +257,10 @@ async def record_charge(
         if sub is not None and sub.setup_fee_paid_at is None:
             sub.setup_fee_paid_at = paid_at
     await session.flush()
+    if kind != PaymentKind.PACK:  # packs send their own receipt (platform_emails.pack_receipt)
+        from app.notifications.client_notices import payment_received
+
+        await payment_received(session, payment)
     return payment
 
 

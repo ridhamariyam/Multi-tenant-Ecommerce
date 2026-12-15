@@ -40,6 +40,7 @@ class Job:
 
 def _jobs() -> list[Job]:
     # Imported here so --check stays fast and needs no database settings.
+    from app.commands.client_notices import client_notices
     from app.commands.end_yearly_offer import end_offer
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
@@ -56,6 +57,7 @@ def _jobs() -> list[Job]:
     return [
         Job("disk-space", every("disk-space", 600), 30, check_disk_space),
         Job("emails", every("emails", 30), 120, send_emails),
+        Job("client-notices", every("client-notices", 3600), 300, client_notices),
         Job("order-sheets", every("order-sheets", 60), 300, sync_order_sheets),
         Job("expire-orders", every("expire-orders", 300), 300, expire_orders),
         # Parked behind FEATURE_SHIPROCKET: no tracking sync while it is off.

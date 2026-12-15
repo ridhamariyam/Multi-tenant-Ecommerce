@@ -26,6 +26,7 @@ JOB_STATUS_KEY = "cliq:jobs"
 EXPECTED_JOBS = {
     "disk-space": 600,
     "emails": 30,
+    "client-notices": 3600,
     "order-sheets": 60,
     "expire-orders": 300,
     "shipment-sync": 900,
