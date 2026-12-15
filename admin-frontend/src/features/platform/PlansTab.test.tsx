@@ -2,8 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { AppRoutes } from "../../App";
-import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
+import { SuperAdminRoutes } from "../../superadmin/SuperAdminApp";
 import { AuthProvider } from "../../auth/AuthContext";
 import { mockFetch, ok, route } from "../../test/fetchMock";
 import { savePlatformTokens } from "../../utils/storage";
@@ -36,8 +35,8 @@ function renderPlans() {
   savePlatformTokens("platform-access", "platform-refresh");
   render(
     <AuthProvider>
-      <MemoryRouter initialEntries={["/platform"]}>
-        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
+      <MemoryRouter initialEntries={["/"]}>
+        <SuperAdminRoutes />
       </MemoryRouter>
     </AuthProvider>,
   );

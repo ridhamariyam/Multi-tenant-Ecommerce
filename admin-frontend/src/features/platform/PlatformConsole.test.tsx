@@ -2,8 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { AppRoutes } from "../../App";
-import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
+import { SuperAdminRoutes } from "../../superadmin/SuperAdminApp";
 import { AuthProvider } from "../../auth/AuthContext";
 import { mockFetch, ok, route } from "../../test/fetchMock";
 import { savePlatformTokens } from "../../utils/storage";
@@ -37,7 +36,7 @@ function renderAt(path: string) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
-        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
+        <SuperAdminRoutes />
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -47,12 +46,11 @@ describe("platform console", () => {
   it("is only for platform operators", async () => {
     mockFetch(
       route("GET", "/platform/auth/me", () => ok(account(false))),
-      route("GET", "/brands/me", () => ok([])),
     );
-    renderAt("/platform");
+    renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "Create your first brand" })).toBeInTheDocument();
-    expect(screen.queryByText("Platform admin")).not.toBeInTheDocument();
+    expect(await screen.findByText(/ops@cliq.example is not a super admin/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Brands" })).not.toBeInTheDocument();
   });
 
   it("shows totals and suspends a brand with a reason", async () => {
@@ -67,7 +65,7 @@ describe("platform console", () => {
         return ok(row);
       }),
     );
-    renderAt("/platform");
+    renderAt("/");
     await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
 
     expect(await screen.findByText("Domains to verify")).toBeInTheDocument();
@@ -100,7 +98,7 @@ describe("platform console", () => {
         },
       })),
     );
-    renderAt("/platform");
+    renderAt("/");
     await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
 
     const card = (await screen.findByText("Northwind")).closest("li")!;
@@ -139,7 +137,7 @@ describe("platform console", () => {
         return ok(row);
       }),
     );
-    renderAt("/platform");
+    renderAt("/");
     await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
 
     const select = await screen.findByLabelText("Template for Northwind");
@@ -173,7 +171,7 @@ describe("platform console", () => {
         expected: "ecomme-verify=abc", found: ["ecomme-verify=wrong"], problem: "A TXT record exists but does not contain the expected value.",
       })),
     );
-    renderAt("/platform");
+    renderAt("/");
 
     await userEvent.click(await screen.findByRole("tab", { name: "Domains" }));
     const row = (await screen.findByText("shop.northwind.example")).closest("li")!;
@@ -201,7 +199,7 @@ describe("platform console", () => {
         ],
       })),
     );
-    renderAt("/platform");
+    renderAt("/");
 
     await userEvent.click(await screen.findByRole("tab", { name: "System" }));
 

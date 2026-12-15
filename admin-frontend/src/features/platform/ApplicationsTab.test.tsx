@@ -2,9 +2,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
-import { AppRoutes } from "../../App";
+import { SuperAdminRoutes } from "../../superadmin/SuperAdminApp";
 import { AuthProvider } from "../../auth/AuthContext";
-import { ALL_ON, FlagsProvider } from "../../flags/FlagsContext";
 import { mockFetch, ok, route } from "../../test/fetchMock";
 import { clearAllSessions, savePlatformTokens } from "../../utils/storage";
 
@@ -37,8 +36,8 @@ function show(...more: Parameters<typeof mockFetch>) {
   );
   render(
     <AuthProvider>
-      <MemoryRouter initialEntries={["/platform"]}>
-        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
+      <MemoryRouter initialEntries={["/"]}>
+        <SuperAdminRoutes />
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -52,7 +51,7 @@ describe("Applications (sign-ups) in the Platform console", () => {
     show();
     expect(await screen.findByRole("tab", { name: "Applications", selected: true })).toBeInTheDocument();
     const numbers = await screen.findByRole("list", { name: "Sign-ups at a glance" });
-    expect(within(numbers).getByText("Waiting for review").closest("li")).toHaveTextContent("1");
+    await waitFor(() => expect(within(numbers).getByText("Waiting for review").closest("li")).toHaveTextContent("1"));
     expect(within(numbers).getByText("Live in the last 7 days").closest("li")).toHaveTextContent("2");
     expect(within(numbers).getByText("Received this month").closest("li")).toHaveTextContent("₹1,199");
     const row = (await screen.findByText("Camaleon Payyans")).closest("tr")!;

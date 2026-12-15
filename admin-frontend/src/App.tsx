@@ -8,7 +8,6 @@ import AdminLayout from "./layouts/AdminLayout";
 import Login from "./screens/Login";
 import { ForgotPassword, ResetPassword } from "./screens/PasswordReset";
 import Brands from "./screens/Brands";
-import PlatformConsole from "./features/platform/PlatformConsole";
 import StoreSection from "./features/store/StoreSection";
 import CustomiseSection from "./features/customise/CustomiseSection";
 import TeamSection from "./features/store/TeamSection";
@@ -65,7 +64,6 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/brands" element={<Brands />} />
-      <Route path="/platform" element={<PlatformConsole />} />
       <Route
         element={
           <RequireAuth>

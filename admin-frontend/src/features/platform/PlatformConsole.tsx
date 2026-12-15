@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import {
   assignTemplate,
   createClientStore,
@@ -49,20 +49,21 @@ const TAB_LABELS: Record<Tab, string> = { applications: "Applications", brands: 
  * affected brand's activity log.
  */
 export default function PlatformConsole() {
-  const { merchant, checking } = useAuth();
+  const { merchant, checking, logout } = useAuth();
   const [tab, setTab] = useState<Tab>("applications");
 
   if (checking) return <div className="state">Checking your session…</div>;
-  if (!merchant) return <Navigate to="/signin" replace />;
-  if (!merchant.is_platform_admin) return <Navigate to="/brands" replace />;
+  // Paths are relative to /superadmin; the login page explains a non-operator account.
+  if (!merchant || !merchant.is_platform_admin) return <Navigate to="/login" replace />;
 
   return (
     <div className="brands-page platform-page">
       <header className="brands-header">
         <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">PLATFORM</span></div>
         <div className="brands-account">
-          <Link to="/brands">My brands</Link>
+          <a href="/admin/brands">My brands</a>
           <span className="muted">{merchant.email}</span>
+          <button type="button" className="link" onClick={() => logout()}>Sign out</button>
         </div>
       </header>
       <main className="platform-main">
