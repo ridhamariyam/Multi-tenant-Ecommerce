@@ -25,3 +25,6 @@
 .onboarding-done p { max-width: 46ch; margin: 0; }
 .onboarding-tick { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 2rem; color: #fff; background: linear-gradient(135deg, #00b894, #257de0); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.onboarding-skip { margin: 0; }
+.onboarding-banner { padding: 10px 16px; background: #f3ecfb; color: #3b1766; font-size: 14px; text-align: center; }
+.onboarding-banner a { font-weight: 600; }

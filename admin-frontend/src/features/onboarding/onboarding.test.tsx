@@ -70,6 +70,13 @@ describe("Review gate", () => {
     expect(screen.getByRole("heading", { name: "Look" })).toBeInTheDocument();
   });
 
+  it("lets an owner with unfinished details into the console, with a way back to the steps", async () => {
+    brandOpen(application("DRAFT", { shop: COMPLETE.shop }, { missing: ["Look: upload your logo"] }));
+    show("/orders");
+    expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Finish them" })).toHaveAttribute("href", "/start");
+  });
+
   it("leaves brands that did not sign up here alone", async () => {
     brandOpen(null);
     show("/orders");
@@ -102,6 +109,14 @@ describe("Start your store", () => {
     expect(screen.getByText("Step 4 of 6")).toBeInTheDocument();
   });
 
+  it("can skip the remaining details once the store exists", async () => {
+    brandOpen(application("DRAFT", { shop: COMPLETE.shop }, { missing: ["Look: upload your logo"] }));
+    show("/start");
+    await screen.findByRole("heading", { name: "Look" });
+    await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+  });
+
   it("needs a photo, name and price for each product", async () => {
     brandOpen(application("DRAFT", { shop: COMPLETE.shop, look: COMPLETE.look, catalogue: { categories: ["Shirts"], products: [] } }, { missing: ["Products: add at least 3 products"] }));
     show("/start");
@@ -129,5 +144,17 @@ describe("Start your store", () => {
     const saved = mocked.calls.find((c) => (c.init.method ?? "GET") === "PUT");
     expect(JSON.parse(String(saved?.init.body))).toMatchObject({ plan_code: "BASIC", billing_period: "monthly" });
     expect(within(document.body).getByText(/WhatsApp/)).toBeInTheDocument();
+  });
+
+  it("leaves out a setup fee the team already recorded as paid", async () => {
+    const paid = { ...BILLING, subscription: { status: "TRIALING", billing_period: "monthly", setup_fee_paid: true } };
+    brandOpen(application("DRAFT"), route("GET", "/brand/billing", () => ok(paid)));
+    show("/start");
+    await screen.findByRole("heading", { name: "Plan & pay" });
+    await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
+
+    expect(screen.getByText("₹699", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText("₹699 plan (setup fee already paid)")).toBeInTheDocument();
+    expect(screen.queryByText(/₹1,199/)).not.toBeInTheDocument();
   });
 });

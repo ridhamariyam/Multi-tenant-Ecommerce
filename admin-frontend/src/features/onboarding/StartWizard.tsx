@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { getBilling } from "../../api/billing";
 import type { Plan } from "../../api/billing";
 import { ApiError } from "../../api/client";
@@ -28,7 +28,7 @@ export function firstStep(app: Application | null): number {
   if (!app) return 1;
   const order: [string, number][] = [["Look", 2], ["Products", 3], ["Delivery", 4], ["Plan", 5]];
   for (const [prefix, step] of order) if (app.missing.some((m) => m.startsWith(prefix))) return step;
-  if (!app.answers.shop?.town) return 1;
+  if (!app.answers.shop) return 1;
   return app.status === "CHANGES_REQUESTED" ? 2 : 5;
 }
 
@@ -44,6 +44,7 @@ export default function StartWizard() {
   const [done, setDone] = useState<Application | null>(null);
   const [live, setLive] = useState(false);
   const tenant = user?.tenant_id ?? null;
+  const navigate = useNavigate();
 
   useEffect(() => { rememberReferral(params.toString()); }, [params]);
 
@@ -92,6 +93,11 @@ export default function StartWizard() {
         <div className="onboarding-progress" aria-hidden="true"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
         {app?.status === "CHANGES_REQUESTED" && app.review_note && (
           <div className="onboarding-note" role="note"><strong>From our team:</strong> <span>{app.review_note}</span></div>
+        )}
+        {step >= 2 && tenant && app?.status !== "CHANGES_REQUESTED" && (
+          <p className="onboarding-skip muted">
+            Your store is ready to look around. <button type="button" className="link" onClick={() => navigate("/", { replace: true })}>Skip for now</button> and finish these details later from Start your store.
+          </p>
         )}
         {step === 0 && <AccountStep onDone={next} />}
         {step === 1 && <ShopStep hasBrand={!!tenant} answers={answers} openBrand={openBrand} save={save} onDone={next} />}
@@ -198,7 +204,6 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone }: {
       const subdomain = form.subdomain.trim().toLowerCase();
       if (!hasBrand && !form.name.trim()) local.name = "Enter your store's name.";
       if (!hasBrand && subdomain && !SUBDOMAIN.test(subdomain)) local.subdomain = "Use lowercase letters, numbers and hyphens.";
-      if (!form.town.trim()) local.town = "Enter your town or district.";
       if (form.instagram.trim() && !/^https:\/\//.test(form.instagram.trim())) local.instagram = "Paste the full link, starting with https://";
       void run(local, async () => {
         if (!hasBrand) {
@@ -219,7 +224,7 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone }: {
           </Field>
         </>
       )}
-      <Field label="Town / district" error={errors.town}><input value={form.town} onChange={set("town")} aria-invalid={!!errors.town} /></Field>
+      <Field label="Town / district (optional)" error={errors.town}><input value={form.town} onChange={set("town")} aria-invalid={!!errors.town} /></Field>
       <Field label="Instagram page link (optional)" error={errors.instagram}><input value={form.instagram} onChange={set("instagram")} placeholder="https://www.instagram.com/yourshop" /></Field>
     </Step>
   );
@@ -375,6 +380,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
 }) {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [online, setOnline] = useState(false);
+  const [setupPaid, setSetupPaid] = useState(false);
   const [plan, setPlan] = useState<string>(app?.plan_code ?? "");
   const [period, setPeriod] = useState<"monthly" | "yearly">(app?.billing_period ?? "monthly");
   const [missing, setMissing] = useState<string[]>([]);
@@ -385,11 +391,14 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
     getBilling().then((r) => {
       setPlans(r.data.plans.filter((p) => p.is_public && (p.code === "BASIC" || p.code === "PRO")));
       setOnline(r.data.online_billing);
+      setSetupPaid(!!r.data.subscription?.setup_fee_paid);
     }).catch(() => setPlans([]));
   }, []);
   const chosen = plans?.find((p) => p.code === plan);
   const price = chosen ? (period === "yearly" ? chosen.yearly_price : chosen.monthly_price) : 0;
-  const total = chosen ? price + chosen.setup_fee : 0;
+  // A setup fee the team already recorded as paid is never charged again.
+  const setup = chosen && !setupPaid ? chosen.setup_fee : 0;
+  const total = chosen ? price + setup : 0;
   return (
     <Step title="Plan & pay" lead="Choose your plan. The first payment includes the one-time setup: we build your store for you." busy={busy || action.busy} error={error}
       onBack={onBack} submit={online ? `Pay ${rupees(total)}` : "Send for review"} onSubmit={(e) => {
@@ -410,7 +419,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
             <label key={p.code} className={plan === p.code ? "onboarding-plan selected" : "onboarding-plan"}>
               <input type="radio" name="plan" checked={plan === p.code} onChange={() => setPlan(p.code)} aria-label={`${p.name} ${rupees(p.monthly_price)} a month`} />
               <strong>{p.name}</strong>
-              <span>{rupees(p.monthly_price)}/month · {rupees(p.setup_fee)} one-time setup</span>
+              <span>{rupees(p.monthly_price)}/month{setupPaid ? " · setup paid" : ` · ${rupees(p.setup_fee)} one-time setup`}</span>
               <span className="muted">Up to {p.code === "PRO" ? 15 : 5} products added for you</span>
             </label>
           ))}
@@ -425,7 +434,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
         <div className="onboarding-total">
           <span>First payment</span>
           <strong>{rupees(total)}</strong>
-          <span className="muted">{rupees(price)} plan + {rupees(chosen.setup_fee)} one-time setup</span>
+          <span className="muted">{setup > 0 ? `${rupees(price)} plan + ${rupees(setup)} one-time setup` : `${rupees(price)} plan (setup fee already paid)`}</span>
         </div>
       )}
       {!online && <p className="muted">After you send your details we'll message you on WhatsApp with a payment link.</p>}
