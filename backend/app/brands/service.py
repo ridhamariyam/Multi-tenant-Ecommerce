@@ -86,7 +86,12 @@ class BrandService:
 
     # -- registration ---------------------------------------------------
 
-    async def register(self, data: BrandRegister) -> BrandRegistered:
+    async def register(self, data: BrandRegister, *, publish: bool = False) -> BrandRegistered:
+        """A new brand with its owner, store, defaults and free trial.
+
+        publish: live from the start. Only the platform team's "set up a store
+        for a client" action passes it; a self-sign-up waits for review.
+        """
         slug = data.slug or await self._free_slug(slugify(data.name, SLUG_MAX_LENGTH, "brand"))
         if await self.session.scalar(select(Tenant.id).where(Tenant.slug == slug)) is not None:
             raise ConflictError("That brand handle is taken", error_code=BrandErrorCode.SLUG_TAKEN)
@@ -117,8 +122,7 @@ class BrandService:
                 role=BrandRole.OWNER.value,
             )
             store = Store(tenant_id=tenant.id, name=tenant.name, subdomain=subdomain)
-            if subdomain in get_settings().auto_live_subdomain_set:
-                # Built in advance for this client: live from the start.
+            if publish:
                 store.published, store.published_at = True, datetime.now(timezone.utc)
             self.session.add_all([membership, store])
             await self.session.flush()

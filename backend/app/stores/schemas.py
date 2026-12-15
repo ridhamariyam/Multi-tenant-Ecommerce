@@ -29,6 +29,8 @@ class StoreRead(BaseModel):
     secondary_color: str | None
     published: bool
     published_at: datetime | None
+    # Why the owner can't publish yet (sign-up not made live by the team), or null.
+    publish_blocked: str | None = None
 
 
 class StoreUpdate(BaseModel):

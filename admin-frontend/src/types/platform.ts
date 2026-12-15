@@ -42,6 +42,8 @@ export interface Store {
   secondary_color: string | null;
   published: boolean;
   published_at: string | null;
+  /** Why the owner can't publish yet (sign-up not made live by the team), or null. */
+  publish_blocked?: string | null;
 }
 
 export interface BrandMembership {
