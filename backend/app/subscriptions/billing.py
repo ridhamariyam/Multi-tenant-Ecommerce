@@ -179,6 +179,13 @@ async def start_checkout(
         and subscription.status in (SubscriptionStatus.ACTIVE.value, SubscriptionStatus.TRIALING.value)
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
+    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id and subscription.status in (
+        SubscriptionStatus.ACTIVE.value, SubscriptionStatus.PAST_DUE.value
+    ):  # fmt: skip
+        current = await session.get(SubscriptionPlan, subscription.plan_id)
+        if current is not None and current.code == "BASIC" and plan.code == "PRO":
+            # A paid Basic store moves to Pro through the team for now (the days already paid are worked out by hand).
+            raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
 
     razorpay_plan_id = (
         await _custom_razorpay_plan(session, tenant, plan, billing_period)

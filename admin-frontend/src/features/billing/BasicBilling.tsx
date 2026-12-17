@@ -73,12 +73,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.online_billing && plan.code !== "PRO" && !data.in_setup && !confirming && (
+      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !data.in_setup && !confirming && (
         <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => setConfirming(true)}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>
       )}
-      {pro && confirming && (
+      {pro && data.self_upgrade && confirming && (
         <UpgradeConfirm
           upgrade={data.upgrade ?? null}
           price={yearly ? pro.yearly_price : pro.monthly_price}
@@ -94,7 +94,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       <SupportWhatsApp
         number={data.support_whatsapp}
         message={pro && plan.code !== "PRO" ? "Hi Ecomme, I'd like to upgrade to Pro." : "Hi Ecomme, I have a question about my plan."}
-        label={pro && plan.code !== "PRO" ? "Ask about Pro on WhatsApp" : "WhatsApp support"}
+        label={pro && plan.code !== "PRO" ? (data.self_upgrade ? "Ask about Pro on WhatsApp" : "Want Pro? Message us on WhatsApp") : "WhatsApp support"}
       />
     </section>
   );

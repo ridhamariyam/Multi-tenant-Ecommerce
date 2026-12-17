@@ -100,6 +100,8 @@ export interface Billing {
   next_payment?: NextPayment | null;
   /** The first charge of moving up to Pro: plan, tax and the setup-fee difference. */
   upgrade?: NextPayment | null;
+  /** Off: Basic merchants ask the team on WhatsApp to move to Pro. */
+  self_upgrade?: boolean;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;

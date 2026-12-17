@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import flags
 from app.audit.service import record_platform_action
 from app.brands.dependencies import BrandManager
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import NotFoundError, ValidationError
@@ -194,6 +195,8 @@ class BillingRead(BaseModel):
     next_payment: NextPaymentRead | None
     # The first charge of moving up to Pro (the plan, tax and any setup-fee difference), shown before confirming.
     upgrade: NextPaymentRead | None = None
+    # Off: a Basic merchant asks the team on WhatsApp instead of paying for Pro here.
+    self_upgrade: bool = False
     order_limit: OrderLimitNotice | None = None
 
 
@@ -334,6 +337,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         payments=[_payment_read(p, refunded, deadline) for p, refunded, deadline in paid],
         next_payment=next_payment,
         upgrade=upgrade,
+        self_upgrade=get_settings().merchant_self_upgrade,
         order_limit=OrderLimitNotice(**over) if over else None,
     )
 

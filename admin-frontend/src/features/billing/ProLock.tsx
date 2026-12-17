@@ -17,8 +17,8 @@ export default function ProLock({ title, description }: { title: string; descrip
       <h2 id="pro-lock-title">{title}</h2>
       <p>{description}</p>
       <div className="plan-paywall-actions">
-        {pro && <Link className="btn primary" to="/billing">Upgrade to Pro</Link>}
-        <SupportWhatsApp message={`Hi Ecomme, I'd like to know more about Pro (${title}).`} label="Ask us on WhatsApp" number={billing?.support_whatsapp} />
+        {pro && billing?.self_upgrade && <Link className="btn primary" to="/billing">Upgrade to Pro</Link>}
+        <SupportWhatsApp message={`Hi Ecomme, I'd like to know more about Pro (${title}).`} label={billing?.self_upgrade ? "Ask us on WhatsApp" : "Want Pro? Message us on WhatsApp"} number={billing?.support_whatsapp} />
       </div>
     </section>
   );

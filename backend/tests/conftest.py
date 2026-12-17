@@ -39,6 +39,8 @@ settings.feature_free_domains = True
 # Most payment tests connect a store the old way (merchant enters keys); the
 # team-only rule has its own test (tests/brands/test_lifecycle.py).
 settings.merchant_razorpay_keys = True
+# Upgrade tests let the merchant move to Pro themselves; the switched-off rule has its own test.
+settings.merchant_self_upgrade = True
 
 _SHARED = shared_data()
 

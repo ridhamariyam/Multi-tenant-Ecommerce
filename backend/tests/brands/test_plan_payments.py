@@ -398,3 +398,28 @@ async def test_basic_and_yearly_payments_have_no_money_back(plan, period, amount
 
     assert paid["refundable_until"] is None
     assert refused.status_code == 400 and "not refundable" in refused.json()["message"]
+
+
+async def test_with_self_upgrade_off_a_paid_basic_store_asks_the_team_for_pro(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
+    await put_on_sale("PRO")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "merchant_self_upgrade", False)
+    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_Platform1")
+    monkeypatch.setattr(settings, "razorpay_key_secret", "platform-key-secret")
+
+    async def no_call(method, path, body=None):
+        raise AssertionError(f"Razorpay must not be called: {method} {path}")
+
+    monkeypatch.setattr(billing, "_call", no_call)
+    admin = await _ops(make_merchant)
+    brand = await make_brand(await make_merchant("self-up-off@payments.example.com"), "Self Up Off Co", plan="TRIAL")
+    await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-BASIC-OFF")
+
+    view = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+    assert view["self_upgrade"] is False
+    refused = await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=brand.headers)
+    assert refused.status_code == 400, refused.text
+    assert "WhatsApp" in refused.json()["error"]["message"]
+    # The team still moves the store to Pro by hand.
+    await _pay(platform, admin, brand, plan="PRO", amount=149900 + 100000, ref="UPI-PRO-TEAM")
+    assert (await platform.get(BILLING, headers=brand.headers)).json()["data"]["plan"]["code"] == "PRO"
