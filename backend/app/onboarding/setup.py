@@ -43,7 +43,7 @@ def _pages(tenant: Tenant, look: dict, delivery: dict) -> dict[str, tuple[str, s
     contact = f"\n\nQuestions about an order? Message us on WhatsApp at {whatsapp}." if whatsapp else ""
     charge = Decimal(str(delivery.get("charge") or 0))
     cost = "Delivery is free." if charge == 0 else f"Delivery costs ₹{charge:,.0f} per order."
-    cod = "Cash on delivery is available." if delivery.get("cod") else "All orders are paid online (UPI or card). Cash on delivery is not available."
+    cod = "Cash on delivery is available." if delivery.get("cod") else "All orders are paid online (UPI, card or net banking). Cash on delivery is not available."
     return {
         "about": ("About us", PageType.ABOUT.value, f"{look.get('about', '').strip()}\n\nVisit us: {delivery.get('address', '').strip()}"),
         # One page under the slug the storefront's footer and /policies/shipping-returns read.
