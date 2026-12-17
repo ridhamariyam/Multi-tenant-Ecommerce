@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { PublicPlan } from '@/lib/api/plans';
 
-import { rupees, SALES_WHATSAPP } from './contact';
+import { freeLabel, rupees, SALES_WHATSAPP } from './contact';
 import styles from './Ecommee.module.css';
 
 /**
@@ -12,7 +12,8 @@ import styles from './Ecommee.module.css';
  * the prices the API sells at, and Custom, which is quoted per client.
  */
 
-const count = (value: number | null, many: string) => (value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${many}`);
+const count = (value: number | null, many: string) =>
+  value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${many}`;
 
 /** What each plan's card lists, in the document's words. */
 function lines(plan: PublicPlan): string[] {
@@ -58,6 +59,8 @@ const CUSTOM_LINES = [
 export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPlan[]; signupUrl: string }>) {
   const [yearly, setYearly] = useState(false);
   const onSale = plans.filter(p => p.code === 'BASIC' || p.code === 'PRO');
+  // "2 months free till 31 Dec" during the New Year offer, "1 month free" after it.
+  const free = onSale.length ? freeLabel(onSale[0]) : '';
 
   return (
     <>
@@ -71,7 +74,7 @@ export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPl
           Monthly
         </button>
         <button type="button" aria-pressed={yearly} onClick={() => setYearly(true)}>
-          Yearly <small>2 months free</small>
+          Yearly {free && <small>{free}</small>}
         </button>
       </div>
 
@@ -85,7 +88,9 @@ export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPl
               <small>{yearly ? ' / year' : ' / month'}</small>
             </p>
             <p className={styles.yearly}>
-              {yearly ? `${rupees(plan.monthly_price)} a month if paid monthly. ` : `or ${rupees(plan.yearly_price)} a year (2 months free). `}
+              {yearly
+                ? `${rupees(plan.monthly_price)} a month if paid monthly. `
+                : `or ${rupees(plan.yearly_price)} a year${freeLabel(plan) ? ` (${freeLabel(plan)})` : ''}. `}
               {plan.setup_fee > 0 && `${rupees(plan.setup_fee)} one-time setup fee (non-refundable).`}
             </p>
             <ul className={styles.planLines}>
@@ -106,7 +111,9 @@ export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPl
             from {yearly ? 'a quote' : '₹1,999'}
             {!yearly && <small> / month</small>}
           </p>
-          <p className={styles.yearly}>{yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time build from ₹14,999.</p>
+          <p className={styles.yearly}>
+            {yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time build from ₹14,999.
+          </p>
           <ul className={styles.planLines}>
             {CUSTOM_LINES.map(line => (
               <li key={line}>{line}</li>
@@ -125,13 +132,34 @@ export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPl
 
 /** "Common client questions", word for word from the plans document. */
 export const FAQ = [
-  { q: 'Do I pay before I see the store?', a: 'Only the setup fee. You see the full working store before paying the first month.' },
-  { q: 'Do you take a cut of my sales?', a: 'No. You pay only the plan. Razorpay charges its own fee on online payments.' },
-  { q: 'Can I add products myself?', a: 'Yes. You add, edit and remove products from your dashboard any time.' },
-  { q: 'What if my product photos aren’t good?', a: 'We improve them during setup where we can.' },
-  { q: 'Can I start with Basic and move to Pro later?', a: 'Yes, you can upgrade any time.' },
-  { q: 'Can I use my own website name?', a: 'Yes, on Pro and Custom. You pay for the domain and we set it up.' },
-  { q: 'What if I need changes after the store is live?', a: 'Small changes are charged per request. Anything bigger becomes a Custom project.' },
+  {
+    q: 'Do I pay before I see the store?',
+    a: 'Only the setup fee. You see the full working store before paying the first month.',
+  },
+  {
+    q: 'Do you take a cut of my sales?',
+    a: 'No. You pay only the plan. Razorpay charges its own fee on online payments.',
+  },
+  {
+    q: 'Can I add products myself?',
+    a: 'Yes. You add, edit and remove products from your dashboard any time.',
+  },
+  {
+    q: 'What if my product photos aren’t good?',
+    a: 'We improve them during setup where we can.',
+  },
+  {
+    q: 'Can I start with Basic and move to Pro later?',
+    a: 'Yes, you can upgrade any time.',
+  },
+  {
+    q: 'Can I use my own website name?',
+    a: 'Yes, on Pro and Custom. You pay for the domain and we set it up.',
+  },
+  {
+    q: 'What if I need changes after the store is live?',
+    a: 'Small changes are charged per request. Anything bigger becomes a Custom project.',
+  },
   {
     q: 'Do I need online payments from day one?',
     a: 'No. Your store goes live with cash on delivery and WhatsApp ordering, and you connect Razorpay when you’re ready.',

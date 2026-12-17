@@ -41,9 +41,10 @@ class Job:
 def _jobs() -> list[Job]:
     # Imported here so --check stays fast and needs no database settings.
     from app.commands.client_notices import client_notices
-    from app.commands.missed_payments import missed_payments
+    from app.commands.end_yearly_offer import end_offer
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
+    from app.commands.missed_payments import missed_payments
     from app.commands.send_emails import send_emails
     from app.commands.send_review_requests import send_review_requests
     from app.commands.settle_referrals import settle_referrals
@@ -66,8 +67,9 @@ def _jobs() -> list[Job]:
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         Job("referrals", every("referrals", 3600), 300, settle_referrals),
-        # The plans document: yearly is always two months free, so the December
-        # 2026 offer never ends (end_yearly_offer is kept, no longer scheduled).
+        # Yearly is two months free only until 31 Dec 2026 (the New Year offer);
+        # from 1 Jan 2027 (IST) it is one month free.
+        Job("yearly-offer", every("yearly-offer", 3600), 120, end_offer),
     ]
 
 

@@ -66,7 +66,8 @@ async def test_a_yearly_price_the_operator_changed_by_hand_is_left_alone(session
     assert "PRO" not in changed and (await _plans(session))["PRO"].yearly_price == 1500000
 
 
-def test_the_scheduler_no_longer_ends_the_yearly_offer():
+def test_the_scheduler_ends_the_new_year_offer():
+    # Two months free on yearly until 31 Dec 2026, then one month free.
     from app.commands import scheduler
 
-    assert "yearly-offer" not in {job.name for job in scheduler._jobs()}
+    assert "yearly-offer" in {job.name for job in scheduler._jobs()}

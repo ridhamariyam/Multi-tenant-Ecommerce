@@ -68,11 +68,15 @@ async def test_basic_takes_at_most_five_products_and_each_needs_a_photo(platform
 
 async def test_only_a_plan_on_sale_can_be_chosen(platform, make_merchant, make_brand):
     brand = await _new(platform, make_merchant, make_brand, "plans@onboard.example.com")
-    refused = await platform.put(APP, json={"plan_code": "PRO"}, headers=brand.headers)
+    # Custom is quoted by the team, never chosen at sign-up.
+    refused = await platform.put(APP, json={"plan_code": "CUSTOM"}, headers=brand.headers)
 
-    assert refused.status_code == 400, refused.text
-    assert "isn't open for sign-up" in refused.json()["message"]
+    assert refused.status_code == 422, refused.text
     assert (await platform.get(APP, headers=brand.headers)).json()["data"] is None
+
+    # Basic and Pro are on sale.
+    chosen = await platform.put(APP, json={"plan_code": "PRO"}, headers=brand.headers)
+    assert chosen.status_code == 200, chosen.text
 
 
 async def test_a_complete_application_is_submitted_and_then_locked(platform, make_merchant, make_brand):

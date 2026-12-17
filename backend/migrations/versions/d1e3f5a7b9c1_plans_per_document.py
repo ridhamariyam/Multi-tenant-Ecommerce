@@ -27,6 +27,7 @@ Create Date: 2026-12-17
 """
 
 import json
+from datetime import datetime, timezone
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -65,6 +66,12 @@ def _features(on: set[str]) -> str:
     return json.dumps({key: key in on for key in ALL})
 
 
+def _pro_yearly() -> int:
+    """Two months free until the New Year offer ends (1 Jan 2027, 00:00 IST), one month free after."""
+    offer_ends = datetime(2026, 12, 31, 18, 30, tzinfo=timezone.utc)
+    return 149900 * (10 if datetime.now(timezone.utc) < offer_ends else 11)
+
+
 def upgrade() -> None:
     conn = op.get_bind()
     op.create_table(
@@ -97,13 +104,13 @@ def upgrade() -> None:
     )
     conn.execute(
         sa.text(
-            "UPDATE subscription_plans SET monthly_price = 149900, yearly_price = 1499000, setup_fee = 150000,"
+            "UPDATE subscription_plans SET monthly_price = 149900, yearly_price = :pro_yearly, setup_fee = 150000,"
             " product_limit = 500, photo_limit = 6, staff_limit = 2, monthly_order_limit = 1000,"
             " published_look_limit = NULL, monthly_message_quota = 0, monthly_ai_images = 0, monthly_ai_credits = 0,"
             " razorpay_plan_id = NULL, razorpay_yearly_plan_id = NULL, features = CAST(:f AS jsonb)"
             " WHERE code = 'PRO'"
         ),
-        {"f": _features(PRO)},
+        {"f": _features(PRO), "pro_yearly": _pro_yearly()},
     )
     conn.execute(
         sa.text(

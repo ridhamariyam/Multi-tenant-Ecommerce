@@ -209,7 +209,8 @@ def _features(*on: Feature) -> dict[str, bool]:
 ALL_FEATURES = _features(*Feature)
 # Internal plans (the platform's own store) get everything a client could have.
 INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FOOTER}))
-# Prices are integer paise. Yearly = 10 months (2 months free).
+# Prices are integer paise. Yearly = 10 months (2 months free) until 31 Dec 2026; the
+# yearly-offer job then moves Basic and Pro to 11 months (1 month free).
 # Basic ₹699 / ₹6,990 / setup ₹500, 7 days, 1 free revision.
 # Pro ₹1,499 / ₹14,990 / setup ₹1,500, 10 days, 2 free revisions.
 # Custom: quoted per client (custom_plan_terms): from ₹1,999 a month and a build
