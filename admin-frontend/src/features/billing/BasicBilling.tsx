@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Billing } from "../../api/billing";
+import type { Billing, NextPayment } from "../../api/billing";
 import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
@@ -13,6 +13,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const planState = usePlanState();
   const [data, setData] = useState(initial);
   const [openedAt] = useState(() => Date.now());
+  const [confirming, setConfirming] = useState(false);
   const { action, pay } = usePlanCheckout((next) => {
     setData(next);
     planState.refresh();
@@ -72,10 +73,20 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.online_billing && plan.code !== "PRO" && !data.in_setup && (
-        <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => pay("PRO")}>
+      {pro && data.online_billing && plan.code !== "PRO" && !data.in_setup && !confirming && (
+        <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => setConfirming(true)}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>
+      )}
+      {pro && confirming && (
+        <UpgradeConfirm
+          upgrade={data.upgrade ?? null}
+          price={yearly ? pro.yearly_price : pro.monthly_price}
+          yearly={yearly}
+          busy={action.busy}
+          onConfirm={() => pay("PRO", sub?.billing_period)}
+          onCancel={() => setConfirming(false)}
+        />
       )}
       {pro && plan.code !== "PRO" && (
         <p className="muted">Pro brings you customers: ads tracking, abandoned carts, Instagram &amp; Google feed, coupons, your own domain and more.</p>
@@ -86,5 +97,48 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         label={pro && plan.code !== "PRO" ? "Ask about Pro on WhatsApp" : "WhatsApp support"}
       />
     </section>
+  );
+}
+
+/** What moving up to Pro charges now, shown before the merchant confirms. */
+function UpgradeConfirm({ upgrade, price, yearly, busy, onConfirm, onCancel }: {
+  upgrade: NextPayment | null;
+  price: number;
+  yearly: boolean;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const plan = upgrade ? upgrade.subscription_amount : price;
+  const setup = upgrade?.setup_fee ?? 0;
+  const tax = upgrade?.tax ?? 0;
+  const total = upgrade ? upgrade.total : price;
+  return (
+    <div className="basic-billing-confirm" role="group" aria-label="Upgrade to Pro">
+      <strong>Upgrade to Pro: what you pay now</strong>
+      <dl>
+        <dt>Pro plan</dt>
+        <dd>{rupees(plan)}/{yearly ? "year" : "month"}</dd>
+        {setup > 0 && (
+          <>
+            <dt>Setup fee difference: Pro minus what you already paid (non-refundable)</dt>
+            <dd>{rupees(setup)}</dd>
+          </>
+        )}
+        {tax > 0 && (
+          <>
+            <dt>Tax</dt>
+            <dd>{rupees(tax)}</dd>
+          </>
+        )}
+        <dt>Total now</dt>
+        <dd><strong>{rupees(total)}</strong></dd>
+      </dl>
+      <p className="muted">After this, Pro renews at {rupees(price)}/{yearly ? "year" : "month"}{tax > 0 ? " plus tax" : ""}.</p>
+      <div className="basic-billing-confirm-actions">
+        <button className="primary" disabled={busy} onClick={onConfirm}>Confirm and pay {rupees(total)}</button>
+        <button className="btn" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
   );
 }

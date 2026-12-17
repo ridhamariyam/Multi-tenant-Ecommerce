@@ -106,11 +106,31 @@ async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: Subscrip
     return price, source.setup_fee
 
 
+async def setup_paid(session: AsyncSession, tenant_id: uuid.UUID, sub: BrandSubscription) -> int:
+    """What the brand has paid toward setup fees (before tax).
+
+    Moving up a plan charges only the difference (Basic -> Pro: Rs 1,500 - Rs 500).
+    A fee paid before the ledger kept it counts as the current plan's fee.
+    """
+    paid = await session.scalar(
+        select(func.coalesce(func.sum(PlanPayment.setup_fee_amount), 0)).where(PlanPayment.tenant_id == tenant_id)
+    )
+    if paid:
+        return int(paid)
+    current = await session.get(SubscriptionPlan, sub.plan_id)
+    if current is None:
+        return 0
+    try:
+        return (await plan_price(session, tenant_id, current, sub.billing_period))[1]
+    except ValidationError:  # a Custom brand without a quote yet
+        return 0
+
+
 async def quote(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, billing_period: str) -> Quote:
     plan = await plan_by_code(session, plan_code)
     price, setup = await plan_price(session, tenant_id, plan, billing_period)
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    setup_due = 0 if sub and sub.setup_fee_paid_at else setup
+    setup_due = max(0, setup - await setup_paid(session, tenant_id, sub)) if sub and sub.setup_fee_paid_at else setup
     percent = (await entitlements.platform_settings(session)).plan_tax_percent
     return Quote(plan.code, billing_period, price, setup_due, _tax(price + setup_due, percent))
 

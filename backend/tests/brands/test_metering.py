@@ -275,6 +275,28 @@ async def test_operators_see_usage_per_brand(platform, session, make_merchant, m
     assert (await platform.get("/api/v1/platform/admin/usage", headers=brand.owner.headers)).status_code == 403
 
 
+async def test_the_usage_table_never_calls_a_store_in_setup_a_trial(platform, session, make_merchant, make_brand):
+    from datetime import datetime, timedelta, timezone
+
+    from app.subscriptions.models import BrandSubscription
+
+    admin = await make_merchant("ops-stage@metering.example.com", platform_admin=True)
+    building = await make_brand(await make_merchant("building@metering.example.com"), "Building Co", plan="TRIAL")
+    trial = await make_brand(await make_merchant("selfsign@metering.example.com"), "Self Sign Co", plan="TRIAL")
+    demo = await make_brand(await make_merchant("demo-stage@metering.example.com"), "Demo Co", plan="BASIC")
+    subs = {s.tenant_id: s for s in (await session.scalars(select(BrandSubscription))).all()}
+    subs[building.id].billing_provider = "manual"
+    subs[building.id].setup_fee_paid_at = datetime.now(timezone.utc) - timedelta(days=1)
+    subs[demo.id].billing_exempt = True
+    await session.commit()
+
+    rows = {r["brand_id"]: r for r in (await platform.get("/api/v1/platform/admin/usage", headers=admin.headers)).json()["data"]}
+
+    assert rows[str(building.id)]["stage"] == "in setup"
+    assert rows[str(trial.id)]["stage"] == "trial"
+    assert rows[str(demo.id)]["stage"] == "exempt"
+
+
 async def test_change_plan_upgrade_raises_the_allowance_at_once(session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("upgrade@metering.example.com"), "Upgrade Meter", plan="BASIC")
     with pytest.raises(QuotaExhaustedError):

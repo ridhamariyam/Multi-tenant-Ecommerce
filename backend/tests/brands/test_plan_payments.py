@@ -67,19 +67,34 @@ async def test_basic_and_pro_are_on_sale_and_custom_is_quoted(platform):
     assert (pro["product_limit"], pro["staff_limit"], pro["monthly_order_limit"]) == (500, 2, 1000)
 
 
-async def test_a_store_pays_one_setup_fee_even_when_it_moves_from_basic_to_pro(platform, session, make_merchant, make_brand):
+async def test_moving_from_basic_to_pro_charges_only_the_setup_fee_difference(platform, session, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant("basic-to-pro@payments.example.com"), "Upgrade Co", plan="TRIAL")
 
     basic = await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-B1")
+    shown = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["upgrade"]
     to_pro = await quote(session, brand.id, "PRO", "monthly")
-    pro = await _pay(platform, admin, brand, plan="PRO", amount=149900, ref="UPI-P1")
+    pro = await _pay(platform, admin, brand, plan="PRO", amount=149900 + 100000, ref="UPI-P1")
     renewal = await quote(session, brand.id, "PRO", "monthly")
+    back_to_basic = await quote(session, brand.id, "BASIC", "monthly")
 
     assert basic.json()["data"]["setup_fee_amount"] == 50000
-    assert (to_pro.setup_fee, to_pro.total) == (0, 149900)
-    assert (pro.json()["data"]["subscription_amount"], pro.json()["data"]["setup_fee_amount"]) == (149900, 0)
-    assert renewal.setup_fee == 0
+    # Shown to the merchant before confirming: Pro's Rs 1,500 less the Rs 500 already paid.
+    assert (shown["plan_code"], shown["setup_fee"], shown["total"]) == ("PRO", 100000, 249900)
+    assert (to_pro.setup_fee, to_pro.total) == (100000, 249900)
+    assert (pro.json()["data"]["subscription_amount"], pro.json()["data"]["setup_fee_amount"]) == (149900, 100000)
+    assert renewal.setup_fee == 0 and back_to_basic.setup_fee == 0
+    after = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+    assert after["upgrade"] is None  # already on Pro
+
+
+async def test_a_setup_fee_paid_before_the_ledger_counts_as_the_current_plans_fee(session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("old-fee@payments.example.com"), "Old Fee Co", plan="BASIC")
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
+    sub.setup_fee_paid_at = datetime.now(timezone.utc) - timedelta(days=30)
+    await session.commit()
+
+    assert (await quote(session, brand.id, "PRO", "monthly")).setup_fee == 100000
 
 
 async def test_a_custom_brand_is_quoted_its_own_price(session, make_merchant, make_brand):
@@ -205,6 +220,52 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
 
     assert len(payments) == 1
     assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1499000, 150000, "razorpay")
+
+
+async def test_a_razorpay_upgrade_to_pro_charges_and_records_the_setup_fee_difference(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
+    await put_on_sale("PRO")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_Platform1")
+    monkeypatch.setattr(settings, "razorpay_key_secret", "platform-key-secret")
+    monkeypatch.setattr(settings, "razorpay_billing_webhook_secret", "billing-webhook-secret")
+    calls = []
+
+    async def fake_call(method, path, body=None):
+        calls.append((method, path, body))
+        if path == "/plans":
+            return {"id": f"plan_{body['notes']['plan_code']}_{body['period']}"}
+        if method == "POST" and path == "/subscriptions":
+            return {"id": "sub_up", "notes": body["notes"], "start_at": None}
+        if method == "GET" and path.startswith("/subscriptions/"):
+            create = next(c for c in calls if c[1] == "/subscriptions")
+            return {"id": "sub_up", "notes": create[2]["notes"], "start_at": None}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(billing, "_call", fake_call)
+    admin = await _ops(make_merchant)
+    brand = await make_brand(await make_merchant("rzp-up@payments.example.com"), "Rzp Up Co", plan="TRIAL")
+    await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-BASIC")
+
+    started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=brand.headers)).json()["data"]
+    create = next(c for c in calls if c[1] == "/subscriptions")
+    sig = hmac.new(b"platform-key-secret", b"pay_u|sub_up", hashlib.sha256).hexdigest()
+    await platform.post(f"{BILLING}/confirm", json={"razorpay_payment_id": "pay_u", "razorpay_subscription_id": "sub_up", "razorpay_signature": sig}, headers=brand.headers)
+    now = int(time.time())
+    body = json.dumps({
+        "event": "subscription.charged", "created_at": now,
+        "payload": {
+            "subscription": {"entity": {"id": "sub_up", "status": "active", "current_start": now, "current_end": now + 30 * 86400, "notes": {"tenant_id": str(brand.id)}}},
+            "payment": {"entity": {"id": "pay_up", "amount": 249900, "currency": "INR"}},
+        },
+    }).encode()  # fmt: skip
+    hook_sig = hmac.new(b"billing-webhook-secret", body, hashlib.sha256).hexdigest()
+    await platform.post("/api/v1/billing/razorpay/webhook", content=body,
+                        headers={"Content-Type": "application/json", "X-Razorpay-Signature": hook_sig, "X-Razorpay-Event-Id": "evt_up"})
+    payment = await session.scalar(select(PlanPayment).where(PlanPayment.tenant_id == brand.id, PlanPayment.reference == "pay_up"))
+
+    assert create[2]["addons"] == [{"item": {"name": "Setup fee difference", "amount": 100000, "currency": "INR"}}]
+    assert started["setup_fee"] == 100000 and started["first_charge"] == 249900
+    assert (payment.subscription_amount, payment.setup_fee_amount) == (149900, 100000)
 
 
 async def test_plan_payments_have_no_money_back_and_the_setup_fee_is_never_refunded(platform, session, make_merchant, make_brand):

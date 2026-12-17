@@ -98,6 +98,8 @@ export interface Billing {
   tax_percent: string;
   packs: Pack[];
   next_payment?: NextPayment | null;
+  /** The first charge of moving up to Pro: plan, tax and the setup-fee difference. */
+  upgrade?: NextPayment | null;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;
@@ -125,6 +127,8 @@ export interface BrandUsage {
   brand_name: string;
   plan: string | null;
   status: string | null;
+  /** "exempt", "in setup", "paused", "trial" (self sign-ups only) or null. */
+  stage?: string | null;
   period: string;
   messages_used: number;
   messages_allowance: number | null;

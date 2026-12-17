@@ -887,7 +887,7 @@ function UsageTab() {
             {usage.data.map((u) => (
               <tr key={u.brand_id}>
                 <td>{u.brand_name}</td>
-                <td>{u.plan ?? "—"}{u.status === "TRIALING" ? " (trial)" : ""}</td>
+                <td>{u.plan ?? "—"}{u.stage ? ` (${u.stage})` : ""}</td>
                 <td>{ofAllowance(u.messages_used, u.messages_allowance)}</td>
                 <td>{ofAllowance(u.ai_images_used, u.ai_images_allowance)}</td>
                 <td>{u.message_pack_credits.toLocaleString("en-IN")} / {u.ai_image_pack_credits.toLocaleString("en-IN")}</td>

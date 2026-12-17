@@ -41,7 +41,7 @@ from app.subscriptions.constants import (
     Limit,
     SubscriptionStatus,
 )
-from app.subscriptions.models import CustomPlanTerms, SubscriptionPlan
+from app.subscriptions.models import BrandSubscription, CustomPlanTerms, SubscriptionPlan
 from app.subscriptions.service import (
     SubscriptionService,
     apply_plan_limits,
@@ -192,6 +192,8 @@ class BillingRead(BaseModel):
     payments: list[PaymentRead]
     # What the next charge will be at the list price (None for internal plans).
     next_payment: NextPaymentRead | None
+    # The first charge of moving up to Pro (the plan, tax and any setup-fee difference), shown before confirming.
+    upgrade: NextPaymentRead | None = None
     order_limit: OrderLimitNotice | None = None
 
 
@@ -277,6 +279,16 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
             )  # fmt: skip
         except (ValidationError, NotFoundError):  # a Custom brand without a quote yet
             next_payment = None
+    upgrade = None
+    if sub is not None and plan_row is not None and plan_row.code == "BASIC":
+        try:
+            u = await quote(session, tenant_id, "PRO", sub.billing_period)
+            upgrade = NextPaymentRead(
+                plan_code=u.plan_code, billing_period=u.billing_period, subscription_amount=u.subscription_amount,
+                setup_fee=u.setup_fee, tax=u.tax, total=u.total, due_at=None,
+            )  # fmt: skip
+        except (ValidationError, NotFoundError):
+            upgrade = None
     now = datetime.now(timezone.utc)
     setting_up = in_setup(sub)
     trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value and not setting_up
@@ -321,6 +333,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
         payments=[_payment_read(p, refunded, deadline) for p, refunded, deadline in paid],
         next_payment=next_payment,
+        upgrade=upgrade,
         order_limit=OrderLimitNotice(**over) if over else None,
     )
 
@@ -667,6 +680,8 @@ class BrandUsageRead(BaseModel):
     brand_name: str
     plan: str | None
     status: str | None
+    # Plain words for the team: "exempt", "in setup", "paused", "trial" (self sign-ups only) or None.
+    stage: str | None = None
     period: str
     messages_used: int
     messages_allowance: int | None
@@ -686,8 +701,19 @@ async def usage_per_brand(admin: PlatformAdmin, session: AsyncSession = Depends(
         ent = await entitlements.get_entitlements(session, tenant.id)
         used = await used_this_period(session, tenant.id)
         left = await pack_credits_left(session, tenant.id)
+        sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant.id))
+        stage = None
+        if sub is not None:
+            if sub.billing_exempt:
+                stage = "exempt"
+            elif lapsed(sub):
+                stage = "paused"
+            elif in_setup(sub):
+                stage = "in setup"
+            elif sub.status == SubscriptionStatus.TRIALING.value:
+                stage = "trial"
         rows.append(BrandUsageRead(
-            brand_id=tenant.id, brand_name=tenant.name, plan=ent.plan_code, status=ent.status, period=period,
+            brand_id=tenant.id, brand_name=tenant.name, plan=ent.plan_code, status=ent.status, stage=stage, period=period,
             messages_used=used.get("message", 0), messages_allowance=ent.limit(Limit.MESSAGES),
             ai_images_used=used.get("ai_image", 0), ai_images_allowance=ent.limit(Limit.AI_IMAGES),
             message_pack_credits=left.get("message", 0), ai_image_pack_credits=left.get("ai_image", 0),

@@ -208,7 +208,8 @@ async def start_checkout(
     _, recurring = await with_plan_tax(session, due.subscription_amount)
     if due.setup_fee:
         _, setup_with_tax = await with_plan_tax(session, due.setup_fee)
-        body["addons"] = [{"item": {"name": "One-time setup fee", "amount": setup_with_tax, "currency": plan.currency}}]
+        name = "Setup fee difference" if subscription.setup_fee_paid_at else "One-time setup fee"
+        body["addons"] = [{"item": {"name": name, "amount": setup_with_tax, "currency": plan.currency}}]
     if trial_end is not None:
         body["start_at"] = int(trial_end.timestamp())
     created = await _call("POST", "/subscriptions", body)

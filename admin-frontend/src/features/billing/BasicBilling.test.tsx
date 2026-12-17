@@ -96,6 +96,19 @@ describe("Plan & billing on Basic", () => {
     expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
   });
 
+  it("shows the Pro upgrade charge, with the setup-fee difference, before the merchant confirms", async () => {
+    const { calls } = mockFetch(route("POST", "/brand/billing/checkout", () => ({ status: 503, body: { success: false, error: { code: "X", message: "stop here" } } })));
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "ACTIVE", end: "2099-01-01T00:00:00Z", setupPaid: true }, true,
+      { plans: [{ code: "PRO", name: "Pro", monthly_price: 149900, is_public: true }],
+        upgrade: { plan_code: "PRO", billing_period: "monthly", subscription_amount: 149900, setup_fee: 100000, tax: 0, total: 249900, due_at: null } } as Extra));
+    await userEvent.click(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,499/month" }));
+    expect(calls.some((c) => c.url.pathname === "/api/v1/brand/billing/checkout")).toBe(false);
+    expect(screen.getByText(/Setup fee difference/)).toBeInTheDocument();
+    expect(screen.getByText("₹1,000")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and pay ₹2,499" }));
+    expect(calls.some((c) => c.url.pathname === "/api/v1/brand/billing/checkout")).toBe(true);
+  });
+
   it("offers the WhatsApp support button, not a phone number", () => {
     show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: false }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, false));
     const link = screen.getByRole("link", { name: /WhatsApp support/ });
