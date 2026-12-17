@@ -172,9 +172,17 @@ class TaxEngine:
         if for_update:
             gst_query = gst_query.with_for_update()
             tax_query = tax_query.with_for_update()
-        return TaxProfile.of(
+        profile = TaxProfile.of(
             await self.session.scalar(gst_query), await self.session.scalar(tax_query)
         )
+        # No GST on Basic: prices are final, checkout needs no HSN or rate, and
+        # neither the bill nor the order carries tax lines (user, 2026-12-18).
+        from app.subscriptions.entitlements import is_basic  # pricing loads before subscriptions
+
+        if profile.enabled and await is_basic(self.session, self.tenant_id):
+            profile.enabled = False
+            profile.charges_rate = None
+        return profile
 
     async def rules_on(self, on: date) -> list[GstDefaultRule]:
         return list(

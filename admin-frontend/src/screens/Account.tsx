@@ -9,6 +9,9 @@ import { P } from "../auth/permissions";
 import PageHeader from "../components/common/PageHeader";
 import type { GuidanceControls } from "../components/guidance/guidanceConfig";
 import ContextualGuidance from "../components/guidance/ContextualGuidance";
+import { isBasic } from "../features/billing/basic";
+import { usePlanState } from "../features/billing/PlanGate";
+import { BASIC_HIDDEN } from "../routes";
 
 export function Profile() {
   const { user, merchant } = useAuth();
@@ -105,12 +108,13 @@ function ChangePassword() {
 export function Settings() {
   const { can, isAdmin } = useAuth();
   const { preference, setEnabled, resetDismissed } = useOutletContext<GuidanceControls>();
+  const basic = isBasic(usePlanState().billing);
   const destinations = [
     { label: "Website settings", to: "/cms", permission: P.cmsView },
     { label: "Delivery", to: "/delivery", permission: P.settingsView },
     { label: "GST & invoicing", to: "/gst", permission: P.settingsView },
     { label: "Integrations", to: "/integrations", permission: P.settingsView },
-  ].filter((item) => can(item.permission));
+  ].filter((item) => can(item.permission) && !(basic && BASIC_HIDDEN.includes(item.to)));
   return <>
     <PageHeader title="Settings" subtitle="Manage your Ecomme workspace" />
     <div className="panel account-panel"><div className="account-settings-links">

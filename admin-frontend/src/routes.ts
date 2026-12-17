@@ -122,14 +122,14 @@ export const BASIC_NAV: BasicEntry[] = [
     ],
   },
   { path: "/delivery", label: "Delivery", permission: P.settingsView },
-  { path: "/gst", label: "GST & invoices", permission: P.settingsView },
   { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },
 ];
 
 // Pages Basic does not include: hidden from its menu, and an upgrade notice if opened directly.
+// No GST on Basic (user, 2026-12-18): the backend charges none, so its GST page is hidden too.
 export const BASIC_HIDDEN = [
   "/reports", "/analytics", "/campaigns", "/lookbooks", "/ai-studio", "/team", "/staff", "/users", "/roles",
-  "/activity", "/audit-logs", "/return-reasons", "/integrations",
+  "/activity", "/audit-logs", "/return-reasons", "/integrations", "/gst",
 ];
 
 /** Whether `pathname` is `path` or a page under it ("/" matches only itself). */

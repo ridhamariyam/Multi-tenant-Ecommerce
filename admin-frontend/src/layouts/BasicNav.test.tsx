@@ -59,12 +59,12 @@ const OVERVIEW = {
   },
 };
 
-const BASIC_MENU = ["Home", "Orders", "Products", "Customers", "Coupons", "Reviews", "My store", "Payments", "Delivery", "GST & invoices", "Plan & billing"];
+const BASIC_MENU = ["Home", "Orders", "Products", "Customers", "Coupons", "Reviews", "My store", "Payments", "Delivery", "Plan & billing"];
 
 afterEach(() => clearAllSessions());
 
 describe("Basic console menu", () => {
-  it("shows exactly the eleven Basic entries, flat, and nothing Basic doesn't include", async () => {
+  it("shows exactly the ten Basic entries (no GST), flat, and nothing Basic doesn't include", async () => {
     const nav = await setup("/orders");
     await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
