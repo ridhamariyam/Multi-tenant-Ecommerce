@@ -91,8 +91,8 @@ function BillingView({ initial }: { initial: Billing }) {
         <h3 id="billing-current">Current plan: {current?.name ?? "Unlimited"}</h3>
         {sub && (
           <p className="muted">
-            {STATUS_TEXT[sub.status] ?? sub.status}
-            {sub.status === "TRIALING" && !paid && <> until {date(sub.current_period_end)} ({data.trial_days_left ?? 0} days left) — no payment details needed yet</>}
+            {data.in_setup ? "In setup: the first month is paid after you review your store" : STATUS_TEXT[sub.status] ?? sub.status}
+            {sub.status === "TRIALING" && !paid && !data.in_setup && <> until {date(sub.current_period_end)} ({data.trial_days_left ?? 0} days left) — no payment details needed yet</>}
             {sub.status === "TRIALING" && paid && <> until {date(sub.current_period_end)} — your first charge is that day</>}
             {sub.status === "ACTIVE" && paid && !sub.cancel_at_period_end && <> · renews {date(sub.current_period_end)}</>}
             {sub.cancel_at_period_end && <> · ends {date(sub.current_period_end)}, then your store pauses</>}
@@ -180,8 +180,10 @@ function BillingView({ initial }: { initial: Billing }) {
         {Number(data.tax_percent) > 0
           ? `Plan prices are before ${Number(data.tax_percent)}% tax. `
           : "Prices are final: no tax is added. "}
-        Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial,
-        the first charge is on the day the trial ends. Each store pays a one-time setup fee once, with its first payment.
+        {data.in_setup
+          ? "We're building your store; you pay the first month after you've reviewed it. "
+          : "Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial, the first charge is on the day the trial ends. "}
+        Each store pays a one-time setup fee once, with its first payment.
         Plans renew until you cancel. Your store always keeps its brandname.ecommee.online address.
       </p>
       <ReferralCard />

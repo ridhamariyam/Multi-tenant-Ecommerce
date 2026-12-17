@@ -46,7 +46,7 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, code: str) -> di
     ent = await get_entitlements(session, tenant.id)
     if ent.trialing:
         raise PermissionDeniedError(
-            "Packs can be bought once you're on a paid plan: a free trial includes no messages or AI images.",
+            "Packs can be bought once your first month is paid: until then there are no messages or AI images.",
             error_code=BillingErrorCode.QUOTA_EXHAUSTED,
         )
     created = await billing._call(

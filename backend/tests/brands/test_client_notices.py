@@ -84,7 +84,7 @@ async def test_a_manual_plan_gets_a_payment_due_email_with_the_amount(session, m
     assert "₹699.00" in row.text_body
 
 
-async def test_an_ended_period_warns_before_the_store_pauses_and_not_after(session, make_merchant, make_brand):
+async def test_an_ended_hand_billed_period_is_reminded_once_without_a_pause_threat(session, make_merchant, make_brand):
     late = await make_brand(await make_merchant("owner@late.example.com"), "Late Co", plan="BASIC")
     gone = await make_brand(await make_merchant("owner@gone.example.com"), "Gone Co", plan="BASIC")
     now = datetime.now(timezone.utc)
@@ -98,7 +98,7 @@ async def test_an_ended_period_warns_before_the_store_pauses_and_not_after(sessi
 
     (row,) = await _emails(session, "payment-overdue")
     assert row.to_address == "owner@late.example.com"
-    assert "paused" in row.text_body
+    assert "paused" not in row.text_body and "Please pay" in row.text_body
 
 
 async def test_products_used_up_warns_at_80_and_100_percent(platform, session, make_merchant, make_brand):
@@ -218,3 +218,46 @@ async def test_recording_the_setup_fee_sends_a_receipt_and_drops_it_from_reminde
     await queue_account_notices(session, now=now)
     (row,) = await _emails(session, "renewal-due", "owner@setup-later.example.com")
     assert "Payment of ₹699.00 is due" in row.text_body
+
+
+# ------------------------------------------------- stores in setup (hotfix 2026-12-17)
+
+
+async def _in_setup(session, brand, *, ends_in_days: float):
+    """Billed by hand, setup fee paid, first month not paid: what the team gives a client it is building for."""
+    sub = await _sub(session, brand)
+    now = datetime.now(timezone.utc)
+    assert sub.status == SubscriptionStatus.TRIALING.value and sub.billing_provider == "manual"
+    sub.setup_fee_paid_at = now - timedelta(days=2)
+    sub.current_period_end = now + timedelta(days=ends_in_days)
+    await session.commit()
+    return sub
+
+
+async def test_a_store_in_setup_gets_no_trial_emails_before_or_after_its_date(session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("owner@setup.example.com"), "Setup Co", plan="TRIAL")
+    await _in_setup(session, brand, ends_in_days=2.5)
+    now = datetime.now(timezone.utc)
+
+    for later in (0, 2, 4, 10):  # 3 days left, 1 day left, ended, long ended
+        await queue_account_notices(session, now=now + timedelta(days=later))
+
+    rows = (await session.scalars(select(OutboxEmail).where(OutboxEmail.to_address == "owner@setup.example.com"))).all()
+    assert [r for r in rows if r.kind in ("trial-ending", "payment-overdue", "renewal-due")] == []
+    assert not any("trial" in (r.subject + r.text_body).lower() for r in rows)
+
+
+async def test_a_self_registered_trial_without_a_setup_fee_still_gets_trial_emails(session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("owner@selfreg.example.com"), "Selfreg Co", plan="TRIAL")
+    sub = await _sub(session, brand)
+    assert sub.setup_fee_paid_at is None
+    now = datetime.now(timezone.utc)
+    sub.current_period_end = now + timedelta(days=2, hours=12)
+    await session.commit()
+
+    await queue_account_notices(session, now=now)
+    await queue_account_notices(session, now=now + timedelta(days=3))
+
+    assert len(await _emails(session, "trial-ending", "owner@selfreg.example.com")) == 1
+    (ended,) = await _emails(session, "payment-overdue", "owner@selfreg.example.com")
+    assert "free trial has ended" in ended.subject and "paused" in ended.text_body

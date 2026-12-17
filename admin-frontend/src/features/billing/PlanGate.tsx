@@ -16,7 +16,7 @@ interface PlanState {
   refresh: () => void;
 }
 
-const PlanContext = createContext<PlanState>({ billing: null, ready: true, refresh: () => undefined });
+export const PlanContext = createContext<PlanState>({ billing: null, ready: true, refresh: () => undefined });
 export const usePlanState = () => useContext(PlanContext);
 
 /** Loads the open brand's billing once for the whole console (sidebar, banners, pages). */
@@ -62,10 +62,16 @@ export default function PlanGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { billing } = usePlanState();
   const open = OPEN_WHEN_PAUSED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const trialing = billing?.subscription?.status === "TRIALING" && billing.subscription.billing_provider === "manual";
+  const inSetup = Boolean(billing?.in_setup);
+  const trialing = !inSetup && billing?.subscription?.status === "TRIALING" && billing.subscription.billing_provider === "manual";
 
   return (
     <>
+      {billing && !billing.paused && inSetup && (
+        <div className="plan-banner" role="status">
+          <span>Your store is being set up. You&apos;ll review it before paying the first month.</span>
+        </div>
+      )}
       {billing && !billing.paused && trialing && billing.trial_days_left !== null && (
         <div className="plan-banner" role="status">
           <span>

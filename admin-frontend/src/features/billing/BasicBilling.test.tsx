@@ -10,7 +10,7 @@ import BillingSection from "./BillingSection";
 
 const NONE = { lookbooks: false, team_roles: false };
 
-type Extra = { next_payment?: unknown; plans?: unknown[] };
+type Extra = { next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null };
 function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
   return {
     plan: { ...plan, currency: "INR", features: NONE }, effective_plan: { ...plan, currency: "INR", features: NONE },
@@ -113,4 +113,15 @@ describe("Plan & billing on Basic", () => {
     show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2020-01-19T10:35:30Z", setupPaid: true }));
     expect(screen.getByRole("button", { name: "Pay ₹799" })).toBeInTheDocument();
   });
+
+  it("shows a store in setup as being built, never as a free trial, with the first month due after the review", () => {
+    const data = billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2027-01-31T14:49:30Z", setupPaid: true }, true, { in_setup: true, trial_days_left: null } as Extra);
+    const { container } = show(data);
+    expect(screen.getByText("In setup: we're building your store")).toBeInTheDocument();
+    expect(screen.getByText("First month due after your review")).toBeInTheDocument();
+    expect(screen.getByText("₹699", { selector: ".basic-billing-amount" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pay/ })).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/trial|31 Jan/i);
+  });
 });
+

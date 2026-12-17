@@ -76,6 +76,8 @@ export interface Billing {
   online_billing: boolean;
   /** The storefront is closed to shoppers until the brand pays. */
   paused: boolean;
+  /** Billed by hand, setup fee paid, first month due after the review: being built, not a free trial. */
+  in_setup?: boolean;
   trial_ends_at: string | null;
   trial_days_left: number | null;
   /** Tax added to plan prices, as a decimal string ("0.00" = prices are final). */

@@ -18,7 +18,11 @@ export default function MeteredUsage({
   return (
     <section className="panel billing-metered" aria-labelledby="billing-metered-title">
       <h3 id="billing-metered-title">This month's usage</h3>
-      {trialing && <p className="muted">A free trial includes no messages or AI images. They start with a paid plan.</p>}
+      {trialing && (
+        <p className="muted">
+          {data.in_setup ? "Messages and AI images start once your first month is paid." : "A free trial includes no messages or AI images. They start with a paid plan."}
+        </p>
+      )}
       {metered.map((l) => (
         <UsageBar key={l.key} usage={l} packCredits={data.pack_credits?.[KIND_OF[l.key]] ?? 0}
           pack={data.packs?.find((p) => p.kind === KIND_OF[l.key])} canBuy={!trialing && !busy} onBuy={onBuy} />

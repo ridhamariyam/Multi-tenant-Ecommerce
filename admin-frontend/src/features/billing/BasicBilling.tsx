@@ -36,6 +36,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
 
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";
+  else if (data.in_setup) status = "In setup: we're building your store";
   else if (sub?.status === "TRIALING") status = `Free trial until ${day(sub.current_period_end)}`;
   else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
 
@@ -45,7 +46,13 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       <h3 id="basic-billing-plan">{plan.name}</h3>
       <p className="basic-billing-price">{rupees(price)}/{yearly ? "year" : "month"}</p>
       {status && <p className="muted">{status}</p>}
-      {sub && (
+      {sub && data.in_setup ? (
+        <div className="basic-billing-due">
+          <span>First month due after your review</span>
+          <strong className="basic-billing-amount">{rupees(due)}</strong>
+          {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
+        </div>
+      ) : sub && (
         <div className="basic-billing-due">
           <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
@@ -53,7 +60,9 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
       )}
-      {notDueYet && !byRazorpay ? (
+      {data.in_setup ? (
+        <p className="muted">Once you've reviewed your store, we'll send you the payment link on WhatsApp.</p>
+      ) : notDueYet && !byRazorpay ? (
         <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
       ) : canPayOnline ? (
         <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>

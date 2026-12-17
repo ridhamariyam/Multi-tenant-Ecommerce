@@ -25,7 +25,7 @@ from app.shipments.models import ShippingProviderSettings
 from app.stores.models import Store
 from app.subscriptions.constants import SubscriptionStatus
 from app.subscriptions.models import BrandSubscription
-from app.subscriptions.service import lapsed
+from app.subscriptions.service import in_setup, lapsed
 from app.tenants.models import Tenant, TenantDomain
 
 
@@ -115,7 +115,8 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
         SetupItem("domain", "Store", "Your own domain",
                   "Optional: serve the store at shop.yourbrand.com.", bool(domains), False, "/store"),
         SetupItem("plan", "Plan", "Plan paid",
-                  "Choose Basic or Pro before the free trial ends, or your store pauses.",
+                  "Your first month is paid after you review your finished store."
+                  if in_setup(sub) else "Choose Basic or Pro before the free trial ends, or your store pauses.",
                   paid or comped, True, "/billing"),
         SetupItem("publish", "Store", "Store published",
                   "Make the storefront public once the items above are done.",

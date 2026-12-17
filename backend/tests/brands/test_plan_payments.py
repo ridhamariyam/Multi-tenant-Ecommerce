@@ -127,7 +127,8 @@ async def test_recording_the_same_reference_twice_records_one_payment(platform, 
     assert len(rows) == 1
 
 
-async def test_a_manually_paid_plan_lapses_seven_days_after_its_period(platform, session, make_merchant, make_brand):
+async def test_a_manually_paid_plan_never_pauses_by_itself(platform, session, make_merchant, make_brand):
+    """Billed by hand: a missed payment never pauses the store automatically; the team pauses it by hand."""
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant("lapse@payments.example.com"), "Lapse Co", plan="TRIAL")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
@@ -135,20 +136,14 @@ async def test_a_manually_paid_plan_lapses_seven_days_after_its_period(platform,
     host = {"Host": f"{brand.subdomain}.localhost"}
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
 
-    sub.current_period_start = datetime.now(timezone.utc) - timedelta(days=40)
-    sub.current_period_end = datetime.now(timezone.utc) - timedelta(days=6)
+    sub.current_period_start = datetime.now(timezone.utc) - timedelta(days=90)
+    sub.current_period_end = datetime.now(timezone.utc) - timedelta(days=60)
     await session.commit()
-    in_grace = await platform.get(RESOLVE, headers=host)
-    sub.current_period_end = datetime.now(timezone.utc) - timedelta(days=8)
-    await session.commit()
-    lapsed = await platform.get(RESOLVE, headers=host)
+    long_overdue = await platform.get(RESOLVE, headers=host)
     paused = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["paused"]
-    renewed = await _pay(platform, admin, brand, amount=69900, ref="UPI-2")
-    reopened = await platform.get(RESOLVE, headers=host)
 
-    assert in_grace.status_code == 200
-    assert lapsed.status_code == 404 and paused is True
-    assert renewed.status_code == 201 and reopened.status_code == 200
+    assert sub.billing_provider == "offline"
+    assert long_overdue.status_code == 200 and paused is False
 
 
 async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_first(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):

@@ -214,11 +214,32 @@ class SubscriptionService:
         return subscription
 
 
+def in_setup(subscription: BrandSubscription | None) -> bool:
+    """A store the team is building: billed by hand, setup fee paid, first month not paid yet.
+
+    It is not on a free trial (Ecomme gives no free months): the first month is
+    paid after the client reviews the finished store. It never pauses by itself.
+    A self-registered store that has not paid a setup fee is still on its trial.
+    """
+    return (
+        subscription is not None
+        and subscription.status == SubscriptionStatus.TRIALING.value
+        and subscription.billing_provider == "manual"
+        and subscription.setup_fee_paid_at is not None
+    )
+
+
 def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool:
-    """Whether the brand is paused: trial over and unpaid, cancelled, or unpaid too long."""
+    """Whether the brand is paused: trial over and unpaid, cancelled, or unpaid too long.
+
+    Stores billed by hand (in setup, or paid by recorded payments) never pause
+    by themselves: the team pauses them by hand when a payment is missed.
+    """
     now = now or datetime.now(timezone.utc)
     if subscription.status == SubscriptionStatus.CANCELLED.value:
         return True
+    if in_setup(subscription):
+        return False
     if subscription.status == SubscriptionStatus.PAST_DUE.value:
         since = subscription.past_due_since or subscription.current_period_end
         return now - since > timedelta(days=PAST_DUE_GRACE_DAYS)
@@ -228,9 +249,9 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
             return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
         return subscription.current_period_end <= now
     if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "offline":
-        # Paid by a recorded (manual) payment: once the paid period is over and
-        # nothing new was recorded within the grace period, the store pauses.
-        return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
+        # Paid by a recorded (manual) payment: never paused automatically; the
+        # team pauses the store by hand if a payment is missed.
+        return False
     if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "razorpay":
         # A paid period that ended with no renewal reported (webhook lost or charge
         # never made): pause after the grace period rather than stay open forever.

@@ -180,6 +180,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
     from app.subscriptions.constants import PAST_DUE_GRACE_DAYS, SubscriptionStatus
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
     from app.subscriptions.payments import quote
+    from app.subscriptions.service import in_setup
 
     queued = 0
     rows = (await session.execute(select(BrandSubscription, SubscriptionPlan).join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id))).all()
@@ -201,6 +202,8 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
         pays_by_hand = sub.billing_provider != "razorpay"
 
         if trialing:
+            if in_setup(sub):
+                continue  # being built: no trial (none is given); the first month is paid after the review
             if sub.billing_provider == "razorpay":
                 continue  # paid for during the trial: Razorpay charges when it ends
             if end > now:
@@ -251,12 +254,15 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
             since = sub.past_due_since or end
             pause_on = since + timedelta(days=PAST_DUE_GRACE_DAYS)
             if pause_on <= now:
-                continue  # already paused; the console says so
+                continue  # already paused (or, billed by hand, reminded once already); the console says so
+            if sub.billing_provider == "razorpay":
+                last = f"Pay by {pause_on:%d %b %Y} to keep your store open. After that it's paused (nothing is deleted)."
+            else:  # paid by hand: never paused automatically; the team follows up
+                last = "Please pay as soon as you can to keep your store open. Questions? Reply to this email."
             queued += await _send(
                 session, kind="payment-overdue", key=f"payment-overdue:{tid}:{since:%Y-%m-%d}", to=to,
                 headline=f"{brand}: your payment is overdue",
-                paragraphs=[f"Your {plan.name} plan's payment was due on {since:%d %b %Y}.",
-                            f"Pay by {pause_on:%d %b %Y} to keep your store open. After that it's paused (nothing is deleted)."],
+                paragraphs=[f"Your {plan.name} plan's payment was due on {since:%d %b %Y}.", last],
                 button=billing, tenant_id=tid,
             )  # fmt: skip
     return queued

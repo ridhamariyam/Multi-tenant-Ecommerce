@@ -41,6 +41,7 @@ from app.subscriptions.service import (
     SubscriptionService,
     apply_plan_limits,
     ensure_default_plans,
+    in_setup,
     lapsed,
     plan_by_code,
     with_plan_tax,
@@ -154,6 +155,9 @@ class BillingRead(BaseModel):
     subscription: SubscriptionRead | None
     # The storefront is closed to the public until the brand pays.
     paused: bool
+    # Billed by hand, setup fee paid, first month due after the client's review:
+    # being built, not on a free trial (no trial dates are sent).
+    in_setup: bool = False
     trial_ends_at: datetime | None
     trial_days_left: int | None
     tax_percent: Decimal
@@ -244,7 +248,8 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         except (ValidationError, NotFoundError):  # a Custom brand without a quote yet
             next_payment = None
     now = datetime.now(timezone.utc)
-    trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value
+    setting_up = in_setup(sub)
+    trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value and not setting_up
     trial_end = sub.current_period_end if trialing else None
     from app.subscriptions.order_limit import notice as order_limit_notice
 
@@ -252,6 +257,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
+        in_setup=setting_up,
         trial_ends_at=trial_end,
         trial_days_left=max(0, math.ceil((trial_end - now).total_seconds() / 86400)) if trial_end else None,
         tax_percent=settings.plan_tax_percent,

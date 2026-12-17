@@ -327,3 +327,39 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
     assert orders == {"key": "orders", "label": "orders a month", "used": 0, "limit": 100, "soft": True}
     assert all(not l["soft"] for l in data["limits"] if l["key"] != "orders")
     assert data["order_limit"] is None
+
+
+# ------------------------------------------------- stores in setup (hotfix 2026-12-17)
+
+
+async def test_a_store_in_setup_stays_open_after_its_date_and_shows_no_trial(platform, session, make_merchant, make_brand):
+    """Billed by hand with the setup fee paid: being built, not on a free trial, never paused automatically."""
+    brand = await make_brand(await make_merchant("setup@brands.example.com"), "Setup Brand", plan="TRIAL")
+    await _publish(platform, brand)
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
+    sub.setup_fee_paid_at = datetime.now(timezone.utc) - timedelta(days=3)
+    await session.commit()
+    await _expire_trial(session, brand)
+
+    public = await platform.get(RESOLVE, headers=at(brand))
+    data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+    setup = (await platform.get("/api/v1/brand/setup", headers=brand.headers)).json()["data"]
+
+    assert public.status_code == 200
+    assert data["in_setup"] is True and data["paused"] is False and data["subscription"]["lapsed"] is False
+    assert data["trial_ends_at"] is None and data["trial_days_left"] is None
+    assert "trial" not in json.dumps(setup).lower()
+
+
+async def test_a_self_registered_store_without_a_setup_fee_keeps_the_trial(platform, session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("selfreg@brands.example.com"), "Selfreg Brand", plan="TRIAL")
+    await _publish(platform, brand)
+
+    before = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+    await _expire_trial(session, brand)
+    after = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
+    public = await platform.get(RESOLVE, headers=at(brand))
+
+    assert before["in_setup"] is False and before["trial_days_left"] is not None
+    assert after["in_setup"] is False and after["paused"] is True
+    assert public.status_code == 404
