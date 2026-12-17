@@ -309,7 +309,8 @@ async def check_limit(
     label = LIMIT_LABELS[limit.value]
     suffix = f" Upgrade to {target.name} for more." if target else ""
     raise PermissionDeniedError(
-        f"Your {ent.plan_name} plan allows {cap} {label}; you have {current}.{suffix}",
+        (f"Your {ent.plan_name} plan allows {cap} {label}.{suffix}" if limit == Limit.PHOTOS
+         else f"Your {ent.plan_name} plan allows {cap} {label}; you have {current}.{suffix}"),
         error_code=BillingErrorCode.PLAN_LIMIT_REACHED,
         details=[{
             "reason": "plan_limit_reached", "limit": limit.value, "max": cap, "current": current,

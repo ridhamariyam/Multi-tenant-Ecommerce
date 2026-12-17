@@ -274,14 +274,16 @@ class ProductImporter:
         from app.subscriptions.constants import Limit
         from app.subscriptions.entitlements import get_entitlements, usage
 
-        cap = (await get_entitlements(self.session, self.tenant_id)).limit(Limit.PRODUCTS)
+        ent = await get_entitlements(self.session, self.tenant_id)
+        cap = ent.limit(Limit.PRODUCTS)
         if cap is not None and products:
             have = (await usage(self.session, self.tenant_id))[Limit.PRODUCTS.value]
             if have + len(products) > cap:
+                more = "ask the Ecommee team to raise your limit" if ent.plan_code == "CUSTOM" else "upgrade to Pro for more"
                 result.errors.append({
                     "row": 1,
                     "message": f"Your plan allows {cap} products and you have {have}: this file adds {len(products)}."
-                    " Remove some rows, or upgrade to Pro for more.",
+                    f" Remove some rows, or {more}.",
                 })  # fmt: skip
 
         result.products = len(products)
