@@ -1,13 +1,30 @@
 import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { BASIC_HIDDEN, onPath } from "../../routes";
-import { isBasic } from "./basic";
+import { BASIC_HIDDEN, onPath, screenFor } from "../../routes";
+import { hasFeature, isBasic } from "./basic";
 import { usePlanState } from "./PlanGate";
+import ProLock from "./ProLock";
 
-/** On Basic, a page Basic doesn't include shows a short notice instead (only Basic is on sale for now). */
+/**
+ * A screen the store's plan doesn't include shows why instead: Pro's screens
+ * "Available on Pro" with a lock, an extra "not in your plan", and on Basic
+ * the few pages Basic leaves out a short notice. The API refuses them too.
+ */
 export default function BasicUpgradeGuard({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { billing } = usePlanState();
+  const screen = screenFor(pathname);
+  if (billing && screen && !hasFeature(billing, screen.feature)) {
+    if (screen.extra) {
+      return (
+        <section className="panel plan-paywall" aria-labelledby="extra-title">
+          <h2 id="extra-title">Not in your plan</h2>
+          <p>This isn&apos;t part of your plan.</p>
+        </section>
+      );
+    }
+    return <ProLock title={screen.title} description={screen.description} />;
+  }
   if (!isBasic(billing) || !BASIC_HIDDEN.some((path) => onPath(pathname, path))) return <>{children}</>;
   return (
     <section className="panel plan-paywall" aria-labelledby="basic-upgrade-title">

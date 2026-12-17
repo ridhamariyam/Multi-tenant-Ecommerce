@@ -64,3 +64,23 @@ export function shopperHost(h: { get(name: string): string | null }): string | n
   }
   return h.get('host');
 }
+
+/** The cookie that holds a store's private review link (set by middleware from ?preview=). */
+export const STORE_PREVIEW_COOKIE = 'store_preview';
+
+/**
+ * The private review token, for server-side API calls: the API then serves the
+ * client's unpublished store to them alone. Null without one, in the browser
+ * and outside a request.
+ */
+export async function storePreview(): Promise<string | null> {
+  if (typeof window !== 'undefined') return null;
+  try {
+    const { cookies } = await import('next/headers');
+    const value = (await cookies()).get(STORE_PREVIEW_COOKIE)?.value ?? null;
+    return value && /^[A-Za-z0-9._-]{10,400}$/.test(value) ? value : null;
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
+  }
+}

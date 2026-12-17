@@ -146,8 +146,17 @@ async def test_out_of_order_events_do_not_overwrite_newer_state(
 async def test_webhook_retries_do_not_duplicate_credit_grants(
     platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale
 ):
-    # Growth still grants AI credits each period (Pro's are 0 until the AI studio works live).
+    # AI is not offered right now, so no plan grants credits: give the retired
+    # Growth row some for this test, to keep the grant path covered.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
     await put_on_sale("GROWTH")
+    await session.execute(
+        update(SubscriptionPlan).where(SubscriptionPlan.code == "GROWTH").values(monthly_ai_images=10, monthly_ai_credits=10)
+    )
+    await session.commit()
     brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "credits@brands.example.com", plan="GROWTH")
     t = int(time.time())
     period = {"current_start": t + 86400 * 14, "current_end": t + 86400 * 44, "status": "active"}

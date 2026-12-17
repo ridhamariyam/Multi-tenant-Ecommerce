@@ -3,7 +3,7 @@
     FEATURE_SHIPROCKET=true   # courier booking, labels, tracking sync
     FEATURE_AI_STUDIO=true    # FASHN try-on, AI image quotas and packs
 
-Both default to off. While a flag is off:
+All default to off. While a flag is off:
 - its API endpoints answer 403 FEATURE_DISABLED (route dependency `flag_required`);
 - its scheduled jobs don't run (`enabled()` in the job);
 - the plan catalogue, billing limits, packs, setup checklist and integrations
@@ -28,16 +28,34 @@ from app.core.exceptions import PermissionDeniedError
 
 class PlatformFlag(str, Enum):
     SHIPROCKET = "shiprocket"
-    AI_STUDIO = "ai_studio"
+    AI_STUDIO = "ai_studio"  # every AI feature (try-on studio, AI chat)
+    WHATSAPP_API = "whatsapp_api"
+    SMS_OTP = "sms_otp"
+    VIDEO_UPLOADS = "video_uploads"
+    FREE_DOMAINS = "free_domains"
+    RAZORPAY_OAUTH = "razorpay_oauth"
 
 
-LABELS = {PlatformFlag.SHIPROCKET: "Shiprocket shipping", PlatformFlag.AI_STUDIO: "The AI studio"}
+LABELS = {
+    PlatformFlag.SHIPROCKET: "Shiprocket shipping",
+    PlatformFlag.AI_STUDIO: "AI features",
+    PlatformFlag.WHATSAPP_API: "Automatic WhatsApp messages",
+    PlatformFlag.SMS_OTP: "SMS OTP sign-in",
+    PlatformFlag.VIDEO_UPLOADS: "Video uploads",
+    PlatformFlag.FREE_DOMAINS: "Free domains",
+    PlatformFlag.RAZORPAY_OAUTH: "Connect with Razorpay",
+}
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.
-PARKED_FEATURES = {PlatformFlag.SHIPROCKET: "shiprocket", PlatformFlag.AI_STUDIO: "ai_studio"}
+PARKED_FEATURES: dict[PlatformFlag, tuple[str, ...]] = {
+    PlatformFlag.SHIPROCKET: ("shiprocket",),
+    PlatformFlag.AI_STUDIO: ("ai_studio", "ai_chat"),
+    PlatformFlag.SMS_OTP: ("phone_otp",),
+    # Automatic WhatsApp/SMS messages to shoppers are what the message quota pays for.
+}
 # Metered limits and packs that a flag parks.
-PARKED_LIMITS = {PlatformFlag.AI_STUDIO: "ai_images"}
-PARKED_PACK_KINDS = {PlatformFlag.AI_STUDIO: "ai_image"}
+PARKED_LIMITS = {PlatformFlag.AI_STUDIO: "ai_images", PlatformFlag.WHATSAPP_API: "messages"}
+PARKED_PACK_KINDS = {PlatformFlag.AI_STUDIO: "ai_image", PlatformFlag.WHATSAPP_API: "message"}
 
 
 def enabled(flag: PlatformFlag) -> bool:
@@ -50,7 +68,7 @@ def all_flags() -> dict[str, bool]:
 
 
 def disabled_features() -> frozenset[str]:
-    return frozenset(feature for flag, feature in PARKED_FEATURES.items() if not enabled(flag))
+    return frozenset(feature for flag, features in PARKED_FEATURES.items() if not enabled(flag) for feature in features)
 
 
 def disabled_limits() -> frozenset[str]:

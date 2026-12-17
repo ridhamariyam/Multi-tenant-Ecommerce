@@ -22,9 +22,10 @@ from tests.brands.conftest import create_look, create_product, create_sellable_p
 
 PRODUCTS = "/api/v1/catalogue/products"
 
-PRODUCT_LIMITS = {"BASIC": 50, "GROWTH": 500, "PRO": 5000, "CUSTOM": 7}
-STAFF_LIMITS = {"BASIC": 1, "GROWTH": 3, "PRO": 10, "CUSTOM": 2}
-LOOK_LIMITS = {"GROWTH": 10, "CUSTOM": 3}  # Basic has no lookbooks at all
+# The plans document: products 50 / 500, staff logins 1 / 2; Custom is set per client.
+PRODUCT_LIMITS = {"BASIC": 50, "PRO": 500, "CUSTOM": 7}
+STAFF_LIMITS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
+LOOK_LIMITS = {"CUSTOM": 3}  # lookbooks are an extra, for Custom clients only
 
 
 async def _brand(plan, session, make_merchant, make_brand, label="limits"):
@@ -78,7 +79,7 @@ async def test_the_product_limit_boundary(plan, platform, session, make_merchant
     detail = error["details"][0]
     assert (detail["limit"], detail["max"], detail["current"]) == ("products", limit, limit)
     if plan == "BASIC":
-        assert detail["upgrade_plan"] is None  # only Basic is on sale
+        assert detail["upgrade_plan"] == "PRO"
 
 
 async def test_archived_products_do_not_count_but_restoring_one_does(platform, session, make_merchant, make_brand):
@@ -127,8 +128,8 @@ async def test_the_staff_limit_boundary(plan, platform, session, make_merchant, 
 
 
 async def test_legacy_staff_logins_count_against_the_limit_too(platform, session, make_merchant, make_brand):
-    brand = await _brand("GROWTH", session, make_merchant, make_brand, "legacy")
-    await _fill_staff(session, brand.id, 2)  # owner + 2 = Growth's 3
+    brand = await _brand("PRO", session, make_merchant, make_brand, "legacy")
+    await _fill_staff(session, brand.id, 1)  # owner + 1 = Pro's 2
 
     response = await platform.post(
         "/api/v1/admin/staff",
@@ -176,17 +177,18 @@ async def test_the_published_lookbook_limit_boundary(plan, platform, session, ma
     assert drafts_still_fine.status_code == 201  # drafts and hidden looks don't count
 
 
-async def test_pro_has_no_published_lookbook_limit(platform, session, make_merchant, make_brand):
+async def test_pro_has_no_lookbooks(platform, session, make_merchant, make_brand):
     brand = await _brand("PRO", session, make_merchant, make_brand)
-    product = await _fill_looks(platform, session, brand, 25)
 
-    assert (await _publish_new_look(platform, brand, product, "Twenty-sixth")).status_code == 200
+    refused = await platform.post("/api/v1/admin/looks", json={"title": "On Pro"}, headers=brand.headers)
+
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
 
 
 async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_features(
     platform, session, make_merchant, make_brand
 ):
-    brand = await _brand("GROWTH", session, make_merchant, make_brand, "downgrade")
+    brand = await _brand("CUSTOM", session, make_merchant, make_brand, "downgrade")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     product = await _fill_looks(platform, session, brand, 4)  # Filler 0 (oldest) .. Filler 3 (newest)
     await _fill_products(session, brand.id, 80)  # over Basic's 50
@@ -210,15 +212,16 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     # The custom domain keeps serving on Basic.
     assert (await platform.get("/api/v1/storefront/resolve", headers={"Host": "shop.downgrade.example"})).status_code == 200
 
-    await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
-    assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 200
+    await SubscriptionService(session, brand.id).change_plan("PRO", SubscriptionStatus.ACTIVE)
     assert (await _add_product(platform, brand, "New after upgrade")).status_code == 201
+    await SubscriptionService(session, brand.id).change_plan("CUSTOM", SubscriptionStatus.ACTIVE)
+    assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 200
     assert product is not None
 
 
 async def test_a_basic_store_shows_no_looks_even_ones_still_published(platform, session, make_merchant, make_brand):
     """Looks published before Basic lost lookbooks stay in the database but never reach shoppers."""
-    brand = await _brand("GROWTH", session, make_merchant, make_brand, "basic-looks")
+    brand = await _brand("CUSTOM", session, make_merchant, make_brand, "basic-looks")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     product = await create_sellable_product(platform, brand, "Pinned shirt")
     assert (await create_look(platform, brand, "Old look", [product["id"]])).status_code == 200
@@ -244,17 +247,30 @@ async def test_basic_job_features_are_skipped_by_the_background_jobs(session, ma
     from app.subscriptions.entitlements import has_feature
 
     basic = await _brand("BASIC", session, make_merchant, make_brand, "jobs")
-    growth = await _brand("GROWTH", session, make_merchant, make_brand, "jobs")
+    pro = await _brand("PRO", session, make_merchant, make_brand, "jobs")
+    custom = await _brand("CUSTOM", session, make_merchant, make_brand, "jobs")
 
+    # Automatic emails are extras: off on Basic and Pro, on for a Custom client who has them.
     for feature in (Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS):
         assert await has_feature(session, basic.id, feature) is False
-        assert await has_feature(session, growth.id, feature) is True
+        assert await has_feature(session, pro.id, feature) is False
+        assert await has_feature(session, custom.id, feature) is True
 
 
 async def test_a_trial_gets_no_messages_or_ai_images(session, make_merchant, make_brand):
     from app.subscriptions.constants import Limit
     from app.subscriptions.entitlements import get_entitlements
 
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
+    # No plan includes messages or AI right now; give the retired Growth row some.
+    await make_brand(await make_merchant("seed@limits.example.com"), "Seed", plan="BASIC")
+    await session.execute(
+        update(SubscriptionPlan).where(SubscriptionPlan.code == "GROWTH").values(monthly_message_quota=500, monthly_ai_images=10)
+    )
+    await session.commit()
     trial = await make_brand(await make_merchant("trial@limits.example.com"), "Trial Brand", plan="TRIAL")
     await SubscriptionService(session, trial.id).change_plan("GROWTH", SubscriptionStatus.TRIALING)
     growth = await _brand("GROWTH", session, make_merchant, make_brand, "paid")

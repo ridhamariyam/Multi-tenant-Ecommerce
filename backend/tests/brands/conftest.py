@@ -70,10 +70,12 @@ async def make_merchant(session: AsyncSession):
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def make_brand(platform: AsyncClient, session: AsyncSession):
-    async def _make(owner: Merchant, name: str, *, plan: str = "PRO", **extra) -> Brand:
+    async def _make(owner: Merchant, name: str, *, plan: str = "PRO", features: tuple[str, ...] = (), **extra) -> Brand:
         """A new brand. Most tests are not about plans, so it gets Pro (active) unless asked.
 
         plan="TRIAL" keeps what registration gives: the free Basic trial.
+        features: extra features switched on for this store only (feature_overrides),
+        e.g. the extras and the parked "not included" features their own tests need.
         """
         from app.subscriptions.constants import SubscriptionStatus
         from app.subscriptions.service import SubscriptionService
@@ -85,6 +87,16 @@ async def make_brand(platform: AsyncClient, session: AsyncSession):
         data = response.json()["data"]
         if plan != "TRIAL":
             await SubscriptionService(session, UUID(data["brand"]["id"])).change_plan(plan, SubscriptionStatus.ACTIVE)
+        if features:
+            from sqlalchemy import select
+
+            from app.subscriptions.models import BrandSubscription
+
+            sub = await session.scalar(
+                select(BrandSubscription).where(BrandSubscription.tenant_id == UUID(data["brand"]["id"]))
+            )
+            sub.feature_overrides = {**(sub.feature_overrides or {}), **{str(f): True for f in features}}
+            await session.commit()
         return Brand(
             id=UUID(data["brand"]["id"]),
             owner=owner,
@@ -109,7 +121,7 @@ async def put_on_sale(session: AsyncSession):
 
     async def _put(code: str) -> None:
         await ensure_default_plans(session)
-        await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == code).values(is_public=True))
+        await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == code).values(is_public=True, is_active=True))
         await session.commit()
 
     return _put

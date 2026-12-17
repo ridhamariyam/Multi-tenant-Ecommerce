@@ -21,7 +21,7 @@ def _refused(response) -> None:
     error = response.json()["error"]
     assert error["code"] == "FEATURE_NOT_IN_PLAN"
     detail = error["details"][0]
-    assert detail["feature"] == "theme_templates_all" and detail["upgrade_plan"] is None  # only Basic is on sale
+    assert detail["feature"] == "theme_templates_all" and detail["upgrade_plan"] == "PRO"
 
 
 @pytest.mark.parametrize("plan", ["TRIAL", "BASIC", "GROWTH", "PRO"])

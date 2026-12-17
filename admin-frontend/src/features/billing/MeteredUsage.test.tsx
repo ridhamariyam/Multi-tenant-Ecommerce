@@ -13,7 +13,7 @@ function billing(messages: [number, number | null], images: [number, number | nu
   return {
     plan: null, effective_plan: null, paused: false, trial_ends_at: null, trial_days_left: null, tax_percent: "0.00",
     subscription: { status: "ACTIVE", billing_provider: "manual", billing_period: "monthly", setup_fee_paid: true, current_period_start: "", current_period_end: "", cancel_at_period_end: false, trial_used: true, lapsed: false },
-    usage: { products: 0, staff: 1, published_looks: 0, messages: messages[0], ai_images: images[0], orders: 0 },
+    usage: { products: 0, photos: 0, staff: 1, published_looks: 0, messages: messages[0], ai_images: images[0], orders: 0 },
     limits: [
       { key: "messages", label: "messages a month", used: messages[0], limit: messages[1], soft: false },
       { key: "ai_images", label: "AI images a month", used: images[0], limit: images[1], soft: false },

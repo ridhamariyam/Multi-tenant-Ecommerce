@@ -59,16 +59,20 @@ const OVERVIEW = {
   },
 };
 
-const BASIC_MENU = ["Home", "Orders", "Products", "Customers", "Coupons", "Reviews", "My store", "Payments", "Delivery", "GST & invoices", "Plan & billing"];
+const BASIC_MENU = ["Home", "Orders", "Products", "Reviews", "My store", "Payments", "Delivery", "GST & invoices", "Plan & billing"];
+// Pro's screens are listed on Basic with a lock ("Available on Pro").
+const LOCKED = ["Abandoned carts", "Ads tracking", "Instagram & Google", "Coupons", "Customer accounts", "Staff logins", "Own domain"];
 
 afterEach(() => clearAllSessions());
 
 describe("Basic console menu", () => {
-  it("shows exactly the eleven Basic entries, flat, and nothing Basic doesn't include", async () => {
+  it("shows the Basic entries, flat, then Pro's screens locked", async () => {
     const nav = await setup("/orders");
     await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
-    expect(labels).toEqual(BASIC_MENU);
+    expect(labels).toEqual([...BASIC_MENU, ...LOCKED]);
+    expect(within(nav).getByText("Available on Pro")).toBeInTheDocument();
+    for (const label of LOCKED) expect(within(nav).getByRole("link", { name: new RegExp(`^${label}`) })).toHaveClass("nav-locked");
     expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
     expect(within(nav).queryByRole("button", { name: "Switch brand" })).not.toBeInTheDocument();
   });

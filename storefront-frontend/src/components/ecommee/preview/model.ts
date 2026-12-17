@@ -1,3 +1,4 @@
+import { NO_FEATURES } from '@/lib/storefront/features';
 import type { StorefrontBrand, StoreSite } from '@/lib/storefront/brand';
 import type { HomeData } from '@/lib/storefront/home';
 import { PRESETS } from '@/lib/storefront/themeFallback';
@@ -134,6 +135,9 @@ export function previewBrand(store: PreviewStore, origin: string): StorefrontBra
     platformHome: null,
     // The preview is a Basic store: guest orders only.
     customerAccounts: false,
+    // The Try-Basic preview draws the store as it always has: nothing new switched on.
+    features: NO_FEATURES,
+    preview: false,
   };
 }
 

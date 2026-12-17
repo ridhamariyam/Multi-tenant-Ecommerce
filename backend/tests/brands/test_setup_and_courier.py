@@ -29,7 +29,7 @@ def shiprocket_login(monkeypatch):
 
 
 async def test_a_brand_connects_its_own_shiprocket_account(platform, session, make_merchant, make_brand, shiprocket_login):
-    brand = await make_brand(await make_merchant("ship@brands.example.com"), "Ship Brand", plan="GROWTH")
+    brand = await make_brand(await make_merchant("ship@brands.example.com"), "Ship Brand", plan="PRO", features=("shiprocket",))
 
     before = (await platform.get(ACCOUNT, headers=brand.headers)).json()["data"]
     refused = await platform.put(ACCOUNT, json={"api_email": "api@ship.example", "api_password": "wrong"}, headers=brand.headers)
@@ -71,8 +71,8 @@ async def test_staff_without_settings_access_cannot_read_the_account(platform, m
 async def test_a_brand_webhook_needs_its_own_token_and_touches_only_its_shipments(
     platform, session, make_merchant, make_brand, shiprocket_login
 ):
-    a = await make_brand(await make_merchant("hook-a@brands.example.com"), "Hook A", plan="GROWTH")
-    b = await make_brand(await make_merchant("hook-b@brands.example.com"), "Hook B", plan="GROWTH")
+    a = await make_brand(await make_merchant("hook-a@brands.example.com"), "Hook A", plan="PRO", features=("shiprocket",))
+    b = await make_brand(await make_merchant("hook-b@brands.example.com"), "Hook B", plan="PRO", features=("shiprocket",))
     token_a = (await platform.put(ACCOUNT, json={"api_email": "a@ship.example", "api_password": "pass-a"}, headers=a.headers)).json()["data"]["webhook_token"]
     token_b = (await platform.put(ACCOUNT, json={"api_email": "b@ship.example", "api_password": "pass-b"}, headers=b.headers)).json()["data"]["webhook_token"]
     body = json.dumps({"awb": "AWB-UNKNOWN-1", "current_status": "DELIVERED", "shipment_status_id": 7}).encode()
@@ -101,11 +101,18 @@ async def test_the_setup_checklist_tracks_what_is_missing(platform, session, mak
     # Shiprocket is Growth-and-above (requirement 2026-11-21): refused on the Basic trial...
     refused = await platform.put(ACCOUNT, json={"api_email": "s@ship.example", "api_password": "pass-s"}, headers=brand.headers)
     assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
-    # ...and connects once the brand is on Growth.
+    # ...and connects once the store has it.
     from app.subscriptions.constants import SubscriptionStatus
     from app.subscriptions.service import SubscriptionService
 
-    await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
+    # Shiprocket is not offered right now; when it is, it is switched on per store.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import BrandSubscription
+
+    await SubscriptionService(session, brand.id).change_plan("PRO", SubscriptionStatus.ACTIVE)
+    await session.execute(update(BrandSubscription).where(BrandSubscription.tenant_id == brand.id).values(feature_overrides={"shiprocket": True}))
+    await session.commit()
     connected = await platform.put(ACCOUNT, json={"api_email": "s@ship.example", "api_password": "pass-s"}, headers=brand.headers)
     assert connected.status_code == 200, connected.text
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)

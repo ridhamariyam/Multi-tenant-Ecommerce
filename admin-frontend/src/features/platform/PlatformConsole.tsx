@@ -37,10 +37,18 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/platform";
 import ApplicationsTab from "./ApplicationsTab";
+import ClientsTab from "./ClientsTab";
+import InboxTab from "./InboxTab";
+import SalesTab from "./SalesTab";
 import "./platform.css";
 
-type Tab = "applications" | "brands" | "domains" | "plans" | "usage" | "system";
-const TAB_LABELS: Record<Tab, string> = { applications: "Applications", brands: "Brands", domains: "Domains", plans: "Plans", usage: "Usage", system: "System" };
+type Tab = "clients" | "inbox" | "sales" | "applications" | "brands" | "domains" | "plans" | "usage" | "system";
+const TAB_LABELS: Record<Tab, string> = {
+  clients: "Clients", inbox: "Inbox", sales: "Sales", applications: "Applications", brands: "Brands", domains: "Domains",
+  plans: "Plans", usage: "Usage", system: "System",
+};
+// "usage" (messages and AI images) stays in the code but is not shown: neither is offered right now.
+const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "applications", "brands", "domains", "plans", "system"];
 
 /**
  * The Ecomme operator console: platform totals, brands (suspend / reinstate)
@@ -50,7 +58,7 @@ const TAB_LABELS: Record<Tab, string> = { applications: "Applications", brands: 
  */
 export default function PlatformConsole() {
   const { merchant, checking, logout } = useAuth();
-  const [tab, setTab] = useState<Tab>("applications");
+  const [tab, setTab] = useState<Tab>("clients");
 
   if (checking) return <div className="state">Checking your session…</div>;
   // Paths are relative to /superadmin; the login page explains a non-operator account.
@@ -70,13 +78,13 @@ export default function PlatformConsole() {
         <h1>Platform</h1>
         <Overview />
         <div className="tabs" role="tablist" aria-label="Platform sections">
-          {(["applications", "brands", "domains", "plans", "usage", "system"] as Tab[]).map((t) => (
+          {SHOWN_TABS.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
               {TAB_LABELS[t]}
             </button>
           ))}
         </div>
-        {tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
+        {tab === "clients" ? <ClientsTab /> : tab === "inbox" ? <InboxTab /> : tab === "sales" ? <SalesTab /> : tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
       </main>
     </div>
   );

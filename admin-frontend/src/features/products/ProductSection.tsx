@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { hasFeature } from "../billing/basic";
+import { usePlanState } from "../billing/PlanGate";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchAllPages } from "../../api/client";
@@ -31,6 +33,9 @@ function ProductSection() {
   const canManage = can(P.catalogueManage);
   const { params, setParams, setFilter, setPage } = useUrlFilters();
   const [search, setSearch] = useState(params.get("search") ?? "");
+  const { billing } = usePlanState();
+  // Bulk upload from Excel is a Pro tool; on Basic the button leads to the plan page.
+  const bulk = hasFeature(billing, "bulk_upload");
   const [importing, setImporting] = useState(false);
   const [lastArchived, setLastArchived] = useState<{ id: string; name: string } | null>(null);
   const categories = useApi(() => listCategories(), []);
@@ -65,7 +70,14 @@ function ProductSection() {
     <div className="record-page products-page">
       <PageHeader
         title="Products"
-        actions={canManage && (<><button onClick={() => setImporting(true)}>Bulk upload</button><Link className="btn" to="/products/new">New product</Link></>)}
+        actions={canManage && (
+          <>
+            {bulk
+              ? <button onClick={() => setImporting(true)}>Bulk upload</button>
+              : <Link className="btn nav-locked" to="/billing" title="Available on Pro">Bulk upload (Pro)</Link>}
+            <Link className="btn" to="/products/new">New product</Link>
+          </>
+        )}
       />
       <StatusMessage status={action.status} />
       {lastArchived && <p className="product-archive-link">Archived {lastArchived.name}. <Link to={`/products/${lastArchived.id}`}>View archived product</Link></p>}

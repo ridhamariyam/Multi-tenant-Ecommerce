@@ -40,7 +40,10 @@ from app.subscriptions.constants import (
     FEATURE_LABELS,
     LIMIT_COLUMNS,
     LIMIT_LABELS,
+    NEVER_FEATURES,
+    PRO_ONLY_FEATURES,
     SOFT_LIMITS,
+    UPGRADE_PLAN_CODES,
     Feature,
     Limit,
     SubscriptionStatus,
@@ -63,6 +66,8 @@ class Entitlements:
     yearly_price: int = 0
     setup_fee: int = 0
     unrestricted: bool = False
+    # The platform's demo store: no billing, no limits, never paused.
+    exempt: bool = False
 
     @property
     def trialing(self) -> bool:
@@ -97,23 +102,42 @@ def terms_source(plan: SubscriptionPlan, custom: CustomPlanTerms | None):
     return custom if plan.code == CUSTOM_PLAN and custom is not None else plan
 
 
+def plan_features(source, overrides: dict | None = None) -> frozenset[str]:
+    """The features a store has: its plan's (or Custom terms'), then its own overrides.
+
+    Features never offered, or not included right now, stay off whatever is stored.
+    """
+    on = {k for k, v in (source.features or {}).items() if v}
+    for key, value in (overrides or {}).items():
+        (on.add if value else on.discard)(key)
+    from app.core import flags
+
+    # Never offered: off everywhere. Not included right now: off while their
+    # platform flag is off (always in production; the test suite turns flags on).
+    return frozenset(on - {f.value for f in NEVER_FEATURES} - flags.disabled_features())
+
+
 def _entitlements(sub: BrandSubscription, plan: SubscriptionPlan, custom: CustomPlanTerms | None) -> Entitlements:
     source = terms_source(plan, custom)
-    limits: dict[str, int | None] = {limit.value: getattr(source, column) for limit, column in LIMIT_COLUMNS.items()}
+    limits: dict[str, int | None] = {limit.value: getattr(source, column, None) for limit, column in LIMIT_COLUMNS.items()}
     if sub.status == SubscriptionStatus.TRIALING.value:
         # A trial gets no messages and no AI images, whatever the plan.
         for limit in METERED:
             limits[limit.value] = 0
+    if getattr(sub, "billing_exempt", False):
+        # The demo store: no plan limits at all (features still follow the plan).
+        limits = {key: None for key in limits}
     return Entitlements(
         plan_code=plan.code,
         plan_name=plan.name,
         status=sub.status,
         billing_period=sub.billing_period,
-        features=frozenset(k for k, on in (source.features or {}).items() if on),
+        features=plan_features(source, getattr(sub, "feature_overrides", None)),
         limits=limits,
         monthly_price=source.monthly_price,
         yearly_price=source.yearly_price,
         setup_fee=source.setup_fee,
+        exempt=bool(getattr(sub, "billing_exempt", False)),
     )
 
 
@@ -139,7 +163,7 @@ def _require_not_parked(feature: Feature) -> None:
     from app.core import flags
 
     for flag, parked in flags.PARKED_FEATURES.items():
-        if parked == feature.value:
+        if feature.value in parked:
             flags.require_enabled(flag)
 
 
@@ -160,7 +184,7 @@ def current_period_key(now: datetime | None = None) -> str:
 async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
     """Current use of every limit (messages/AI images: this calendar month)."""
     from app.catalogue.constants import CatalogueStatus
-    from app.catalogue.models import Product
+    from app.catalogue.models import Product, ProductImage
     from app.looks.models import Look
     from app.users.models import User
 
@@ -171,6 +195,13 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
     from app.subscriptions.order_limit import orders_this_month
 
     metered = await used_this_period(session, tenant_id)
+    photos = (
+        select(func.count().label("n"))
+        .select_from(ProductImage)
+        .where(ProductImage.tenant_id == tenant_id)
+        .group_by(ProductImage.product_id)
+        .subquery("photos")
+    )
     return {
         Limit.PRODUCTS.value: await count(Product, Product.status != CatalogueStatus.ARCHIVED.value),
         Limit.STAFF.value: await count(User, User.role.in_(STAFF_ROLES), User.status == UserStatus.ACTIVE.value),
@@ -178,6 +209,8 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
         Limit.MESSAGES.value: metered.get("message", 0),
         Limit.AI_IMAGES.value: metered.get("ai_image", 0),
         Limit.ORDERS.value: await orders_this_month(session, tenant_id),
+        # Per product: the most photos any one product has.
+        Limit.PHOTOS.value: int(await session.scalar(select(func.coalesce(func.max(photos.c.n), 0))) or 0),
     }
 
 
@@ -196,11 +229,31 @@ async def public_plans(session: AsyncSession) -> list[SubscriptionPlan]:
     )
 
 
+async def upgrade_plans(session: AsyncSession) -> list[SubscriptionPlan]:
+    """Basic and Pro (active), cheapest first: the plans a client can be on without a quote."""
+    from app.subscriptions.service import ensure_default_plans
+
+    await ensure_default_plans(session)
+    return list(
+        (
+            await session.scalars(
+                select(SubscriptionPlan)
+                .where(SubscriptionPlan.is_active.is_(True), SubscriptionPlan.code.in_(UPGRADE_PLAN_CODES))
+                .order_by(SubscriptionPlan.monthly_price, SubscriptionPlan.sort_order)
+            )
+        ).all()
+    )
+
+
 async def cheapest_plan_for(
     session: AsyncSession, *, feature: Feature | None = None, limit: Limit | None = None, needed: int = 0
 ) -> SubscriptionPlan | None:
-    """The cheapest public plan that has `feature`, or allows `needed` of `limit`."""
-    for plan in await public_plans(session):
+    """The cheapest plan a store can move to (Basic or Pro) that has `feature`, or allows `needed` of `limit`.
+
+    Pro counts even while it is not on the public price list: the console then
+    says "Available on Pro" and points to WhatsApp support instead of checkout.
+    """
+    for plan in await upgrade_plans(session):
         if feature is not None and not (plan.features or {}).get(feature.value):
             continue
         if limit is not None:
@@ -280,10 +333,12 @@ def feature_required(feature: Feature):
 
 
 async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
-    """Whether the brand is on Basic terms: a known plan with no plan features on.
+    """Whether the brand is on Basic terms: a known plan with none of Pro's tools.
 
     True for the BASIC plan and for Custom quotes built on Basic. A brand with
     no plan (unrestricted) is not Basic.
     """
     ent = await get_entitlements(session, tenant_id)
-    return not ent.unrestricted and ent.plan_code is not None and not ent.features
+    if ent.unrestricted or ent.plan_code is None:
+        return False
+    return not any(f.value in ent.features for f in PRO_ONLY_FEATURES)

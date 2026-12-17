@@ -137,16 +137,10 @@ describe("operator Plans tab", () => {
 });
 
 describe("operator Usage tab", () => {
-  it("shows each brand's messages and AI images this month", async () => {
+  it("is not shown: messages and AI images are not offered right now", async () => {
     routes();
     renderPlans();
-    await userEvent.click(await screen.findByRole("tab", { name: "Usage" }));
-    const table = await screen.findByRole("region", { name: "Usage this month" });
-
-    const row = within(table).getByText("Big Chain").closest("tr")!;
-    expect(row).toHaveTextContent("GROWTH");
-    expect(row).toHaveTextContent("812 / 1,000");
-    expect(row).toHaveTextContent("3 / 10");
-    expect(row).toHaveTextContent("1,000 / 0");
+    expect(await screen.findByRole("tab", { name: "Plans" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Usage" })).not.toBeInTheDocument();
   });
 });

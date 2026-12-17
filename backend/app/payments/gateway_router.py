@@ -13,6 +13,8 @@ from app.auth.dependencies import require_permission
 from app.auth.permissions import Permission
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.error_codes import CommonErrorCode
+from app.core.exceptions import PermissionDeniedError
 from app.core.responses import ApiResponse, ok
 from app.payments import gateway
 from app.tenants.resolver import CurrentTenant
@@ -32,6 +34,11 @@ class GatewayRead(BaseModel):
     has_webhook_secret: bool
     verified_at: datetime | None
     webhook_url: str
+    # False until Razorpay approves "Connect with Razorpay": the Ecomme team
+    # enters keys (super admin); merchants ask for help instead.
+    merchant_keys: bool = False
+    # "Connect with Razorpay" (OAuth) is switched on for this platform.
+    oauth: bool = False
 
 
 class GatewayUpdate(BaseModel):
@@ -60,6 +67,8 @@ async def _read(session: AsyncSession, tenant_id) -> GatewayRead:
             has_webhook_secret=account.webhook_secret_encrypted is not None,
             verified_at=account.verified_at,
             webhook_url=webhook_url(tenant_id),
+            merchant_keys=get_settings().merchant_razorpay_keys,
+            oauth=get_settings().feature_razorpay_oauth,
         )
     platform = await gateway.uses_platform_keys(session, tenant_id)
     key_id = get_settings().razorpay_key_id if platform else None
@@ -72,6 +81,8 @@ async def _read(session: AsyncSession, tenant_id) -> GatewayRead:
         has_webhook_secret=bool(platform and get_settings().razorpay_webhook_secret),
         verified_at=None,
         webhook_url=webhook_url(tenant_id),
+        merchant_keys=get_settings().merchant_razorpay_keys,
+        oauth=get_settings().feature_razorpay_oauth,
     )
 
 
@@ -91,6 +102,15 @@ async def put_gateway(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
 ) -> ApiResponse[GatewayRead]:
+    # Until Razorpay approves Ecomme as a Technology Partner ("Connect with
+    # Razorpay"), merchants don't enter API keys: the team does, from the super
+    # admin, after a "Request help connecting Razorpay". Saved keys keep working.
+    if not get_settings().merchant_razorpay_keys:
+        raise PermissionDeniedError(
+            "Razorpay is connected by the Ecomme team. Use \"Request help connecting Razorpay\" and we'll set it up.",
+            error_code=CommonErrorCode.FEATURE_DISABLED,
+            details=[{"reason": "razorpay_by_team"}],
+        )
     await gateway.save_account(
         session,
         user.tenant_id,
@@ -109,8 +129,48 @@ async def delete_gateway(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
 ) -> ApiResponse[GatewayRead]:
+    if not get_settings().merchant_razorpay_keys:
+        raise PermissionDeniedError(
+            "Razorpay is managed by the Ecomme team. Message us on WhatsApp to change or disconnect it.",
+            error_code=CommonErrorCode.FEATURE_DISABLED,
+            details=[{"reason": "razorpay_by_team"}],
+        )
     account = await gateway.account_for(session, user.tenant_id)
     if account is not None:
         await session.delete(account)
         await session.commit()
     return ok(await _read(session, user.tenant_id), message="Razorpay account disconnected")
+
+
+# ------------------------------------------------- "Connect with Razorpay" (OAuth)
+# Ready behind the razorpay_oauth switch for when Razorpay approves Ecomme as a
+# Technology Partner. Until then it answers FEATURE_DISABLED and the team enters
+# keys from the super admin. The token exchange is finished once the partner
+# app's client id/secret and redirect URL exist.
+
+class OAuthStart(BaseModel):
+    authorize_url: str
+
+
+@router.post("/oauth/start", response_model=ApiResponse[OAuthStart], summary="Start Connect with Razorpay (switched off until partner approval)")
+async def oauth_start(
+    tenant: CurrentTenant,
+    user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
+) -> ApiResponse[OAuthStart]:
+    from urllib.parse import urlencode
+
+    from app.lifecycle.preview import make_token
+
+    settings = get_settings()
+    client_id = settings.razorpay_oauth_client_id
+    if not settings.feature_razorpay_oauth or not client_id:
+        raise PermissionDeniedError(
+            "Connect with Razorpay isn't available yet. Use \"Request help connecting Razorpay\".",
+            error_code=CommonErrorCode.FEATURE_DISABLED,
+            details=[{"flag": "razorpay_oauth"}],
+        )
+    query = urlencode({
+        "response_type": "code", "client_id": client_id, "scope": "read_write",
+        "redirect_uri": settings.razorpay_oauth_redirect_url, "state": make_token(user.tenant_id, days=1),
+    })  # fmt: skip
+    return ok(OAuthStart(authorize_url=f"https://auth.razorpay.com/authorize?{query}"), message="Continue on Razorpay")

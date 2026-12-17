@@ -3,6 +3,8 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
+import AdsTracking from '@/components/AdsTracking';
+import StorePaused from '@/components/StorePaused';
 import StoreUnavailable from '@/components/StoreUnavailable';
 import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
@@ -20,6 +22,7 @@ import { themeStyle } from '@/lib/storefront/theme';
 export async function generateMetadata(): Promise<Metadata> {
   const state = await getStorefront();
   if (state.status === 'unknown') return { title: 'Store not available', robots: NO_INDEX };
+  if (state.status === 'paused') return { title: 'Temporarily unavailable', robots: NO_INDEX };
 
   const brand = state.status === 'ok' ? state.brand : { name: FALLBACK_BRAND_NAME, description: null, faviconUrl: null };
   const name = brand.name;
@@ -81,11 +84,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body style={palette} data-template={brand?.theme}>
         {state.status === 'unknown' ? (
           <StoreUnavailable />
+        ) : state.status === 'paused' ? (
+          <StorePaused />
         ) : (
           <BrandProvider brand={brand} site={site} navCategories={navCategories}>
             {children}
           </BrandProvider>
         )}
+        {/* Pro only, and only when filled in: nothing loads for other stores. */}
+        {brand?.features.ads && <AdsTracking pixelId={brand.features.ads.metaPixelId} gaId={brand.features.ads.gaMeasurementId} />}
       </body>
     </html>
   );

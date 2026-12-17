@@ -28,7 +28,12 @@ from app.subscriptions.constants import (
     CUSTOM_PLAN,
     FEATURE_DESCRIPTIONS,
     FEATURE_LABELS,
+    EXTRA_FEATURES,
     FEATURES,
+    NEVER_FEATURES,
+    NOT_INCLUDED_FEATURES,
+    PRO_ONLY_FEATURES,
+    SUPPORT_WHATSAPP,
     LIMIT_LABELS,
     SOFT_LIMITS,
     PACKS,
@@ -62,6 +67,7 @@ class PlanRead(BaseModel):
     setup_fee: int  # once, with the first payment
     currency: str
     product_limit: int | None
+    photo_limit: int | None = None  # photos per product
     staff_limit: int | None
     published_look_limit: int | None
     monthly_message_quota: int
@@ -76,6 +82,8 @@ class FeatureRead(BaseModel):
     key: str
     label: str
     description: str
+    # "plan": part of Basic/Pro; "extra": outside the plans, switched on per Custom client.
+    group: str = "plan"
 
 
 class LimitUsage(BaseModel):
@@ -158,6 +166,18 @@ class BillingRead(BaseModel):
     # Billed by hand, setup fee paid, first month due after the client's review:
     # being built, not on a free trial (no trial dates are sent).
     in_setup: bool = False
+    # The platform's demo store: no billing, no limits, never paused.
+    exempt: bool = False
+    # Basic terms (none of Pro's tools): the console shows the simple menu and
+    # Pro's screens as locked ("Available on Pro").
+    is_basic: bool = False
+    # The features this store has now (plan, then per-store switches, minus
+    # anything not offered): what the console unlocks.
+    enabled_features: list[str] = []
+    # The Ecomme support WhatsApp number (digits, with country code).
+    support_whatsapp: str = ""
+    # When the team paused the store by hand (missed payment), and why.
+    paused_by_team: bool = False
     trial_ends_at: datetime | None
     trial_days_left: int | None
     tax_percent: Decimal
@@ -194,6 +214,7 @@ def plan_read(plan: SubscriptionPlan | CustomPlanTerms | None, *, base: Subscrip
     return PlanRead(
         code=meta.code, name=meta.name, monthly_price=plan.monthly_price, yearly_price=plan.yearly_price,
         setup_fee=plan.setup_fee, currency=getattr(meta, "currency", "INR"), product_limit=plan.product_limit,
+        photo_limit=getattr(plan, "photo_limit", None),
         staff_limit=plan.staff_limit, published_look_limit=plan.published_look_limit,
         monthly_message_quota=plan.monthly_message_quota, monthly_ai_images=plan.monthly_ai_images,
         monthly_order_limit=plan.monthly_order_limit,
@@ -208,7 +229,7 @@ def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | Non
     return PlanRead(
         code=plan.code, name=plan.name, monthly_price=ent.monthly_price, yearly_price=ent.yearly_price,
         setup_fee=ent.setup_fee, currency=plan.currency,
-        product_limit=ent.limit(Limit.PRODUCTS), staff_limit=ent.limit(Limit.STAFF),
+        product_limit=ent.limit(Limit.PRODUCTS), photo_limit=ent.limit(Limit.PHOTOS), staff_limit=ent.limit(Limit.STAFF),
         published_look_limit=ent.limit(Limit.PUBLISHED_LOOKS),
         monthly_message_quota=ent.limit(Limit.MESSAGES) or 0, monthly_ai_images=ent.limit(Limit.AI_IMAGES) or 0,
         monthly_order_limit=ent.limit(Limit.ORDERS),
@@ -217,10 +238,19 @@ def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | Non
 
 
 def features_catalogue() -> list[FeatureRead]:
-    """The plan features shown in plan tables (parked platform features left out)."""
-    hidden = flags.disabled_features()
+    """The plan features shown in plan tables and the Custom terms editor.
+
+    "Not included right now" features and features never offered are left out
+    entirely; extras are marked so plan tables can skip them.
+    """
+    hidden = flags.disabled_features() | {f.value for f in NOT_INCLUDED_FEATURES | NEVER_FEATURES}
+    extras = {f.value for f in EXTRA_FEATURES}
     return [
-        FeatureRead(key=f, label=FEATURE_LABELS[f], description=FEATURE_DESCRIPTIONS[f]) for f in FEATURES if f not in hidden
+        FeatureRead(
+            key=f, label=FEATURE_LABELS[f], description=FEATURE_DESCRIPTIONS[f], group="extra" if f in extras else "plan"
+        )
+        for f in FEATURES
+        if f not in hidden
     ]
 
 
@@ -258,6 +288,11 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
         in_setup=setting_up,
+        exempt=bool(sub and sub.billing_exempt),
+        is_basic=not ent.unrestricted and ent.plan_code is not None and not any(f.value in ent.features for f in PRO_ONLY_FEATURES),
+        enabled_features=sorted(ent.features),
+        support_whatsapp=SUPPORT_WHATSAPP,
+        paused_by_team=bool(sub and sub.paused_at),
         trial_ends_at=trial_end,
         trial_days_left=max(0, math.ceil((trial_end - now).total_seconds() / 86400)) if trial_end else None,
         tax_percent=settings.plan_tax_percent,
@@ -438,6 +473,7 @@ class Terms(BaseModel):
     yearly_price: int = Field(ge=0, le=MAX_PRICE)
     setup_fee: int = Field(ge=0, le=MAX_PRICE)
     product_limit: int | None = Field(default=None, ge=0, le=10_000_000)
+    photo_limit: int | None = Field(default=None, ge=1, le=100)
     staff_limit: int | None = Field(default=None, ge=1, le=10_000)
     published_look_limit: int | None = Field(default=None, ge=0, le=100_000)
     monthly_message_quota: int = Field(ge=0, le=10_000_000)
@@ -451,7 +487,9 @@ class Terms(BaseModel):
         unknown = set(value) - set(FEATURES)
         if unknown:
             raise ValueError(f"Unknown features: {', '.join(sorted(unknown))}")
-        return {f: bool(value.get(f)) for f in FEATURES}
+        # Never offered / not included right now: off on every plan and quote.
+        off = {f.value for f in NEVER_FEATURES | NOT_INCLUDED_FEATURES}
+        return {f: bool(value.get(f)) and f not in off for f in FEATURES}
 
 
 class PlanUpdate(Terms):
@@ -479,15 +517,18 @@ class AssignPlan(BaseModel):
 class PlatformSettingsRead(BaseModel):
     trial_days: int
     plan_tax_percent: Decimal
+    # Salesperson commission per client payment (paise), first 12 months.
+    default_commission: int = 15000
 
 
 class PlatformSettingsWrite(BaseModel):
     trial_days: int = Field(ge=1, le=90)
     plan_tax_percent: Decimal = Field(ge=0, le=28, decimal_places=2)
+    default_commission: int | None = Field(default=None, ge=0, le=10_000_000)
 
 
 TERM_FIELDS = (
-    "monthly_price", "yearly_price", "setup_fee", "product_limit", "staff_limit", "published_look_limit",
+    "monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "staff_limit", "published_look_limit",
     "monthly_message_quota", "monthly_ai_images", "monthly_order_limit", "features",
 )  # fmt: skip
 
@@ -600,7 +641,7 @@ async def put_custom_terms(
 async def get_platform_settings(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     row = await entitlements.platform_settings(session)
     await session.commit()
-    return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent), message="Settings")
+    return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent, default_commission=row.default_commission), message="Settings")
 
 
 @router.put("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Change trial length and plan tax")
@@ -608,11 +649,16 @@ async def put_platform_settings(
     data: PlatformSettingsWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
 ):
     row = await entitlements.platform_settings(session)
-    changes = _diff(row, data.model_dump())
+    changes = _diff(row, data.model_dump(exclude_none=True))
     row.trial_days, row.plan_tax_percent, row.updated_by = data.trial_days, data.plan_tax_percent, admin.email
+    if data.default_commission is not None:
+        row.default_commission = data.default_commission
     await record_platform_event(session, admin.email, "settings.updated", "settings", "1", "Platform settings changed", changes, request=request)
     await session.commit()
-    return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent), message="Settings saved")
+    return ok(
+        PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent, default_commission=row.default_commission),
+        message="Settings saved",
+    )
 
 
 

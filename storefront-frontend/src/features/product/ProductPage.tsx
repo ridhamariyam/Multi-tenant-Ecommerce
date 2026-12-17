@@ -13,7 +13,9 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { categorySlug } from '@/lib/catalogue/slug';
 import type { ProductStorefront } from '@/types/catalogue';
 
-import { brandName } from '@/lib/storefront/brand';
+import OrderOnWhatsApp from '@/components/OrderOnWhatsApp';
+import { siteUrl } from '@/lib/seo';
+import { brandName, getBrand } from '@/lib/storefront/brand';
 
 import { ProductJsonLd } from './productSeo';
 
@@ -54,7 +56,7 @@ const SingleProductPage = async ({
 
   /* A product with no reviews still renders, with an empty star row, and
      "you might also like" falls back to nothing rather than to filler. */
-  const [summary, related, reviews, user, storeName] = await Promise.all([
+  const [summary, related, reviews, user, storeName, brand] = await Promise.all([
     reviewApi.summary(product.id).catch(() => null),
     catalogueApi
       .listProducts({ category_id: product.category.id, page_size: RELATED_COUNT + 1 })
@@ -66,11 +68,16 @@ const SingleProductPage = async ({
       .catch(() => []),
     getCurrentUser().catch(() => null),
     brandName(),
+    getBrand(),
   ]);
+  const features = brand?.features;
 
-  const images = [...product.images].sort(
+  const sorted = [...product.images].sort(
     (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
   );
+  // Photos within the plan's limit (Basic 3, Pro 6); every photo when there is none.
+  const images = features?.photoLimit ? sorted.slice(0, features.photoLimit) : sorted;
+  const whatsapp = features?.whatsappOrderButton && features.whatsappNumber ? features.whatsappNumber : null;
 
   return (
     <div className={homeStyles.page}>
@@ -92,6 +99,7 @@ const SingleProductPage = async ({
           </div>
           <div className={styles.detailsColumn}>
             <ProductDetails product={product} initialVariantId={variant} />
+            {whatsapp && <OrderOnWhatsApp number={whatsapp} productName={product.name} productUrl={`${await siteUrl()}/products/${product.slug}`} />}
           </div>
         </div>
       </div>

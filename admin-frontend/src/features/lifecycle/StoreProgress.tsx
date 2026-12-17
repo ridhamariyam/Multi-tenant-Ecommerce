@@ -1,0 +1,96 @@
+import { useState } from "react";
+import { getLifecycle, requestChange } from "../../api/lifecycle";
+import type { MerchantLifecycle } from "../../api/lifecycle";
+import StatusMessage from "../../components/common/StatusMessage";
+import SupportWhatsApp from "../../components/common/SupportWhatsApp";
+import { useAction } from "../../hooks/useAction";
+import { useApi } from "../../hooks/useApi";
+import "./lifecycle.css";
+
+const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** Where the store is, in simple words: setup, review, first payment, live. Hidden once live. */
+export default function StoreProgress() {
+  const life = useApi(getLifecycle, []);
+  if (!life.data || life.data.stage === "LIVE") return null;
+  return <Progress data={life.data} reload={life.reload} />;
+}
+
+const SIMPLE: Record<string, string> = {
+  REGISTERED: "Add your products and details. Once your setup fee is paid we start building your store.",
+  SETUP_FEE_PAID: "Setup fee received. We're about to start building your store.",
+  IN_SETUP: "We're building your store.",
+  REVIEW: "Your store is ready for you to review. Check everything, then pay the first month to go live.",
+  FIRST_PAYMENT: "First payment received. Your store goes live within 24 hours, with cash on delivery and WhatsApp ordering on.",
+};
+
+function Progress({ data, reload }: { data: MerchantLifecycle; reload: () => void }) {
+  const [text, setText] = useState("");
+  const action = useAction();
+  const steps = data.stages.filter((s) => s.key !== "SETUP_FEE_PAID");
+  const at = steps.findIndex((s) => s.key === data.stage);
+  const freeLeft = Math.max(0, data.free_revisions - data.revisions_used);
+  const canAsk = ["IN_SETUP", "REVIEW"].includes(data.stage);
+  return (
+    <section className="panel store-progress" aria-labelledby="store-progress-title">
+      <h3 id="store-progress-title">Your store: {data.stage_label}</h3>
+      <ol className="store-progress-steps">
+        {steps.map((s, i) => (
+          <li key={s.key} className={i < at ? "done" : i === at ? "current" : undefined} aria-current={i === at ? "step" : undefined}>{s.label}</li>
+        ))}
+      </ol>
+      <p>{SIMPLE[data.stage] ?? ""}</p>
+      {data.stage === "IN_SETUP" && data.setup_deadline && (
+        <p className="muted">
+          Ready by <strong>{day(data.setup_deadline)}</strong>
+          {data.deadline_days_left !== null && data.deadline_days_left >= 0 ? ` (${data.deadline_days_left} ${data.deadline_days_left === 1 ? "day" : "days"} left)` : ""}.
+        </p>
+      )}
+      {data.preview_url && ["IN_SETUP", "REVIEW", "FIRST_PAYMENT"].includes(data.stage) && (
+        <p><a className="btn" href={data.preview_url} target="_blank" rel="noopener noreferrer">Preview your store</a> <span className="muted">Only people with this link can see it.</span></p>
+      )}
+      {canAsk && (
+        <div className="store-progress-changes">
+          <h4>Changes</h4>
+          <p className="muted">
+            {data.revisions_used} of {data.free_revisions} free {data.free_revisions === 1 ? "revision" : "revisions"} used.{" "}
+            {freeLeft === 0 ? "More changes are charged: we'll quote the price before we start." : ""}
+          </p>
+          <StatusMessage status={action.status} />
+          <form
+            className="form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const done = await action.run(
+                () => requestChange(text.trim()),
+                freeLeft > 0 ? "Change request sent." : "Change request sent. We'll send you a quote before we start.",
+                "Could not send the request",
+              );
+              if (done) {
+                setText("");
+                reload();
+              }
+            }}
+          >
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} minLength={3} maxLength={2000} required placeholder="What would you like changed?" aria-label="What would you like changed?" />
+            <button className="primary" disabled={action.busy}>{freeLeft > 0 ? "Request a change" : "Request a quote"}</button>
+          </form>
+          {data.change_requests.length > 0 && (
+            <ul className="store-progress-list">
+              {data.change_requests.map((c) => (
+                <li key={c.id}>
+                  <span>{c.description}</span>{" "}
+                  <span className="muted">
+                    {c.status === "DONE" ? "Done" : c.status === "DECLINED" ? "Declined" : "Open"}
+                    {c.charged ? ` · charged${c.quote_amount !== null ? ` ₹${(c.quote_amount / 100).toLocaleString("en-IN")}` : ", quote coming"}` : " · free"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <SupportWhatsApp number={data.support_whatsapp} />
+    </section>
+  );
+}

@@ -38,6 +38,10 @@ import IntegrationsSection from "./features/settings/IntegrationsSection";
 import OnlinePayments from "./features/settings/OnlinePayments";
 import UserSection from "./features/users/UserSection";
 import AuditLogSection from "./features/audit/AuditLogSection";
+import AbandonedCarts from "./features/growth/AbandonedCarts";
+import AdsTracking from "./features/growth/AdsTracking";
+import OwnDomain from "./features/growth/OwnDomain";
+import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
 import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
 
@@ -107,10 +111,14 @@ export function AppRoutes() {
         <Route path="activity" element={guard(P.audit, <AuditLogSection />)} />
         <Route path="customise" element={<RequireBrand><CustomiseSection /></RequireBrand>} />
         <Route path="store" element={<RequireBrand><StoreSection /></RequireBrand>} />
-        <Route path="domains" element={<Navigate to="/store" replace />} />
+        <Route path="domains" element={<Navigate to="/domain" replace />} />
         <Route path="team" element={<RequireBrand><TeamSection /></RequireBrand>} />
         <Route path="billing" element={<RequireBrand><BillingSection /></RequireBrand>} />
         <Route path="setup" element={<RequireBrand><SetupSection /></RequireBrand>} />
+        <Route path="abandoned-carts" element={guard(P.ordersView, <AbandonedCarts />)} />
+        <Route path="ads-tracking" element={<RequireBrand><AdsTracking /></RequireBrand>} />
+        <Route path="product-feed" element={<RequireBrand><ProductFeed /></RequireBrand>} />
+        <Route path="domain" element={<RequireBrand><OwnDomain /></RequireBrand>} />
         <Route path="campaigns" element={guard(P.customersView, <CampaignsSection />)} />
         <Route path="lookbooks" element={guard(P.catalogueView, <LooksSection />)} />
         <Route path="ai-studio" element={aiStudio ? <RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand> : <Navigate to="/" replace />} />

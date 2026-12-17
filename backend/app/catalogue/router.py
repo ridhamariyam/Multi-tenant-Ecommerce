@@ -25,6 +25,8 @@ from app.catalogue.constants import (
     ProductAttribute,
 )
 from app.catalogue.importer import ProductImporter, template_csv, template_xlsx
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.catalogue.schemas import (
     AdminCategoryQuery,
     AdminProductQuery,
@@ -247,6 +249,7 @@ def _import_format(file: UploadFile) -> str:
     "/products/import",
     response_model=ApiResponse[ProductImportResult],
     summary="Bulk-create products and variants from Excel (.xlsx) or CSV (dry run by default)",
+    dependencies=[feature_required(Feature.BULK_UPLOAD)],
 )
 async def import_products(
     file: UploadFile = File(description=".xlsx or .csv, one row per variant"),

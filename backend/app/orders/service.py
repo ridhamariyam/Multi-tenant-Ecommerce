@@ -26,6 +26,7 @@ from app.cod.schemas import CodAvailability
 from app.cod.service import CodService
 from app.core.config import get_settings
 from app.core.error_codes import (
+    CouponErrorCode,
     CartErrorCode,
     InventoryErrorCode,
     OrderErrorCode,
@@ -767,6 +768,16 @@ class CheckoutService:
         for_update: bool,
     ) -> CouponResult | None:
         """A code the shopper typed wins; otherwise the best automatic discount, if any."""
+        from app.subscriptions.constants import Feature
+        from app.subscriptions.entitlements import get_entitlements
+
+        if not (await get_entitlements(self.session, self.tenant_id)).has(Feature.COUPONS):
+            # Coupons are a Pro feature: a Basic store takes no codes and no automatic discounts.
+            if coupon_code:
+                raise ValidationError(
+                    "This store doesn't take discount codes.", error_code=CouponErrorCode.INVALID
+                )
+            return None
         coupon_lines = [
             CouponLine(
                 product_id=line.item.product_id,

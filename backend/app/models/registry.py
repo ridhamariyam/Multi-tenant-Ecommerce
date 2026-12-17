@@ -31,6 +31,7 @@ from app.coupons.models import Coupon, CouponCategory, CouponUsage
 from app.customers.models import CustomerNote
 from app.models.base import Base
 from app.integrations.models import OrderSheetExport, OrderSheetSettings
+from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNotification
 from app.looks.models import Look, LookItem
 from app.media.models import MediaAsset
 from app.merchants.models import MerchantAccount, MerchantRefreshToken
@@ -75,6 +76,10 @@ from app.virtual_models.models import VirtualModel, VirtualModelPose
 from app.wishlist.models import Wishlist, WishlistItem
 
 __all__ = [
+    "ChangeRequest",
+    "Salesperson",
+    "StoreSetup",
+    "TeamNotification",
     "StoreApplication",
     "AiGenerationJob",
     "AiUsageLedger",

@@ -92,13 +92,13 @@ async def test_basic_cannot_add_a_domain(plan, platform, session, make_merchant,
     assert added.status_code == 403, added.text
     error = added.json()["error"]
     assert error["code"] == "FEATURE_NOT_IN_PLAN"
-    assert error["details"][0]["feature"] == "custom_domains" and error["details"][0]["upgrade_plan"] is None  # only Basic is on sale
+    assert error["details"][0]["feature"] == "custom_domains" and error["details"][0]["upgrade_plan"] == "PRO"
     assert (await platform.get(DOMAINS, headers=brand.headers)).json()["data"] == []
 
 
 async def test_a_domain_added_before_a_downgrade_to_basic_keeps_working(platform, session, make_merchant, make_brand, dns):
     records, _ = dns
-    brand = await _brand("GROWTH", session, make_merchant, make_brand)
+    brand = await _brand("PRO", session, make_merchant, make_brand)
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     domain = (await platform.post(DOMAINS, json={"domain": "shop.kept.example"}, headers=brand.headers)).json()["data"]
 
@@ -110,7 +110,7 @@ async def test_a_domain_added_before_a_downgrade_to_basic_keeps_working(platform
     checked = await platform.post(f"{DOMAINS}/{domain['id']}/check", headers=brand.headers)
     assert checked.status_code == 200 and checked.json()["data"]["verified"] is True
     resolved = await platform.get(RESOLVE, headers={"Host": "shop.kept.example"})
-    assert resolved.json()["data"]["brand"]["name"] == "GROWTH Domains"
+    assert resolved.json()["data"]["brand"]["name"] == "PRO Domains"
     # No new one.
     more = await platform.post(DOMAINS, json={"domain": "shop.another.example"}, headers=brand.headers)
     assert more.status_code == 403 and more.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
@@ -122,7 +122,7 @@ async def test_a_domain_added_before_a_downgrade_to_basic_keeps_working(platform
 
 async def test_routing_is_reported_but_https_waits_for_the_certificate(platform, session, make_merchant, make_brand, dns):
     records, _ = dns
-    brand = await _brand("GROWTH", session, make_merchant, make_brand)
+    brand = await _brand("PRO", session, make_merchant, make_brand)
     domain = (await platform.post(DOMAINS, json={"domain": "www.slow.example"}, headers=brand.headers)).json()["data"]
     records["_ecomme-verify.www.slow.example"] = {"TXT": [domain["verification_record"]]}
     records["www.slow.example"] = {"CNAME": [f"{brand.subdomain}.{get_settings().platform_root_domain}"]}
@@ -134,7 +134,7 @@ async def test_routing_is_reported_but_https_waits_for_the_certificate(platform,
 
 async def test_a_domain_pointing_elsewhere_says_so(platform, session, make_merchant, make_brand, dns):
     records, _ = dns
-    brand = await _brand("GROWTH", session, make_merchant, make_brand)
+    brand = await _brand("PRO", session, make_merchant, make_brand)
     domain = (await platform.post(DOMAINS, json={"domain": "shop.elsewhere.example"}, headers=brand.headers)).json()["data"]
     records["_ecomme-verify.shop.elsewhere.example"] = {"TXT": [domain["verification_record"]]}
     records["shop.elsewhere.example"] = {"CNAME": ["parked.registrar.example"], "A": ["203.0.113.50"]}
@@ -146,7 +146,7 @@ async def test_a_domain_pointing_elsewhere_says_so(platform, session, make_merch
 
 async def test_a_bare_domain_gets_a_records_for_the_platform_ips(platform, session, make_merchant, make_brand, dns, monkeypatch):
     monkeypatch.setattr(get_settings(), "platform_ingress_ips", "198.51.100.7, 198.51.100.8")
-    brand = await _brand("GROWTH", session, make_merchant, make_brand)
+    brand = await _brand("PRO", session, make_merchant, make_brand)
 
     domain = (await platform.post(DOMAINS, json={"domain": "mybrand.co.in"}, headers=brand.headers)).json()["data"]
 

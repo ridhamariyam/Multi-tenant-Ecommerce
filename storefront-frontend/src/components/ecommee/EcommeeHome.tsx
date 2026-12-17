@@ -3,96 +3,49 @@ import Link from 'next/link';
 import type { PublicPlan } from '@/lib/api/plans';
 import type { PlatformHome } from '@/lib/storefront/brand';
 
-import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP, yearlyLine } from './contact';
+import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP } from './contact';
 import styles from './Ecommee.module.css';
+import Pricing, { FAQ } from './Pricing';
 
-/**
- * What a Basic store has, as the API builds it: none of these are plan
- * features, so every plan (Basic included) gets them.
- */
+/** What every plan has, Basic included ("Ecomme plans and how it works"). */
 const BASIC_HAS = [
-  { title: 'Your own online store', text: 'At yourbrand.ecommee.online, on the Classic template, with your logo, colours, banners and announcement bar. Fast on any phone.' },
+  { title: 'A store matched to your brand', text: 'Our template, with banners and sections redesigned in your colours and style. Fast on any phone.' },
   { title: 'Online payments', text: 'UPI, cards and net banking through your own Razorpay account, paid straight to your bank.' },
-  { title: 'Cash on delivery', text: 'Switch COD on with your own rules, and set your delivery charges and free-delivery amount.' },
-  { title: 'Easy checkout', text: 'Shoppers buy as a guest in a few taps, with no sign-up, and track their order by its number.' },
-  { title: 'One console for everything', text: 'Products with sizes and stock, categories, orders, customers, coupons and reviews, on your phone or laptop.' },
-  { title: 'Invoices and your pages', text: 'An invoice for every order, plus your own About, FAQ, privacy, terms and shipping pages, and a WhatsApp button.' },
+  { title: 'Cash on delivery', text: 'Your store goes live with cash on delivery, so you can sell from day one.' },
+  { title: 'Order on WhatsApp', text: 'An “Order on WhatsApp” button on every product, and guest checkout in a few taps.' },
+  { title: 'Your order dashboard', text: 'Orders, sales totals and simple reports. Add, edit and remove products yourself, any time.' },
+  { title: 'Priority support', text: 'Help on WhatsApp whenever you need it, on every plan.' },
 ];
 
+/** How a store gets made, from the plans document. */
 const STEPS = [
-  { title: 'Try it', text: 'Type your store name, colours, banners and products and see your store on Basic. Free, nothing to install.' },
-  { title: 'Buy Basic', text: 'Create your account and your store. It opens at yourbrand.ecommee.online.' },
-  { title: 'Add your products', text: 'Upload your products, connect Razorpay, switch on cash on delivery, set delivery charges.' },
-  { title: 'Start selling', text: 'Share your store link on Instagram and WhatsApp. Orders arrive in your console.' },
+  { title: 'Register', text: 'Create your account and add your products and details.' },
+  { title: 'Choose a plan', text: 'Pay the one-time setup fee. We start building your store, matched to your brand.' },
+  { title: 'Review your store', text: 'In 7 days (10 on Pro) you see the complete working store before paying anything more.' },
+  { title: 'Go live', text: 'Pay the first month and your store goes live within 24 hours, with cash on delivery and WhatsApp ordering.' },
 ];
-
-/** Feature keys from the plans API, in the words a store owner uses. */
-const FEATURE_LABELS: Record<string, string> = {
-  customer_accounts: 'Shopper accounts, wishlist and reviews',
-  custom_domains: 'Your own domain',
-  theme_templates_all: 'Every store template',
-  theme_editor: 'Theme editor with live preview',
-  lookbooks: 'Shoppable lookbooks',
-  shiprocket: 'Shiprocket shipping',
-  email_campaigns: 'Email campaigns',
-  abandoned_cart_emails: 'Abandoned-cart emails',
-  review_request_emails: 'Review-request emails',
-  phone_otp: 'Phone OTP sign-in',
-  sheets_export: 'Google Sheets order export',
-  gst_cod_reports: 'GST and COD reports',
-  customer_tags: 'Customer tags',
-  team_roles: 'Team logins and roles',
-  audit_log: 'Activity log',
-  ai_studio: 'AI studio',
-  ai_chat: 'AI shopping assistant',
-  first_month_refund: '7-day money-back on your first month',
-  theme_advanced_sections: 'Video and size-chart sections',
-  theme_custom_css: 'Custom CSS',
-  priority_support: 'Priority support',
-};
-
-const count = (value: number | null, one: string, many: string) =>
-  value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${value === 1 ? one : many}`;
-
-/** Basic's limits exactly as the API enforces them. */
-function basicLimits(plan: PublicPlan): string[] {
-  return [
-    `Up to ${count(plan.product_limit, 'product', 'products')}`,
-    count(plan.staff_limit, 'login', 'logins'),
-    plan.monthly_order_limit === null ? 'Any number of orders' : `Made for about ${plan.monthly_order_limit.toLocaleString('en-IN')} orders a month (never refused)`,
-    'Your store at yourbrand.ecommee.online',
-    'The Classic template',
-  ];
-}
-
-/** What a plan adds over the one before it, from the API's feature flags. */
-function added(plan: PublicPlan, previous: PublicPlan): string[] {
-  return Object.keys(FEATURE_LABELS).filter(key => plan.features[key] && !previous.features[key]).map(key => FEATURE_LABELS[key]);
-}
 
 /** The templates on offer. Basic draws Classic; Pro chooses any. */
 const TEMPLATES = [
   {
     key: 'classic',
     name: 'Classic',
-    text: 'Full-width banner, category cards and product carousels, with your colours on the header and footer. The Basic plan’s template.',
-    plan: 'Basic and Pro',
+    text: 'Full-width banner, category cards and product carousels, matched to your brand colours. The Basic plan’s template.',
+    plan: 'Basic',
   },
   {
     key: 'pulse',
     name: 'Pulse',
     text: 'Bold and product-led: a short banner, category chips and product rails first, in white, ink and electric blue.',
-    plan: 'Pro',
+    plan: 'Pro: template gallery',
   },
 ];
 
 export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHome; plans: PublicPlan[] }>) {
   const basic = plans.find(p => p.code === 'BASIC') ?? null;
-  const upper = plans.filter(p => p.code !== 'BASIC');
-  // Only plans the API lists are on sale; while that is Basic alone, nothing here mentions the others.
-  const othersOnSale = upper.length > 0;
-  const missing = basic && othersOnSale ? Object.keys(FEATURE_LABELS).filter(key => !basic.features[key]).map(key => FEATURE_LABELS[key]) : [];
-  const templates = othersOnSale ? TEMPLATES : TEMPLATES.filter(t => t.key === 'classic').map(t => ({ ...t, plan: 'Basic' }));
+  // Pro's gallery shows only once Pro is on sale (listed by the API).
+  const othersOnSale = plans.some(p => p.code === 'PRO');
+  const templates = othersOnSale ? TEMPLATES : TEMPLATES.filter(t => t.key === 'classic');
   return (
     <main>
       <section className={styles.hero}>
@@ -100,9 +53,9 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <p className={styles.kicker}>Online stores for brands in India</p>
           <h1>Your own online store, ready to sell.</h1>
           <p className={styles.lead}>
-            Ecommee gives fashion and lifestyle brands their own website with online payments, cash on delivery,
-            invoices and a simple console for orders. No coding, no marketplace commissions.
-            {basic && ` Basic starts at ${rupees(basic.monthly_price)} a month.`}
+            Ecommee gives small and growing businesses their own online store, set up for you and matched to your
+            brand. You see the complete working store before you pay the first month. No commission on your sales.
+            {basic && ` From ${rupees(basic.monthly_price)} a month.`}
           </p>
           <div className={styles.heroActions}>
             <Link href="/try" className={styles.cta}>
@@ -146,9 +99,9 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
 
       <section id="offer" className={styles.section}>
         <div className={styles.inner}>
-          <h2>What you get on Basic</h2>
+          <h2>What every plan gets</h2>
           <p className={styles.sectionLead}>
-            Everything below is in Basic. The demo store is a real Basic store: what you see there is what you get.
+            Everything below is in Basic and every plan above it. The demo store is a real Basic store.
           </p>
           <ul className={styles.grid}>
             {BASIC_HAS.map(item => (
@@ -175,8 +128,8 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <p className={styles.sectionLead}>
             {othersOnSale ? (
               <>
-                Basic stores use Classic, in your own colours. Pro stores can choose any template and change it any time.
-                For Pro templates, call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+                Basic stores use Classic, matched to your brand. Pro stores choose from the template gallery, and we
+                adapt it to your brand.
               </>
             ) : (
               'Every store uses Classic, in your own colours.'
@@ -204,8 +157,8 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                       Preview Classic with your store
                     </Link>
                   ) : (
-                    <a href={SALES_TEL} className={styles.templateLink}>
-                      Call {SALES_PHONE_LABEL} for details
+                    <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer" className={styles.templateLink}>
+                      Ask us on WhatsApp
                     </a>
                   )}
                 </div>
@@ -235,82 +188,29 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <h2>Pricing</h2>
           {basic === null ? (
             <p className={styles.sectionLead}>
-              Prices are being updated. Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a> and we will tell you right away.
+              Prices are being updated. Message us on{' '}
+              <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer">
+                WhatsApp
+              </a>{' '}
+              and we will tell you right away.
             </p>
           ) : (
-            <ul className={styles.plans}>
-              <li className={`${styles.plan} ${styles.planFeatured}`}>
-                <span className={styles.badge}>Buy online</span>
-                <h3>{basic.name}</h3>
-                <p className={styles.price}>
-                  {rupees(basic.monthly_price)}
-                  <small> / month</small>
-                </p>
-                <p className={styles.yearly}>
-                  {yearlyLine(basic)}
-                  {basic.setup_fee > 0 && `${rupees(basic.setup_fee)} one-time setup.`}
-                </p>
-                <ul className={styles.planLines}>
-                  {basicLimits(basic).map(line => (
-                    <li key={line}>{line}</li>
-                  ))}
-                  <li>Online payments and cash on delivery</li>
-                  <li>Orders, products, stock and coupons</li>
-                </ul>
-                {missing.length > 0 && (
-                  <details className={styles.notIncluded}>
-                    <summary>Not in Basic</summary>
-                    <p>{missing.join(', ')}.</p>
-                  </details>
-                )}
-                <div className={styles.planActions}>
-                  <a href={home.signupUrl} className={styles.cta}>
-                    Buy Basic
-                  </a>
-                  <Link href="/try" className={styles.ghostDark}>
-                    Try it first
-                  </Link>
-                </div>
-              </li>
-              {upper.map((plan, i) => (
-                <li key={plan.code} className={styles.plan}>
-                  <h3>{plan.name}</h3>
-                  <p className={styles.price}>
-                    {rupees(plan.monthly_price)}
-                    <small> / month</small>
-                  </p>
-                  <p className={styles.yearly}>
-                    {yearlyLine(plan)}
-                    {plan.setup_fee > 0 && `${rupees(plan.setup_fee)} one-time setup.`}
-                  </p>
-                  <ul className={styles.planLines}>
-                    <li className={styles.planPlus}>Everything in {(i === 0 ? basic : upper[i - 1]).name}, plus:</li>
-                    {[
-                      `Up to ${count(plan.product_limit, 'product', 'products')}`,
-                      count(plan.staff_limit, 'login', 'logins'),
-                      ...added(plan, i === 0 ? basic : upper[i - 1]),
-                    ].map(line => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  <div className={styles.planActions}>
-                    <a href={SALES_TEL} className={styles.ghostDark}>
-                      Call {SALES_PHONE_LABEL}
-                    </a>
-                    <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer" className={styles.textLink}>
-                      or WhatsApp us
-                    </a>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <Pricing plans={plans} signupUrl={home.signupUrl} />
           )}
-          {basic && (
-            <p className={styles.sectionLead}>
-              Refer a brand, get a month free: share your link from Plan &amp; billing in your console. When the brand
-              you refer pays for a plan, your next month is on us. No limit.
-            </p>
-          )}
+        </div>
+      </section>
+
+      <section id="faq" className={styles.section}>
+        <div className={styles.inner}>
+          <h2>Common questions</h2>
+          <div className={styles.faq}>
+            {FAQ.map(item => (
+              <details key={item.q}>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -340,7 +240,11 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
             <li>
               <strong>People who help</strong>
               <span>
-                Questions? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a>.
+                Questions? Call <a href={SALES_TEL}>{SALES_PHONE_LABEL}</a> or{' '}
+                <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer">
+                  WhatsApp us
+                </a>
+                .
               </span>
             </li>
           </ul>
@@ -350,13 +254,13 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
       <section className={styles.final}>
         <div className={styles.inner}>
           <h2>Ready to open your store?</h2>
-          <p>See your own store on Basic in a minute, then buy it when you like it.</p>
+          <p>Basic puts you online. Pro brings you customers.</p>
           <div className={styles.heroActions}>
             <Link href="/try" className={styles.ctaLight}>
               Try Basic with your store
             </Link>
             <a href={home.signupUrl} className={styles.ghost}>
-              Buy Basic
+              Register your store
             </a>
           </div>
         </div>

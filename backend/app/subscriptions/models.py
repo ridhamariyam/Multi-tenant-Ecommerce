@@ -48,6 +48,8 @@ class SubscriptionPlan(IdMixin, TimestampMixin, Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default=text("'INR'"))
     monthly_ai_credits: Mapped[int] = mapped_column(Integer, nullable=False)
     product_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Photos per product (None = unlimited).
+    photo_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     store_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     staff_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -112,6 +114,17 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     # Razorpay's created_at of the newest webhook event applied to this row.
     # Older events are rejected so a delayed retry cannot undo newer state.
     provider_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set by the team for the platform's own demo store: no billing, no plan
+    # limits, never paused. Features still follow the plan (and overrides).
+    billing_exempt: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Per-store feature switches on top of the plan: {"feature": true|false}.
+    # Used to keep a store exactly as it is when a plan gains a feature, and for
+    # Custom extras. Features in NEVER_FEATURES / parked by a platform flag stay off.
+    feature_overrides: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+    # Paused by the team (e.g. a missed payment by a client billed by hand): the
+    # storefront shows "temporarily unavailable"; the console keeps working.
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paused_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
 
 class BillingWebhookEvent(IdMixin, Base):
@@ -160,6 +173,7 @@ class CustomPlanTerms(IdMixin, TenantMixin, TimestampMixin, Base):
     yearly_price: Mapped[int] = mapped_column(Integer, nullable=False)
     setup_fee: Mapped[int] = mapped_column(Integer, nullable=False)
     product_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    photo_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     staff_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     published_look_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     monthly_message_quota: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -189,6 +203,9 @@ class PlatformSettings(Base):
     plan_tax_percent: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal("0.00"), server_default=text("0")
     )
+    # Salesperson commission per client payment (paise), for the client's first
+    # 12 months, unless the client has its own amount (store_setups.commission_amount).
+    default_commission: Mapped[int] = mapped_column(Integer, nullable=False, default=15000, server_default=text("15000"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
     updated_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
 

@@ -44,11 +44,20 @@ function show(...more: Parameters<typeof mockFetch>) {
   return mocked;
 }
 
+/** The console opens on Clients; the sign-ups are one tab along. */
+async function showApplications(...more: Parameters<typeof mockFetch>) {
+  const mocked = show(...more);
+  await userEvent.click(await screen.findByRole("tab", { name: "Applications" }));
+  return mocked;
+}
+
 afterEach(() => clearAllSessions());
 
 describe("Applications (sign-ups) in the Platform console", () => {
-  it("opens first, with the numbers and the sign-ups waiting", async () => {
+  it("is a tab after Clients, with the numbers and the sign-ups waiting", async () => {
     show();
+    expect(await screen.findByRole("tab", { name: "Clients", selected: true })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Applications" }));
     expect(await screen.findByRole("tab", { name: "Applications", selected: true })).toBeInTheDocument();
     const numbers = await screen.findByRole("list", { name: "Sign-ups at a glance" });
     await waitFor(() => expect(within(numbers).getByText("Waiting for review").closest("li")).toHaveTextContent("1"));
@@ -61,7 +70,7 @@ describe("Applications (sign-ups) in the Platform console", () => {
   });
 
   it("shows every answer with the logo and product photos", async () => {
-    show();
+    await showApplications();
     await userEvent.click(await screen.findByRole("button", { name: "Open Camaleon Payyans" }));
     const detail = await screen.findByRole("region", { name: "Camaleon Payyans sign-up" });
     expect(within(detail).getByRole("img", { name: "Camaleon Payyans logo" })).toHaveAttribute("src", "https://cdn.example.com/logo.png");
@@ -72,7 +81,7 @@ describe("Applications (sign-ups) in the Platform console", () => {
   });
 
   it("sets up the store, then makes it live", async () => {
-    const mocked = show(
+    const mocked = await showApplications(
       route("POST", "/platform/admin/applications/b-1/setup", () => ok({ ...DETAIL, set_up_at: "2026-12-12T10:00:00Z" })),
       route("POST", "/platform/admin/applications/b-1/live", () => ok({ ...DETAIL, status: "LIVE", live_at: "2026-12-12T11:00:00Z" })),
     );
@@ -85,7 +94,7 @@ describe("Applications (sign-ups) in the Platform console", () => {
   });
 
   it("asks the client for changes with a note", async () => {
-    const mocked = show(route("POST", "/platform/admin/applications/b-1/changes", () => ok({ ...DETAIL, status: "CHANGES_REQUESTED", review_note: "Clearer logo please." })));
+    const mocked = await showApplications(route("POST", "/platform/admin/applications/b-1/changes", () => ok({ ...DETAIL, status: "CHANGES_REQUESTED", review_note: "Clearer logo please." })));
     await userEvent.click(await screen.findByRole("button", { name: "Open Camaleon Payyans" }));
     const detail = await screen.findByRole("region", { name: "Camaleon Payyans sign-up" });
     await userEvent.type(within(detail).getByLabelText("What should they change?"), "Clearer logo please.");

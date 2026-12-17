@@ -3,6 +3,7 @@ import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
 import ClassicFooter from '@/components/classic/ClassicFooter';
 import ClassicHeader from '@/components/classic/ClassicHeader';
 import EcommeeSite from '@/components/ecommee/EcommeeSite';
+import PoweredBy from '@/components/PoweredBy';
 import StorefrontShell from '@/components/StorefrontShell';
 import SiteFooter from '@/components/theme/SiteFooter';
 import SiteHeader from '@/components/theme/SiteHeader';
@@ -86,6 +87,8 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}
+        {/* Basic only (switched off for the live client and the demo). */}
+        {brand?.features.poweredByFooter && <PoweredBy />}
       </div>
     </StorefrontShell>
   );

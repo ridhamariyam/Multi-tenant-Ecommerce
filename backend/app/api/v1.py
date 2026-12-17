@@ -26,6 +26,8 @@ from app.merchants import router as merchants
 from app.orders import router as orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
+from app.lifecycle import router as lifecycle
+from app.growth import router as growth
 from app.onboarding import admin_router as onboarding_admin
 from app.onboarding import router as onboarding
 from app.marketing import router as marketing
@@ -112,5 +114,8 @@ for router in (
     platform_flags.router,
     onboarding.router,
     onboarding_admin.router,
+    lifecycle.router,
+    growth.router,
+    growth.storefront_router,
 ):
     api_router.include_router(router)

@@ -2,6 +2,8 @@ import { cache } from 'react';
 
 import { apiRequest } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
+import { NO_FEATURES } from '@/lib/storefront/features';
+import type { StorefrontFeatures } from '@/lib/storefront/features';
 import { fallbackTheme } from '@/lib/storefront/themeFallback';
 import type { ThemeDocument } from '@/types/theme';
 
@@ -40,7 +42,14 @@ export interface StorefrontBrand {
   platformHome: PlatformHome | null;
   /** Shoppers may sign in, see their account and keep a wishlist (Growth and up). False on Basic: guest orders only. */
   customerAccounts: boolean;
+  /** What the store's plan switches on for shoppers. All off unless the API says so. */
+  features: StorefrontFeatures;
+  /** An unpublished store opened by staff or through the client's private review link. */
+  preview: boolean;
 }
+
+export { NO_FEATURES } from '@/lib/storefront/features';
+export type { StorefrontFeatures } from '@/lib/storefront/features';
 
 /** Where the Ecommee website's buttons go (from the API, so they match each environment). */
 export interface PlatformHome {
@@ -53,6 +62,8 @@ export type StorefrontState =
   | { status: 'ok'; brand: StorefrontBrand }
   /** No published store answers at this domain. */
   | { status: 'unknown' }
+  /** The Ecomme team paused this store: a polite "temporarily unavailable" page. */
+  | { status: 'paused' }
   /** The API could not be reached; pages render with fallbacks and fail on their own data. */
   | { status: 'unavailable' };
 
@@ -73,6 +84,17 @@ interface ResolveResponse {
   platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
   /** Absent from an API older than the Basic guest-only rule. */
   customer_accounts?: boolean;
+  preview?: boolean;
+  /** Absent from an API older than the plans document. */
+  features?: {
+    whatsapp_order_button: boolean;
+    whatsapp_number: string | null;
+    powered_by_footer: boolean;
+    coupons: boolean;
+    abandoned_cart_list: boolean;
+    photo_limit: number | null;
+    ads: { meta_pixel_id: string | null; ga_measurement_id: string | null } | null;
+  };
 }
 
 /**
@@ -89,7 +111,7 @@ export const FALLBACK_BRAND_NAME = 'Ecomme';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {
-    const { brand, store, payments, theme, platform_home: home, customer_accounts: accounts } = await apiRequest<ResolveResponse>('/storefront/resolve', {
+    const { brand, store, payments, theme, platform_home: home, customer_accounts: accounts, features, preview } = await apiRequest<ResolveResponse>('/storefront/resolve', {
       cache: 'no-store',
     });
     const override = devThemeOverride();
@@ -112,10 +134,23 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         razorpayKeyId: payments?.razorpay_key_id ?? null,
         platformHome: home ? { signupUrl: home.signup_url, consoleUrl: home.console_url, demoUrl: home.demo_url } : null,
         customerAccounts: accounts ?? true,
+        preview: preview ?? false,
+        features: features
+          ? {
+              whatsappOrderButton: features.whatsapp_order_button,
+              whatsappNumber: features.whatsapp_number,
+              poweredByFooter: features.powered_by_footer,
+              coupons: features.coupons,
+              abandonedCartList: features.abandoned_cart_list,
+              photoLimit: features.photo_limit,
+              ads: features.ads ? { metaPixelId: features.ads.meta_pixel_id, gaMeasurementId: features.ads.ga_measurement_id } : null,
+            }
+          : NO_FEATURES,
       },
     };
   } catch (error) {
     if (error instanceof ApiError && error.code === 'UNKNOWN_STOREFRONT') return { status: 'unknown' };
+    if (error instanceof ApiError && error.code === 'STORE_PAUSED') return { status: 'paused' };
     if (error instanceof ApiError && error.isNotFound) return { status: 'unknown' };
     return { status: 'unavailable' };
   }

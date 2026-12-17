@@ -86,22 +86,45 @@ export default function PlanGate({ children }: { children: ReactNode }) {
       {billing && !billing.paused && billing.order_limit && (
         <div className="plan-banner" role="status">
           <span>
-            You&apos;ve crossed {billing.order_limit.limit.toLocaleString("en-IN")} orders this month
+            You&apos;ve reached your plan&apos;s {billing.order_limit.limit.toLocaleString("en-IN")} orders this month
             {billing.order_limit.upgrade_plan_name ? `: upgrade to ${billing.order_limit.upgrade_plan_name}` : ""}. Every
             order is still being accepted.
           </span>
           {pathname !== "/billing" && <Link className="btn primary" to="/billing">See plans</Link>}
         </div>
       )}
-      {billing?.paused && open && pathname !== "/billing" && (
+      {billing && !billing.paused && !billing.order_limit && nearLimit(billing) && (
+        <div className="plan-banner" role="status">
+          <span>
+            You&apos;ve used {nearLimit(billing)!.used.toLocaleString("en-IN")} of {nearLimit(billing)!.limit!.toLocaleString("en-IN")} orders
+            this month. Orders past the limit are still accepted.
+          </span>
+          {pathname !== "/billing" && <Link className="btn" to="/billing">See plans</Link>}
+        </div>
+      )}
+      {billing?.paused && billing.paused_by_team && pathname !== "/billing" && (
+        // A missed payment: the dashboard keeps working; only the storefront is closed.
+        <div className="plan-banner plan-banner-paused" role="alert">
+          <span>Your store is paused until this month&apos;s payment is made: shoppers see a &ldquo;temporarily unavailable&rdquo; page. Everything here still works.</span>
+          <Link className="btn primary" to="/billing">How to pay</Link>
+        </div>
+      )}
+      {billing?.paused && !billing.paused_by_team && open && pathname !== "/billing" && (
         <div className="plan-banner plan-banner-paused" role="alert">
           <span>Your store is paused: shoppers can't see it or order.</span>
           <Link className="btn primary" to="/billing">Choose a plan</Link>
         </div>
       )}
-      {billing?.paused && !open ? <Paywall billing={billing} /> : children}
+      {billing?.paused && !billing.paused_by_team && !open ? <Paywall billing={billing} /> : children}
     </>
   );
+}
+
+/** The orders limit once 80% of it is used (null before that, or without a limit). */
+function nearLimit(billing: Billing) {
+  const orders = billing.limits?.find((l) => l.key === "orders");
+  if (!orders?.limit || orders.used * 100 < orders.limit * 80) return null;
+  return orders;
 }
 
 function Paywall({ billing }: { billing: Billing }) {

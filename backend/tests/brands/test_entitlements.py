@@ -8,7 +8,17 @@ from __future__ import annotations
 
 import pytest
 
-from app.subscriptions.constants import ALL_FEATURES, COMING_SOON_FEATURES, Feature, SubscriptionStatus
+from app.subscriptions.constants import (
+    ALL_FEATURES,
+    BASIC_FEATURES,
+    CUSTOM_ALLOWED_FEATURES,
+    EXTRA_FEATURES,
+    NEVER_FEATURES,
+    NOT_INCLUDED_FEATURES,
+    PRO_FEATURES,
+    Feature,
+    SubscriptionStatus,
+)
 from app.subscriptions.models import CustomPlanTerms
 from app.subscriptions.service import SubscriptionService
 
@@ -48,59 +58,73 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
     Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
     Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "pulse"})],
     Feature.LOOKBOOKS: [("POST", "/api/v1/admin/looks", {"title": "Spring edit"})],
+    Feature.COUPONS: [("GET", "/api/v1/admin/coupons", None)],
 }  # fmt: skip
 
-# Every gated feature (Basic has none) has at least one endpoint in the matrix,
-# except the two that only drive background jobs (tested in test_plan_limits.py)
-# and the ones the theme editor and support queue will expose; those join the
-# matrix with their endpoints.
+# Every gated feature has at least one endpoint in the matrix, except those
+# that only drive background jobs, the storefront or the console (tested in
+# their own files), and the multipart bulk upload (test_plan_limits.py).
 JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS}
-NO_ENDPOINT_YET = {
+NO_ENDPOINT = {
     Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
-    Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND,
+    Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND, Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER,
+    Feature.BULK_UPLOAD, Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED,
 }  # fmt: skip
 
 
 def test_every_gated_feature_is_in_the_matrix():
-    gated = set(Feature)
-    assert gated - JOB_ONLY - NO_ENDPOINT_YET == set(ENDPOINTS)
+    assert set(Feature) - JOB_ONLY - NO_ENDPOINT == set(ENDPOINTS)
 
 
 def test_each_plan_has_its_features():
+    """The plans of "Ecomme plans and how it works"."""
     from app.subscriptions.constants import DEFAULT_PLANS
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
-    pro_only = {
-        Feature.THEME_ADVANCED_SECTIONS.value, Feature.THEME_CUSTOM_CSS.value, Feature.PRIORITY_SUPPORT.value,
-        Feature.AI_CHAT.value, Feature.FIRST_MONTH_REFUND.value,
+    assert on["BASIC"] == {"whatsapp_order_button", "powered_by_footer", "priority_support", "audit_log"}
+    assert on["PRO"] == {
+        "whatsapp_order_button", "priority_support", "audit_log", "ads_tracking", "abandoned_cart_list",
+        "product_feed", "coupons", "customer_accounts", "bulk_upload", "custom_domains", "theme_templates_all",
+        "team_roles",
     }  # fmt: skip
-    assert on["BASIC"] == set()
-    assert on["GROWTH"] == {f.value for f in Feature} - pro_only
-    # Pro leaves out what doesn't work live yet (AI chat and studio, Shiprocket, phone OTP, Sheets).
-    assert on["PRO"] == {f.value for f in Feature} - {f.value for f in COMING_SOON_FEATURES}
-    assert on["CUSTOM"] == on["PLATFORM"] == {f.value for f in Feature}
+    assert on["CUSTOM"] == on["PRO"]  # a Custom quote starts as Pro; extras are switched on per client
+    # Extras, "not included right now" and never-offered features are on no listed plan.
+    for code in ("BASIC", "PRO", "CUSTOM"):
+        assert not on[code] & {f.value for f in EXTRA_FEATURES | NOT_INCLUDED_FEATURES | NEVER_FEATURES}
+    assert "GROWTH" not in {p["code"] for p in DEFAULT_PLANS if p["is_active"]}
 
 
-def test_lookbooks_start_at_growth_and_are_limited_by_count():
-    from app.subscriptions.constants import DEFAULT_PLANS, FEATURE_DESCRIPTIONS, PRO_ONLY_FEATURES
+def test_the_plan_numbers_match_the_document():
+    from app.subscriptions.constants import DEFAULT_PLANS, PLAN_FREE_REVISIONS, PLAN_SETUP_DAYS
 
     plans = {p["code"]: p for p in DEFAULT_PLANS}
-    assert not plans["BASIC"]["features"][Feature.LOOKBOOKS.value]
-    assert all(plans[c]["features"][Feature.LOOKBOOKS.value] for c in ("GROWTH", "PRO", "CUSTOM", "PLATFORM"))
-    assert {c: plans[c]["published_look_limit"] for c in ("BASIC", "GROWTH", "PRO")} == {"BASIC": 0, "GROWTH": 10, "PRO": None}
-    # The Pro-only sections are video and size chart; the lookbook section is not one of them.
-    assert Feature.LOOKBOOKS not in PRO_ONLY_FEATURES
-    assert "ookbook" not in FEATURE_DESCRIPTIONS[Feature.THEME_ADVANCED_SECTIONS.value]
+    keys = ("monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "monthly_order_limit", "staff_limit")
+    assert {k: plans["BASIC"][k] for k in keys} == dict(zip(keys, (69900, 699000, 50000, 50, 3, 100, 1)))
+    assert {k: plans["PRO"][k] for k in keys} == dict(zip(keys, (149900, 1499000, 150000, 500, 6, 1000, 2)))
+    assert (plans["CUSTOM"]["monthly_price"], plans["CUSTOM"]["setup_fee"]) == (199900, 1499900)  # "from" prices
+    assert PLAN_SETUP_DAYS["BASIC"] == 7 and PLAN_SETUP_DAYS["PRO"] == 10
+    assert PLAN_FREE_REVISIONS == {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 
 
+def test_lookbooks_are_an_extra_for_custom_clients_only():
+    from app.subscriptions.constants import DEFAULT_PLANS
+
+    plans = {p["code"]: p for p in DEFAULT_PLANS}
+    assert not any(plans[c]["features"][Feature.LOOKBOOKS.value] for c in ("BASIC", "PRO", "CUSTOM"))
+    assert Feature.LOOKBOOKS in EXTRA_FEATURES and Feature.LOOKBOOKS in CUSTOM_ALLOWED_FEATURES
+
+
+MATRIX = set(ENDPOINTS)
 PLANS = {
     # plan setup -> features it must allow
-    "TRIAL": set(),
-    "BASIC": set(),
-    "GROWTH": set(ENDPOINTS),
-    "PRO": set(ENDPOINTS) - COMING_SOON_FEATURES,
-    "CUSTOM_ALL": set(ENDPOINTS),
-    "CUSTOM_SHIPROCKET_ONLY": {Feature.SHIPROCKET},
+    "TRIAL": MATRIX & BASIC_FEATURES,
+    "BASIC": MATRIX & BASIC_FEATURES,
+    "PRO": MATRIX & PRO_FEATURES,
+    # A Custom quote with every feature ticked still gets nothing not included right now.
+    # Terms written straight to the database (the terms API refuses features not
+    # offered right now; tests switch the platform flags on, so they pass here).
+    "CUSTOM_ALL": MATRIX - NEVER_FEATURES,
+    "CUSTOM_LOOKBOOKS_ONLY": {Feature.LOOKBOOKS},
 }
 
 CASES = [
@@ -117,7 +141,7 @@ async def _brand_on(plan: str, platform, session, make_merchant, make_brand):
         return await make_brand(owner, f"{plan} Brand", plan="TRIAL")
     if plan.startswith("CUSTOM"):
         brand = await make_brand(owner, f"{plan} Brand", plan="CUSTOM")
-        features = ALL_FEATURES if plan == "CUSTOM_ALL" else {f: f == Feature.SHIPROCKET.value for f in ALL_FEATURES}
+        features = ALL_FEATURES if plan == "CUSTOM_ALL" else {f: f == Feature.LOOKBOOKS.value for f in ALL_FEATURES}
         session.add(CustomPlanTerms(
             tenant_id=brand.id, monthly_price=900000, yearly_price=9000000, setup_fee=0, product_limit=None,
             staff_limit=5, published_look_limit=None, monthly_message_quota=100, monthly_ai_images=10, features=features,
@@ -151,8 +175,10 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
         assert error["code"] == "FEATURE_NOT_IN_PLAN"
         detail = error["details"][0]
         assert detail["reason"] == "feature_not_in_plan" and detail["feature"] == feature.value
-        # The cheapest plan on sale that unlocks it, for an upgrade card: none while only Basic is on sale.
-        assert detail["upgrade_plan"] is None and detail.get("upgrade_monthly_price") is None
+        # The cheapest plan that unlocks it, for an "Available on Pro" card: Pro for Pro's
+        # tools (even while Pro is not on sale), none for extras and features not included.
+        expected = "BASIC" if feature in BASIC_FEATURES else "PRO" if feature in PRO_FEATURES else None
+        assert detail["upgrade_plan"] == expected, (plan, feature)
 
 
 async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, make_brand):
@@ -168,10 +194,10 @@ async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, ma
 
 async def test_an_upgrade_unlocks_at_once_and_a_downgrade_locks_again(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("flip@entitlements.example.com"), "Flip Brand", plan="BASIC")
-    path = "/api/v1/admin/shipping/provider/account"
+    path = "/api/v1/admin/coupons"
     assert (await platform.get(path, headers=brand.headers)).status_code == 403
 
-    await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
+    await SubscriptionService(session, brand.id).change_plan("PRO", SubscriptionStatus.ACTIVE)
     assert (await platform.get(path, headers=brand.headers)).status_code == 200
 
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
@@ -183,7 +209,7 @@ async def test_basic_stores_offer_guest_checkout_only(platform, make_merchant, m
 
     monkeypatch.setattr(get_settings(), "otp_provider", "mock")
     methods = {}
-    for plan in ("BASIC", "GROWTH"):
+    for plan in ("BASIC", "PRO"):
         brand = await make_brand(await make_merchant(f"{plan.lower()}-methods@entitlements.example.com"), f"{plan} Methods", plan=plan)
         await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
         response = await platform.get("/api/v1/storefront/auth-methods", headers={"Host": f"{brand.subdomain}.localhost"})
@@ -191,18 +217,18 @@ async def test_basic_stores_offer_guest_checkout_only(platform, make_merchant, m
 
     assert methods["BASIC"]["guest_checkout"] is True  # Basic: guest orders only
     assert not any(methods["BASIC"][m] for m in ("email_password", "google", "phone_otp"))
-    assert methods["GROWTH"]["guest_checkout"] is True and methods["GROWTH"]["email_password"] is True
-    assert methods["GROWTH"]["phone_otp"] is True
+    assert methods["PRO"]["guest_checkout"] is True and methods["PRO"]["email_password"] is True
+    assert methods["PRO"]["phone_otp"] is False  # SMS OTP is not included right now
 
 
 async def test_the_store_tells_the_storefront_whether_shoppers_can_sign_in(platform, make_merchant, make_brand):
     seen = {}
-    for plan in ("BASIC", "GROWTH"):
+    for plan in ("BASIC", "PRO"):
         brand = await make_brand(await make_merchant(f"{plan.lower()}-resolve@entitlements.example.com"), f"{plan} Resolve", plan=plan)
         await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
         response = await platform.get("/api/v1/storefront/resolve", headers={"Host": f"{brand.subdomain}.localhost"})
         seen[plan] = response.json()["data"]["customer_accounts"]
-    assert seen == {"BASIC": False, "GROWTH": True}
+    assert seen == {"BASIC": False, "PRO": True}
 
 
 async def test_basic_shoppers_cannot_sign_in_with_email_or_google(platform, make_merchant, make_brand):

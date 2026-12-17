@@ -270,6 +270,20 @@ class ProductImporter:
                     {"row": line, "message": f"SKU {row['sku'].strip().upper()} already exists"}
                 )
 
+        # Respect the plan's product limit up front, so a file never half-imports.
+        from app.subscriptions.constants import Limit
+        from app.subscriptions.entitlements import get_entitlements, usage
+
+        cap = (await get_entitlements(self.session, self.tenant_id)).limit(Limit.PRODUCTS)
+        if cap is not None and products:
+            have = (await usage(self.session, self.tenant_id))[Limit.PRODUCTS.value]
+            if have + len(products) > cap:
+                result.errors.append({
+                    "row": 1,
+                    "message": f"Your plan allows {cap} products and you have {have}: this file adds {len(products)}."
+                    " Remove some rows, or upgrade to Pro for more.",
+                })  # fmt: skip
+
         result.products = len(products)
         result.variants = sum(len(p["variants"]) for p in products.values())
         if result.errors or dry_run:

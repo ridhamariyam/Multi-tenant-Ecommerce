@@ -21,7 +21,7 @@ TERMS = {
 async def test_the_public_price_list_hides_custom(platform):
     plans = (await platform.get("/api/v1/plans")).json()["data"]
 
-    assert [p["code"] for p in plans] == ["BASIC"]  # only Basic is on sale (2026-12-12)
+    assert [p["code"] for p in plans] == ["BASIC", "PRO"]  # Basic and Pro on sale; Custom is quoted
 
 
 async def test_an_operator_sets_a_custom_quote_and_it_applies_and_is_audited(platform, session, make_merchant, make_brand):
@@ -36,11 +36,15 @@ async def test_an_operator_sets_a_custom_quote_and_it_applies_and_is_audited(pla
     effective = billing["effective_plan"]
     assert effective["code"] == "CUSTOM" and effective["monthly_price"] == 1250000 and effective["yearly_price"] == 12500000
     assert effective["product_limit"] == 25000 and effective["staff_limit"] == 20
-    assert effective["features"]["ai_studio"] is False and effective["features"]["shiprocket"] is True
+    # Extras can be switched on for a Custom client; features not offered right now
+    # (Shiprocket, AI) and the first-month money-back never are.
+    assert effective["features"]["lookbooks"] is True and effective["features"]["email_campaigns"] is True
+    assert effective["features"]["ai_studio"] is False and effective["features"]["shiprocket"] is False
+    assert effective["features"]["first_month_refund"] is False
     assert billing["subscription"]["billing_period"] == "yearly"
     # Custom terms gate the API like any plan.
     assert (await platform.get("/api/v1/admin/ai/jobs", headers=brand.headers)).status_code == 403
-    assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 200
+    assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 403
 
     events = (await session.scalars(select(PlatformAuditEvent).where(PlatformAuditEvent.tenant_id == brand.id))).all()
     assert {e.action for e in events} == {"plan.custom_terms", "plan.assigned"}
@@ -76,7 +80,7 @@ async def test_editing_a_plan_is_audited(platform, session, make_merchant):
 
     assert saved.status_code == 200 and saved.json()["data"]["monthly_message_quota"] == 1500
     event = await session.scalar(select(PlatformAuditEvent).where(PlatformAuditEvent.action == "plan.updated"))
-    assert event.entity_id == "GROWTH" and event.changes == {"monthly_message_quota": {"from": 500, "to": 1500}}
+    assert event.entity_id == "GROWTH" and event.changes == {"monthly_message_quota": {"from": 0, "to": 1500}}
 
 
 async def test_the_trial_length_and_plan_tax_are_platform_settings(platform, session, make_merchant, make_brand):
@@ -87,7 +91,7 @@ async def test_the_trial_length_and_plan_tax_are_platform_settings(platform, ses
     brand = await make_brand(await make_merchant("later@brands.example.com"), "Later Brand", plan="TRIAL")
     billing = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
 
-    assert defaults == {"trial_days": 7, "plan_tax_percent": "0.00"}
+    assert defaults == {"trial_days": 7, "plan_tax_percent": "0.00", "default_commission": 15000}
     assert saved.status_code == 200
     assert billing["trial_days_left"] == 10
     event = await session.scalar(select(PlatformAuditEvent).where(PlatformAuditEvent.action == "settings.updated"))

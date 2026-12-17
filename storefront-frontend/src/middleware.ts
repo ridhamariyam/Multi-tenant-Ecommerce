@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { authApi } from '@/lib/api/auth';
-import { forwardedClientIp, shopperHost } from '@/lib/api/visited-host';
+import { STORE_PREVIEW_COOKIE, forwardedClientIp, shopperHost } from '@/lib/api/visited-host';
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_MAX_AGE_SECONDS,
@@ -50,6 +50,24 @@ export async function middleware(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.set('host', forwarded);
     return NextResponse.next({ request: { headers } });
+  }
+
+  /* The private review link (?preview=<token>) from the Ecomme team: keep the
+     token in a cookie and drop it from the address, so every page of the
+     unpublished store opens for this visitor while they review it. */
+  const preview = request.nextUrl.searchParams.get('preview');
+  if (preview && /^[A-Za-z0-9._-]{10,400}$/.test(preview)) {
+    const clean = request.nextUrl.clone();
+    clean.searchParams.delete('preview');
+    const response = NextResponse.redirect(clean);
+    response.cookies.set(STORE_PREVIEW_COOKIE, preview, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60,
+    });
+    return response;
   }
 
   let accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value ?? null;

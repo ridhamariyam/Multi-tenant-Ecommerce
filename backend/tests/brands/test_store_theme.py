@@ -6,6 +6,7 @@ import copy
 from datetime import datetime, timezone
 
 import pytest
+import pytest_asyncio
 from pydantic import ValidationError
 from sqlalchemy import select
 
@@ -20,6 +21,17 @@ THEME = "/api/v1/brand/theme"
 STORE = "/api/v1/brand/store"
 RESOLVE = "/api/v1/storefront/resolve"
 
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def editor_a(make_merchant, make_brand):
+    """A store with the theme editor (an extra switched on for a Custom client)."""
+    return await make_brand(await make_merchant("editor-a@theme.example.com"), "Editor Alpha", features=("theme_editor", "theme_custom_css", "theme_advanced_sections"))
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def editor_b(make_merchant, make_brand):
+    return await make_brand(await make_merchant("editor-b@theme.example.com"), "Editor Beta", features=("theme_editor", "theme_custom_css", "theme_advanced_sections"))
 
 def _code(response) -> str:
     return response.json()["error"]["code"]
@@ -130,7 +142,8 @@ async def test_choosing_a_template_in_store_settings_publishes_its_preset(platfo
 # ---------------------------------------------------------------- the editor flow
 
 
-async def test_draft_publish_and_restore(platform, session, brand_a):
+async def test_draft_publish_and_restore(platform, session, editor_a):
+    brand_a = editor_a
     host = await _published_store(platform, brand_a)
     original = (await platform.get(THEME, headers=brand_a.headers)).json()["data"]["published"]
 
@@ -160,7 +173,8 @@ async def test_draft_publish_and_restore(platform, session, brand_a):
     assert {"save_draft", "publish", "restore_version"} <= actions
 
 
-async def test_discard_and_errors(platform, brand_a):
+async def test_discard_and_errors(platform, editor_a):
+    brand_a = editor_a
     published = (await platform.get(THEME, headers=brand_a.headers)).json()["data"]["published"]
     await platform.put(f"{THEME}/draft", json=_renamed(published, "Scrap"), headers=brand_a.headers)
 
@@ -175,7 +189,8 @@ async def test_discard_and_errors(platform, brand_a):
     assert bad.status_code == 422
 
 
-async def test_a_version_of_a_retired_template_is_kept_but_cannot_be_restored(platform, session, brand_a):
+async def test_a_version_of_a_retired_template_is_kept_but_cannot_be_restored(platform, session, editor_a):
+    brand_a = editor_a
     """Versions from before schema 2 (luxe, street...) stay in the history for the record."""
     from app.themes.models import StoreThemeVersion
 
@@ -209,7 +224,8 @@ async def test_the_gallery_lists_classic_and_pulse_with_what_the_plan_allows(pla
     ]
 
 
-async def test_draft_from_template(platform, brand_a):
+async def test_draft_from_template(platform, editor_a):
+    brand_a = editor_a
     started = await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand_a.headers)
     assert started.status_code == 200
     assert started.json()["data"]["draft"] == PRESETS["pulse"]
@@ -235,11 +251,18 @@ async def test_basic_cannot_edit_but_can_discard(plan, platform, make_merchant, 
 
 
 async def test_a_draft_cannot_switch_to_a_template_the_plan_lacks(platform, session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("drafttpl@theme-plan.example.com"), "Draft Template", plan="GROWTH")
+    brand = await make_brand(await make_merchant("drafttpl@theme-plan.example.com"), "Draft Template", plan="PRO", features=("theme_editor", "theme_custom_css", "theme_advanced_sections"))
     await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand.headers)
 
-    # Downgraded with a Pulse draft pending: the editor and Pulse are both gone.
+    # Downgraded to Basic with a Pulse draft pending, and the editor switched off
+    # for the store: the editor and Pulse are both gone.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import BrandSubscription
+
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
+    await session.execute(update(BrandSubscription).where(BrandSubscription.tenant_id == brand.id).values(feature_overrides={}))
+    await session.commit()
     refused = await platform.post(f"{THEME}/publish", headers=brand.headers)
     assert refused.status_code == 403 and _code(refused) == "FEATURE_NOT_IN_PLAN"
     data = (await platform.get(THEME, headers=brand.headers)).json()["data"]
@@ -247,7 +270,7 @@ async def test_a_draft_cannot_switch_to_a_template_the_plan_lacks(platform, sess
 
 
 async def test_a_downgrade_keeps_the_published_theme(platform, session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("keeps@theme-plan.example.com"), "Keeps Theme", plan="GROWTH")
+    brand = await make_brand(await make_merchant("keeps@theme-plan.example.com"), "Keeps Theme", plan="PRO", features=("theme_editor", "theme_custom_css", "theme_advanced_sections"))
     host = await _published_store(platform, brand)
     await platform.put(STORE, json={"theme": "pulse"}, headers=brand.headers)
     edited = preset("pulse")
@@ -264,7 +287,8 @@ async def test_a_downgrade_keeps_the_published_theme(platform, session, make_mer
 # ---------------------------------------------------------------- isolation
 
 
-async def test_a_brand_never_sees_or_restores_another_brands_theme(platform, brand_a, brand_b):
+async def test_a_brand_never_sees_or_restores_another_brands_theme(platform, editor_a, editor_b):
+    brand_a, brand_b = editor_a, editor_b
     await platform.put(STORE, json={"theme": "pulse"}, headers=brand_b.headers)
     await platform.post(f"{THEME}/draft/template", json={"template": "pulse"}, headers=brand_b.headers)
 
@@ -335,7 +359,8 @@ async def test_template_assignment_is_operator_only(platform, make_merchant, bra
 @pytest.mark.parametrize("template", ["sol", "loom", "gallery", "rive", "swell"])
 async def test_a_pro_brand_can_switch_to_each_new_template(template, platform, make_merchant, make_brand):
     # Requirement 2026-12-12: Pro chooses any template, including the five editorial ones.
-    pro = await make_brand(await make_merchant(f"new-{template}@theme.example.com"), f"New {template}", plan="PRO")
+    # The draft editor is an extra (Custom); Pro picks a template in store settings.
+    pro = await make_brand(await make_merchant(f"new-{template}@theme.example.com"), f"New {template}", plan="PRO", features=("theme_editor", "theme_custom_css", "theme_advanced_sections"))
     basic = await make_brand(await make_merchant(f"new-{template}-basic@theme.example.com"), f"Basic {template}", plan="BASIC")
 
     drafted = await platform.post(f"{THEME}/draft/template", json={"template": template}, headers=pro.headers)

@@ -97,11 +97,11 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert data["trial_days_left"] == 7 and data["paused"] is False
     # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup, Pro ₹1,699 + ₹999 setup; yearly is
     # ten months' price until 31 Dec 2026; Growth hidden. Only Basic is on sale for now.
-    assert [p["code"] for p in data["plans"]] == ["BASIC"]
+    assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
     basic = data["plans"][0]
     assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
     pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (169900, 1699000, 99900, False)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (149900, 1499000, 150000, True)
     assert data["tax_percent"] == "0.00"
     # The AI studio is coming soon: on no plan on sale (2026-12-12).
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is False
@@ -118,7 +118,8 @@ async def test_an_unpaid_trial_pauses_the_store_but_not_the_console(platform, se
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
     orders = await platform.get("/api/v1/admin/orders", headers=brand.headers)
 
-    assert public.status_code == 404 and public.json()["error"]["code"] == "UNKNOWN_STOREFRONT"
+    # A paused store answers STORE_PAUSED, so the storefront shows "temporarily unavailable".
+    assert public.status_code == 404 and public.json()["error"]["code"] == "STORE_PAUSED"
     assert staff_preview.status_code == 200
     assert data["paused"] is True and data["subscription"]["lapsed"] is True
     assert orders.status_code == 200  # existing orders stay manageable
@@ -318,8 +319,10 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
 
     basic = data["plans"][0]
     pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
-    assert [p["product_limit"] for p in (basic, pro)] == [50, 5000]
-    assert [p["monthly_order_limit"] for p in (basic, pro)] == [100, None]
+    # The plans document: products 50 / 500, photos 3 / 6, orders a month 100 / 1,000 (soft).
+    assert [p["product_limit"] for p in (basic, pro)] == [50, 500]
+    assert [p["photo_limit"] for p in (basic, pro)] == [3, 6]
+    assert [p["monthly_order_limit"] for p in (basic, pro)] == [100, 1000]
     # Pro's messages and AI images are 0 until phone OTP and the AI studio work live (2026-12-12).
     assert [p["monthly_message_quota"] for p in (basic, pro)] == [0, 0]
     assert pro["monthly_ai_images"] == pro["monthly_ai_credits"] == 0

@@ -55,8 +55,8 @@ async def test_a_paid_referral_gives_the_referrer_a_month_after_the_refund_windo
     refunded = await make_brand(await make_merchant("ref-d@referrals.example.com"), "Ref D", plan="TRIAL", referral_code=referrer.subdomain)
     await _pay(session, early, days_ago=3)
     await _pay(session, paid, days_ago=8)
-    pro = await _pay(session, refunded, plan="PRO", amount=169900 + 99900, days_ago=8)
-    await record_refund(session, pro.id, amount=169900, reason="money-back", recorded_by="ops", refunded_at=NOW - timedelta(days=6))
+    pro = await _pay(session, refunded, plan="PRO", amount=149900 + 150000, days_ago=8)
+    await record_refund(session, pro.id, amount=149900, reason="money-back", recorded_by="ops", refunded_at=NOW - timedelta(days=6), outside_window=True)
     await session.commit()
     end_before = (await _sub(session, referrer)).current_period_end
 
@@ -98,7 +98,7 @@ async def test_a_razorpay_referrer_gets_a_month_refunded_from_its_latest_charge(
     monkeypatch.setattr(billing, "_call", fake_call)
     referrer = await make_brand(await make_merchant("ref-rzp@referrals.example.com"), "Ref Rzp")
     referred = await make_brand(await make_merchant("ref-rzp-new@referrals.example.com"), "Ref Rzp New", plan="TRIAL", referral_code=referrer.subdomain)
-    charge = await _pay(session, referrer, plan="PRO", amount=169900 + 99900, days_ago=2, ref="pay_rzp_ref", provider="razorpay", activate=False)
+    charge = await _pay(session, referrer, plan="PRO", amount=149900 + 150000, days_ago=2, ref="pay_rzp_ref", provider="razorpay", activate=False)
     charge_id = charge.id
     sub = await _sub(session, referrer)
     sub.billing_provider = "razorpay"
@@ -110,9 +110,9 @@ async def test_a_razorpay_referrer_gets_a_month_refunded_from_its_latest_charge(
     reward = await _reward(session, referred)
     assert (reward.given_how, reward.given_payment_id, reward.refund_reference) == ("refunded", charge_id, "rfnd_ref1")
     refund = await session.scalar(select(PlanRefund).where(PlanRefund.payment_id == charge_id))
-    assert refund.amount == 169900 and refund.reference == "rfnd_ref1"
+    assert refund.amount == 149900 and refund.reference == "rfnd_ref1"
     post = next(c for c in calls if c[0] == "POST")
-    assert post[1] == "/payments/pay_rzp_ref/refund" and post[2]["amount"] == 169900
+    assert post[1] == "/payments/pay_rzp_ref/refund" and post[2]["amount"] == 149900
     assert post[2]["notes"]["key"] == f"referral-{reward.id}"
 
 

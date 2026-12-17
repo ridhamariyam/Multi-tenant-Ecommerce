@@ -201,6 +201,11 @@ async def record_payment(
     if activate:
         await apply_plan_limits(session, tenant_id)
         await grant_allowance(session, tenant_id, plan, period_start)
+    from app.lifecycle import service as lifecycle
+
+    if setup > 0:
+        await lifecycle.start_setup(session, tenant_id, paid_at)
+    await lifecycle.first_payment(session, tenant_id, paid_at)
     from app.notifications.client_notices import payment_received
 
     await payment_received(session, payment, plan.name)
@@ -257,6 +262,10 @@ async def record_charge(
         if sub is not None and sub.setup_fee_paid_at is None:
             sub.setup_fee_paid_at = paid_at
     await session.flush()
+    if kind == PaymentKind.SETUP_FEE:
+        from app.lifecycle import service as lifecycle
+
+        await lifecycle.start_setup(session, tenant_id, paid_at)
     if kind != PaymentKind.PACK:  # packs send their own receipt (platform_emails.pack_receipt)
         from app.notifications.client_notices import payment_received
 
@@ -302,7 +311,7 @@ async def record_refund(
         why = (
             "This payment is more than 7 days old, outside the refund window."
             if deadline is not None
-            else "Only the first monthly payment on Pro can be refunded, within 7 days of paying."
+            else "Plan payments are not refundable."
         )
         raise ValidationError(
             f"{why} Record it anyway only if the platform agreed to an exception.",

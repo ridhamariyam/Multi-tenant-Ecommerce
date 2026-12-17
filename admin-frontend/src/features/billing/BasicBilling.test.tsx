@@ -53,7 +53,7 @@ describe("Plan & billing on Basic", () => {
   it("adds an unpaid setup fee to what is due", () => {
     show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: false }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: false }));
     expect(screen.getByText("₹1,199", { selector: ".basic-billing-amount" })).toBeInTheDocument();
-    expect(screen.getByText("includes ₹500 one-time setup")).toBeInTheDocument();
+    expect(screen.getByText("includes ₹500 one-time setup fee (non-refundable)")).toBeInTheDocument();
   });
 
   it("shows a paid plan as paid until its period end, priced yearly when billed yearly", () => {
@@ -96,9 +96,11 @@ describe("Plan & billing on Basic", () => {
     expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
   });
 
-  it("points to a call for Pro when it can't be bought online", () => {
+  it("offers the WhatsApp support button, not a phone number", () => {
     show(billing({ code: "CUSTOM", name: "Custom", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: false }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, false));
-    expect(screen.getByText("Want Pro? Call 9037206737.")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /WhatsApp support/ });
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/919037206737\?text=/);
+    expect(screen.queryByText(/Call 9037206737/)).not.toBeInTheDocument();
   });
 
   it("keeps a paid month closed for payment until its due date, but still offers Pro", () => {

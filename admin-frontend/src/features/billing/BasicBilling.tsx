@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Billing } from "../../api/billing";
 import StatusMessage from "../../components/common/StatusMessage";
+import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
 import { usePlanCheckout } from "./usePlanCheckout";
 
@@ -56,7 +57,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         <div className="basic-billing-due">
           <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
-          {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup</span>}
+          {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup fee (non-refundable)</span>}
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
       )}
@@ -69,15 +70,21 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : byRazorpay && !data.paused ? (
         <p className="muted">Paid automatically through Razorpay on the due date.</p>
       ) : (
-        <p className="muted">We'll send you a payment link on WhatsApp. Questions? Call 9037206737.</p>
+        <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.online_billing && plan.code !== "PRO" ? (
+      {pro && data.online_billing && plan.code !== "PRO" && !data.in_setup && (
         <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => pay("PRO")}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>
-      ) : !data.online_billing ? (
-        <p className="muted">Want Pro? Call 9037206737.</p>
-      ) : null}
+      )}
+      {pro && plan.code !== "PRO" && (
+        <p className="muted">Pro brings you customers: ads tracking, abandoned carts, Instagram &amp; Google feed, coupons, your own domain and more.</p>
+      )}
+      <SupportWhatsApp
+        number={data.support_whatsapp}
+        message={pro && plan.code !== "PRO" ? "Hi Ecomme, I'd like to upgrade to Pro." : "Hi Ecomme, I have a question about my plan."}
+        label={pro && plan.code !== "PRO" ? "Ask about Pro on WhatsApp" : "WhatsApp support"}
+      />
     </section>
   );
 }

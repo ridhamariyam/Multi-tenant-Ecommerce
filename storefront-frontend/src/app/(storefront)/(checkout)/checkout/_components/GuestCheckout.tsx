@@ -9,7 +9,7 @@ import { useCart } from '@/context/CartContext';
 import { signInUrl } from '@/lib/auth/sign-in-url';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
-import { confirmGuestPayment, placeGuestOrder, previewGuestCheckout } from '@/lib/orders/guest-actions';
+import { confirmGuestPayment, placeGuestOrder, previewGuestCheckout, saveCartContact } from '@/lib/orders/guest-actions';
 import { pendingOnlinePayment } from '@/lib/payments/online';
 import { payWithRazorpay } from '@/lib/payments/razorpay';
 import type { CheckoutPreview, Offer, Order, PaymentMethod } from '@/types/orders';
@@ -75,6 +75,19 @@ export default function GuestCheckout({ availableOffers }: { availableOffers: Of
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
   const [pricing, setPricing] = useState(false);
   const [priceError, setPriceError] = useState<string | null>(null);
+
+  // Pro: once a phone or email is typed, keep it on the cart (abandoned-cart list).
+  const saveContact = brand.features.abandonedCartList;
+  useEffect(() => {
+    if (!saveContact) return;
+    const phone = fields.phone.replace(/\D/g, '');
+    const email = fields.email.trim();
+    if (phone.length < 10 && !/^\S+@\S+\.\S+$/.test(email)) return;
+    const timer = setTimeout(() => {
+      void saveCartContact({ name: fields.name.trim(), phone: phone.length >= 10 ? phone : '', email: email.includes('@') ? email : '' });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [saveContact, fields.name, fields.phone, fields.email]);
 
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState<string | null>(null);

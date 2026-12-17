@@ -60,6 +60,18 @@ class Settings(BaseSettings):
     # Platform feature flags for parked features (app.core.flags): off by default.
     feature_shiprocket: bool = False
     feature_ai_studio: bool = False
+    # "Not included right now" (Ecomme plans): parked, off for every plan.
+    feature_whatsapp_api: bool = False  # automatic WhatsApp messages (per-message cost)
+    feature_sms_otp: bool = False  # phone OTP sign-in (per-SMS cost)
+    feature_video_uploads: bool = False
+    feature_free_domains: bool = False
+    # "Connect with Razorpay" (OAuth) needs Razorpay Technology Partner approval.
+    feature_razorpay_oauth: bool = False
+    # Merchants may type Razorpay API keys themselves (off: the team enters them).
+    merchant_razorpay_keys: bool = False
+    # "Connect with Razorpay" partner app (empty until Razorpay approves Ecomme).
+    razorpay_oauth_client_id: str | None = None
+    razorpay_oauth_redirect_url: str | None = None
 
     # Platform (multi-brand SaaS). Every store is reachable at
     # <subdomain>.<platform_root_domain>; "localhost" works in development

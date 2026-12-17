@@ -46,11 +46,11 @@ async def _pay(platform, admin, brand, *, amount, plan="BASIC", period="monthly"
 
 @pytest.mark.parametrize(
     ("plan", "period", "price", "setup"),
-    [("BASIC", "monthly", 69900, 50000), ("BASIC", "yearly", 699000, 50000), ("GROWTH", "monthly", 149900, 50000),
-     ("GROWTH", "yearly", 1499000, 50000), ("PRO", "monthly", 169900, 99900), ("PRO", "yearly", 1699000, 99900)],
+    [("BASIC", "monthly", 69900, 50000), ("BASIC", "yearly", 699000, 50000),
+     ("PRO", "monthly", 149900, 150000), ("PRO", "yearly", 1499000, 150000)],
 )  # fmt: skip
 async def test_every_brand_is_quoted_its_plans_list_price(plan, period, price, setup, session, make_merchant, make_brand):
-    # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup; Pro ₹1,699 + ₹999 setup.
+    # The plans document: Basic ₹699 / ₹6,990 + ₹500 setup; Pro ₹1,499 / ₹14,990 + ₹1,500 setup.
     brand = await make_brand(await make_merchant(f"{plan.lower()}-{period}@payments.example.com"), "Quoted", plan="TRIAL")
 
     q = await quote(session, brand.id, plan, period)
@@ -58,10 +58,13 @@ async def test_every_brand_is_quoted_its_plans_list_price(plan, period, price, s
     assert (q.subscription_amount, q.setup_fee, q.tax, q.total) == (price, setup, 0, price + setup)
 
 
-async def test_only_basic_is_on_sale(platform):
+async def test_basic_and_pro_are_on_sale_and_custom_is_quoted(platform):
     listed = (await platform.get("/api/v1/plans")).json()["data"]
 
-    assert [p["code"] for p in listed] == ["BASIC"]
+    assert [p["code"] for p in listed] == ["BASIC", "PRO"]
+    pro = listed[1]
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (149900, 1499000, 150000)
+    assert (pro["product_limit"], pro["staff_limit"], pro["monthly_order_limit"]) == (500, 2, 1000)
 
 
 async def test_a_store_pays_one_setup_fee_even_when_it_moves_from_basic_to_pro(platform, session, make_merchant, make_brand):
@@ -70,12 +73,12 @@ async def test_a_store_pays_one_setup_fee_even_when_it_moves_from_basic_to_pro(p
 
     basic = await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-B1")
     to_pro = await quote(session, brand.id, "PRO", "monthly")
-    pro = await _pay(platform, admin, brand, plan="PRO", amount=169900, ref="UPI-P1")
+    pro = await _pay(platform, admin, brand, plan="PRO", amount=149900, ref="UPI-P1")
     renewal = await quote(session, brand.id, "PRO", "monthly")
 
     assert basic.json()["data"]["setup_fee_amount"] == 50000
-    assert (to_pro.setup_fee, to_pro.total) == (0, 169900)
-    assert (pro.json()["data"]["subscription_amount"], pro.json()["data"]["setup_fee_amount"]) == (169900, 0)
+    assert (to_pro.setup_fee, to_pro.total) == (0, 149900)
+    assert (pro.json()["data"]["subscription_amount"], pro.json()["data"]["setup_fee_amount"]) == (149900, 0)
     assert renewal.setup_fee == 0
 
 
@@ -98,15 +101,15 @@ async def test_a_manual_payment_activates_the_plan_and_the_setup_fee_is_charged_
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     before = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["next_payment"]
 
-    first = await _pay(platform, admin, brand, plan="GROWTH", amount=149900 + 50000, ref="plink_1")
+    first = await _pay(platform, admin, brand, plan="PRO", amount=149900 + 150000, ref="plink_1")
     after_first = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
-    second = await _pay(platform, admin, brand, plan="GROWTH", amount=149900, ref="plink_2")
+    second = await _pay(platform, admin, brand, plan="PRO", amount=149900, ref="plink_2")
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
 
     assert before["setup_fee"] == 50000  # the trial's next payment is Basic, with its ₹500 setup fee
     assert first.status_code == 201, first.text
-    assert (first.json()["data"]["subscription_amount"], first.json()["data"]["setup_fee_amount"]) == (149900, 50000)
-    assert after_first["subscription"]["status"] == "ACTIVE" and after_first["plan"]["code"] == "GROWTH"
+    assert (first.json()["data"]["subscription_amount"], first.json()["data"]["setup_fee_amount"]) == (149900, 150000)
+    assert after_first["subscription"]["status"] == "ACTIVE" and after_first["plan"]["code"] == "PRO"
     assert after_first["subscription"]["setup_fee_paid"] is True
     assert after_first["next_payment"]["setup_fee"] == 0 and after_first["next_payment"]["total"] == 149900
     assert (second.json()["data"]["subscription_amount"], second.json()["data"]["setup_fee_amount"]) == (149900, 0)
@@ -177,9 +180,9 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
     sig = hmac.new(b"platform-key-secret", b"pay_a|sub_9", hashlib.sha256).hexdigest()
     await platform.post(f"{BILLING}/confirm", json={"razorpay_payment_id": "pay_a", "razorpay_subscription_id": "sub_9", "razorpay_signature": sig}, headers=brand.headers)
 
-    assert plan_call[2]["period"] == "yearly" and plan_call[2]["item"]["amount"] == 1699000
-    assert create[2]["addons"] == [{"item": {"name": "One-time setup fee", "amount": 99900, "currency": "INR"}}]
-    assert started["amount"] == 1699000 and started["setup_fee"] == 99900 and started["first_charge"] == 1699000 + 99900
+    assert plan_call[2]["period"] == "yearly" and plan_call[2]["item"]["amount"] == 1499000
+    assert create[2]["addons"] == [{"item": {"name": "One-time setup fee", "amount": 150000, "currency": "INR"}}]
+    assert started["amount"] == 1499000 and started["setup_fee"] == 150000 and started["first_charge"] == 1499000 + 150000
 
     now = int(time.time())
 
@@ -195,42 +198,33 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
         return await platform.post("/api/v1/billing/razorpay/webhook", content=body,
                                    headers={"Content-Type": "application/json", "X-Razorpay-Signature": sig, "X-Razorpay-Event-Id": event_id})
 
-    await charged("evt_c1", "pay_first", 1798900)
-    await charged("evt_c1", "pay_first", 1798900)  # retry
-    await charged("evt_c2", "pay_first", 1798900)  # same payment, new event id
+    await charged("evt_c1", "pay_first", 1649000)
+    await charged("evt_c1", "pay_first", 1649000)  # retry
+    await charged("evt_c2", "pay_first", 1649000)  # same payment, new event id
     payments = (await session.scalars(select(PlanPayment).where(PlanPayment.tenant_id == brand.id))).all()
 
     assert len(payments) == 1
-    assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1699000, 99900, "razorpay")
+    assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1499000, 150000, "razorpay")
 
 
-async def test_pro_refunds_the_first_month_and_never_the_setup_fee(platform, session, make_merchant, make_brand):
-    # Requirement 2026-12-12: Pro, paid monthly, gets its first month back within 7 days.
+async def test_plan_payments_have_no_money_back_and_the_setup_fee_is_never_refunded(platform, session, make_merchant, make_brand):
+    # The plans document: no first-month money-back on any plan. The team may still
+    # record an agreed exception, and never for the setup fee.
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant("refund@payments.example.com"), "Refund Co", plan="TRIAL")
-    first = (await _pay(platform, admin, brand, plan="PRO", amount=169900 + 99900, ref="UPI-R1", days_ago=3)).json()["data"]
-    renewal = (await _pay(platform, admin, brand, plan="PRO", amount=169900, ref="UPI-R2")).json()["data"]
+    first = (await _pay(platform, admin, brand, plan="PRO", amount=149900 + 150000, ref="UPI-R1", days_ago=3)).json()["data"]
     refunds = f"{ADMIN}/payments"
 
-    too_much = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 170000, "reason": "changed mind"}, headers=admin.headers)
-    ok_partial = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 100000, "reason": "partial"}, headers=admin.headers)
-    rest = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 69900, "reason": "rest"}, headers=admin.headers)
-    beyond = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1, "reason": "more"}, headers=admin.headers)
-    late = await platform.post(f"{refunds}/{renewal['id']}/refunds", json={"amount": 1000, "reason": "second month"}, headers=admin.headers)
-    late_ok = await platform.post(f"{refunds}/{renewal['id']}/refunds", json={"amount": 1000, "reason": "goodwill", "outside_window": True}, headers=admin.headers)
-    by_owner = await platform.post(f"{refunds}/{renewal['id']}/refunds", json={"amount": 1, "reason": "self"}, headers=brand.owner.headers)
+    refused = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)
+    too_much = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 149901, "reason": "all", "outside_window": True}, headers=admin.headers)
+    exception = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1000, "reason": "goodwill", "outside_window": True}, headers=admin.headers)
+    by_owner = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1, "reason": "self"}, headers=brand.owner.headers)
 
-    assert first["setup_fee_amount"] == 99900 and first["subscription_amount"] == 169900
-    assert first["refundable_until"] is not None and renewal["refundable_until"] is None
+    assert first["refundable_until"] is None
+    assert refused.status_code == 400 and "not refundable" in refused.json()["message"]
     assert too_much.status_code == 400 and "setup fee is not refundable" in too_much.json()["message"]
-    assert ok_partial.status_code == 201 and rest.json()["data"]["refunded"] == 169900
-    assert beyond.status_code == 400
-    assert late.status_code == 400 and "first monthly payment" in late.json()["message"]
-    assert late_ok.status_code == 201
+    assert exception.status_code == 201
     assert by_owner.status_code == 403
-    actions = (await session.scalars(select(PlatformAuditEvent.action).where(PlatformAuditEvent.tenant_id == brand.id))).all()
-    assert actions.count("billing.payment_recorded") == 2 and actions.count("billing.refund_recorded") == 3
-
 
 async def test_the_receipt_is_a_pdf_with_no_tax_line_at_zero_percent(platform, session, make_merchant, make_brand):
     admin = await _ops(make_merchant)
@@ -301,7 +295,7 @@ async def test_one_time_charges_are_not_plan_payments(platform, session, make_me
     assert (pack.kind, pack.charge_amount) == ("pack", 29900)
     # One-time charges are not a setup fee: it is still due.
     assert q.setup_fee == 50000
-    assert (await quote(session, brand.id, "PRO", "monthly")).setup_fee == 99900
+    assert (await quote(session, brand.id, "PRO", "monthly")).setup_fee == 150000
     assert sorted(p["kind"] for p in listed) == ["domain_service", "pack"]
     assert all(p["subscription_amount"] == 0 and p["refundable_until"] is None for p in listed)
     service_id = service.id
@@ -333,23 +327,7 @@ async def test_the_database_keeps_each_kinds_amounts_apart(session, make_merchan
         await session.rollback()
 
 
-async def test_the_refund_window_is_7_days(platform, make_merchant, make_brand):
-    # Requirement 2026-12-08: plan payments are refundable for 7 days (was 14).
-    admin = await _ops(make_merchant)
-    brand = await make_brand(await make_merchant("window@payments.example.com"), "Window Co", plan="TRIAL")
-    late_brand = await make_brand(await make_merchant("window-late@payments.example.com"), "Late Co", plan="TRIAL")
-    inside = (await _pay(platform, admin, brand, plan="PRO", amount=269800, ref="UPI-W1", days_ago=6.5)).json()["data"]
-    outside = (await _pay(platform, admin, late_brand, plan="PRO", amount=269800, ref="UPI-W2", days_ago=8)).json()["data"]
-    refunds = f"{ADMIN}/payments"
-
-    ok_inside = await platform.post(f"{refunds}/{inside['id']}/refunds", json={"amount": 1000, "reason": "in time"}, headers=admin.headers)
-    refused = await platform.post(f"{refunds}/{outside['id']}/refunds", json={"amount": 1000, "reason": "late"}, headers=admin.headers)
-
-    assert ok_inside.status_code == 201
-    assert refused.status_code == 400 and "7 days" in refused.json()["message"]
-
-
-@pytest.mark.parametrize(("plan", "period", "amount"), [("BASIC", "monthly", 69900 + 50000), ("PRO", "yearly", 1699000 + 99900)])
+@pytest.mark.parametrize(("plan", "period", "amount"), [("BASIC", "monthly", 69900 + 50000), ("PRO", "yearly", 1499000 + 150000)])
 async def test_basic_and_yearly_payments_have_no_money_back(plan, period, amount, platform, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant(f"nomoneyback-{plan.lower()}@payments.example.com"), "No Refund", plan="TRIAL")
@@ -358,4 +336,4 @@ async def test_basic_and_yearly_payments_have_no_money_back(plan, period, amount
     refused = await platform.post(f"{ADMIN}/payments/{paid['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)
 
     assert paid["refundable_until"] is None
-    assert refused.status_code == 400 and "first monthly payment on Pro" in refused.json()["message"]
+    assert refused.status_code == 400 and "not refundable" in refused.json()["message"]

@@ -76,6 +76,12 @@ class Cart(IdMixin, TenantMixin, TimestampMixin, Base):
         String(GUEST_TOKEN_HASH_LENGTH), nullable=True
     )
 
+    # Contact the shopper typed at checkout (Pro: abandoned cart list).
+    contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    contact_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=CartStatus.ACTIVE.value
     )

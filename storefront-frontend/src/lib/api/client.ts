@@ -1,5 +1,5 @@
 import { apiBaseUrl } from '@/lib/env';
-import { visitedHost, visitorIp } from '@/lib/api/visited-host';
+import { storePreview, visitedHost, visitorIp } from '@/lib/api/visited-host';
 import { ApiError, ApiUnreachableError } from '@/lib/api/errors';
 import type { ApiEnvelope, ApiErrorEnvelope, Page } from '@/types/api';
 
@@ -103,6 +103,12 @@ async function send<T>(path: string, options: RequestOptions): Promise<ApiEnvelo
   if (!requestHeaders['X-Forwarded-Host']) {
     const host = await visitedHost();
     if (host) requestHeaders['X-Forwarded-Host'] = host;
+  }
+
+  // A client reviewing their store before it goes live (private link).
+  if (!requestHeaders['X-Store-Preview']) {
+    const preview = await storePreview();
+    if (preview) requestHeaders['X-Store-Preview'] = preview;
   }
 
   // Per-shopper rate limits need the shopper's IP. Only on uncached calls:

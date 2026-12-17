@@ -32,6 +32,13 @@ settings = get_settings()
 # them off again to check the off state.
 settings.feature_shiprocket = True
 settings.feature_ai_studio = True
+settings.feature_whatsapp_api = True
+settings.feature_sms_otp = True
+settings.feature_video_uploads = True
+settings.feature_free_domains = True
+# Most payment tests connect a store the old way (merchant enters keys); the
+# team-only rule has its own test (tests/brands/test_lifecycle.py).
+settings.merchant_razorpay_keys = True
 
 _SHARED = shared_data()
 

@@ -1,0 +1,28 @@
+/** What a store's plan switches on for shoppers (from GET /storefront/resolve). Safe in client components. */
+
+export interface StorefrontFeatures {
+  /** "Order on WhatsApp" on product pages, to this number. */
+  whatsappOrderButton: boolean;
+  whatsappNumber: string | null;
+  /** A small "Powered by Ecommee" in the footer (Basic). */
+  poweredByFooter: boolean;
+  /** The coupon field at checkout. */
+  coupons: boolean;
+  /** Checkout saves the shopper's contact on the cart (Pro: abandoned carts). */
+  abandonedCartList: boolean;
+  /** Photos shown per product; null = all. */
+  photoLimit: number | null;
+  /** Pro with IDs filled in: Meta Pixel / Google Analytics. Null otherwise. */
+  ads: { metaPixelId: string | null; gaMeasurementId: string | null } | null;
+}
+
+/** Before the API sends `features`: everything new stays off, and coupons keep showing as they did. */
+export const NO_FEATURES: StorefrontFeatures = {
+  whatsappOrderButton: false,
+  whatsappNumber: null,
+  poweredByFooter: false,
+  coupons: true,
+  abandonedCartList: false,
+  photoLimit: null,
+  ads: null,
+};

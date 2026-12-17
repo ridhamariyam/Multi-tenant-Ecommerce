@@ -57,7 +57,7 @@ describe("lookbooks", () => {
       </AuthProvider>,
     );
 
-    expect(await screen.findByRole("heading", { name: "Not included in Basic" })).toBeInTheDocument();
+    expect(await screen.findByText("This isn't part of your plan.")).toBeInTheDocument();
     expect(screen.queryByText("Monsoon")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New look" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();

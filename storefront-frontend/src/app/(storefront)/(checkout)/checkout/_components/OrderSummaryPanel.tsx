@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import { useState } from 'react';
 
+import { useBrand } from '@/context/BrandContext';
+
 import { mediaUrl } from '@/lib/media';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
@@ -139,6 +141,7 @@ export default function OrderSummaryPanel({
   submitLabel: string;
 }) {
   const [couponOpen, setCouponOpen] = useState(true);
+  const showCoupons = useBrand().features.coupons;
   const [couponsModalOpen, setCouponsModalOpen] = useState(false);
 
   // Count pieces, not lines, so this matches the header badge and cart page.
@@ -182,6 +185,8 @@ export default function OrderSummaryPanel({
           ))}
         </div>
 
+        {/* Coupons are a Pro feature: Basic stores show no coupon field. */}
+        {showCoupons && (
         <div className={styles.couponSection}>
           <div className={styles.couponMobileHeader}>
             <p className={styles.sectionTitle}>Apply Coupon</p>
@@ -241,6 +246,7 @@ export default function OrderSummaryPanel({
             </div>
           )}
         </div>
+        )}
 
         <div className={styles.summaryTotals}>
           <div className={styles.summaryRow}>

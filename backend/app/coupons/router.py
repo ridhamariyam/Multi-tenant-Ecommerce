@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.dependencies import AUDITED
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import feature_required
 from app.auth.dependencies import require_customer, require_permission
 from app.auth.permissions import Permission
 from app.core import rate_limit
@@ -31,7 +33,10 @@ from app.users.models import User
 
 router = APIRouter(prefix="/coupons", tags=["Coupons"])
 
-admin_router = APIRouter(prefix="/admin/coupons", tags=["Admin-Coupons"], dependencies=AUDITED)
+# Coupons and discount codes are a Pro feature (Feature.COUPONS).
+admin_router = APIRouter(
+    prefix="/admin/coupons", tags=["Admin-Coupons"], dependencies=[*AUDITED, feature_required(Feature.COUPONS)]
+)
 
 @admin_router.get(
     "",

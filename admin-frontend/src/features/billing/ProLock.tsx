@@ -1,0 +1,25 @@
+import { Link } from "react-router-dom";
+import SupportWhatsApp from "../../components/common/SupportWhatsApp";
+import { usePlanState } from "./PlanGate";
+
+/** A Pro screen opened on Basic: what it does, locked, and how to get it. */
+export default function ProLock({ title, description }: { title: string; description: string }) {
+  const { billing } = usePlanState();
+  const pro = billing?.plans.find((p) => p.code === "PRO" && p.is_public);
+  return (
+    <section className="panel plan-paywall pro-lock" aria-labelledby="pro-lock-title">
+      <p className="pro-lock-badge">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+          <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z" />
+        </svg>
+        Available on Pro
+      </p>
+      <h2 id="pro-lock-title">{title}</h2>
+      <p>{description}</p>
+      <div className="plan-paywall-actions">
+        {pro && <Link className="btn primary" to="/billing">Upgrade to Pro</Link>}
+        <SupportWhatsApp message={`Hi Ecomme, I'd like to know more about Pro (${title}).`} label="Ask us on WhatsApp" number={billing?.support_whatsapp} />
+      </div>
+    </section>
+  );
+}

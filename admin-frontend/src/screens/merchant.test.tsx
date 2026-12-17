@@ -319,7 +319,7 @@ describe("plan & billing", () => {
     );
     renderAt("/billing");
 
-    expect(await screen.findByText(/You.ve crossed 100 orders this month: upgrade to Growth/)).toBeInTheDocument();
+    expect(await screen.findByText(/You.ve reached your plan.s 100 orders this month: upgrade to Growth/)).toBeInTheDocument();
     expect(screen.getByText(/Every order is still being accepted/)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Basic" })).toHaveTextContent("100 orders a month");
     expect(screen.getByRole("region", { name: "Pro" })).toHaveTextContent("Unlimited orders a month");

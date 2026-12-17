@@ -1,0 +1,11 @@
+.store-progress-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0 12px; }
+.store-progress-steps li { padding: 4px 10px; border-radius: 999px; background: var(--surface-muted, #f1f2f4); font-size: 13px; color: var(--text-muted, #5b6170); }
+.store-progress-steps li.done { background: #e6f4ea; color: #1e6b3a; }
+.store-progress-steps li.current { background: var(--accent, #1f2937); color: #fff; font-weight: 600; }
+.store-progress-changes { margin: 12px 0; }
+.store-progress-changes textarea { width: 100%; }
+.store-progress-list { padding-left: 18px; margin: 8px 0 0; }
+.support-whatsapp { display: inline-flex; align-items: center; gap: 6px; }
+.pro-lock-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #7a5b00; background: #fff4cc; padding: 3px 10px; border-radius: 999px; }
+.nav-locked { opacity: .75; }
+.nav-lock { margin-left: auto; flex: none; }

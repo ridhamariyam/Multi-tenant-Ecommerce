@@ -10,7 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -59,6 +60,22 @@ class PlatformHomeRead(BaseModel):
     demo_url: str  # the demo store
 
 
+class StorefrontAdsRead(BaseModel):
+    meta_pixel_id: str | None = None
+    ga_measurement_id: str | None = None
+
+
+class StorefrontFeaturesRead(BaseModel):
+    whatsapp_order_button: bool = False  # "Order on WhatsApp" on product pages
+    whatsapp_number: str | None = None  # where that button sends the message
+    powered_by_footer: bool = False  # small "Powered by Ecommee" in the footer
+    coupons: bool = False  # coupon field at checkout (Pro)
+    abandoned_cart_list: bool = False  # the checkout saves the contact the shopper types (Pro)
+    photo_limit: int | None = None  # photos per product shown (None = all)
+    # Pro and filled in: the storefront adds Meta Pixel / Google Analytics. None otherwise.
+    ads: StorefrontAdsRead | None = None
+
+
 class StorefrontResolveRead(BaseModel):
     brand: StorefrontBrandRead
     store: StorefrontStoreRead
@@ -72,6 +89,10 @@ class StorefrontResolveRead(BaseModel):
     # Shoppers may sign in, see their account and keep a wishlist (not on Basic).
     # False on Basic: guest orders only.
     customer_accounts: bool = True
+    # What else the plan switches on for shoppers (all False unless the plan,
+    # or the store's own overrides, has it: the protected stores keep theirs off).
+    features: StorefrontFeaturesRead = Field(default_factory=StorefrontFeaturesRead)
+
 
 
 def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
@@ -86,6 +107,32 @@ def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
     console = settings.console_base_url
     demo = "http://demo.localhost:3000" if local or root == "localhost" else f"https://demo.{root}"
     return PlatformHomeRead(signup_url=f"{console}/start", console_url=f"{console}/", demo_url=demo)
+
+
+async def storefront_features(session: AsyncSession, tenant_id, store) -> StorefrontFeaturesRead:
+    from app.cms.models import SiteSettings
+    from app.subscriptions.constants import Limit
+    from app.subscriptions.entitlements import get_entitlements
+
+    ent = await get_entitlements(session, tenant_id)
+    if ent.unrestricted:
+        # Stores without a plan row (internal/legacy): nothing new switched on.
+        return StorefrontFeaturesRead()
+    whatsapp = None
+    if ent.has(Feature.WHATSAPP_ORDER_BUTTON):
+        whatsapp = await session.scalar(select(SiteSettings.whatsapp_number).where(SiteSettings.tenant_id == tenant_id))
+    ads = None
+    if ent.has(Feature.ADS_TRACKING) and (store.meta_pixel_id or store.ga_measurement_id):
+        ads = StorefrontAdsRead(meta_pixel_id=store.meta_pixel_id, ga_measurement_id=store.ga_measurement_id)
+    return StorefrontFeaturesRead(
+        whatsapp_order_button=bool(whatsapp),
+        whatsapp_number=whatsapp or None,
+        powered_by_footer=ent.has(Feature.POWERED_BY_FOOTER),
+        coupons=ent.has(Feature.COUPONS),
+        abandoned_cart_list=ent.has(Feature.ABANDONED_CART_LIST),
+        photo_limit=ent.limit(Limit.PHOTOS),
+        ads=ads,
+    )
 
 
 @router.get(
@@ -127,6 +174,7 @@ async def resolve_storefront(
             theme=theme,
             platform_home=platform_home(request, tenant),
             customer_accounts=await has_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS),
+            features=await storefront_features(session, tenant.id, store),
         ),
         message="Storefront",
     )

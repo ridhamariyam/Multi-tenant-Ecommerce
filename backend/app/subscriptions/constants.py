@@ -29,100 +29,140 @@ BILLING_PERIODS = tuple(p.value for p in BillingPeriod)
 
 
 class Feature(str, Enum):
-    """Everything a plan can switch on or off. The API checks these, not the console."""
+    """Everything a plan can switch on or off. The API checks these, not the console.
 
-    # Growth and above.
-    CUSTOMER_ACCOUNTS = "customer_accounts"
-    LOOKBOOKS = "lookbooks"
+    Which plan gets what is set once, below (BASIC_FEATURES, PRO_FEATURES,
+    EXTRA_FEATURES, NOT_INCLUDED_FEATURES), from "Ecomme plans and how it works".
+    """
+
+    # Every plan (Basic and up).
+    WHATSAPP_ORDER_BUTTON = "whatsapp_order_button"  # "Order on WhatsApp" on product pages
+    POWERED_BY_FOOTER = "powered_by_footer"  # small "Powered by Ecommee" in the footer (Basic only)
+    PRIORITY_SUPPORT = "priority_support"  # WhatsApp support button in the console
+    AUDIT_LOG = "audit_log"  # internal: who changed what
+    # Pro (and Custom).
+    ADS_TRACKING = "ads_tracking"  # Meta Pixel + Google Analytics on the storefront
+    ABANDONED_CART_LIST = "abandoned_cart_list"  # carts left behind, one-tap WhatsApp follow-up
+    PRODUCT_FEED = "product_feed"  # Instagram / Google Merchant Center product feed
+    COUPONS = "coupons"
+    CUSTOMER_ACCOUNTS = "customer_accounts"  # Google or email sign-in, order history
+    BULK_UPLOAD = "bulk_upload"  # products from an Excel sheet
     CUSTOM_DOMAINS = "custom_domains"
-    THEME_TEMPLATES_ALL = "theme_templates_all"
+    THEME_TEMPLATES_ALL = "theme_templates_all"  # the template gallery
+    TEAM_ROLES = "team_roles"  # staff logins with permissions
+    # Extras outside the plans: off on Basic and Pro, switched on per Custom client.
+    LOOKBOOKS = "lookbooks"
     THEME_EDITOR = "theme_editor"
-    SHIPROCKET = "shiprocket"
+    THEME_CUSTOM_CSS = "theme_custom_css"
+    THEME_ADVANCED_SECTIONS = "theme_advanced_sections"
     EMAIL_CAMPAIGNS = "email_campaigns"
     ABANDONED_CART_EMAILS = "abandoned_cart_emails"
     REVIEW_REQUEST_EMAILS = "review_request_emails"
-    PHONE_OTP = "phone_otp"
-    SHEETS_EXPORT = "sheets_export"
-    GST_COD_REPORTS = "gst_cod_reports"
     CUSTOMER_TAGS = "customer_tags"
-    TEAM_ROLES = "team_roles"
-    AUDIT_LOG = "audit_log"
+    GST_COD_REPORTS = "gst_cod_reports"
+    SHEETS_EXPORT = "sheets_export"
+    # Not included right now (paid per use): off for every plan, parked behind
+    # platform flags (app.core.flags). Code kept for later.
+    SHIPROCKET = "shiprocket"
+    PHONE_OTP = "phone_otp"
     AI_STUDIO = "ai_studio"
-    # Pro and above.
     AI_CHAT = "ai_chat"
+    # Switched off completely (against Ecomme's terms): no plan has it.
     FIRST_MONTH_REFUND = "first_month_refund"
-    THEME_ADVANCED_SECTIONS = "theme_advanced_sections"
-    THEME_CUSTOM_CSS = "theme_custom_css"
-    PRIORITY_SUPPORT = "priority_support"
 
 
 FEATURES = tuple(f.value for f in Feature)
 FEATURE_LABELS = {
-    Feature.CUSTOMER_ACCOUNTS.value: "Shopper sign-in and accounts",
+    Feature.WHATSAPP_ORDER_BUTTON.value: "\"Order on WhatsApp\" button",
+    Feature.POWERED_BY_FOOTER.value: "\"Powered by Ecommee\" footer",
+    Feature.PRIORITY_SUPPORT.value: "Priority support on WhatsApp",
+    Feature.AUDIT_LOG.value: "Activity log",
+    Feature.ADS_TRACKING.value: "Ads tracking (Meta Pixel and Google Analytics)",
+    Feature.ABANDONED_CART_LIST.value: "Abandoned cart list",
+    Feature.PRODUCT_FEED.value: "Instagram and Google product feed",
+    Feature.COUPONS.value: "Coupons and discount codes",
+    Feature.CUSTOMER_ACCOUNTS.value: "Customer accounts (Google or email login)",
+    Feature.BULK_UPLOAD.value: "Bulk product upload from Excel",
     Feature.CUSTOM_DOMAINS.value: "Your own domain",
+    Feature.THEME_TEMPLATES_ALL.value: "Template gallery",
+    Feature.TEAM_ROLES.value: "Staff logins",
     Feature.LOOKBOOKS.value: "Lookbooks",
-    Feature.SHIPROCKET.value: "Shiprocket shipping",
+    Feature.THEME_EDITOR.value: "Theme editor",
+    Feature.THEME_CUSTOM_CSS.value: "Custom CSS",
+    Feature.THEME_ADVANCED_SECTIONS.value: "Advanced store sections",
     Feature.EMAIL_CAMPAIGNS.value: "Email campaigns",
     Feature.ABANDONED_CART_EMAILS.value: "Abandoned-cart emails",
     Feature.REVIEW_REQUEST_EMAILS.value: "Review-request emails",
-    Feature.PHONE_OTP.value: "Phone OTP sign-in",
-    Feature.SHEETS_EXPORT.value: "Google Sheets order export",
-    Feature.GST_COD_REPORTS.value: "GST and COD reports",
     Feature.CUSTOMER_TAGS.value: "Customer tags",
-    Feature.TEAM_ROLES.value: "Team members and roles",
-    Feature.AUDIT_LOG.value: "Activity log",
+    Feature.GST_COD_REPORTS.value: "GST and COD reports",
+    Feature.SHEETS_EXPORT.value: "Google Sheets order export",
+    Feature.SHIPROCKET.value: "Shiprocket shipping",
+    Feature.PHONE_OTP.value: "Phone OTP sign-in",
     Feature.AI_STUDIO.value: "AI studio",
-    Feature.THEME_TEMPLATES_ALL.value: "Every store template",
-    Feature.THEME_EDITOR.value: "Theme editor",
     Feature.AI_CHAT.value: "AI shopping assistant",
-    Feature.FIRST_MONTH_REFUND.value: "7-day money-back on your first month",
-    Feature.THEME_ADVANCED_SECTIONS.value: "Advanced store sections",
-    Feature.THEME_CUSTOM_CSS.value: "Custom CSS",
-    Feature.PRIORITY_SUPPORT.value: "Priority support",
+    Feature.FIRST_MONTH_REFUND.value: "Money-back on the first month",
 }
 FEATURE_DESCRIPTIONS = {
-    Feature.CUSTOMER_ACCOUNTS.value: "Shoppers sign in (email, Google or phone), see their orders and keep a wishlist. Basic takes guest orders only.",
-    Feature.CUSTOM_DOMAINS.value: "Serve your store at your own domain as well as brandname.ecommee.online.",
-    Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
-    Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
-    Feature.EMAIL_CAMPAIGNS.value: "Send email campaigns to customers who opted in.",
-    Feature.ABANDONED_CART_EMAILS.value: "Remind shoppers about the bag they left behind.",
-    Feature.REVIEW_REQUEST_EMAILS.value: "Ask customers for a review after delivery.",
-    Feature.PHONE_OTP.value: "Let shoppers sign in with a one-time code sent to their phone.",
-    Feature.SHEETS_EXPORT.value: "Copy every new order into a Google Sheet automatically.",
-    Feature.GST_COD_REPORTS.value: "GST summaries for filing and cash-on-delivery collection reports.",
-    Feature.CUSTOMER_TAGS.value: "Label customers (VIP, wholesale...) and filter by label.",
-    Feature.TEAM_ROLES.value: "Add staff logins with their own roles and permissions.",
+    Feature.WHATSAPP_ORDER_BUTTON.value: "Shoppers can send you an order on WhatsApp from any product page.",
+    Feature.POWERED_BY_FOOTER.value: "A small \"Powered by Ecommee\" line in your store's footer.",
+    Feature.PRIORITY_SUPPORT.value: "Reach the Ecommee team on WhatsApp from your dashboard.",
     Feature.AUDIT_LOG.value: "See who changed what in your store, and when.",
-    Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
-    Feature.THEME_TEMPLATES_ALL.value: "Choose any of the store templates, not only Classic.",
+    Feature.ADS_TRACKING.value: "Add your Meta Pixel and Google Analytics IDs to see which ads bring buyers.",
+    Feature.ABANDONED_CART_LIST.value: "See who left items in their cart and follow up on WhatsApp in one tap.",
+    Feature.PRODUCT_FEED.value: "A product feed for your Instagram shop and Google Merchant Center.",
+    Feature.COUPONS.value: "Percentage or flat discount codes with expiry, usage limits and a minimum order.",
+    Feature.CUSTOMER_ACCOUNTS.value: "Shoppers sign in with Google or email and see their orders. Guest checkout still works.",
+    Feature.BULK_UPLOAD.value: "Upload many products at once from an Excel sheet.",
+    Feature.CUSTOM_DOMAINS.value: "Your store at your own domain (for example theirshop.com). We set it up.",
+    Feature.THEME_TEMPLATES_ALL.value: "Choose a template from the gallery; we adapt it to your brand.",
+    Feature.TEAM_ROLES.value: "Staff logins with their own permissions.",
+    Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
     Feature.THEME_EDITOR.value: "Add, remove, reorder and restyle your store's sections, with a live preview.",
-    Feature.AI_CHAT.value: "A chat on your store that helps shoppers find products.",
-    Feature.FIRST_MONTH_REFUND.value: "Paid monthly and not happy? Get your first month's plan price back within 7 days of paying. The setup fee is not refunded.",
-    Feature.THEME_ADVANCED_SECTIONS.value: "Video and size-chart sections on your store pages.",
     Feature.THEME_CUSTOM_CSS.value: "Add your own CSS on top of your store's theme.",
-    Feature.PRIORITY_SUPPORT.value: "Your help requests go to the front of our queue.",
+    Feature.THEME_ADVANCED_SECTIONS.value: "Video and size-chart sections on your store pages.",
+    Feature.EMAIL_CAMPAIGNS.value: "Send email campaigns to customers who opted in.",
+    Feature.ABANDONED_CART_EMAILS.value: "Remind shoppers about the bag they left behind by email.",
+    Feature.REVIEW_REQUEST_EMAILS.value: "Ask customers for a review after delivery.",
+    Feature.CUSTOMER_TAGS.value: "Label customers (VIP, wholesale...) and filter by label.",
+    Feature.GST_COD_REPORTS.value: "GST summaries for filing and cash-on-delivery collection reports.",
+    Feature.SHEETS_EXPORT.value: "Copy every new order into a Google Sheet automatically.",
+    Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
+    Feature.PHONE_OTP.value: "Let shoppers sign in with a one-time code sent to their phone.",
+    Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
+    Feature.AI_CHAT.value: "A chat on your store that helps shoppers find products.",
+    Feature.FIRST_MONTH_REFUND.value: "Not offered.",
 }
-# Basic: one fixed template (Classic) on the brand's subdomain. A Basic store
-# still sets its logo, colours, banners, announcement bar and WhatsApp number.
-# Shoppers order as guests only (no sign-in, account pages or wishlist).
-# Lookbooks start at Growth (limited by count, Limit.PUBLISHED_LOOKS); the
-# lookbook section is not an advanced section.
-BASIC_FEATURES: frozenset[Feature] = frozenset()
-PRO_ONLY_FEATURES = frozenset({
-    Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND,
-    Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
+# The plans, as in "Ecomme plans and how it works" (single source of truth).
+# Basic: one brand-matched template on an Ecommee subdomain, guest checkout,
+# COD, Razorpay (the merchant's own account), Order on WhatsApp, order
+# dashboard with simple reports, priority WhatsApp support, "Powered by Ecommee".
+BASIC_FEATURES: frozenset[Feature] = frozenset({
+    Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER, Feature.PRIORITY_SUPPORT, Feature.AUDIT_LOG,
 })  # fmt: skip
-GROWTH_FEATURES = frozenset(Feature) - PRO_ONLY_FEATURES
-# Listed features that do not work in production yet (2026-12-12): no AI chat
-# exists; AI studio and Shiprocket are parked behind FEATURE_* flags; phone OTP
-# needs MSG91 and Sheets export a Google service account, neither configured.
-# Pro does not include them until they ship; turn each back on (constants +
-# migration) when it works live.
-COMING_SOON_FEATURES = frozenset({
-    Feature.AI_CHAT, Feature.AI_STUDIO, Feature.SHIPROCKET, Feature.PHONE_OTP, Feature.SHEETS_EXPORT,
+PRO_ONLY_FEATURES: frozenset[Feature] = frozenset({
+    Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED, Feature.COUPONS,
+    Feature.CUSTOMER_ACCOUNTS, Feature.BULK_UPLOAD, Feature.CUSTOM_DOMAINS, Feature.THEME_TEMPLATES_ALL,
+    Feature.TEAM_ROLES,
 })  # fmt: skip
-PRO_FEATURES = frozenset(Feature) - COMING_SOON_FEATURES
+# Pro: everything in Basic except the "Powered by" footer, plus the Pro tools.
+PRO_FEATURES: frozenset[Feature] = (BASIC_FEATURES - {Feature.POWERED_BY_FOOTER}) | PRO_ONLY_FEATURES
+# Outside every plan: off on Basic and Pro; the team switches each on per Custom client.
+EXTRA_FEATURES: frozenset[Feature] = frozenset({
+    Feature.LOOKBOOKS, Feature.THEME_EDITOR, Feature.THEME_CUSTOM_CSS, Feature.THEME_ADVANCED_SECTIONS,
+    Feature.EMAIL_CAMPAIGNS, Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS,
+    Feature.CUSTOMER_TAGS, Feature.GST_COD_REPORTS, Feature.SHEETS_EXPORT,
+})  # fmt: skip
+# "Not included right now": no plan has them (platform flags keep them off too).
+NOT_INCLUDED_FEATURES: frozenset[Feature] = frozenset({
+    Feature.SHIPROCKET, Feature.PHONE_OTP, Feature.AI_STUDIO, Feature.AI_CHAT,
+})  # fmt: skip
+# Never offered, on any plan, Custom included.
+NEVER_FEATURES: frozenset[Feature] = frozenset({Feature.FIRST_MONTH_REFUND})
+# What a Custom client may have switched on: Pro, plus the extras.
+CUSTOM_ALLOWED_FEATURES: frozenset[Feature] = PRO_FEATURES | EXTRA_FEATURES
+# Kept for older imports: features that were "coming soon" on Pro.
+COMING_SOON_FEATURES = NOT_INCLUDED_FEATURES
+GROWTH_FEATURES = PRO_FEATURES
 
 
 class Limit(str, Enum):
@@ -132,6 +172,7 @@ class Limit(str, Enum):
     MESSAGES = "messages"  # WhatsApp/SMS per calendar month
     AI_IMAGES = "ai_images"  # AI try-on images per calendar month
     ORDERS = "orders"  # shopper orders per calendar month: a SOFT limit (see SOFT_LIMITS)
+    PHOTOS = "photos"  # photos per product (checked per product, not per store)
 
 
 LIMIT_LABELS = {
@@ -141,6 +182,7 @@ LIMIT_LABELS = {
     Limit.MESSAGES.value: "messages a month",
     Limit.AI_IMAGES.value: "AI images a month",
     Limit.ORDERS.value: "orders a month",
+    Limit.PHOTOS.value: "photos per product",
 }
 # Soft limits are never enforced: going over one never refuses anything (a
 # shopper's order is always accepted). The merchant sees an upgrade banner and
@@ -154,7 +196,10 @@ LIMIT_COLUMNS = {
     Limit.MESSAGES: "monthly_message_quota",
     Limit.AI_IMAGES: "monthly_ai_images",
     Limit.ORDERS: "monthly_order_limit",
+    Limit.PHOTOS: "photo_limit",
 }
+# Limits counted per product rather than across the store.
+PER_PRODUCT_LIMITS = frozenset({Limit.PHOTOS})
 
 
 def _features(*on: Feature) -> dict[str, bool]:
@@ -162,48 +207,64 @@ def _features(*on: Feature) -> dict[str, bool]:
 
 
 ALL_FEATURES = _features(*Feature)
-# The one-time setup fee is per plan, paid once with the first payment:
-# ₹500 on Basic, ₹999 on Pro. Yearly is ten months' price until 31 Dec 2026
-# (app.subscriptions.yearly_offer). Growth is hidden (no new sign-ups) since 2026-12-12.
-# Only Basic is on sale (2026-12-12): Pro is hidden too (is_public false, so no
-# self-serve checkout or sign-up); existing Pro and Custom stores keep their plan.
+# Internal plans (the platform's own store) get everything a client could have.
+INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FOOTER}))
+# Prices are integer paise. Yearly = 10 months (2 months free).
+# Basic ₹699 / ₹6,990 / setup ₹500, 7 days, 1 free revision.
+# Pro ₹1,499 / ₹14,990 / setup ₹1,500, 10 days, 2 free revisions.
+# Custom: quoted per client (custom_plan_terms): from ₹1,999 a month and a build
+# from ₹14,999 (half before work, half before going live), 2 free revisions.
+# Growth was retired (2026-12-17): no plan has its code any more; it stays as
+# an inactive row for history and its stores moved to Pro.
+# Pro went on sale (f3a5b7c9d1e3) once ads tracking and the abandoned cart
+# list were built and tested.
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
         "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": 50000,
-        "product_limit": 50, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
+        "product_limit": 50, "photo_limit": 3, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },
     {
-        "code": "GROWTH", "name": "Growth", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 50000,
-        "product_limit": 500, "staff_limit": 3, "published_look_limit": 10, "monthly_message_quota": 500,
-        "monthly_order_limit": 1000, "monthly_ai_images": 10, "monthly_ai_credits": 50, "store_limit": 1, "sort_order": 1, "is_active": True,
-        "is_public": False, "features": _features(*GROWTH_FEATURES),
-    },
-    {
-        "code": "PRO", "name": "Pro", "monthly_price": 169900, "yearly_price": 1699000, "setup_fee": 99900,
-        "product_limit": 5000, "staff_limit": 10, "published_look_limit": None, "monthly_message_quota": 0,
-        "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "code": "GROWTH", "name": "Growth (retired)", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 150000,
+        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 1, "is_active": False,
         "is_public": False, "features": _features(*PRO_FEATURES),
     },
-    # Per-tenant quote: prices, limits and features live in custom_plan_terms.
     {
-        "code": "CUSTOM", "name": "Custom", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
-        "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 0,
-        "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
-        "is_public": False, "features": ALL_FEATURES,
+        "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 150000,
+        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
+        "is_public": True, "features": _features(*PRO_FEATURES),
     },
-    # Not offered: the platform operator's own (demo) store.
+    # Per-client quote: prices, limits and features live in custom_plan_terms
+    # (these are only the starting values the team edits).
+    {
+        "code": "CUSTOM", "name": "Custom", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": 1499900,
+        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
+        "is_public": False, "features": _features(*PRO_FEATURES),
+    },
+    # Not offered: the platform operator's own store.
     {
         "code": "PLATFORM", "name": "Platform (internal)", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
-        "product_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 100000,
-        "monthly_order_limit": None, "monthly_ai_images": 1000, "monthly_ai_credits": 1500, "store_limit": 1, "sort_order": 9, "is_active": False,
-        "is_public": False, "features": ALL_FEATURES,
+        "product_limit": None, "photo_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 0,
+        "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 9, "is_active": False,
+        "is_public": False, "features": INTERNAL_FEATURES,
     },
 )  # fmt: skip
 
+# Setup time and free revision rounds per plan (Custom: set per project).
+PLAN_SETUP_DAYS = {"BASIC": 7, "PRO": 10, "CUSTOM": 30}
+PLAN_FREE_REVISIONS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
+RETIRED_TO = {"GROWTH": "PRO"}  # plan code -> where its stores moved
+# Ecomme's WhatsApp support number (merchant console button, upgrade prompts).
+SUPPORT_WHATSAPP = "919037206737"
+
 PUBLIC_PLAN_CODES = ("BASIC",)
+# Plans a client moves between without a quote (upgrade prompts name the cheapest that fits).
+UPGRADE_PLAN_CODES = ("BASIC", "PRO")
 CUSTOM_PLAN = "CUSTOM"
 # Every new brand starts here, on a free trial with no payment details.
 NEW_BRAND_PLAN = "BASIC"
@@ -213,7 +274,7 @@ DEFAULT_TRIAL_DAYS = 7  # operators can change it (platform_settings.trial_days)
 PAST_DUE_GRACE_DAYS = 7
 LEGACY_PLAN = "PLATFORM"
 # Plans retired on 2026-11-12; rows are kept (is_active = false) for history.
-RETIRED_PLANS = ("FREE", "STARTER", "FREE_TRIAL")
+RETIRED_PLANS = ("FREE", "STARTER", "FREE_TRIAL", "GROWTH")
 
 
 # Prepaid packs (platform's Razorpay account, one-time payments). Prices in paise, final.

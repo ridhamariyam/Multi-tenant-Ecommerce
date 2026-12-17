@@ -51,8 +51,10 @@ async def test_flags_endpoint_is_public_and_reports_the_state(parked, platform):
     parked.feature_ai_studio = True
     on = await platform.get("/api/v1/platform/flags")
 
-    assert off.status_code == 200 and off.json()["data"] == {"shiprocket": False, "ai_studio": False}
-    assert on.json()["data"] == {"shiprocket": False, "ai_studio": True}
+    assert off.status_code == 200
+    assert (off.json()["data"]["shiprocket"], off.json()["data"]["ai_studio"]) == (False, False)
+    assert (on.json()["data"]["shiprocket"], on.json()["data"]["ai_studio"]) == (False, True)
+    assert {"whatsapp_api", "sms_otp", "video_uploads", "free_domains", "razorpay_oauth"} <= set(off.json()["data"])
 
 
 async def test_billing_hides_parked_features_limits_and_packs(parked, platform, make_merchant, make_brand):
@@ -96,5 +98,5 @@ async def test_background_jobs_see_parked_features_as_missing(parked, session, m
 
     assert await has_feature(session, brand.id, Feature.SHIPROCKET) is False
     assert await has_feature(session, brand.id, Feature.AI_STUDIO) is False
-    assert await has_feature(session, brand.id, Feature.SHEETS_EXPORT) is True
-    assert flags.disabled_features() == {"shiprocket", "ai_studio"}
+    assert await has_feature(session, brand.id, Feature.COUPONS) is True
+    assert flags.disabled_features() == {"shiprocket", "ai_studio", "ai_chat"}

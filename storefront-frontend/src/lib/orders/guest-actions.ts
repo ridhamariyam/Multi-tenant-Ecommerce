@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers';
 
 import { guestCartApi } from '@/lib/api/cart';
+import { apiRequest } from '@/lib/api/client';
 import { ApiError, ApiUnreachableError } from '@/lib/api/errors';
 import { guestCheckoutApi, type GuestAddressInput, type GuestContactInput } from '@/lib/api/orders';
 import { getActionAccessToken } from '@/lib/auth/session';
@@ -98,6 +99,25 @@ export async function previewGuestCheckout(input: {
     return { preview, error: null };
   } catch (error) {
     return { preview: null, error: message(error) };
+  }
+}
+
+/**
+ * Pro stores: keep the shopper's name and phone/email on their cart, so the
+ * merchant's abandoned-cart list can reach them by WhatsApp if they leave.
+ * The API ignores it on other plans. Never fails the checkout.
+ */
+export async function saveCartContact(contact: { name: string; phone: string; email: string }): Promise<void> {
+  try {
+    const token = await syncedCartToken();
+    await apiRequest('/storefront/cart/contact', {
+      method: 'PUT',
+      body: { name: contact.name || null, phone: contact.phone || null, email: contact.email || null },
+      headers: { 'X-Cart-Token': token },
+      cache: 'no-store',
+    });
+  } catch {
+    // Nothing to tell the shopper: this is for the merchant only.
   }
 }
 

@@ -3,6 +3,8 @@
 import { createContext, useContext } from 'react';
 
 import type { StoreSite, StorefrontBrand } from '@/lib/storefront/brand';
+import { NO_FEATURES } from '@/lib/storefront/features';
+import type { StorefrontFeatures } from '@/lib/storefront/features';
 
 export interface BrandView {
   name: string;
@@ -20,6 +22,8 @@ export interface BrandView {
   site: StoreSite | null;
   /** Shoppers may sign in and keep a wishlist; false on Basic (guest orders only). */
   customerAccounts: boolean;
+  /** What the store's plan switches on for shoppers. */
+  features: StorefrontFeatures;
 }
 
 export interface NavCategory {
@@ -38,6 +42,7 @@ const BrandContext = createContext<BrandView>({
   navCategories: [],
   site: null,
   customerAccounts: true,
+  features: NO_FEATURES,
 });
 
 /** The current store's name and logo, for client components (header, footer). */
@@ -65,6 +70,7 @@ export function BrandProvider({
         navCategories,
         site,
         customerAccounts: brand?.customerAccounts ?? true,
+        features: brand?.features ?? NO_FEATURES,
       }}>
       {children}
     </BrandContext.Provider>

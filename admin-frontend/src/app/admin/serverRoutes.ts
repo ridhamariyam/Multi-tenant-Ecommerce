@@ -13,6 +13,8 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
   "products", "categories", "inventory", "reviews", "ai-studio", "lookbooks",
   "cms", "banners", "content", "delivery", "gst", "return-reasons", "integrations", "online-payments",
   "store", "customise", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
+  // Pro tools
+  "abandoned-carts", "ads-tracking", "product-feed", "domain",
 ]);
 
 const DETAIL_PARENTS = new Set(["orders", "customers", "products"]);

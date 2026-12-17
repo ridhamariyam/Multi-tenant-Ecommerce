@@ -47,21 +47,21 @@ async def orders_this_month(session: AsyncSession, tenant_id: uuid.UUID, *, now:
 
 
 async def notice(session: AsyncSession, tenant_id: uuid.UUID) -> dict | None:
-    """The console banner when the brand is over its orders a month (None when it isn't)."""
+    """The console banner once the brand reaches its orders a month (None before that)."""
     from app.subscriptions.constants import Limit
-    from app.subscriptions.entitlements import get_entitlements, public_plans
+    from app.subscriptions.entitlements import get_entitlements, upgrade_plans
 
     ent = await get_entitlements(session, tenant_id)
     cap = ent.limit(Limit.ORDERS)
     if cap is None:
         return None
     used = await orders_this_month(session, tenant_id)
-    if used <= cap:
+    if used < cap:
         return None
-    # The cheapest public plan above this one whose order limit fits this month's orders.
+    # The cheapest plan above this one whose order limit fits this month's orders.
     target = next(
         (
-            plan for plan in await public_plans(session)
+            plan for plan in await upgrade_plans(session)
             if plan.monthly_price > ent.monthly_price and (plan.monthly_order_limit is None or plan.monthly_order_limit >= used)
         ),
         None,
@@ -86,6 +86,7 @@ async def after_order_placed(session: AsyncSession, tenant_id: uuid.UUID) -> Non
             info = await notice(session, tenant_id)
             if info is not None:
                 await _email_owner(session, tenant_id, info)
+                await _tell_team(session, tenant_id, info["used"], info["limit"], 100)
             else:
                 await _nearly_at_limit(session, tenant_id)
     except Exception:  # noqa: BLE001 - see docstring
@@ -100,7 +101,25 @@ async def _nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID) -> None:
     ent = await get_entitlements(session, tenant_id)
     cap = ent.limit(Limit.ORDERS)
     if cap:
-        await orders_nearly_at_limit(session, tenant_id, await orders_this_month(session, tenant_id), cap, ent.plan_name)
+        used = await orders_this_month(session, tenant_id)
+        await orders_nearly_at_limit(session, tenant_id, used, cap, ent.plan_name)
+        if used * 100 >= cap * 80:
+            await _tell_team(session, tenant_id, used, cap, 80)
+
+
+async def _tell_team(session: AsyncSession, tenant_id: uuid.UUID, used: int, cap: int, mark: int) -> None:
+    """The Ecomme team's inbox: once per store, month and mark (80% / 100%)."""
+    from app.lifecycle.models import NOTE_ORDER_LIMIT
+    from app.lifecycle.service import notify
+    from app.subscriptions.entitlements import current_period_key
+    from app.tenants.models import Tenant
+
+    name = await session.scalar(select(Tenant.name).where(Tenant.id == tenant_id))
+    await notify(
+        session, NOTE_ORDER_LIMIT, tenant_id, f"{name}: {used:,} of {cap:,} orders this month ({mark}%)",
+        "Orders are still accepted. Suggest an upgrade if it keeps up.",
+        key=f"order-limit:{tenant_id}:{current_period_key()}:{mark}",
+    )  # fmt: skip
 
 
 async def _email_owner(session: AsyncSession, tenant_id: uuid.UUID, info: dict) -> None:
@@ -113,7 +132,7 @@ async def _email_owner(session: AsyncSession, tenant_id: uuid.UUID, info: dict) 
     if not to:
         return
     upgrade = info["upgrade_plan_name"]
-    headline = f"{brand} has crossed {info['limit']:,} orders this month"
+    headline = f"{brand} has reached {info['limit']:,} orders this month"
     paragraphs = [
         f"Congratulations: {brand} has taken {info['used']:,} orders this month. Your {info['plan_name']} plan "
         f"includes {info['limit']:,} orders a month.",

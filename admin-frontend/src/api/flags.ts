@@ -8,6 +8,11 @@ import { request } from "./client";
 export interface PlatformFlags {
   shiprocket: boolean;
   ai_studio: boolean;
+  whatsapp_api?: boolean;
+  sms_otp?: boolean;
+  video_uploads?: boolean;
+  free_domains?: boolean;
+  razorpay_oauth?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

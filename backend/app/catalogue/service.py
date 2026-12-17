@@ -213,7 +213,10 @@ class ProductService:
         from app.subscriptions.constants import Limit
         from app.subscriptions.service import SubscriptionService
 
-        await SubscriptionService(self.session, self.tenant_id).check_limit(Limit.PRODUCTS)
+        plans = SubscriptionService(self.session, self.tenant_id)
+        await plans.check_limit(Limit.PRODUCTS)
+        if data.images:
+            await plans.check_limit(Limit.PHOTOS, current=0, adding=len(data.images))
         await self._require_category(data.category_id)
         slug = (
             await self._require_free_slug(data.slug)
@@ -716,6 +719,19 @@ class ProductImageService:
                 "Cannot add an image to an archived product",
                 error_code=ProductErrorCode.PRODUCT_ARCHIVED,
             )
+
+        from app.subscriptions.constants import Limit
+        from app.subscriptions.service import SubscriptionService
+
+        photos = int(
+            await self.session.scalar(
+                select(func.count()).select_from(ProductImage).where(
+                    ProductImage.tenant_id == self.tenant_id, ProductImage.product_id == product_id
+                )
+            )
+            or 0
+        )
+        await SubscriptionService(self.session, self.tenant_id).check_limit(Limit.PHOTOS, current=photos)
 
         async with conflict_on_integrity_error(self.session, "Unable to add product image"):
             if is_primary:

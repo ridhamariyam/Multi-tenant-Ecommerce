@@ -1148,3 +1148,63 @@
   color: var(--e-navy);
   font-weight: 700;
 }
+
+/* ------------------------------------------------- pricing toggle, FAQ */
+.billingToggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 4px;
+  border: 1px solid var(--e-line);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.billingToggle button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--e-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.billingToggle button[aria-pressed='true'] {
+  background: var(--e-navy);
+  color: #ffffff;
+}
+
+.billingToggle small {
+  margin-left: 4px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.faq {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  margin-top: 28px;
+}
+
+.faq details {
+  padding: 16px 20px;
+  border: 1px solid var(--e-line);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.faq summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--e-ink);
+}
+
+.faq p {
+  margin-top: 8px !important;
+  color: var(--e-muted);
+  line-height: 1.6;
+}

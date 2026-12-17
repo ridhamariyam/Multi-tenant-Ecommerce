@@ -9,6 +9,8 @@ export interface Plan {
   setup_fee: number; // once, with the first payment
   currency: string;
   product_limit: number | null;
+  /** Photos per product. */
+  photo_limit?: number | null;
   staff_limit: number | null;
   published_look_limit: number | null;
   monthly_message_quota: number;
@@ -24,10 +26,12 @@ export interface FeatureInfo {
   key: string;
   label: string;
   description: string;
+  /** "plan": part of a plan; "extra": switched on per Custom client. */
+  group?: "plan" | "extra";
 }
 
 export interface LimitUsage {
-  key: "products" | "staff" | "published_looks" | "messages" | "ai_images" | "orders";
+  key: "products" | "photos" | "staff" | "published_looks" | "messages" | "ai_images" | "orders";
   label: string;
   used: number;
   limit: number | null;
@@ -78,6 +82,16 @@ export interface Billing {
   paused: boolean;
   /** Billed by hand, setup fee paid, first month due after the review: being built, not a free trial. */
   in_setup?: boolean;
+  /** The platform's demo store: no billing, no limits, never paused. */
+  exempt?: boolean;
+  /** Basic terms (none of Pro's tools): the simple console, Pro screens locked. */
+  is_basic?: boolean;
+  /** Features this store has now (plan, per-store switches, minus anything not offered). */
+  enabled_features?: string[];
+  /** Ecomme's support WhatsApp number, digits with country code. */
+  support_whatsapp?: string;
+  /** The Ecomme team paused the store (a missed payment). */
+  paused_by_team?: boolean;
   trial_ends_at: string | null;
   trial_days_left: number | null;
   /** Tax added to plan prices, as a decimal string ("0.00" = prices are final). */
@@ -174,6 +188,8 @@ export type PlanTerms = Pick<
 export interface PlatformSettings {
   trial_days: number;
   plan_tax_percent: string;
+  /** Salesperson commission per client payment, paise (first 12 months). */
+  default_commission?: number;
 }
 
 export const listPlans = () => request<Plan[]>("/platform/admin/plans", { session: "platform" });

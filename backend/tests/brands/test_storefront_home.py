@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest_asyncio
+
 from app.looks.home import looks_subtitle
 from app.subscriptions.constants import SubscriptionStatus
 from app.subscriptions.service import SubscriptionService
@@ -10,6 +12,12 @@ from tests.brands.conftest import create_look, create_product, create_sellable_p
 HOME = "/api/v1/storefront/home"
 STORE = "/api/v1/brand/store"
 
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def looks_brand(make_merchant, make_brand):
+    """A store with lookbooks (an extra switched on for a Custom client)."""
+    return await make_brand(await make_merchant("looks@home.example.com"), "Looks Home", features=("lookbooks",))
 
 async def _published(platform, brand) -> dict[str, str]:
     response = await platform.post(f"{STORE}/publish", json={"published": True}, headers=brand.headers)
@@ -43,7 +51,8 @@ async def test_the_grid_prefers_featured_products(platform, brand_a):
     assert [p["name"] for p in data["products"]] == ["Hero Jacket"]
 
 
-async def test_a_brand_with_published_looks_shows_them_with_the_right_count(platform, brand_a):
+async def test_a_brand_with_published_looks_shows_them_with_the_right_count(platform, looks_brand):
+    brand_a = looks_brand
     host = await _published(platform, brand_a)
     shirt = await create_sellable_product(platform, brand_a, "Oxford Shirt")
     trouser = await create_sellable_product(platform, brand_a, "Pleated Trouser")
@@ -58,7 +67,8 @@ async def test_a_brand_with_published_looks_shows_them_with_the_right_count(plat
     assert data["subtitle"] == "Two looks, styled head to toe. Tap a pin to see the piece."
 
 
-async def test_one_look_is_singular(platform, brand_a):
+async def test_one_look_is_singular(platform, looks_brand):
+    brand_a = looks_brand
     host = await _published(platform, brand_a)
     shirt = await create_sellable_product(platform, brand_a, "Oxford Shirt")
     await create_look(platform, brand_a, "Office", [shirt["id"]])
@@ -69,7 +79,8 @@ async def test_one_look_is_singular(platform, brand_a):
     assert data["subtitle"].startswith("One look, styled")
 
 
-async def test_a_look_whose_every_pin_is_sold_out_is_skipped(platform, brand_a):
+async def test_a_look_whose_every_pin_is_sold_out_is_skipped(platform, looks_brand):
+    brand_a = looks_brand
     host = await _published(platform, brand_a)
     gone = await create_sellable_product(platform, brand_a, "Sold Out Coat", stock=0)
     live = await create_sellable_product(platform, brand_a, "Live Scarf")

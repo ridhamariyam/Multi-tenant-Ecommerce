@@ -1,5 +1,6 @@
 import { isBasic } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
+import StoreProgress from "../lifecycle/StoreProgress";
 import BasicDashboard from "./BasicDashboard";
 import DashboardOverview from "./DashboardOverview";
 
@@ -7,5 +8,10 @@ import DashboardOverview from "./DashboardOverview";
 export default function Home() {
   const { billing, ready } = usePlanState();
   if (!ready) return <p className="state" role="status">Loading…</p>;
-  return isBasic(billing) ? <BasicDashboard /> : <DashboardOverview />;
+  return (
+    <>
+      {billing && !billing.exempt && <StoreProgress />}
+      {isBasic(billing) ? <BasicDashboard /> : <DashboardOverview />}
+    </>
+  );
 }

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { disconnectPaymentGateway, getPaymentGateway, savePaymentGateway } from "../../api/payments";
+import { disconnectPaymentGateway, getPaymentGateway, savePaymentGateway, startRazorpayConnect } from "../../api/payments";
 import type { PaymentGateway } from "../../api/payments";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Field from "../../components/common/Field";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import RazorpayHelp from "../lifecycle/RazorpayHelp";
 
 /**
  * Online payments go straight to the brand's own Razorpay account. The key
@@ -16,7 +17,41 @@ export default function PaymentGatewayPanel({ canEdit }: { canEdit: boolean }) {
   const gw = useApi(getPaymentGateway, []);
   if (gw.error) return <div className="status status-error" role="alert">{gw.error}</div>;
   if (!gw.data) return <div className="state">Loading payments…</div>;
+  // Until Razorpay approves "Connect with Razorpay", merchants don't type API keys:
+  // the Ecomme team connects the account. Keys already saved keep working.
+  if (gw.data.source !== "platform" && gw.data.merchant_keys === false) return <TeamConnected gateway={gw.data} canEdit={canEdit} />;
   return <GatewayForm initial={gw.data} canEdit={canEdit} />;
+}
+
+function TeamConnected({ gateway, canEdit }: { gateway: PaymentGateway; canEdit: boolean }) {
+  const action = useAction();
+  const connected = gateway.source === "own" && gateway.connected;
+  return (
+    <section className="panel order-sheet-panel" aria-labelledby="payment-gateway-title">
+      <h3 id="payment-gateway-title">Online payments — Razorpay</h3>
+      {connected && (
+        <p className="muted">
+          Connected: <code>{gateway.key_id}</code> ({gateway.mode === "live" ? "live — real payments" : "test mode"}). Customers pay straight into your Razorpay account.
+        </p>
+      )}
+      {gateway.oauth && !connected && canEdit && (
+        <>
+          <StatusMessage status={action.status} />
+          <button
+            className="primary"
+            disabled={action.busy}
+            onClick={async () => {
+              const started = await action.run(() => startRazorpayConnect(), null, "Could not start Connect with Razorpay");
+              if (started?.data) window.location.assign(started.data.authorize_url);
+            }}
+          >
+            Connect with Razorpay
+          </button>
+        </>
+      )}
+      <RazorpayHelp connected={connected} />
+    </section>
+  );
 }
 
 function GatewayForm({ initial, canEdit }: { initial: PaymentGateway; canEdit: boolean }) {

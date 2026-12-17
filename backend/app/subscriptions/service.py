@@ -175,9 +175,9 @@ class SubscriptionService:
     async def require_feature(self, feature: Feature) -> None:
         await entitlements.require_feature(self.session, self.tenant_id, feature)
 
-    async def check_limit(self, limit: Limit, *, adding: int = 1) -> None:
+    async def check_limit(self, limit: Limit, *, adding: int = 1, current: int | None = None) -> None:
         """Refuse adding `adding` more of something when the plan's cap would be passed."""
-        await entitlements.check_limit(self.session, self.tenant_id, limit, adding=adding)
+        await entitlements.check_limit(self.session, self.tenant_id, limit, current=current, adding=adding)
 
     async def usage(self) -> dict[str, int]:
         return await entitlements.usage(self.session, self.tenant_id)
@@ -236,6 +236,10 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
     by themselves: the team pauses them by hand when a payment is missed.
     """
     now = now or datetime.now(timezone.utc)
+    if getattr(subscription, "billing_exempt", False):
+        return False  # the platform's demo store: never paused
+    if getattr(subscription, "paused_at", None) is not None:
+        return True  # paused by the team
     if subscription.status == SubscriptionStatus.CANCELLED.value:
         return True
     if in_setup(subscription):

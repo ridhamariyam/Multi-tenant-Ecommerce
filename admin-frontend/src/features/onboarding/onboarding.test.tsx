@@ -143,7 +143,7 @@ describe("Start your store", () => {
     await waitFor(() => expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/application/submit"))).toBe(true));
     const saved = mocked.calls.find((c) => (c.init.method ?? "GET") === "PUT");
     expect(JSON.parse(String(saved?.init.body))).toMatchObject({ plan_code: "BASIC", billing_period: "monthly" });
-    expect(within(document.body).getByText(/WhatsApp/)).toBeInTheDocument();
+    expect(within(document.body).getAllByText(/WhatsApp/).length).toBeGreaterThan(0);
   });
 
   it("leaves out a setup fee the team already recorded as paid", async () => {

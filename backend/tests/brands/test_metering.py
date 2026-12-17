@@ -190,15 +190,22 @@ async def test_basic_has_no_phone_otp(platform, make_merchant, make_brand, otp):
     assert otp == []
 
 
-async def test_growth_sends_and_signs_in_with_a_code(platform, make_merchant, make_brand, otp):
-    brand = await make_brand(await make_merchant("growth-otp@metering.example.com"), "Growth OTP", plan="GROWTH")
+async def test_growth_sends_and_signs_in_with_a_code(platform, session, make_merchant, make_brand, otp):
+    # Phone sign-in and messages aren't offered right now: switch both on for this store's plan.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
+    brand = await make_brand(await make_merchant("growth-otp@metering.example.com"), "Growth OTP", plan="PRO", features=("phone_otp",))
+    await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == "PRO").values(monthly_message_quota=500))
+    await session.commit()
     host = await _store(platform, brand)
 
     sent = await platform.post("/api/v1/auth/otp/send", json={"phone": "9812345678"}, headers=host)
     wrong = await platform.post("/api/v1/auth/otp/verify", json={"phone": "9812345678", "code": "000000"}, headers=host)
     right = await platform.post("/api/v1/auth/otp/verify", json={"phone": "9812345678", "code": "123456"}, headers=host)
 
-    assert sent.status_code == 200 and otp == ["+919812345678"]
+    assert sent.status_code == 200 and otp == ["+919812345678"], sent.text
     assert wrong.status_code == 401
     assert right.status_code == 200 and right.json()["data"]["access_token"]
 
@@ -273,6 +280,13 @@ async def test_change_plan_upgrade_raises_the_allowance_at_once(session, make_me
     with pytest.raises(QuotaExhaustedError):
         await metering.reserve(session, brand.id, "message")
 
+    # No plan includes messages right now (WhatsApp API not offered): give the
+    # retired Growth row some, to keep the allowance path covered.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
+    await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == "GROWTH").values(monthly_message_quota=500))
     await SubscriptionService(session, brand.id).change_plan("GROWTH", SubscriptionStatus.ACTIVE)
 
     assert (await metering.reserve(session, brand.id, "message")).allowance_units == 1

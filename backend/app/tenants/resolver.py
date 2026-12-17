@@ -92,6 +92,13 @@ def _staff_token_for(request: Request, tenant: Tenant) -> bool:
     return payload.tenant_id == str(tenant.id) and payload.role in STAFF_ROLES
 
 
+def _preview_for(request: Request, tenant: Tenant) -> bool:
+    """Whether the request carries the store's private review link (X-Store-Preview)."""
+    from app.lifecycle.preview import tenant_for
+
+    return tenant_for(request.headers.get("x-store-preview")) == tenant.id
+
+
 async def _brand_from_token(request: Request, session: AsyncSession) -> Tenant | None:
     token = _bearer(request)
     if token is None:
@@ -158,14 +165,22 @@ async def resolve_tenant(
                 found = await repository.get_active_by_subdomain(subdomain)
         if found is not None:
             candidate, public = found
+            paused = False
             if public:
-                # A brand paused for non-payment is closed like an unpublished store.
+                # A brand paused for non-payment is closed like an unpublished store
+                # (the storefront shows a polite "temporarily unavailable" page).
                 from app.subscriptions.service import SubscriptionService
 
-                public = not await SubscriptionService(session, candidate.id).paused()
-            # An unpublished or paused store is hidden from the public, not from its own staff.
-            if public or _staff_token_for(request, candidate):
+                paused = await SubscriptionService(session, candidate.id).paused()
+                public = not paused
+            # An unpublished or paused store is hidden from the public, not from its
+            # own staff, nor from the client holding its private review link.
+            if public or _staff_token_for(request, candidate) or _preview_for(request, candidate):
                 tenant = candidate
+            elif paused:
+                raise NotFoundError(
+                    "This store is temporarily unavailable", error_code=TenantErrorCode.STORE_PAUSED
+                )
 
     if tenant is None and not settings.is_production and hostname in LOOPBACK_HOSTS:
         tenant = await repository.get_active_by_slug(settings.seed_tenant_slug)

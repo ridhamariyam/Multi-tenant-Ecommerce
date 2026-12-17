@@ -1,9 +1,10 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useFlags } from "../flags/FlagsContext";
-import { isBasic } from "../features/billing/basic";
+import { hasFeature, isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
-import { BASIC_NAV, NAV_GROUPS } from "../routes";
+import { BASIC_LOCKED, BASIC_NAV, NAV_GROUPS, screenFor } from "../routes";
+import type { NavItem } from "../routes";
 import { useBasicEntry, useEntryTarget } from "./BasicTabs";
 import NavIcon from "./NavIcon";
 import BrandSwitcher from "./BrandSwitcher";
@@ -17,6 +18,8 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const basic = isBasic(billing);
   const target = useEntryTarget();
   const current = useBasicEntry();
+  const allowed = (item: NavItem) =>
+    (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
       <div className="brand"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span><span className="brand-workspace">Admin workspace</span></div>
@@ -29,25 +32,48 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
           <NavIcon path={item.path} /><span>{item.label}</span>
         </NavLink>
       ))}
+      {ready && basic && (
+        <div>
+          <div className="nav-group">Available on Pro</div>
+          {BASIC_LOCKED.filter(allowed).map((item) => (
+            <NavLink key={item.path} to={item.path} onClick={onNavigate} className={({ isActive }) => `nav-locked${isActive ? " active" : ""}`}>
+              <NavIcon path={item.path} /><span>{item.label}</span><LockIcon />
+            </NavLink>
+          ))}
+        </div>
+      )}
       {ready && !basic && NAV_GROUPS.map((group) => {
+        // An extra the store doesn't have is hidden; a Pro screen it doesn't have shows locked.
         const items = group.items.filter(
-          (item) => (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission)),
+          (item) => allowed(item) && (!item.feature || hasFeature(billing, item.feature) || !screenFor(item.path)?.extra),
         );
         if (items.length === 0) return null;
         return (
           <div key={group.title}>
             <div className="nav-group">{group.title}</div>
-            {items.map((item) => (
-              <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onNavigate}>
-                <NavIcon path={item.path} /><span>{item.label}</span>
-              </NavLink>
-            ))}
+            {items.map((item) => {
+              const locked = !!item.feature && !hasFeature(billing, item.feature);
+              return (
+                <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onNavigate}
+                  className={({ isActive }) => [locked ? "nav-locked" : "", isActive ? "active" : ""].join(" ").trim() || undefined}>
+                  <NavIcon path={item.path} /><span>{item.label}</span>{locked && <LockIcon />}
+                </NavLink>
+              );
+            })}
           </div>
         );
       })}
       </div>
       <SidebarProfile onNavigate={onNavigate} />
     </nav>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg className="nav-lock" aria-label="Available on Pro" role="img" viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+      <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z" />
+    </svg>
   );
 }
 

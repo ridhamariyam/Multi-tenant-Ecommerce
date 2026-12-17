@@ -10,6 +10,8 @@ export interface NavItem {
   brandOnly?: boolean;
   /** Hidden while this platform feature flag is off (parked features). */
   flag?: PlatformFlag;
+  /** A plan feature the screen needs: Pro screens show locked without it, extras are hidden. */
+  feature?: string;
 }
 
 // Sidebar structure. Each screen's route in App.tsx uses the same permission.
@@ -25,11 +27,21 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Sales",
     items: [
       { path: "/orders", label: "Orders", permission: P.ordersView },
-      { path: "/customers", label: "Customers", permission: P.customersView },
-      { path: "/campaigns", label: "Email campaigns", permission: P.customersView },
+      { path: "/customers", label: "Customers", permission: P.customersView, feature: "customer_accounts" },
+      { path: "/campaigns", label: "Email campaigns", permission: P.customersView, feature: "email_campaigns" },
       { path: "/payments", label: "Payments", permission: P.paymentsView },
       { path: "/cod", label: "Cash on delivery", permission: P.paymentsView },
-      { path: "/coupons", label: "Coupons", permission: P.couponsView },
+      { path: "/online-payments", label: "Online payments", permission: P.settingsView },
+      { path: "/coupons", label: "Coupons", permission: P.couponsView, feature: "coupons" },
+    ],
+  },
+  {
+    title: "Grow",
+    items: [
+      { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
+      { path: "/ads-tracking", label: "Ads tracking", adminOnly: true, brandOnly: true, feature: "ads_tracking" },
+      { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed" },
+      { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
     ],
   },
   {
@@ -40,7 +52,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/inventory", label: "Inventory", permission: P.catalogueView },
       { path: "/reviews", label: "Reviews", permission: P.reviewsView },
       { path: "/ai-studio", label: "AI studio", permission: P.catalogueView, brandOnly: true, flag: "ai_studio" },
-      { path: "/lookbooks", label: "Lookbooks", permission: P.catalogueView },
+      { path: "/lookbooks", label: "Lookbooks", permission: P.catalogueView, feature: "lookbooks" },
     ],
   },
   {
@@ -53,7 +65,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
       { path: "/customise", label: "Customise store", adminOnly: true, brandOnly: true },
       { path: "/store", label: "Store & branding", adminOnly: true, brandOnly: true },
-      { path: "/team", label: "Team", adminOnly: true, brandOnly: true },
+      { path: "/team", label: "Team", adminOnly: true, brandOnly: true, feature: "team_roles" },
       { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },
     ],
   },
@@ -64,7 +76,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/gst", label: "GST & invoicing", permission: P.settingsView },
       { path: "/return-reasons", label: "Return reasons", permission: P.ordersView },
       { path: "/integrations", label: "Integrations", permission: P.settingsView },
-      { path: "/staff", label: "Staff & permissions", adminOnly: true },
+      { path: "/staff", label: "Staff & permissions", adminOnly: true, feature: "team_roles" },
       { path: "/activity", label: "Activity log", permission: P.audit },
     ],
   },
@@ -93,7 +105,13 @@ export const BASIC_NAV: BasicEntry[] = [
       { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
     ],
   },
-  { path: "/orders", label: "Orders", permission: P.ordersView },
+  {
+    path: "/orders", label: "Orders", permission: P.ordersView,
+    tabs: [
+      { path: "/orders", label: "Orders", permission: P.ordersView },
+      { path: "/reports", label: "Sales report", permission: P.reports },
+    ],
+  },
   {
     path: "/products", label: "Products", permission: P.catalogueView,
     tabs: [
@@ -102,8 +120,6 @@ export const BASIC_NAV: BasicEntry[] = [
       { path: "/inventory", label: "Stock", permission: P.catalogueView },
     ],
   },
-  { path: "/customers", label: "Customers", permission: P.customersView },
-  { path: "/coupons", label: "Coupons", permission: P.couponsView },
   { path: "/reviews", label: "Reviews", permission: P.reviewsView },
   {
     path: "/customise", label: "My store", adminOnly: true, brandOnly: true,
@@ -126,10 +142,44 @@ export const BASIC_NAV: BasicEntry[] = [
   { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },
 ];
 
+/** Pro's screens, listed on Basic with a lock: they open "Available on Pro". */
+export const BASIC_LOCKED: NavItem[] = [
+  { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
+  { path: "/ads-tracking", label: "Ads tracking", adminOnly: true, brandOnly: true, feature: "ads_tracking" },
+  { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed" },
+  { path: "/coupons", label: "Coupons", permission: P.couponsView, feature: "coupons" },
+  { path: "/customers", label: "Customer accounts", permission: P.customersView, feature: "customer_accounts" },
+  { path: "/team", label: "Staff logins", adminOnly: true, brandOnly: true, feature: "team_roles" },
+  { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
+];
+
+export interface LockedScreen {
+  paths: string[];
+  feature: string;
+  title: string;
+  description: string;
+  /** An extra (Custom clients only): "not in your plan" rather than "Available on Pro". */
+  extra?: boolean;
+}
+
+/** Screens that need a plan feature. Without it they show a lock instead (the API refuses them too). */
+export const FEATURE_SCREENS: LockedScreen[] = [
+  { paths: ["/ads-tracking"], feature: "ads_tracking", title: "Ads tracking", description: "Add your Meta Pixel and Google Analytics IDs so your Instagram, Facebook and Google ads can see who visits and buys." },
+  { paths: ["/abandoned-carts"], feature: "abandoned_cart_list", title: "Abandoned carts", description: "See shoppers who left items in their cart, and message them on WhatsApp with one tap." },
+  { paths: ["/product-feed"], feature: "product_feed", title: "Instagram & Google product feed", description: "A product feed for Meta Commerce Manager and Google Merchant Center, on your own domain." },
+  { paths: ["/coupons", "/discounts"], feature: "coupons", title: "Coupons and discount codes", description: "Percentage or flat discounts with expiry dates, usage limits and minimum orders, applied at checkout." },
+  { paths: ["/customers"], feature: "customer_accounts", title: "Customer accounts", description: "Shoppers sign in with Google or email and see their order history. Guest checkout keeps working." },
+  { paths: ["/team", "/staff", "/users", "/roles"], feature: "team_roles", title: "Staff logins", description: "Give your team their own logins with the right permissions." },
+  { paths: ["/domain"], feature: "custom_domains", title: "Your own domain", description: "Use your own web address (like yourshop.in). We set it up for you, and the \"Powered by\" line goes away." },
+  { paths: ["/lookbooks"], feature: "lookbooks", title: "Lookbooks", description: "Shoppable looks for your home page.", extra: true },
+  { paths: ["/campaigns"], feature: "email_campaigns", title: "Email campaigns", description: "Emails to your customers.", extra: true },
+];
+
+export const screenFor = (pathname: string) => FEATURE_SCREENS.find((s) => s.paths.some((p) => onPath(pathname, p)));
+
 // Pages Basic does not include: hidden from its menu, and an upgrade notice if opened directly.
 export const BASIC_HIDDEN = [
-  "/reports", "/analytics", "/campaigns", "/lookbooks", "/ai-studio", "/team", "/staff", "/users", "/roles",
-  "/activity", "/audit-logs", "/return-reasons", "/integrations",
+  "/analytics", "/ai-studio", "/activity", "/audit-logs", "/return-reasons", "/integrations",
 ];
 
 /** Whether `pathname` is `path` or a page under it ("/" matches only itself). */

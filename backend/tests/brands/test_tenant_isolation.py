@@ -110,7 +110,14 @@ async def test_removing_a_member_revokes_their_token_at_once(platform, make_merc
     assert (await platform.get(PRODUCTS, headers=helper_brand)).status_code == 401
 
 
-async def test_roles_are_enforced_on_the_existing_admin_api(platform, make_merchant, brand_a):
+async def test_roles_are_enforced_on_the_existing_admin_api(platform, session, make_merchant, brand_a):
+    # Owner + two staff is three logins, one over Pro's two: give this test's Pro more.
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
+    await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == "PRO").values(staff_limit=5))
+    await session.commit()
     products_person = await make_merchant("pm@brands.example.com")
     orders_person = await make_merchant("om@brands.example.com")
     for email, role in (("pm@brands.example.com", "PRODUCT_MANAGER"), ("om@brands.example.com", "ORDER_MANAGER")):
@@ -164,7 +171,7 @@ async def test_the_owner_cannot_be_demoted_or_removed(platform, session, brand_a
 
 # ---------------------------------------------------------------- tables added for Ecomme plans
 
-NEW_TENANT_TABLES = ("custom_plan_terms", "customer_auth_tokens", "usage_counters", "credit_packs", "pack_orders", "plan_payments", "plan_refunds", "store_themes", "store_theme_versions")
+NEW_TENANT_TABLES = ("custom_plan_terms", "customer_auth_tokens", "usage_counters", "credit_packs", "pack_orders", "plan_payments", "plan_refunds", "store_themes", "store_theme_versions", "store_setups", "change_requests")
 
 
 def test_new_tenant_tables_have_a_composite_tenant_key():

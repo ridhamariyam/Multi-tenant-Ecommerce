@@ -99,7 +99,7 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
 
 async def orders_nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID, used: int, cap: int, plan_name: str) -> None:
     """80% of the month's order allowance (the 100% email is order_limit's). Caller commits."""
-    if not cap or used * 100 < cap * 80 or used > cap:
+    if not cap or used * 100 < cap * 80 or used >= cap:
         return
     to, brand = await owner_address(session, tenant_id)
     if not to:
@@ -185,8 +185,8 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
     queued = 0
     rows = (await session.execute(select(BrandSubscription, SubscriptionPlan).join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id))).all()
     for sub, plan in rows:
-        if plan.code == "PLATFORM":
-            continue
+        if plan.code == "PLATFORM" or sub.billing_exempt:
+            continue  # internal and exempt stores are never billed
         end, tid = sub.current_period_end, sub.tenant_id
         left = _days_left(end, now)
         due_on = f"{end:%d %b %Y}"

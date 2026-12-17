@@ -31,9 +31,9 @@ async function open(path: string, featuresOn: boolean) {
 afterEach(() => clearAllSessions());
 
 describe("pages Basic doesn't include", () => {
-  it("shows a not-in-Basic notice instead of the page on Basic, with nothing to buy", async () => {
+  it("shows a not-in-your-plan notice instead of an extra on Basic, with nothing to buy", async () => {
     const main = await open("/campaigns", false);
-    expect(await within(main).findByRole("heading", { name: "Not included in Basic" })).toBeInTheDocument();
+    expect(await within(main).findByText("This isn't part of your plan.")).toBeInTheDocument();
     expect(within(main).queryByRole("link", { name: "See plans" })).not.toBeInTheDocument();
     expect(within(main).queryByRole("heading", { name: "Email campaigns" })).not.toBeInTheDocument();
   });
