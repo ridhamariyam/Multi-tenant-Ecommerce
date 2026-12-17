@@ -107,6 +107,17 @@ export interface SizeDemo {
    * Classic as it is.
    */
   skin?: RetailSkin;
+  /**
+   * What the checkout promises beside the order summary (delivery, payment,
+   * returns, help): only what is true of this shop. Left out: Classic's own list.
+   */
+  checkoutPromises?: CheckoutPromise[];
+}
+
+export interface CheckoutPromise {
+  icon: 'truck' | 'return' | 'shield' | 'support';
+  title: string;
+  text: string;
 }
 
 export interface RetailSkin {

@@ -57,7 +57,7 @@ async def test_set_up_store_fills_the_store_and_never_duplicates(platform, sessi
     tid = brand.id
     count = lambda model: session.scalar(select(func.count()).select_from(model).where(model.tenant_id == tid))  # noqa: E731
     assert await count(Category) == 2 and await count(Product) == 3 and await count(ProductVariant) == 3
-    assert sorted((await session.scalars(select(ContentPage.slug).where(ContentPage.tenant_id == tid))).all()) == ["about", "returns", "shipping"]
+    assert sorted((await session.scalars(select(ContentPage.slug).where(ContentPage.tenant_id == tid))).all()) == ["about", "shipping-returns"]
     store = await session.scalar(select(Store).where(Store.tenant_id == tid))
     await session.refresh(store)
     assert (store.primary_color, store.logo_url, store.published) == ("#5F259F", "https://cdn.example.com/logo.png", False)

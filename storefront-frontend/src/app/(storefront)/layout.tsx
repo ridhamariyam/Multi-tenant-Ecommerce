@@ -9,6 +9,7 @@ import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand, getStoreSite } from '@/lib/storefront/brand';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { sizeDemo } from '@/lib/storefront/sizeDemo';
 import type { RetailSkin } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
@@ -78,11 +79,14 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
     : brand
       ? themeStyle(brand.themeDocument.tokens, brand)
       : undefined;
+  // Client stores (every Classic store but the demo) also dress their info pages in their skin;
+  // the demo's pages stay exactly as they are.
+  const storePages = skin && brand?.slug !== DEMO_STORE_SLUG ? 'retail' : undefined;
   const classic = demo !== null || (brand?.themeDocument.template ?? 'classic') === 'classic';
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
-      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-skin={skin ? 'retail' : undefined}>
+      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-skin={skin ? 'retail' : undefined} data-store-pages={storePages}>
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}

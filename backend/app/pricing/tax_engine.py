@@ -177,9 +177,9 @@ class TaxEngine:
         )
         # No GST on Basic: prices are final, checkout needs no HSN or rate, and
         # neither the bill nor the order carries tax lines (user, 2026-12-18).
-        from app.subscriptions.entitlements import is_basic  # pricing loads before subscriptions
+        from app.subscriptions.entitlements import charges_no_gst  # pricing loads before subscriptions
 
-        if profile.enabled and await is_basic(self.session, self.tenant_id):
+        if profile.enabled and await charges_no_gst(self.session, self.tenant_id):
             profile.enabled = False
             profile.charges_rate = None
         return profile

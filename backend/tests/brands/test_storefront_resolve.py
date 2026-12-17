@@ -77,5 +77,17 @@ async def test_resolve_says_whether_the_brand_takes_online_payment(platform, bra
 
     data = (await platform.get(RESOLVE, headers=at(f"{brand_a.subdomain}.localhost"))).json()["data"]
 
-    # A new brand has not connected its own Razorpay account yet.
-    assert data["payments"] == {"online": False, "razorpay_key_id": None}
+    # A new brand has not connected its own Razorpay account yet, nor turned on cash on delivery.
+    assert data["payments"] == {"online": False, "razorpay_key_id": None, "cod": False}
+
+
+async def test_resolve_says_whether_the_brand_takes_cash_on_delivery(platform, session, brand_a):
+    from app.cod.models import CodSettings
+
+    await _publish(platform, brand_a)
+    session.add(CodSettings(tenant_id=brand_a.id, is_enabled=True))
+    await session.commit()
+
+    data = (await platform.get(RESOLVE, headers=at(f"{brand_a.subdomain}.localhost"))).json()["data"]
+
+    assert data["payments"]["cod"] is True

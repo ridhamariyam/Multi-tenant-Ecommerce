@@ -36,6 +36,8 @@ export interface StorefrontBrand {
   onlinePayments: boolean;
   /** Public Razorpay key id for Checkout; null when online payment is off. */
   razorpayKeyId: string | null;
+  /** The store takes cash on delivery (true when an older API doesn't say). */
+  cashOnDelivery: boolean;
   /** Only on the platform's root domain: show the Ecommee website, not a shop. */
   platformHome: PlatformHome | null;
   /** Shoppers may sign in, see their account and keep a wishlist (Growth and up). False on Basic: guest orders only. */
@@ -67,7 +69,7 @@ interface ResolveResponse {
     primary_color: string | null;
     secondary_color: string | null;
   };
-  payments?: { online: boolean; razorpay_key_id: string | null };
+  payments?: { online: boolean; razorpay_key_id: string | null; cod?: boolean };
   /** Absent from an API older than the theme engine. */
   theme?: ThemeDocument;
   platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
@@ -110,6 +112,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         themeDocument,
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
+        cashOnDelivery: payments?.cod ?? true,
         platformHome: home ? { signupUrl: home.signup_url, consoleUrl: home.console_url, demoUrl: home.demo_url } : null,
         customerAccounts: accounts ?? true,
       },

@@ -19,6 +19,8 @@ import AddressFormModal from './AddressFormModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import styles from './Checkout.module.css';
 import OrderSummaryPanel from './OrderSummaryPanel';
+import { firstMethod, isClientStore } from './paymentChoice';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -286,6 +288,12 @@ export function PaymentSection({
   onlineUnavailableReason?: string | null;
   codFee: string | null;
 }) {
+  const brand = useBrand();
+  // A client store lists only the ways it is paid; the demo keeps the full list as it always showed.
+  const clientStore = isClientStore(brand.slug);
+  const options = clientStore
+    ? PAYMENT_OPTIONS.filter(({ method }) => (method === 'CASH_ON_DELIVERY' ? brand.cashOnDelivery : brand.onlinePayments))
+    : PAYMENT_OPTIONS;
   return (
     <section>
       <div className={styles.sectionHeader}>
@@ -295,7 +303,18 @@ export function PaymentSection({
       </div>
 
       <div className={styles.card}>
-        {PAYMENT_OPTIONS.map(({ method, description }) => {
+        {options.length === 0 && (
+          <div className={styles.row}>
+            <div className={styles.methodBody}>
+              <p className={styles.methodTitle}>Online orders open soon</p>
+              <p className={styles.methodDesc}>
+                {brand.name} isn&apos;t taking payments online just yet.
+                {brand.site?.whatsapp ? ` Message us on WhatsApp at ${brand.site.whatsapp} to order.` : ''}
+              </p>
+            </div>
+          </div>
+        )}
+        {options.map(({ method, description }) => {
           const isCod = method === 'CASH_ON_DELIVERY';
           const reason = isCod ? codUnavailableReason : onlineUnavailableReason;
           const unavailable = reason !== null;
@@ -331,7 +350,7 @@ export function PaymentSection({
           );
         })}
 
-        <div className={`${styles.row} ${styles.rowDisabled}`}>
+        {!clientStore && <div className={`${styles.row} ${styles.rowDisabled}`}>
           <input type="radio" name="payment_method_choice" className={styles.radio} disabled aria-label="PayPal" />
           <PayPalIcon />
           <div className={styles.methodBody}>
@@ -340,10 +359,10 @@ export function PaymentSection({
             </p>
             <p className={styles.methodDesc}>Pay with PayPal</p>
           </div>
-        </div>
+        </div>}
       </div>
 
-      {selected !== 'CASH_ON_DELIVERY' && (
+      {selected !== 'CASH_ON_DELIVERY' && options.length > 0 && (
         <p className={styles.methodDesc} style={{ marginTop: 10 }}>
           You&apos;ll pay securely through Razorpay after placing the order.
         </p>
@@ -365,10 +384,13 @@ export default function Checkout({
   initialAddresses,
   initialPreview,
   availableOffers,
+  promises,
 }: {
   initialAddresses: Address[];
   initialPreview: CheckoutPreview | null;
   availableOffers: Offer[];
+  /** What this shop promises beside the summary (client stores); left out: Classic's own list. */
+  promises?: CheckoutPromise[];
 }) {
   const router = useRouter();
   const { cart, items: cartItems } = useCart();
@@ -402,7 +424,7 @@ export default function Checkout({
   const [idempotencyKey] = useState(generateIdempotencyKey);
   const [placeState, placeFormAction, placePending] = useActionState(placeOrder, initialCheckoutState);
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(brand.onlinePayments ? 'UPI' : 'CASH_ON_DELIVERY');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(firstMethod(brand, brand.onlinePayments ? 'UPI' : 'CASH_ON_DELIVERY'));
   const [paying, setPaying] = useState(false);
   const [confirming, startConfirm] = useTransition();
   const openedForRef = useRef<string | null>(null);
@@ -613,6 +635,7 @@ export default function Checkout({
 
           <div className={styles.sidebar}>
             <OrderSummaryPanel
+              promises={promises}
               cartItems={cartItems}
               preview={preview}
               availableOffers={availableOffers}

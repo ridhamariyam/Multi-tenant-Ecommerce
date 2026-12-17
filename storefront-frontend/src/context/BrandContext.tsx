@@ -6,9 +6,13 @@ import type { StoreSite, StorefrontBrand } from '@/lib/storefront/brand';
 
 export interface BrandView {
   name: string;
+  /** The store's slug ('demo' is the demo store). */
+  slug: string;
   logoUrl: string | null;
   onlinePayments: boolean;
   razorpayKeyId: string | null;
+  /** The store takes cash on delivery. */
+  cashOnDelivery: boolean;
   /** The store's support email/phone from its site settings (null until the merchant sets them). */
   contactEmail: string | null;
   contactPhone: string | null;
@@ -29,9 +33,11 @@ export interface NavCategory {
 
 const BrandContext = createContext<BrandView>({
   name: 'Ecomme',
+  slug: '',
   logoUrl: null,
   onlinePayments: false,
   razorpayKeyId: null,
+  cashOnDelivery: true,
   contactEmail: null,
   contactPhone: null,
   theme: null,
@@ -59,6 +65,8 @@ export function BrandProvider({
         logoUrl: brand?.logoUrl ?? null,
         onlinePayments: brand?.onlinePayments ?? false,
         razorpayKeyId: brand?.razorpayKeyId ?? null,
+        slug: brand?.slug ?? '',
+        cashOnDelivery: brand?.cashOnDelivery ?? true,
         contactEmail: site?.email ?? null,
         contactPhone: site?.phone ?? null,
         theme: brand?.theme ?? null,

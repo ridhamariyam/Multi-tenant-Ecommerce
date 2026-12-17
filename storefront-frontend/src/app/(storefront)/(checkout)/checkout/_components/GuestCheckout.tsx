@@ -19,6 +19,8 @@ import { PaymentSection } from './Checkout';
 
 import styles from './Checkout.module.css';
 import OrderSummaryPanel from './OrderSummaryPanel';
+import { firstMethod } from './paymentChoice';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 import { taxLabel } from '@/lib/money';
 
 const PINCODE = /^[1-9][0-9]{5}$/;
@@ -62,11 +64,11 @@ function fieldFor(path: string): keyof Fields | null {
  * delivery or (when the store has connected Razorpay) UPI / card / net banking. Every amount on screen comes from the backend's guest preview;
  * the order itself is priced again server-side when it is placed.
  */
-export default function GuestCheckout({ availableOffers }: { availableOffers: Offer[] }) {
+export default function GuestCheckout({ availableOffers, promises }: { availableOffers: Offer[]; promises?: CheckoutPromise[] }) {
   const router = useRouter();
   const { cart, items: cartItems } = useCart();
   const brand = useBrand();
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH_ON_DELIVERY');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(firstMethod(brand, 'CASH_ON_DELIVERY'));
   const [paid, setPaid] = useState(false);
   const [optIn, setOptIn] = useState(false);
 
@@ -229,8 +231,13 @@ export default function GuestCheckout({ availableOffers }: { availableOffers: Of
 
         <h1 className={styles.heading}>Checkout</h1>
         <p className={styles.subtitle}>
-          Checking out as a guest.{' '}
-          <Link href={signInUrl('/checkout')}>Sign in</Link> to use your saved addresses.
+          Checking out as a guest.
+          {brand.customerAccounts && (
+            <>
+              {' '}
+              <Link href={signInUrl('/checkout')}>Sign in</Link> to use your saved addresses.
+            </>
+          )}
         </p>
 
         {cartItems.length === 0 && <div className={styles.error}>Your bag is empty -- add something before checking out.</div>}
@@ -305,6 +312,7 @@ export default function GuestCheckout({ availableOffers }: { availableOffers: Of
 
           <div className={styles.sidebar}>
             <OrderSummaryPanel
+              promises={promises}
               cartItems={cartItems}
               preview={preview}
               availableOffers={availableOffers}
@@ -449,9 +457,11 @@ function GuestOrderPlaced({ order, paid, onPaid }: { order: Order; paid: boolean
               <Link href={trackHref} className={styles.placeOrderBtn}>
                 Track this order
               </Link>
-              <p className={styles.secureNote}>
-                Sign in later with {order.delivery_address.phone} to see this order in your account.
-              </p>
+              {brand.customerAccounts && (
+                <p className={styles.secureNote}>
+                  Sign in later with {order.delivery_address.phone} to see this order in your account.
+                </p>
+              )}
             </section>
           </div>
         </div>

@@ -229,6 +229,13 @@ export const camaleonPayyans: ClientRefine = base => ({
       ctaOver: true,
     },
   ],
+  // Beside the checkout's order summary: only what is true of this shop (onboarding form, 12 Dec 2026).
+  checkoutPromises: [
+    { icon: 'truck', title: 'Delivery across Kerala', text: '₹100 by India Post, about 5 days' },
+    { icon: 'shield', title: 'Secure online payment', text: 'UPI or card, through Razorpay' },
+    { icon: 'return', title: 'No returns or exchanges', text: 'Please check the size before you order' },
+    { icon: 'support', title: 'Help on WhatsApp', text: '+91 94461 13511' },
+  ],
   footer: {
     columns: [
       {

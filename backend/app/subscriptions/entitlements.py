@@ -287,3 +287,15 @@ async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """
     ent = await get_entitlements(session, tenant_id)
     return not ent.unrestricted and ent.plan_code is not None and not ent.features
+
+
+async def charges_no_gst(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """No GST for this brand (user, 2026-12-18: none on Basic): the BASIC plan, or Basic terms.
+
+    By plan code as well as by features, so a stray billing perk on the plan row
+    (e.g. first_month_refund) cannot turn tax back on for a Basic store.
+    """
+    ent = await get_entitlements(session, tenant_id)
+    if ent.unrestricted or ent.plan_code is None:
+        return False
+    return ent.plan_code == "BASIC" or not ent.features

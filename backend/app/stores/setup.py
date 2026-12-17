@@ -25,7 +25,7 @@ from app.shipments.models import ShippingProviderSettings
 from app.stores.models import Store
 from app.subscriptions.constants import SubscriptionStatus
 from app.subscriptions.models import BrandSubscription
-from app.subscriptions.entitlements import is_basic
+from app.subscriptions.entitlements import charges_no_gst
 from app.subscriptions.service import in_setup, lapsed
 from app.tenants.models import Tenant, TenantDomain
 
@@ -125,7 +125,7 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
     ]  # fmt: skip
     if not flags.enabled(flags.PlatformFlag.SHIPROCKET):  # parked: merchants use their own courier
         items = [i for i in items if i.key not in ("shiprocket", "pickup")]
-    if await is_basic(session, tid):  # no GST on Basic (TaxEngine.profile)
+    if await charges_no_gst(session, tid):  # no GST on Basic (TaxEngine.profile)
         items = [i for i in items if i.group != "Tax & invoicing"]
     return items
 

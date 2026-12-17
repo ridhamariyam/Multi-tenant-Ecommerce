@@ -46,10 +46,11 @@ def _pages(tenant: Tenant, look: dict, delivery: dict) -> dict[str, tuple[str, s
     cod = "Cash on delivery is available." if delivery.get("cod") else "All orders are paid online (UPI or card). Cash on delivery is not available."
     return {
         "about": ("About us", PageType.ABOUT.value, f"{look.get('about', '').strip()}\n\nVisit us: {delivery.get('address', '').strip()}"),
-        "shipping": ("Shipping", PageType.SHIPPING_POLICY.value,
-                     f"## Where we deliver\n{delivery.get('area') or 'Across India'}.\n\n## Delivery charge\n{cost}\n\n"
-                     f"## Delivery time\nOrders usually arrive in {delivery.get('days', '').strip()}.\n\n## Payment\n{cod}"),
-        "returns": ("Returns and exchanges", PageType.RETURN_POLICY.value, f"{delivery.get('returns', '').strip()}.{contact}"),
+        # One page under the slug the storefront's footer and /policies/shipping-returns read.
+        "shipping-returns": ("Delivery and returns", PageType.SHIPPING_POLICY.value,
+                             f"## Where we deliver\n{delivery.get('area') or 'Across India'}.\n\n## Delivery charge\n{cost}\n\n"
+                             f"## Delivery time\nOrders usually arrive in {delivery.get('days', '').strip()}.\n\n## Payment\n{cod}\n\n"
+                             f"## Returns and exchanges\n{delivery.get('returns', '').strip().rstrip('.')}.{contact}"),
     }  # fmt: skip
 
 

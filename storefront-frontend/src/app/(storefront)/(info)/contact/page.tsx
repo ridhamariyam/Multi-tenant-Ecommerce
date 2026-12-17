@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { brandName, getStoreContact } from '@/lib/storefront/brand';
+import { brandName, getBrand, getStoreContact } from '@/lib/storefront/brand';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 
 import styles from '../Info.module.css';
 
@@ -15,7 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ContactPage() {
-  const [name, contact] = await Promise.all([brandName(), getStoreContact()]);
+  const [name, contact, brand] = await Promise.all([brandName(), getStoreContact(), getBrand()]);
+  // A client store promises no reply time or returns it hasn't set; the demo's wording stays as it was.
+  const clientStore = !!brand && brand.slug !== DEMO_STORE_SLUG;
   const hasDirect = Boolean(contact.email || contact.phone || contact.whatsapp);
 
   return (
@@ -24,9 +27,11 @@ export default async function ContactPage() {
         <p className={styles.kicker}>Contact</p>
         <h1 className={styles.title}>Write to the {name} team.</h1>
         <p className={styles.lead}>
-          For help with an order, sizing, returns or anything else, reach out and a member of the
+          {clientStore
+            ? 'For help with an order, sizing or anything else, get in touch below. Include your order number if your question is about an order.'
+            : `For help with an order, sizing, returns or anything else, reach out and a member of the
           team will get back to you within one business day. Include your order number if your
-          question is about an order.
+          question is about an order.`}
         </p>
         <div className={styles.contactGrid}>
           {contact.email && (
