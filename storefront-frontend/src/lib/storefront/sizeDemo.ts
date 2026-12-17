@@ -7,6 +7,13 @@ const A = '/size-demo';
 export interface DemoLink {
   label: string;
   href: string;
+  /**
+   * A client store's footer line filled from its dashboard (Store details): the label
+   * and link come from that setting, and the line is left out when it is blank.
+   * `line` picks one line of the address (0 or 1; see addressLines in siteContent.ts).
+   */
+  contact?: 'whatsapp' | 'phone' | 'email' | 'address';
+  line?: number;
 }
 
 export interface DemoProduct {
@@ -394,3 +401,4 @@ export function sizeDemo(store?: { slug: string; subdomain?: string | null; name
   if (store.slug === DEMO_STORE_SLUG) return SIZE_DEMO;
   return storeTemplate(store);
 }
+

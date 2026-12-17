@@ -250,4 +250,10 @@ class SiteSettings(IdMixin, TenantMixin, TimestampMixin, Base):
     # The thin bar above the header ("Free shipping over ₹999"); hidden when empty.
     announcement_text: Mapped[str | None] = mapped_column(String(160), nullable=True)
     announcement_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The promo bar as separate messages, each with its own link: [{"text", "link"}].
+    # NULL: not set (the store's template or the single announcement above is used).
+    announcement_messages: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # What checkout promises beside the order summary: [{"icon", "title", "text"}].
+    # NULL: not set (the store's template's lines, else a generic pair).
+    checkout_promises: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

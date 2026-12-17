@@ -293,6 +293,7 @@ export default function OrderSummaryPanel({
         </div>
       </div>
 
+      {(promises ?? CLASSIC_PROMISES).length > 0 && (
       <div className={styles.trustPanel}>
         {(promises ?? CLASSIC_PROMISES).map(promise => {
           const Icon = PROMISE_ICONS[promise.icon];
@@ -309,6 +310,7 @@ export default function OrderSummaryPanel({
           );
         })}
       </div>
+      )}
 
       <button type="submit" className={styles.placeOrderBtn} disabled={!canPlaceOrder || placeOrderPending}>
         {submitLabel}

@@ -52,3 +52,8 @@ class Store(IdMixin, TenantMixin, TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The design (home, menu, header logo) comes from a code template the Ecommee
+    # team maintains: the dashboard shows a note instead of design controls.
+    design_managed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )

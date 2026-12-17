@@ -158,5 +158,23 @@ export interface SiteSettings {
   /** The thin bar above the header (Customise store). Left out of a save = unchanged. */
   announcement_text?: string | null;
   announcement_link?: string | null;
+  /** The promo bar as separate messages, each with its own link; null: not set (the single line above is used). */
+  announcement_messages?: PromoMessage[] | null;
+  /** The lines beside the order summary at checkout; null: not set (the store's default text). */
+  checkout_promises?: CheckoutPromise[] | null;
   updated_at?: string | null;
+}
+
+export interface PromoMessage {
+  text: string;
+  /** A page of the store ("/products") or an https link; null: plain text. */
+  link: string | null;
+}
+
+export type CheckoutPromiseIcon = "truck" | "return" | "shield" | "support";
+
+export interface CheckoutPromise {
+  icon: CheckoutPromiseIcon;
+  title: string;
+  text: string;
 }

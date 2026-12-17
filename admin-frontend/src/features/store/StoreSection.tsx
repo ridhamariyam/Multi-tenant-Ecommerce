@@ -160,6 +160,7 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
           <Field label="Store address" hint="Changing it breaks links shoppers saved to the old address.">
             <input value={form.subdomain} onChange={set("subdomain")} maxLength={63} />
           </Field>
+          {!store.design_managed && (
           <Field
             label="Template"
             hint={allTemplates ? undefined : store.theme === CLASSIC
@@ -175,9 +176,17 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
               ))}
             </select>
           </Field>
-          {colour("primary_color", "Primary colour", "Header text, buttons and links.")}
-          {colour("secondary_color", "Accent colour", "Footer and highlights.")}
-          <Field label="Logo URL" hint="An image link (PNG or SVG, transparent background). Leave empty to show the store name." wide>
+          )}
+          {/* A store with the Ecommee team's design: its colours and header logo come from that design. */}
+          {!store.design_managed && colour("primary_color", "Primary colour", "Header text, buttons and links.")}
+          {!store.design_managed && colour("secondary_color", "Accent colour", "Footer and highlights.")}
+          <Field
+            label="Logo URL"
+            hint={store.design_managed
+              ? "Used in order emails and the payment window. The logo on your website is part of your design, managed by the Ecommee team."
+              : "An image link (PNG or SVG, transparent background). Leave empty to show the store name."}
+            wide
+          >
             <input value={form.logo_url} onChange={set("logo_url")} placeholder="https://…" maxLength={2048} />
           </Field>
           <Field label="Favicon URL" hint="Small square icon shown in the browser tab." wide>

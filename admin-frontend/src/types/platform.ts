@@ -42,6 +42,8 @@ export interface Store {
   secondary_color: string | null;
   published: boolean;
   published_at: string | null;
+  /** The Ecommee team manages this store's design (home, menu, header logo): no design controls. */
+  design_managed?: boolean;
 }
 
 export interface BrandMembership {

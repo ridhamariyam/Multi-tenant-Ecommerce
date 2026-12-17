@@ -111,6 +111,7 @@ export const camaleonPayyans: ClientRefine = base => ({
   header: {
     logo: logo.src,
     logoAlt: base.name,
+    // Saved in their Site settings (promo bar), which the storefront uses first; these are the defaults.
     promo: [
       { text: 'Style for Every Generation', link: SHOP },
       { text: 'Delivery across Kerala: ₹100', link: '/policies/shipping-returns' },
@@ -230,6 +231,7 @@ export const camaleonPayyans: ClientRefine = base => ({
     },
   ],
   // Beside the checkout's order summary: only what is true of this shop (onboarding form, 12 Dec 2026).
+  // Saved in their Site settings (checkout box), which the storefront uses first; these are the defaults.
   checkoutPromises: [
     { icon: 'truck', title: 'Delivery across Kerala', text: '₹100 by India Post, about 5 days' },
     { icon: 'shield', title: 'Secure online payment', text: 'UPI, card or net banking, through Razorpay' },
@@ -241,7 +243,8 @@ export const camaleonPayyans: ClientRefine = base => ({
       {
         title: 'Help',
         links: [
-          { label: 'WhatsApp +91 94461 13511', href: WHATSAPP },
+          // From Store details (WhatsApp number), like the Contact page.
+          { label: 'WhatsApp', href: WHATSAPP, contact: 'whatsapp' },
           { label: 'Contact Us', href: '/contact' },
           { label: 'Delivery', href: '/policies/shipping-returns' },
           { label: 'No returns or exchanges', href: '/policies/shipping-returns' },
@@ -263,8 +266,9 @@ export const camaleonPayyans: ClientRefine = base => ({
       {
         title: 'Visit us',
         links: [
-          { label: 'YMCA Building, near private bus stand', href: MAP },
-          { label: 'Konni, Pathanamthitta, Kerala', href: MAP },
+          // From Store details (address), in two lines: its first two parts, then the rest.
+          { label: 'Address', href: MAP, contact: 'address', line: 0 },
+          { label: 'Address, line 2', href: MAP, contact: 'address', line: 1 },
           { label: 'About Us', href: '/about' },
           { label: 'Privacy Policy', href: '/policies/privacy' },
           { label: 'Terms & Conditions', href: '/policies/terms' },
@@ -277,6 +281,7 @@ export const camaleonPayyans: ClientRefine = base => ({
     privacyLabel: 'privacy policy',
     emailPlaceholder: '',
     rating: null,
+    // Replaced by the socials in Store details (the storefront fills them from there).
     socials: [
       { network: 'instagram', label: `${base.name} on Instagram`, href: INSTAGRAM },
       { network: 'facebook', label: `${base.name} on Facebook`, href: FACEBOOK },

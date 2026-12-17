@@ -10,7 +10,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
-import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import { storeDesign } from '@/lib/storefront/siteContent';
 import type { RetailSkin } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
@@ -58,7 +58,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
   // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.
   // The size-style home is Classic's look; any other template draws its own.
-  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : sizeDemo(brand);
+  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : await storeDesign(brand);
   // The demo wears Classic's own palette, not the store's colours.
   const skin = demo?.skin;
   const style = demo

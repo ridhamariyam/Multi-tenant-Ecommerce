@@ -4,6 +4,7 @@ import { apiRequest } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { fallbackTheme } from '@/lib/storefront/themeFallback';
 import type { ThemeDocument } from '@/types/theme';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 
 /**
  * Which brand's store this request is for, from `GET /storefront/resolve`.
@@ -143,6 +144,10 @@ export interface StoreSite {
   socials: Record<string, string>;
   copyright: string | null;
   announcement: { text: string; link: string | null } | null;
+  /** The promo bar's messages from the dashboard; null: not set (the template's, else `announcement`). */
+  announcementMessages: { text: string; link: string | null }[] | null;
+  /** The checkout box's lines from the dashboard; null: not set (the template's, else a generic pair). */
+  checkoutPromises: CheckoutPromise[] | null;
 }
 
 /** Kept for the pages that only need contact details. */
@@ -157,6 +162,8 @@ const NO_SITE: StoreSite = {
   socials: {},
   copyright: null,
   announcement: null,
+  announcementMessages: null,
+  checkoutPromises: null,
 };
 
 interface SiteResponse {
@@ -169,6 +176,8 @@ interface SiteResponse {
   copyright_text: string | null;
   announcement_text?: string | null;
   announcement_link?: string | null;
+  announcement_messages?: { text: string; link: string | null }[] | null;
+  checkout_promises?: CheckoutPromise[] | null;
 }
 
 /** One request per render, shared like getStorefront(). Never throws: this is optional chrome. */
@@ -187,6 +196,8 @@ export const getStoreSite = cache(async (): Promise<StoreSite> => {
       announcement: site.announcement_text
         ? { text: site.announcement_text, link: site.announcement_link || null }
         : null,
+      announcementMessages: site.announcement_messages ?? null,
+      checkoutPromises: site.checkout_promises ?? null,
     };
   } catch {
     return NO_SITE;

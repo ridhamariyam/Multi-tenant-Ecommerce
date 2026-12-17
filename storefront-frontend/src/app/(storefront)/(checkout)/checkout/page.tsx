@@ -2,7 +2,7 @@ import { addressApi } from '@/lib/api/addresses';
 import { checkoutApi, couponApi } from '@/lib/api/orders';
 import { getAccessToken } from '@/lib/auth/session';
 import { storeTemplate } from '@/clients/shared/storeTemplate';
-import { getBrand } from '@/lib/storefront/brand';
+import { getBrand, getStoreSite } from '@/lib/storefront/brand';
 import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import type { Address } from '@/types/addresses';
@@ -17,11 +17,15 @@ import GuestCheckout from './_components/GuestCheckout';
  * customer a failed call degrades to an empty address list and no preview
  * rather than crashing, and the form surfaces the real error on its next action.
  */
-/** A client store's own checkout promises (its template's, else only what holds for every shop); the demo keeps Classic's. */
+/**
+ * A client store's own checkout promises: its dashboard's (Site settings), else its template's,
+ * else only what holds for every shop. The demo keeps Classic's.
+ */
 async function shopPromises(): Promise<CheckoutPromise[] | undefined> {
   const brand = await getBrand();
   if (!brand || brand.slug === DEMO_STORE_SLUG) return undefined;
-  return storeTemplate(brand).checkoutPromises ?? [
+  const site = await getStoreSite();
+  return site.checkoutPromises ?? storeTemplate(brand).checkoutPromises ?? [
     { icon: 'shield', title: 'Secure payment', text: 'Paid through Razorpay; your card details never reach us' },
     { icon: 'support', title: 'Help with your order', text: 'See Contact for how to reach us' },
   ];

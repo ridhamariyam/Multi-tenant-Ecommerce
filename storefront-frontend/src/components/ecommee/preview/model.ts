@@ -112,6 +112,8 @@ export function previewSite(store: PreviewStore): StoreSite {
     socials: store.instagram.trim() ? { instagram: store.instagram.trim() } : {},
     copyright: null,
     announcement: parts.length ? { text: parts.join(' | '), link: '/products' } : null,
+    announcementMessages: null,
+    checkoutPromises: null,
   };
 }
 

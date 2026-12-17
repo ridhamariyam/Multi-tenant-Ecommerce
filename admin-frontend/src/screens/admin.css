@@ -585,3 +585,8 @@ input, select, textarea { max-width: 100%; }
 .basic-tabs a { flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; color: var(--muted); text-decoration: none; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -3px; white-space: nowrap; }
 .basic-tabs a:hover { color: var(--accent); }
 .basic-tabs a.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+/* A store whose design the Ecommee team manages: a note in place of design controls. */
+.design-managed p { margin: 0 0 12px; }
+.design-managed .whatsapp-button { background: #1f9d55; border-color: #1f9d55; color: #fff; font-weight: 600; }
+.design-managed .whatsapp-button:hover { background: #17834a; border-color: #17834a; }
