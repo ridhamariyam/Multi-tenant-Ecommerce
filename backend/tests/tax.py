@@ -126,6 +126,7 @@ async def sign_off_tax(session: AsyncSession, tenant: Tenant) -> TaxSetup:
             state_code=SELLER_GSTIN[:2],
             shipping_sac_code=SHIPPING_SAC,
             registration_status="REGISTERED",
+            gst_enabled=True,  # GST registered: off unless switched on
             accounting_software="NONE",
             configuration_status="ACTIVE",
             updated_by_id=approver.id,

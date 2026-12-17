@@ -188,9 +188,10 @@ class GstSettings(IdMixin, TenantMixin, TimestampMixin, Base):
     )
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    # False: the store charges no GST at all (e.g. not registered).
+    # "GST registered": True adds GST at checkout and requires an HSN code on every
+    # item; False (the default) charges no GST and needs no HSN codes.
     gst_enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default="true"
+        Boolean, nullable=False, default=False, server_default="false"
     )
     # Classification assumed for a product with no HSN code; NULL assumes nothing,
     # so such products fall back. Each line priced this way is flagged for review.

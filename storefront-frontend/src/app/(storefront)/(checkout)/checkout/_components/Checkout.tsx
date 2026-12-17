@@ -491,6 +491,7 @@ export default function Checkout({
       onAttemptFailed: message => toast.error(message),
       keyId: brand.razorpayKeyId,
       storeName: brand.name,
+      storeImage: brand.iconUrl,
     })
       .then(outcome => {
         if (outcome.kind === 'dismissed') {

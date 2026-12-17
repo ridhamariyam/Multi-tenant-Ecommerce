@@ -54,8 +54,15 @@ async def set_gst(client, admin_headers):
 
 
 @pytest_asyncio.fixture(loop_scope="session")
+async def gst_registered(set_gst):
+    """These suites price on the system rules, which only a GST-registered store uses."""
+    await set_gst()
+
+
+@pytest_asyncio.fixture(loop_scope="session")
 async def category(client, admin_headers) -> dict:
-    return await make_category(client, admin_headers, name="Kurtas")
+    # A GST-registered store needs an HSN code on every item: the category's covers its products.
+    return await make_category(client, admin_headers, name="Kurtas", hsn_code="6204")
 
 
 @pytest_asyncio.fixture(loop_scope="session")

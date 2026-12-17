@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import UUID
 
+import pytest
 from sqlalchemy import select, update
 
 from app.catalogue.models import Product
@@ -14,6 +15,10 @@ from app.pricing.models import GstDefaultRule
 from app.pricing.tax_engine import TaxEngine, TaxLineInput
 from tests.catalogue.factories import PRODUCTS
 from tests.gst_defaults.conftest import GST, STOREFRONT_TAX
+
+
+# Checkout on the system rules: a GST-registered store (GST is off unless switched on).
+pytestmark = pytest.mark.usefixtures("gst_registered")
 
 
 def dec(value) -> Decimal:
@@ -222,7 +227,7 @@ async def test_a_discount_can_bring_a_piece_under_the_threshold(session, tenant,
         [
             TaxLineInput(
                 key="k", product_id=product.id, category_id=product.category_id, quantity=1,
-                amount=dec("2600.00"),
+                amount=dec("2600.00"), category_hsn=category["hsn_code"],
             )
         ],
         discount=dec("200.00"), charges=dec("0.00"), buyer_state=None,

@@ -68,8 +68,8 @@ class TaxProfile:
     def of(cls, gst: GstSettings | None, tax: TaxSettings | None) -> TaxProfile:
         confirmed = tax is not None and tax.is_active and tax.confirmed_by_ca
         charges_rate = tax.tax_percentage if confirmed else None
-        if gst is None:
-            return cls(charges_rate=charges_rate)
+        if gst is None:  # nothing saved: not GST registered, so no GST (user, 2026-12-18)
+            return cls(enabled=False, charges_rate=charges_rate)
         return cls(
             enabled=gst.gst_enabled and gst.registration_status != "NOT_REGISTERED",
             prices_include_gst=gst.prices_include_gst,
@@ -175,13 +175,6 @@ class TaxEngine:
         profile = TaxProfile.of(
             await self.session.scalar(gst_query), await self.session.scalar(tax_query)
         )
-        # No GST on Basic: prices are final, checkout needs no HSN or rate, and
-        # neither the bill nor the order carries tax lines (user, 2026-12-18).
-        from app.subscriptions.entitlements import charges_no_gst  # pricing loads before subscriptions
-
-        if profile.enabled and await charges_no_gst(self.session, self.tenant_id):
-            profile.enabled = False
-            profile.charges_rate = None
         return profile
 
     async def rules_on(self, on: date) -> list[GstDefaultRule]:
@@ -256,6 +249,13 @@ class TaxEngine:
             )
 
         mapping = by_product.get(line.product_id) or by_category.get(line.category_id)
+        # A GST-registered store sells nothing without an HSN code (on the product,
+        # its category, or a CA-confirmed rate): checkout refuses the bag.
+        if not (hsn or (mapping is not None and mapping.hsn_code)):
+            raise ConflictError(
+                "An item in your bag can't be sold yet: the store has not given it an HSN code.",
+                error_code=TaxErrorCode.HSN_REQUIRED,
+            )
         if mapping is not None:
             return RateResolution(
                 mapping.gst_rate, TaxSource.APPROVED_OVERRIDE, TaxVerification.VERIFIED,

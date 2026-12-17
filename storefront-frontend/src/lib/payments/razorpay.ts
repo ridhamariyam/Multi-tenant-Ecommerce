@@ -61,7 +61,14 @@ export async function payWithRazorpay(
     onAttemptFailed,
     keyId,
     storeName,
-  }: { onAttemptFailed?: (message: string) => void; keyId?: string | null; storeName?: string } = {},
+    storeImage,
+  }: {
+    onAttemptFailed?: (message: string) => void;
+    keyId?: string | null;
+    storeName?: string;
+    /** The store's icon or logo (absolute URL) for the payment window's header. */
+    storeImage?: string | null;
+  } = {},
 ): Promise<CheckoutOutcome> {
   // The brand's own Razorpay key (from /storefront/resolve); the build-time key
   // only for deployments that still configure it.
@@ -79,6 +86,7 @@ export async function payWithRazorpay(
       amount: request.amount,
       currency: request.currency,
       name: storeName || 'Checkout',
+      ...(storeImage && { image: storeImage }),
       description: `Order #${request.orderNumber}`,
       prefill: {
         name: request.name,

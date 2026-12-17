@@ -93,8 +93,10 @@ async def test_the_setup_checklist_tracks_what_is_missing(platform, session, mak
 
     assert data["ready_to_sell"] is False
     assert data["required_done"] < data["required_total"]
-    for key in ("contact", "products", "gst", "tax_rates", "charges_tax", "plan", "publish"):
+    for key in ("contact", "products", "plan", "publish"):
         assert items[key]["required"] is True and items[key]["done"] is False, key
+    # A new store is not GST registered: nothing to set up for tax until it switches GST on.
+    assert not {"gst", "tax_rates", "charges_tax"} & set(items)
     assert items["payments"]["path"] == "/integrations" and items["shiprocket"]["done"] is False
     assert items["delivery"]["done"] is True  # new brands get working defaults to review
 

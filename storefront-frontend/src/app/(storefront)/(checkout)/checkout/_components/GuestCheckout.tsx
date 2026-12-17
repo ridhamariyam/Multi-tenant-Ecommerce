@@ -339,13 +339,14 @@ export default function GuestCheckout({ availableOffers, promises }: { available
 /** Open Razorpay for a guest order and confirm the payment; true once confirmed. */
 async function payGuestOrder(
   payment: NonNullable<ReturnType<typeof pendingOnlinePayment>>,
-  brand: { razorpayKeyId: string | null; name: string },
+  brand: { razorpayKeyId: string | null; name: string; iconUrl: string | null },
 ): Promise<boolean> {
   try {
     const outcome = await payWithRazorpay(payment, {
       onAttemptFailed: text => toast.error(text),
       keyId: brand.razorpayKeyId,
       storeName: brand.name,
+      storeImage: brand.iconUrl,
     });
     if (outcome.kind === 'dismissed') {
       toast.info('Payment not completed. Your order is saved -- you can pay below.');
