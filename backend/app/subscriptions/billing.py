@@ -444,7 +444,11 @@ async def handle_webhook(
         raise ValidationError("Webhook body is not a JSON object")
     name = str(event.get("event", ""))[:60]
     payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
-    is_pack = name in ("payment.captured", "order.paid") and (payment.get("notes") or {}).get("purpose") == "credit_pack"
+    purpose = (payment.get("notes") or {}).get("purpose") if name in ("payment.captured", "order.paid") else None
+    is_pack = purpose == "credit_pack"
+    is_setup_fee = purpose == "setup_fee"
+    if is_setup_fee:
+        is_pack = True  # recorded per order, like a pack (handled below)
     if not name.startswith("subscription.") and not is_pack:
         return "ignored"
     entity = ((event.get("payload") or {}).get("subscription") or {}).get("entity") or {}
@@ -486,6 +490,13 @@ async def handle_webhook(
             )
         return outcome
 
+    if is_setup_fee:
+        from app.subscriptions import setup_fee
+
+        outcome, reason, fee_tenant = await setup_fee.apply_webhook_payment(session, payment)
+        if outcome == "duplicate":
+            outcome, reason = "ignored", "setup fee already recorded for this payment"
+        return await finish(outcome, reason, fee_tenant)
     if is_pack:
         from app.subscriptions.packs import apply_webhook_payment
 

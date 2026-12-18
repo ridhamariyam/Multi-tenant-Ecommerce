@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { getBilling } from "../../api/billing";
+import { confirmSetupFee, getBilling, startSetupFeeCheckout } from "../../api/billing";
 import type { Plan } from "../../api/billing";
 import { ApiError } from "../../api/client";
 import { getApplication, isApplication, saveApplication, submitApplication, uploadPicture } from "../../api/onboarding";
 import type { Answers, Application, SignupProduct } from "../../api/onboarding";
 import { listMyBrands, registerBrand } from "../../api/platform";
 import { useAuth } from "../../auth/AuthContext";
-import StatusMessage from "../../components/common/StatusMessage";
-import { usePlanCheckout } from "../billing/usePlanCheckout";
+import { payOrder } from "../billing/razorpayCheckout";
 import { forgetReferral, referralCode, rememberReferral } from "../referrals/referralCode";
 import InReview from "./InReview";
 import "./onboarding.css";
@@ -393,15 +392,15 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   app: Application | null; save: (part: Partial<Answers>, extra?: { plan_code?: string; billing_period?: string }) => Promise<Application>;
   onBack?: () => void; onSubmitted: (a: Application) => void;
 }) {
+  const { merchant } = useAuth();
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [online, setOnline] = useState(false);
   const [setupPaid, setSetupPaid] = useState(false);
   const [plan, setPlan] = useState<string>(app?.plan_code ?? "");
   const [period, setPeriod] = useState<"monthly" | "yearly">(app?.billing_period ?? "monthly");
   const [missing, setMissing] = useState<string[]>([]);
-  const { busy, error, run } = useRunner();
+  const { busy, error, errors, run } = useRunner();
   const submit = async () => onSubmitted((await submitApplication()).data);
-  const { action, pay } = usePlanCheckout(() => { void run({}, submit); });
   useEffect(() => {
     getBilling().then((r) => {
       setPlans(r.data.plans.filter((p) => p.is_public && (p.code === "BASIC" || p.code === "PRO")));
@@ -410,49 +409,71 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
     }).catch(() => setPlans([]));
   }, []);
   const chosen = plans?.find((p) => p.code === plan);
-  const price = chosen ? (period === "yearly" ? chosen.yearly_price : chosen.monthly_price) : 0;
-  // A setup fee the team already recorded as paid is never charged again.
+  const yearly = period === "yearly";
+  const priceOf = (p: Plan) => (yearly ? `${rupees(p.yearly_price)}/year` : `${rupees(p.monthly_price)}/month`);
+  // Sign-up takes only the one-time setup fee; the plan is paid after the client reviews the finished store.
+  // A setup fee already paid (or recorded by the team) is never charged again.
   const setup = chosen && !setupPaid ? chosen.setup_fee : 0;
-  const total = chosen ? price + setup : 0;
+
+  /** Pays the setup fee in Razorpay; true once it is confirmed. */
+  async function paySetupFee(code: string): Promise<boolean> {
+    const c = (await startSetupFeeCheckout(code)).data;
+    let failed: string | null = null;
+    const result = await payOrder(
+      { keyId: c.key_id, orderId: c.order_id, amount: c.amount, description: c.label, email: merchant?.email },
+      (message) => { failed = message; },
+    );
+    if (result.kind === "dismissed") throw new Error(failed ?? "Payment window closed. Nothing was charged.");
+    const { kind: _kind, ...signed } = result;
+    void _kind;
+    await confirmSetupFee(signed);
+    setSetupPaid(true);
+    return true;
+  }
+
+  const submitLabel = !chosen ? "Choose a plan" : online && setup > 0 ? `Pay ${rupees(setup)} setup fee` : "Send for review";
   return (
-    <Step title="Plan & pay" lead="Choose your plan. The first payment includes the one-time setup: we build your store for you." busy={busy || action.busy} error={error}
-      onBack={onBack} submit={online ? `Pay ${rupees(total)}` : "Send for review"} onSubmit={(e) => {
+    <Step title="Plan & pay" lead="Choose your plan. Today you pay only the one-time setup fee: we build your store, and your plan starts after you see it working." busy={busy} error={error}
+      onBack={onBack} submit={submitLabel} onSubmit={(e) => {
         e.preventDefault();
-        void run(plan ? {} : { plan: "Choose a plan." }, async () => {
+        void run(plan ? {} : { plan: "Choose Basic or Pro first." }, async () => {
           const saved = await save({}, { plan_code: plan, billing_period: period });
           setMissing(saved.missing);
           if (saved.missing.length) return;
-          if (online) await pay(plan, period);
-          else await submit();
+          if (online && setup > 0) await paySetupFee(plan);
+          await submit();
         });
       }}>
-      <StatusMessage status={action.status} />
       {!plans ? <p className="state" role="status">Loading plans…</p> : (
         <fieldset className="onboarding-plans">
           <legend className="field-label">Plan</legend>
           {plans.map((p) => (
             <label key={p.code} className={plan === p.code ? "onboarding-plan selected" : "onboarding-plan"}>
-              <input type="radio" name="plan" checked={plan === p.code} onChange={() => setPlan(p.code)} aria-label={`${p.name} ${rupees(p.monthly_price)} a month`} />
+              <input type="radio" name="plan" checked={plan === p.code} onChange={() => setPlan(p.code)} aria-label={`${p.name} ${priceOf(p)}`} />
               <strong>{p.name}</strong>
-              <span>{rupees(p.monthly_price)}/month{setupPaid ? " · setup paid" : ` · ${rupees(p.setup_fee)} one-time setup`}</span>
+              <span>{priceOf(p)}{setupPaid ? " · setup paid" : ` · ${rupees(p.setup_fee)} one-time setup`}</span>
               <span className="muted">Up to {p.code === "PRO" ? 15 : 5} products added for you</span>
             </label>
           ))}
         </fieldset>
       )}
+      {errors.plan && <p className="field-error" role="alert">{errors.plan}</p>}
       <fieldset className="onboarding-choices">
         <legend className="field-label">Billing</legend>
         <label><input type="radio" name="period" checked={period === "monthly"} onChange={() => setPeriod("monthly")} /> Monthly</label>
-        <label><input type="radio" name="period" checked={period === "yearly"} onChange={() => setPeriod("yearly")} /> Yearly</label>
+        <label><input type="radio" name="period" checked={yearly} onChange={() => setPeriod("yearly")} /> Yearly</label>
       </fieldset>
       {chosen && (
         <div className="onboarding-total">
-          <span>First payment</span>
-          <strong>{rupees(total)}</strong>
-          <span className="muted">{setup > 0 ? `${rupees(price)} plan + ${rupees(setup)} one-time setup` : `${rupees(price)} plan (setup fee already paid)`}</span>
+          <span>Pay today</span>
+          <strong>{setup > 0 ? rupees(setup) : rupees(0)}</strong>
+          <span className="muted">
+            {setup > 0 ? "One-time setup fee." : "Setup fee already paid."}{" "}
+            Then {priceOf(chosen)}, from when your store goes live.
+          </span>
         </div>
       )}
-      {!online && <p className="muted">After you send your details we'll message you on WhatsApp with a payment link.</p>}
+      {!online && setup > 0 && <p className="muted">After you send your details we&apos;ll message you on WhatsApp with a payment link for the setup fee.</p>}
       {missing.length > 0 && (
         <div className="status status-error" role="alert">
           <p>A few things are missing:</p>
