@@ -33,7 +33,6 @@ from app.subscriptions.constants import (
     FEATURES,
     NEVER_FEATURES,
     NOT_INCLUDED_FEATURES,
-    PRO_ONLY_FEATURES,
     SUPPORT_WHATSAPP,
     LIMIT_LABELS,
     SOFT_LIMITS,
@@ -197,6 +196,8 @@ class BillingRead(BaseModel):
     upgrade: NextPaymentRead | None = None
     # Off: a Basic merchant asks the team on WhatsApp instead of paying for Pro here.
     self_upgrade: bool = False
+    # False while the store is in setup (before the client's review): nothing can be paid yet.
+    checkout_open: bool = True
     order_limit: OrderLimitNotice | None = None
 
 
@@ -299,12 +300,13 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     from app.subscriptions.order_limit import notice as order_limit_notice
 
     over = await order_limit_notice(session, tenant_id)
+    open_for_checkout = await billing.checkout_open(session, tenant_id, sub)
     await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
         in_setup=setting_up,
         exempt=bool(sub and sub.billing_exempt),
-        is_basic=not ent.unrestricted and ent.plan_code is not None and not any(f.value in ent.features for f in PRO_ONLY_FEATURES),
+        is_basic=not ent.unrestricted and ent.plan_code is not None and ent.basic_terms,
         enabled_features=sorted(ent.features),
         support_whatsapp=SUPPORT_WHATSAPP,
         paused_by_team=bool(sub and sub.paused_at),
@@ -338,6 +340,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         next_payment=next_payment,
         upgrade=upgrade,
         self_upgrade=get_settings().merchant_self_upgrade,
+        checkout_open=open_for_checkout,
         order_limit=OrderLimitNotice(**over) if over else None,
     )
 

@@ -226,6 +226,7 @@ class BillingErrorCode(ErrorCode):
     FEATURE_NOT_IN_PLAN = "FEATURE_NOT_IN_PLAN"
     QUOTA_EXHAUSTED = "QUOTA_EXHAUSTED"
     PACK_NOT_FOUND = "PACK_NOT_FOUND"
+    STORE_IN_SETUP = "STORE_IN_SETUP"
 
 
 class IntegrationErrorCode(ErrorCode):

@@ -43,6 +43,7 @@ def _pack(code: str) -> dict:
 
 async def start_checkout(session: AsyncSession, tenant: Tenant, code: str) -> dict[str, Any]:
     pack = _pack(code)
+    await billing.require_checkout_open(session, tenant.id)
     ent = await get_entitlements(session, tenant.id)
     if ent.trialing:
         raise PermissionDeniedError(

@@ -151,6 +151,42 @@ async def _custom_razorpay_plan(session: AsyncSession, tenant: Tenant, plan: Sub
     return str(created["id"])
 
 
+# Stages where the client has not seen the finished store yet: nothing can be paid.
+_SETUP_STAGES_CLOSED = ("REGISTERED", "SETUP_FEE_PAID", "IN_SETUP")
+IN_SETUP_MESSAGE = (
+    "Your store is being set up. You'll pay the first month after you've reviewed it."
+)
+
+
+async def checkout_open(
+    session: AsyncSession, tenant_id: uuid.UUID, subscription: BrandSubscription | None = None
+) -> bool:
+    """Whether the brand may start a checkout (a plan or a pack).
+
+    Closed while the team is building the store (in setup, before the client's
+    review): the first month is paid after the review. Opens when the team
+    moves the store to Review.
+    """
+    from app.lifecycle.models import StoreSetup
+    from app.subscriptions.service import in_setup
+
+    if subscription is None:
+        subscription = await session.scalar(
+            select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id)
+        )
+    if not in_setup(subscription):
+        return True
+    stage = await session.scalar(select(StoreSetup.stage).where(StoreSetup.tenant_id == tenant_id))
+    return stage is not None and stage not in _SETUP_STAGES_CLOSED
+
+
+async def require_checkout_open(
+    session: AsyncSession, tenant_id: uuid.UUID, subscription: BrandSubscription | None = None
+) -> None:
+    if not await checkout_open(session, tenant_id, subscription):
+        raise ValidationError(IN_SETUP_MESSAGE, error_code=BillingErrorCode.STORE_IN_SETUP)
+
+
 async def start_checkout(
     session: AsyncSession, tenant: Tenant, plan_code: str, billing_period: str = "monthly"
 ) -> dict[str, Any]:
@@ -170,6 +206,7 @@ async def start_checkout(
     subscription = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant.id))
     if subscription is None:
         raise ConflictError("This brand has no subscription record.")
+    await require_checkout_open(session, tenant.id, subscription)
     if custom and subscription.plan_id != plan.id:
         # A Custom price is quoted per brand by the platform team; only a brand put on it pays it.
         raise ValidationError("Choose one of the listed plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
@@ -179,12 +216,11 @@ async def start_checkout(
         and subscription.status in (SubscriptionStatus.ACTIVE.value, SubscriptionStatus.TRIALING.value)
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
-    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id and subscription.status in (
-        SubscriptionStatus.ACTIVE.value, SubscriptionStatus.PAST_DUE.value
-    ):  # fmt: skip
+    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id:
         current = await session.get(SubscriptionPlan, subscription.plan_id)
         if current is not None and current.code == "BASIC" and plan.code == "PRO":
-            # A paid Basic store moves to Pro through the team for now (the days already paid are worked out by hand).
+            # A Basic store (paid, on trial or after its review) moves to Pro through the
+            # team for now (days already paid and the setup-fee difference are worked out by hand).
             raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
 
     razorpay_plan_id = (

@@ -19,7 +19,7 @@ function billing(features: Record<string, boolean>) {
 }
 
 /** Merchant mode with a brand open; `billingResponse` undefined = billing never answers. */
-async function setup(path: string, opts: { features?: Record<string, boolean> | null; role?: string; permissions?: string[]; pending?: boolean; brands?: number } = {}) {
+async function setup(path: string, opts: { features?: Record<string, boolean> | null; role?: string; permissions?: string[]; pending?: boolean; brands?: number; billingExtra?: Record<string, unknown> } = {}) {
   savePlatformTokens("platform-access", "platform-refresh");
   setBrandId("brand-1");
   const features = opts.features === undefined ? BASIC_FEATURES : opts.features;
@@ -30,7 +30,7 @@ async function setup(path: string, opts: { features?: Record<string, boolean> | 
     route("GET", "/admin/reports/sales", () => ok({ rows: [], summary: { orders: 0, revenue: "0", average_order_value: "0" }, currency: "INR" })),
     route("GET", "/brand/setup", () => ok({ required_done: 1, required_total: 1, items: [] })),
     route("GET", "/brands/me", () => ok(Array.from({ length: opts.brands ?? 1 }, (_, i) => ({ membership_id: `m${i}`, role: "OWNER", basic: i === 0, brand: { id: `brand-${i + 1}`, name: `B${i}` }, store: null })))),
-    route("GET", "/brand/billing", () => (features === null ? { status: 403, body: { success: false, error: { code: "X", message: "no" } } } : ok(billing(features)))),
+    route("GET", "/brand/billing", () => (features === null ? { status: 403, body: { success: false, error: { code: "X", message: "no" } } } : ok({ ...billing(features), ...opts.billingExtra }))),
     route("GET", "/brand/store", () => ok({ id: "s", name: "Shop", subdomain: "shop", url: "http://shop", theme: "classic", logo_url: null, favicon_url: null, primary_color: null, secondary_color: null, published: true, published_at: null })),
     (_url, init) => ((init.method ?? "GET") === "GET" ? ok([]) : undefined),
   );
@@ -75,6 +75,16 @@ describe("Basic console menu", () => {
     for (const label of LOCKED) expect(within(nav).getByRole("link", { name: new RegExp(`^${label}`) })).toHaveClass("nav-locked");
     expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
     expect(within(nav).queryByRole("button", { name: "Switch brand" })).not.toBeInTheDocument();
+  });
+
+  it("lists a Pro screen the team switched on for the store (coupons) as a normal entry, the rest still locked", async () => {
+    const nav = await setup("/orders", { billingExtra: { is_basic: true, enabled_features: ["coupons", "priority_support", "audit_log"] } });
+    await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
+    const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
+    expect(labels).toEqual([...BASIC_MENU, "Coupons", ...LOCKED.filter((l) => l !== "Coupons")]);
+    expect(within(nav).getByRole("link", { name: /^Coupons/ })).not.toHaveClass("nav-locked");
+    for (const label of LOCKED.filter((l) => l !== "Coupons")) expect(within(nav).getByRole("link", { name: new RegExp(`^${label}`) })).toHaveClass("nav-locked");
+    expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
   });
 
   it("puts Products, Categories and Stock on one tab strip", async () => {

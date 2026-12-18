@@ -34,7 +34,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
   const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > openedAt;
   // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
-  const canPayOnline = (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
+  const closed = data.checkout_open === false; // in setup, before the client's review (the API refuses checkouts too)
+  const canPayOnline = !closed && (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
 
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";
@@ -73,7 +74,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !data.in_setup && !confirming && (
+      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !data.in_setup && !closed && !confirming && (
         <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => setConfirming(true)}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>

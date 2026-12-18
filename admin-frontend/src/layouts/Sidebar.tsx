@@ -20,6 +20,10 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const current = useBasicEntry();
   const allowed = (item: NavItem) =>
     (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
+  // On Basic, a Pro screen the team switched on for this store (e.g. coupons) is a normal entry, not a locked one.
+  const proScreens = basic ? BASIC_LOCKED.filter(allowed) : [];
+  const unlocked = proScreens.filter((item) => !!item.feature && hasFeature(billing, item.feature));
+  const locked = proScreens.filter((item) => !unlocked.includes(item));
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
       <div className="brand"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span><span className="brand-workspace">Admin workspace</span></div>
@@ -32,10 +36,15 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
           <NavIcon path={item.path} /><span>{item.label}</span>
         </NavLink>
       ))}
-      {ready && basic && (
+      {ready && basic && unlocked.map((item) => (
+        <NavLink key={item.path} to={item.path} onClick={onNavigate}>
+          <NavIcon path={item.path} /><span>{item.label}</span>
+        </NavLink>
+      ))}
+      {ready && basic && locked.length > 0 && (
         <div>
           <div className="nav-group">Available on Pro</div>
-          {BASIC_LOCKED.filter(allowed).map((item) => (
+          {locked.map((item) => (
             <NavLink key={item.path} to={item.path} onClick={onNavigate} className={({ isActive }) => `nav-locked${isActive ? " active" : ""}`}>
               <NavIcon path={item.path} /><span>{item.label}</span><LockIcon />
             </NavLink>

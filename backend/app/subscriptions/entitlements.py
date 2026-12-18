@@ -68,6 +68,9 @@ class Entitlements:
     unrestricted: bool = False
     # The platform's demo store: no billing, no limits, never paused.
     exempt: bool = False
+    # On Basic terms: the plan (or Custom quote) itself has none of Pro's tools.
+    # Per-store overrides don't count: a Basic store the team gave coupons is still Basic.
+    basic_terms: bool = False
 
     @property
     def trialing(self) -> bool:
@@ -138,6 +141,7 @@ def _entitlements(sub: BrandSubscription, plan: SubscriptionPlan, custom: Custom
         yearly_price=source.yearly_price,
         setup_fee=source.setup_fee,
         exempt=bool(getattr(sub, "billing_exempt", False)),
+        basic_terms=not any(f.value in plan_features(source) for f in PRO_ONLY_FEATURES),
     )
 
 
@@ -336,10 +340,10 @@ def feature_required(feature: Feature):
 async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """Whether the brand is on Basic terms: a known plan with none of Pro's tools.
 
-    True for the BASIC plan and for Custom quotes built on Basic. A brand with
-    no plan (unrestricted) is not Basic.
+    True for the BASIC plan and for Custom quotes built on Basic, also when the
+    team switched a Pro tool on for the store (e.g. coupons): the store keeps the
+    simple console and the Basic billing page. A brand with no plan
+    (unrestricted) is not Basic.
     """
     ent = await get_entitlements(session, tenant_id)
-    if ent.unrestricted or ent.plan_code is None:
-        return False
-    return not any(f.value in ent.features for f in PRO_ONLY_FEATURES)
+    return not ent.unrestricted and ent.plan_code is not None and ent.basic_terms

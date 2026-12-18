@@ -59,6 +59,8 @@ function BillingView({ initial }: { initial: Billing }) {
 
   const checkout = usePlanCheckout(update, action);
   const upgrade = (plan: Plan) => checkout.pay(plan.code);
+  // In setup, before the client's review: only the plan card; nothing can be paid (the API refuses it too).
+  const closed = data.checkout_open === false;
 
   async function buyPack(pack: Pack) {
     const started = await action.run(() => startPackCheckout(pack.code), null, "Could not start the payment");
@@ -132,13 +134,13 @@ function BillingView({ initial }: { initial: Billing }) {
         )}
       </section>
 
-      {data.packs && <MeteredUsage data={data} busy={action.busy || !data.online_billing} onBuy={buyPack} />}
+      {!closed && data.packs && <MeteredUsage data={data} busy={action.busy || !data.online_billing} onBuy={buyPack} />}
 
-      {!data.online_billing && (
+      {!closed && !data.online_billing && (
         <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the Ecomme team to change plans.</div>
       )}
 
-      <div className="billing-plans">
+      {!closed && <div className="billing-plans">
         {data.plans.map((plan) => {
           const isCurrent = plan.code === current?.code;
           // On the free trial (or paused) the current plan still needs paying for.
@@ -175,7 +177,7 @@ function BillingView({ initial }: { initial: Billing }) {
             </section>
           );
         })}
-      </div>
+      </div>}
       <p className="muted billing-note">
         {Number(data.tax_percent) > 0
           ? `Plan prices are before ${Number(data.tax_percent)}% tax. `

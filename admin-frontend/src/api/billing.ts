@@ -102,6 +102,8 @@ export interface Billing {
   upgrade?: NextPayment | null;
   /** Off: Basic merchants ask the team on WhatsApp to move to Pro. */
   self_upgrade?: boolean;
+  /** False while the store is in setup (before the client's review): no plan or pack can be paid yet. */
+  checkout_open?: boolean;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;

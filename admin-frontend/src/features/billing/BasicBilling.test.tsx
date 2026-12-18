@@ -10,7 +10,7 @@ import BillingSection from "./BillingSection";
 
 const NONE = { lookbooks: false, team_roles: false };
 
-type Extra = { self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null };
+type Extra = { self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
 function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
   return {
     plan: { ...plan, currency: "INR", features: NONE }, effective_plan: { ...plan, currency: "INR", features: NONE },
@@ -146,5 +146,47 @@ describe("Plan & billing on Basic", () => {
     expect(screen.queryByRole("button", { name: /Pay/ })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/trial|31 Jan/i);
   });
+
+  it("in setup, offers no payment and no Pro checkout even with self-upgrade on: only WhatsApp", () => {
+    const pro = { code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1499000, setup_fee: 150000, is_public: true, currency: "INR", features: {} };
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2026-12-21T14:49:30Z", setupPaid: true }, true,
+      { in_setup: true, checkout_open: false, self_upgrade: true, plans: [pro], trial_days_left: null }));
+    expect(screen.getByText("First month due after your review")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ask about Pro on WhatsApp" })).toBeInTheDocument();
+  });
+
+  it("hides Pay whenever the server says checkout is closed", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2026-12-21T14:49:30Z", setupPaid: false }, true, { checkout_open: false }));
+    expect(screen.queryByRole("button", { name: /Pay/ })).not.toBeInTheDocument();
+  });
+
+  it("a Basic store with coupons switched on gets this page, not the plan grid", async () => {
+    mockFetch(
+      route("GET", "/brand/billing", () => ok(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2026-12-21T14:49:30Z", setupPaid: true }, true,
+        { in_setup: true, checkout_open: false, is_basic: true, trial_days_left: null }))),
+      route("GET", "/brand/referrals", () => ok({ code: "x", link: "x", referrals: [] })),
+    );
+    render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
+    expect(await screen.findByText("First month due after your review")).toBeInTheDocument();
+    expect(screen.queryByText(/Current plan:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Choose|Pay for|Switch to/ })).not.toBeInTheDocument();
+  });
 });
 
+describe("Plan & billing in setup, not on Basic", () => {
+  it("shows only the plan card: no plan grid, no packs, nothing to pay", async () => {
+    const proPlan = { code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1499000, setup_fee: 150000, is_public: true };
+    const data = { ...billing(proPlan, { status: "TRIALING", end: "2026-12-28T00:00:00Z", setupPaid: true }, true, { in_setup: true, checkout_open: false, is_basic: false, trial_days_left: null }),
+      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, published_look_limit: null, monthly_message_quota: 0, monthly_ai_images: 0 }],
+      packs: [{ code: "MESSAGES_1000", label: "1,000 messages", kind: "message", credits: 1000, price: 39900 }] };
+    mockFetch(
+      route("GET", "/brand/billing", () => ok(data)),
+      route("GET", "/brand/referrals", () => ok({ code: "x", link: "x", referrals: [] })),
+    );
+    render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
+    expect(await screen.findByText("In setup: the first month is paid after you review your store")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Choose|Pay for|Switch to|Buy/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Pro" })).not.toBeInTheDocument();
+  });
+});
