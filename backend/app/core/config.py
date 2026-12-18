@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     # Referral rewards (a free month per referred brand). Off: no rewards are
     # settled (no refunds, no extensions) and the console hides the referral card.
     feature_referrals: bool = False
+    # Where ecommee.online's enquiry form is emailed. Unset: the sending address
+    # itself (EMAIL_FROM_ADDRESS, the team Gmail). Also lands in the team inbox.
+    team_inbox_email: str | None = None
+    site_enquiry_rate_limit_attempts: int = 5
+    site_enquiry_rate_limit_window_seconds: int = 3600
     # Merchants may type Razorpay API keys themselves (off: the team enters them).
     merchant_razorpay_keys: bool = False
     # Basic merchants may move themselves to Pro from the console (off: they

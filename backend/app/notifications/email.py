@@ -50,6 +50,7 @@ CLIENT_KINDS = frozenset({
     "payment-received", "pack-receipt", "trial-ending", "renewal-due", "payment-overdue",
     "new-order", "monthly-summary", "order-limit", "order-limit-80", "usage-products-80", "usage-products-100",
     "quota-80", "quota-100", "smtp-check",
+    "site-enquiry",  # ecommee.online enquiry form, to the Ecommee team itself
 })  # fmt: skip
 
 

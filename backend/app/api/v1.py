@@ -47,6 +47,7 @@ from app.themes import router as themes
 from app.users import router as users
 from app.virtual_models import router as virtual_models
 from app.wishlist import router as wishlist
+from app.website import enquiry as website_enquiry
 
 api_router = APIRouter()
 
@@ -117,5 +118,6 @@ for router in (
     lifecycle.router,
     growth.router,
     growth.storefront_router,
+    website_enquiry.router,
 ):
     api_router.include_router(router)

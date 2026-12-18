@@ -106,13 +106,17 @@ NOTE_DOMAIN_REQUEST = "domain_request"
 NOTE_CHANGE_REQUEST = "change_request"
 NOTE_MISSED_PAYMENT = "missed_payment"
 NOTE_ORDER_LIMIT = "order_limit"
-NOTE_KINDS = (NOTE_RAZORPAY_HELP, NOTE_DOMAIN_REQUEST, NOTE_CHANGE_REQUEST, NOTE_MISSED_PAYMENT, NOTE_ORDER_LIMIT)
+NOTE_SITE_ENQUIRY = "site_enquiry"  # ecommee.online enquiry form (no client yet)
+NOTE_KINDS = (
+    NOTE_RAZORPAY_HELP, NOTE_DOMAIN_REQUEST, NOTE_CHANGE_REQUEST, NOTE_MISSED_PAYMENT, NOTE_ORDER_LIMIT, NOTE_SITE_ENQUIRY,
+)  # fmt: skip
 NOTE_LABELS = {
     NOTE_RAZORPAY_HELP: "Razorpay help request",
     NOTE_DOMAIN_REQUEST: "Custom domain request",
     NOTE_CHANGE_REQUEST: "Change request",
     NOTE_MISSED_PAYMENT: "Missed payment",
     NOTE_ORDER_LIMIT: "Order limit",
+    NOTE_SITE_ENQUIRY: "Website enquiry",
 }
 
 
