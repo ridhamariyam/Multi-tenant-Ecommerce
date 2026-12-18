@@ -203,4 +203,17 @@ describe("GST & invoicing page", () => {
     const body = JSON.parse(calls.find((c) => c.init.method === "PUT")!.init.body as string);
     expect(body).toMatchObject({ gst_enabled: true, default_classification: null, fallback_gst_rate: "12" });
   });
+
+  it("turns GST registered off with one switch", async () => {
+    const { calls } = mockFetch(route("PUT", "/admin/gst", (_url, init) => ok({ ...gst, ...JSON.parse(init.body as string) })), ...base(ALL, "ADMIN"));
+    renderPage();
+
+    const registered = await screen.findByLabelText("This store is GST registered");
+    expect(registered).toBeChecked();
+    await userEvent.click(registered);
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
+
+    await waitFor(() => expect(calls.some((c) => c.init.method === "PUT")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.init.method === "PUT")!.init.body as string)).toMatchObject({ gst_enabled: false });
+  });
 });

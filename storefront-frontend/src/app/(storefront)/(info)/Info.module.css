@@ -115,3 +115,36 @@
 .prose ul, .prose ol { margin: 0 0 16px; padding-left: 22px; }
 .prose li { margin-bottom: 6px; }
 .prose a { color: var(--ink); text-decoration: underline; }
+
+/* A client store's info pages (not the demo: data-store-pages is set only off the demo) wear the shop's
+   own retail skin, like its header, home and shop pages: white, its text and brand colours, the body font,
+   bold sans-serif headings and 4px corners in place of the editorial cream, serif and bronze. */
+:global([data-store-pages='retail']) .page {
+  --ink: var(--s-text);
+  --ink-soft: color-mix(in srgb, var(--s-text) 78%, #fff);
+  --muted: var(--s-muted);
+  --line: var(--s-line);
+  --cream: #fff;
+  --accent: var(--s-primary);
+  font-family: inherit;
+}
+:global([data-store-pages='retail']) .wrap { padding-top: clamp(32px, 5vw, 64px); padding-bottom: clamp(48px, 7vw, 96px); }
+:global([data-store-pages='retail']) .kicker { font-weight: 700; letter-spacing: 0.14em; margin-bottom: 12px; }
+:global([data-store-pages='retail']) .title,
+:global([data-store-pages='retail']) .sectionTitle {
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--s-dark);
+}
+:global([data-store-pages='retail']) .title { font-size: clamp(30px, 4.5vw, 44px); line-height: 1.1; margin-bottom: 20px; }
+:global([data-store-pages='retail']) .sectionTitle { font-size: clamp(20px, 2.4vw, 24px); }
+:global([data-store-pages='retail']) .contactGrid { gap: 16px; }
+:global([data-store-pages='retail']) .contactCard { border: 0; border-radius: 4px; background: var(--s-card); padding: 22px 24px; }
+:global([data-store-pages='retail']) .contactLabel { font-weight: 700; color: var(--s-primary); letter-spacing: 0.12em; }
+:global([data-store-pages='retail']) .contactValue { font-weight: 600; }
+:global([data-store-pages='retail']) .contactValue a:hover { color: var(--s-primary); }
+:global([data-store-pages='retail']) .faqQ { color: var(--s-dark); }
+:global([data-store-pages='retail']) .prose h2,
+:global([data-store-pages='retail']) .prose h3 { color: var(--s-dark); font-weight: 700; }
+:global([data-store-pages='retail']) .prose a { color: var(--s-primary); }

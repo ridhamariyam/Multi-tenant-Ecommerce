@@ -15,10 +15,14 @@ import PagesTab from "./PagesTab";
 import SiteSettingsTab from "./SiteSettingsTab";
 import type { CmsTab } from "./websiteMap";
 import { TAB_LABELS } from "./websiteMap";
+import DesignManagedNote from "../../components/common/DesignManagedNote";
+import { useDesignManaged } from "../../hooks/useDesignManaged";
 
 const TAB_ORDER: CmsTab[] = ["overview", "home", "site", "pages", "faqs", "navigation", "blog", "media"];
 
 function CmsSection() {
+  // A store with a code template (the Ecommee team's design): its home and menu don't come from here.
+  const managed = useDesignManaged();
   const { can } = useAuth();
   const [tab, setTab] = useState<CmsTab>("overview");
   const [siteDirty, setSiteDirty] = useState(false);
@@ -35,11 +39,11 @@ function CmsSection() {
         tabs={TAB_ORDER.map((key) => ({ key, label: TAB_LABELS[key] }))}
       />
       {tab === "overview" && <OverviewTab onOpen={setTab} />}
-      {tab === "home" && <HomeSectionsTab />}
+      {tab === "home" && (managed ? <DesignManagedNote what="Home page" /> : <HomeSectionsTab />)}
       {tab === "site" && <SiteSettingsTab onDirtyChange={setSiteDirty} />}
       {tab === "pages" && <PagesTab />}
       {tab === "faqs" && <FaqTab />}
-      {tab === "navigation" && <NavigationTab />}
+      {tab === "navigation" && (managed ? <DesignManagedNote what="Menu" /> : <NavigationTab />)}
       {tab === "blog" && <BlogTab />}
       {tab === "media" && <MediaTab />}
       {pendingLeave && <ConfirmDialog title="Unsaved changes" message="You have unsaved changes. Do you want to discard them?" cancelLabel="Continue editing" confirmLabel="Discard changes" onCancel={cancelLeave} onConfirm={discardLeave} />}

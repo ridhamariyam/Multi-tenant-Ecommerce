@@ -377,3 +377,17 @@ def test_the_new_section_types_validate_and_refuse_bad_settings():
     document["sections"].append({"id": "too-many", "type": "stats", "settings": {"items": [{"value": "1", "label": "x"}] * 5}})
     with pytest.raises(ValidationError):
         ThemeDocument.model_validate(document)
+
+
+async def test_a_store_says_whether_the_ecommee_team_manages_its_design(platform, brand_a, session):
+    from sqlalchemy import update
+
+    from app.stores.models import Store
+
+    before = (await platform.get(STORE, headers=brand_a.headers)).json()["data"]
+    await session.execute(update(Store).where(Store.tenant_id == brand_a.id).values(design_managed=True))
+    await session.commit()
+    after = (await platform.get(STORE, headers=brand_a.headers)).json()["data"]
+
+    assert before["design_managed"] is False  # every store starts with its own design controls
+    assert after["design_managed"] is True

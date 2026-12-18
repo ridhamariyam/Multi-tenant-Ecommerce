@@ -55,3 +55,8 @@ class Store(IdMixin, TenantMixin, TimestampMixin, Base):
     # Pro: ads tracking IDs, put on the storefront only while the plan has ads_tracking.
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
     ga_measurement_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # The design (home, menu, header logo) comes from a code template the Ecommee
+    # team maintains: the dashboard shows a note instead of design controls.
+    design_managed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )

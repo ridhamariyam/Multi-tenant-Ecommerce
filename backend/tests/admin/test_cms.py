@@ -477,6 +477,43 @@ async def test_the_announcement_bar_is_saved_on_its_own_and_validated(client, ad
         assert (await client.put(f"{CMS}/site", json=bad, headers=admin_headers)).status_code == 422
 
 
+async def test_promo_messages_and_the_checkout_box_are_saved_and_validated(client, admin_headers):
+    await client.put(f"{CMS}/site", json=SITE, headers=admin_headers)
+    promo = [{"text": " Delivery across Kerala: ₹100 ", "link": "/policies/shipping-returns"},
+             {"text": "Pay online: UPI, card or net banking", "link": " "}]
+    box = [{"icon": "truck", "title": "Delivery across Kerala", "text": "₹100 by India Post, about 5 days"},
+           {"icon": "support", "title": "Help on WhatsApp", "text": "+91 94461 13511"}]
+
+    saved = await client.put(
+        f"{CMS}/site", json={"announcement_messages": promo, "checkout_promises": box}, headers=admin_headers
+    )
+    public = (await client.get(f"{STOREFRONT_CMS}/site")).json()["data"]
+
+    assert saved.status_code == 200, saved.text
+    assert public["announcement_messages"] == [
+        {"text": "Delivery across Kerala: ₹100", "link": "/policies/shipping-returns"},
+        {"text": "Pay online: UPI, card or net banking", "link": None},
+    ]
+    assert public["checkout_promises"] == box
+    # Only the fields sent change.
+    assert public["tagline"] == "Everyday and ethnic wear"
+    # An empty list is kept (show nothing); null is "not set" (the store's defaults).
+    emptied = await client.put(f"{CMS}/site", json={"announcement_messages": []}, headers=admin_headers)
+    assert emptied.json()["data"]["announcement_messages"] == []
+    unset = await client.put(f"{CMS}/site", json={"checkout_promises": None}, headers=admin_headers)
+    assert unset.json()["data"]["checkout_promises"] is None
+    for bad in (
+        {"announcement_messages": [{"text": "  ", "link": None}]},
+        {"announcement_messages": [{"text": "Hi", "link": "javascript:alert(1)"}]},
+        {"announcement_messages": [{"text": "x" * 81, "link": None}]},
+        {"announcement_messages": [{"text": f"m{i}", "link": None} for i in range(7)]},
+        {"checkout_promises": [{"icon": "rocket", "title": "Fast", "text": ""}]},
+        {"checkout_promises": [{"icon": "truck", "title": "", "text": ""}]},
+        {"checkout_promises": [{"icon": "truck", "title": f"t{i}", "text": ""} for i in range(5)]},
+    ):
+        assert (await client.put(f"{CMS}/site", json=bad, headers=admin_headers)).status_code == 422, bad
+
+
 async def test_the_storefront_gets_empty_settings_before_any_are_saved(client, tenant):
     response = await client.get(f"{STOREFRONT_CMS}/site")
 

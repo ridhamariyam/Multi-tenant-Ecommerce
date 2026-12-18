@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cod.models import CodSettings
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.responses import ApiResponse, ok
@@ -50,6 +51,7 @@ class StorefrontStoreRead(BaseModel):
 class StorefrontPaymentsRead(BaseModel):
     online: bool  # the brand has a working Razorpay account connected
     razorpay_key_id: str | None  # public by design: Razorpay Checkout needs it
+    cod: bool = False  # the store takes cash on delivery (limits per order still apply at checkout)
 
 
 class PlatformHomeRead(BaseModel):
@@ -149,6 +151,7 @@ async def resolve_storefront(
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Host, Authorization"
     key_id = await gateway.public_key_id(session, tenant.id)
+    cod = await session.scalar(select(CodSettings.is_enabled).where(CodSettings.tenant_id == tenant.id))
     theme = await published_document(session, tenant, store)
     return ok(
         StorefrontResolveRead(
@@ -169,7 +172,7 @@ async def resolve_storefront(
                 primary_color=store.primary_color,
                 secondary_color=store.secondary_color,
             ),
-            payments=StorefrontPaymentsRead(online=key_id is not None, razorpay_key_id=key_id),
+            payments=StorefrontPaymentsRead(online=key_id is not None, razorpay_key_id=key_id, cod=bool(cod)),
             preview=not store.published,
             theme=theme,
             platform_home=platform_home(request, tenant),

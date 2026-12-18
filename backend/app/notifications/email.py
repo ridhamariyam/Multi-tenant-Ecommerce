@@ -104,8 +104,24 @@ async def enqueue(
     return bool(result.rowcount)
 
 
-def simple_html(title: str, paragraphs: list[str], button: tuple[str, str] | None = None) -> str:
-    """A plain, mail-client-safe layout. Text is escaped; links are attributes."""
+def simple_html(
+    title: str,
+    paragraphs: list[str],
+    button: tuple[str, str] | None = None,
+    logo: tuple[str, str] | None = None,
+) -> str:
+    """A plain, mail-client-safe layout. Text is escaped; links are attributes.
+
+    `logo` is (https url, alt): the store's logo above the title (only an absolute https
+    picture, since mail clients cannot fetch anything else).
+    """
+    head = ""
+    if logo and logo[0].startswith("https://"):
+        url, alt = logo
+        head = (
+            f'<p style="margin:0 0 20px"><img src="{html.escape(url, quote=True)}" '
+            f'alt="{html.escape(alt, quote=True)}" style="max-height:48px;max-width:220px;border:0"></p>'
+        )
     body = "".join(f'<p style="margin:0 0 14px">{html.escape(p)}</p>' for p in paragraphs)
     if button:
         label, url = button
@@ -118,7 +134,7 @@ def simple_html(title: str, paragraphs: list[str], button: tuple[str, str] | Non
         '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;'
         'color:#222;background:#f6f6f6;margin:0;padding:24px">'
         '<div style="max-width:560px;margin:0 auto;background:#fff;padding:28px;border-radius:8px">'
-        f'<h1 style="font-size:20px;margin:0 0 18px">{html.escape(title)}</h1>{body}</div></body></html>'
+        f'{head}<h1 style="font-size:20px;margin:0 0 18px">{html.escape(title)}</h1>{body}</div></body></html>'
     )
 
 

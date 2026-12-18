@@ -175,7 +175,7 @@ class GstSettingsUpdate(StrictModel):
     )
     configuration_status: Literal["DRAFT", "PENDING_CA_CONFIRMATION", "ACTIVE"] = "DRAFT"
     prices_include_gst: bool = False
-    gst_enabled: bool = True
+    gst_enabled: bool = False
     default_classification: Literal["APPAREL"] | None = Field(
         default=DEFAULT_TAX_CLASSIFICATION,
         description="Classification assumed for products without an HSN code; null assumes none",
@@ -203,7 +203,7 @@ class GstSettingsRead(BaseModel):
     accounting_software: str = "NOT_DECIDED"
     configuration_status: str = "DRAFT"
     prices_include_gst: bool = False
-    gst_enabled: bool = True
+    gst_enabled: bool = False
     default_classification: str | None = DEFAULT_TAX_CLASSIFICATION
     fallback_gst_rate: Decimal | None = None
     defaults_reviewed_at: datetime | None = None

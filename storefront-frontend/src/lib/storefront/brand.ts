@@ -6,6 +6,7 @@ import { NO_FEATURES } from '@/lib/storefront/features';
 import type { StorefrontFeatures } from '@/lib/storefront/features';
 import { fallbackTheme } from '@/lib/storefront/themeFallback';
 import type { ThemeDocument } from '@/types/theme';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 
 /**
  * Which brand's store this request is for, from `GET /storefront/resolve`.
@@ -38,6 +39,8 @@ export interface StorefrontBrand {
   onlinePayments: boolean;
   /** Public Razorpay key id for Checkout; null when online payment is off. */
   razorpayKeyId: string | null;
+  /** The store takes cash on delivery (true when an older API doesn't say). */
+  cashOnDelivery: boolean;
   /** Only on the platform's root domain: show the Ecommee website, not a shop. */
   platformHome: PlatformHome | null;
   /** Shoppers may sign in, see their account and keep a wishlist (Growth and up). False on Basic: guest orders only. */
@@ -78,7 +81,7 @@ interface ResolveResponse {
     primary_color: string | null;
     secondary_color: string | null;
   };
-  payments?: { online: boolean; razorpay_key_id: string | null };
+  payments?: { online: boolean; razorpay_key_id: string | null; cod?: boolean };
   /** Absent from an API older than the theme engine. */
   theme?: ThemeDocument;
   platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
@@ -132,6 +135,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
         themeDocument,
         onlinePayments: payments?.online ?? false,
         razorpayKeyId: payments?.razorpay_key_id ?? null,
+        cashOnDelivery: payments?.cod ?? true,
         platformHome: home ? { signupUrl: home.signup_url, consoleUrl: home.console_url, demoUrl: home.demo_url } : null,
         customerAccounts: accounts ?? true,
         preview: preview ?? false,
@@ -175,6 +179,10 @@ export interface StoreSite {
   socials: Record<string, string>;
   copyright: string | null;
   announcement: { text: string; link: string | null } | null;
+  /** The promo bar's messages from the dashboard; null: not set (the template's, else `announcement`). */
+  announcementMessages: { text: string; link: string | null }[] | null;
+  /** The checkout box's lines from the dashboard; null: not set (the template's, else a generic pair). */
+  checkoutPromises: CheckoutPromise[] | null;
 }
 
 /** Kept for the pages that only need contact details. */
@@ -189,6 +197,8 @@ const NO_SITE: StoreSite = {
   socials: {},
   copyright: null,
   announcement: null,
+  announcementMessages: null,
+  checkoutPromises: null,
 };
 
 interface SiteResponse {
@@ -201,6 +211,8 @@ interface SiteResponse {
   copyright_text: string | null;
   announcement_text?: string | null;
   announcement_link?: string | null;
+  announcement_messages?: { text: string; link: string | null }[] | null;
+  checkout_promises?: CheckoutPromise[] | null;
 }
 
 /** One request per render, shared like getStorefront(). Never throws: this is optional chrome. */
@@ -219,6 +231,8 @@ export const getStoreSite = cache(async (): Promise<StoreSite> => {
       announcement: site.announcement_text
         ? { text: site.announcement_text, link: site.announcement_link || null }
         : null,
+      announcementMessages: site.announcement_messages ?? null,
+      checkoutPromises: site.checkout_promises ?? null,
     };
   } catch {
     return NO_SITE;

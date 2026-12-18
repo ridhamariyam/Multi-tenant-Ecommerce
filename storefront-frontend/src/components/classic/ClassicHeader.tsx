@@ -129,8 +129,11 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
     { label: 'Shop All', href: '/products' },
   ];
   const announcement = brand.site?.announcement ?? null;
+  // A template's promo bar (a client store's already holds its dashboard messages), else the
+  // store's messages from Site settings, else its single announcement split at "|".
   const promo: PromoMessage[] =
     demo?.promo ??
+    brand.site?.announcementMessages ??
     (announcement
       ? announcement.text.split('|').map(text => ({ text: text.trim(), link: announcement.link })).filter(m => m.text)
       : []);

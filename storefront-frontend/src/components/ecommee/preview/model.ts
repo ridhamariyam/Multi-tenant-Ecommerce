@@ -113,6 +113,8 @@ export function previewSite(store: PreviewStore): StoreSite {
     socials: store.instagram.trim() ? { instagram: store.instagram.trim() } : {},
     copyright: null,
     announcement: parts.length ? { text: parts.join(' | '), link: '/products' } : null,
+    announcementMessages: null,
+    checkoutPromises: null,
   };
 }
 
@@ -132,6 +134,7 @@ export function previewBrand(store: PreviewStore, origin: string): StorefrontBra
     themeDocument: BASIC_THEME,
     onlinePayments: true,
     razorpayKeyId: null,
+    cashOnDelivery: false,
     platformHome: null,
     // The preview is a Basic store: guest orders only.
     customerAccounts: false,

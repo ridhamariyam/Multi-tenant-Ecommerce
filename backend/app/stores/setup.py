@@ -92,7 +92,7 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
                   "GSTIN, legal name and address for tax invoices, confirmed by your CA.",
                   bool(gst and gst.configuration_status == "ACTIVE"), True, "/gst"),
         SetupItem("tax_rates", "Tax & invoicing", "HSN codes and GST rates",
-                  "A CA-confirmed HSN/GST rate for your categories or products; checkout refuses items without one.",
+                  "An HSN code on every product or its category, and a CA-confirmed GST rate; checkout refuses items without an HSN code.",
                   bool(rates), True, "/gst"),
         SetupItem("charges_tax", "Tax & invoicing", "Tax on shipping/COD charges",
                   "The GST rate on delivery and COD charges, confirmed by your CA.",
@@ -124,6 +124,8 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
     ]  # fmt: skip
     if not flags.enabled(flags.PlatformFlag.SHIPROCKET):  # parked: merchants use their own courier
         items = [i for i in items if i.key not in ("shiprocket", "pickup")]
+    if not (gst and gst.gst_enabled):  # not GST registered: no tax, nothing to set up
+        items = [i for i in items if i.group != "Tax & invoicing"]
     return items
 
 

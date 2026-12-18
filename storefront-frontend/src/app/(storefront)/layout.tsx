@@ -10,7 +10,8 @@ import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
 import { getBrand, getStoreSite } from '@/lib/storefront/brand';
-import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
+import { storeDesign } from '@/lib/storefront/siteContent';
 import type { RetailSkin } from '@/lib/storefront/sizeDemo';
 import { PRESETS } from '@/lib/storefront/themeFallback';
 import { themeStyle } from '@/lib/storefront/theme';
@@ -58,7 +59,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
   // Classic (every plan; Basic's only template) has its own size.co.uk header and footer.
   // SIZE_DEMO=1 (local dev only): Classic with size.co.uk's own content, for reference.
   // The size-style home is Classic's look; any other template draws its own.
-  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : sizeDemo(brand);
+  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : await storeDesign(brand);
   // The demo wears Classic's own palette, not the store's colours.
   const skin = demo?.skin;
   const style = demo
@@ -79,11 +80,14 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
     : brand
       ? themeStyle(brand.themeDocument.tokens, brand)
       : undefined;
+  // Client stores (every Classic store but the demo) also dress their info pages in their skin;
+  // the demo's pages stay exactly as they are.
+  const storePages = skin && brand?.slug !== DEMO_STORE_SLUG ? 'retail' : undefined;
   const classic = demo !== null || (brand?.themeDocument.template ?? 'classic') === 'classic';
 
   return (
     <StorefrontShell user={user} cart={cart} wishlist={wishlist}>
-      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-skin={skin ? 'retail' : undefined}>
+      <div className={`page-wraper ${pageStyles.page} ${layoutStyles.shell}`} style={style} data-skin={skin ? 'retail' : undefined} data-store-pages={storePages}>
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}

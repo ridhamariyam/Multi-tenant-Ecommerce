@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -26,6 +27,9 @@ from app.cms.constants import (
 from app.core.pagination import PageParams
 from app.core.schemas import PartialUpdate, StrictModel
 from app.core.slugs import slugify as core_slugify
+
+# A path on the store ("/products") or an https link.
+LINK_PATTERN = r"^(/([^/\s]\S*)?|https://\S+)$"
 
 Slug = Field(default=None, max_length=MAX_SLUG_LENGTH, pattern=SLUG_PATTERN)
 Title = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
@@ -449,6 +453,39 @@ MAX_SOCIAL_URL_LENGTH = 500
 SOCIAL_NETWORKS = ("instagram", "facebook", "x", "youtube", "pinterest", "tiktok", "linkedin")
 
 
+class AnnouncementMessage(StrictModel):
+    """One promo bar message; `link` is a path on the store or an https link (optional)."""
+
+    text: str = Field(min_length=1, max_length=80)
+    link: str | None = Field(default=None, max_length=500, pattern=LINK_PATTERN)
+
+    @field_validator("text")
+    @classmethod
+    def _strip_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
+
+    @field_validator("link", mode="before")
+    @classmethod
+    def _blank_link(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+
+class CheckoutPromise(StrictModel):
+    """One line of the checkout box beside the order summary."""
+
+    icon: Literal["truck", "return", "shield", "support"]
+    title: str = Field(min_length=1, max_length=40)
+    text: str = Field(default="", max_length=80)
+
+    @field_validator("title", "text")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+
 class SiteSettingsUpdate(StrictModel):
     """Everything is optional; a blank field is shown as nothing on the website."""
 
@@ -463,7 +500,11 @@ class SiteSettingsUpdate(StrictModel):
     copyright_text: str | None = Field(default=None, max_length=255)
     announcement_text: str | None = Field(default=None, max_length=160)
     # A path on the store ("/products") or an https link.
-    announcement_link: str | None = Field(default=None, max_length=500, pattern=r"^(/([^/\s]\S*)?|https://\S+)$")
+    announcement_link: str | None = Field(default=None, max_length=500, pattern=LINK_PATTERN)
+    # The promo bar's messages (up to 6), each with its own link; null leaves it unset.
+    announcement_messages: list[AnnouncementMessage] | None = Field(default=None, max_length=6)
+    # The checkout box (up to 4 lines); null leaves it unset.
+    checkout_promises: list[CheckoutPromise] | None = Field(default=None, max_length=4)
 
     _logo = field_validator("logo_url")(_image)
 
@@ -526,6 +567,8 @@ class SiteSettingsRead(BaseModel):
     copyright_text: str | None = None
     announcement_text: str | None = None
     announcement_link: str | None = None
+    announcement_messages: list[AnnouncementMessage] | None = None
+    checkout_promises: list[CheckoutPromise] | None = None
     updated_at: datetime | None = None
 
 
@@ -541,3 +584,5 @@ class StorefrontSite(BaseModel):
     copyright_text: str | None = None
     announcement_text: str | None = None
     announcement_link: str | None = None
+    announcement_messages: list[AnnouncementMessage] | None = None
+    checkout_promises: list[CheckoutPromise] | None = None

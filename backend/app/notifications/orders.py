@@ -53,7 +53,11 @@ def confirmation(order: Order, tenant: Tenant, store: Store | None, currency: st
     ]
     subject = f"{brand}: order {order.order_number} confirmed"
     text = "\n\n".join(paragraphs + ([track] if track else []))
-    html_body = email.simple_html(f"Order {order.order_number} confirmed", paragraphs, ("Track your order", track) if track else None)
+    logo = (store.logo_url if store else None) or tenant.logo_url
+    html_body = email.simple_html(
+        f"Order {order.order_number} confirmed", paragraphs, ("Track your order", track) if track else None,
+        logo=(logo, brand) if logo else None,
+    )
     return subject, text, html_body
 
 

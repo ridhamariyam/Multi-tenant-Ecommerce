@@ -10,7 +10,10 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { SiteSettings, SocialNetwork } from "../../types/cms";
 import { SOCIAL_NETWORKS } from "../../types/cms";
+import DesignManagedNote from "../../components/common/DesignManagedNote";
+import { useDesignManaged } from "../../hooks/useDesignManaged";
 import MediaPicker from "./MediaPicker";
+import { CheckoutBoxPanel, checkoutProblem, checkoutToSave, PromoPanel, promoProblem, promoToSave } from "./StoreTextPanels";
 import { siteFieldErrors, siteProblem } from "./siteRules";
 
 const NETWORK_NAMES: Record<SocialNetwork, string> = {
@@ -26,12 +29,13 @@ const NETWORK_NAMES: Record<SocialNetwork, string> = {
 // Website-wide content shown in the header and footer of every page.
 function SiteSettingsTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const site = useApi(() => getSite(), []);
+  const managed = useDesignManaged();
   if (site.error) return <div className="status status-error">{site.error}</div>;
   if (!site.data) return <div className="state">Loading…</div>;
-  return <SiteForm initial={site.data} onDirtyChange={onDirtyChange} />;
+  return <SiteForm key={String(managed)} initial={site.data} managed={managed} onDirtyChange={onDirtyChange} />;
 }
 
-function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyChange: (dirty: boolean) => void }) {
+function SiteForm({ initial, managed, onDirtyChange }: { initial: SiteSettings; managed: boolean; onDirtyChange: (dirty: boolean) => void }) {
   const { can } = useAuth();
   const canSave = can(P.cmsPublish);
   const action = useAction();
@@ -48,6 +52,8 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
     setAttempted(true);
     const problem = siteProblem(f);
     if (problem) return;
+    const listProblem = promoProblem(f.announcement_messages ?? []) ?? checkoutProblem(f.checkout_promises ?? []);
+    if (listProblem) return action.setStatus({ type: "error", text: listProblem });
     setAttempted(false);
     const blank = (v: string | null) => (v && v.trim() ? v.trim() : null);
     action.run(
@@ -62,6 +68,9 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
           address: blank(f.address),
           social_links: Object.fromEntries(Object.entries(f.social_links).filter(([, url]) => url && url.trim()).map(([k, url]) => [k, url!.trim()])),
           copyright_text: blank(f.copyright_text),
+          // Emptied: a store with its own design shows no bar / no box; any other store goes back to its defaults.
+          announcement_messages: promoToSave(f.announcement_messages ?? [], managed ? [] : null),
+          checkout_promises: checkoutToSave(f.checkout_promises ?? [], managed ? [] : null),
         });
         setF(saved.data);
         setBaseline(JSON.stringify(saved.data));
@@ -77,6 +86,10 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
       {!canSave && <p className="notice">You can view these settings; saving them needs the “publish website content” permission.</p>}
       <StatusMessage status={action.status} />
       <fieldset disabled={!canSave} className="form" style={{ border: 0, padding: 0, margin: 0 }}>
+        {managed ? (
+          <DesignManagedNote what="Logo and footer text" />
+        ) : (
+        <>
         <div className="panel">
           <h3>Logo</h3>
           <div className="grid-2">
@@ -99,6 +112,9 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
             <Field label="Copyright line" hint="e.g. © 2026 Your Brand. All rights reserved."><input value={f.copyright_text ?? ""} onChange={set("copyright_text")} maxLength={255} /></Field>
           </div>
         </div>
+        </>
+        )}
+        <PromoPanel value={f.announcement_messages ?? []} onChange={(next) => setF((prev) => ({ ...prev, announcement_messages: next }))} />
         <div className="panel">
           <h3>Contact details</h3>
           <div className="form-grid">
@@ -124,6 +140,11 @@ function SiteForm({ initial, onDirtyChange }: { initial: SiteSettings; onDirtyCh
             ))}
           </div>
         </div>
+        <CheckoutBoxPanel
+          value={f.checkout_promises ?? []}
+          onChange={(next) => setF((prev) => ({ ...prev, checkout_promises: next }))}
+          emptyHint={managed ? "With no lines, checkout shows no box." : "With no lines, checkout shows a short note about secure payment and where to get help."}
+        />
       </fieldset>
       {Object.keys(fieldErrors).length > 0 && <div className="status status-error" role="alert">Please correct the highlighted fields before continuing.</div>}
       {canSave && <div className="form-actions"><button className="primary" disabled={action.busy || uploading}>{uploading ? "Waiting for the logo to finish uploading…" : "Save website details"}</button></div>}

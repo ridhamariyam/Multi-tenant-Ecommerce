@@ -46,6 +46,7 @@ def store_read(store: Store) -> StoreRead:
         secondary_color=store.secondary_color,
         published=store.published,
         published_at=store.published_at,
+        design_managed=store.design_managed,
     )
 
 

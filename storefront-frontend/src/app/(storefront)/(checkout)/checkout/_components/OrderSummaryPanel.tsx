@@ -9,6 +9,7 @@ import { mediaUrl } from '@/lib/media';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
 import type { CartItem } from '@/types/cart';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 import type { CheckoutPreview, Offer } from '@/types/orders';
 
 import styles from './Checkout.module.css';
@@ -110,6 +111,16 @@ function SupportIcon() {
   );
 }
 
+const PROMISE_ICONS = { truck: TruckIcon, return: ReturnIcon, shield: ShieldIcon, support: SupportIcon };
+
+/** Classic's own list, as the demo has always shown it. */
+const CLASSIC_PROMISES: CheckoutPromise[] = [
+  { icon: 'truck', title: 'Free Shipping', text: 'On eligible orders' },
+  { icon: 'return', title: 'Easy Returns', text: '14-day return policy' },
+  { icon: 'shield', title: 'Secure Payment', text: 'Your data is protected' },
+  { icon: 'support', title: 'Customer Support', text: 'Available 24/7' },
+];
+
 export default function OrderSummaryPanel({
   cartItems,
   preview,
@@ -124,6 +135,7 @@ export default function OrderSummaryPanel({
   placeOrderPending,
   placeOrderError,
   submitLabel,
+  promises,
 }: {
   cartItems: CartItem[];
   preview: CheckoutPreview | null;
@@ -139,6 +151,8 @@ export default function OrderSummaryPanel({
   placeOrderError: string | null;
   /** What the button says: "Place Order", "Pay ₹1,179.99", or what is in progress. */
   submitLabel: string;
+  /** What this shop promises beside the summary; left out: Classic's own list. */
+  promises?: CheckoutPromise[];
 }) {
   const [couponOpen, setCouponOpen] = useState(true);
   const showCoupons = useBrand().features.coupons;
@@ -285,44 +299,24 @@ export default function OrderSummaryPanel({
         </div>
       </div>
 
+      {(promises ?? CLASSIC_PROMISES).length > 0 && (
       <div className={styles.trustPanel}>
-        <div className={styles.trustItem}>
-          <span className={styles.trustIcon}>
-            <TruckIcon />
-          </span>
-          <div>
-            <p className={styles.trustTitle}>Free Shipping</p>
-            <p className={styles.trustDesc}>On eligible orders</p>
-          </div>
-        </div>
-        <div className={styles.trustItem}>
-          <span className={styles.trustIcon}>
-            <ReturnIcon />
-          </span>
-          <div>
-            <p className={styles.trustTitle}>Easy Returns</p>
-            <p className={styles.trustDesc}>14-day return policy</p>
-          </div>
-        </div>
-        <div className={styles.trustItem}>
-          <span className={styles.trustIcon}>
-            <ShieldIcon />
-          </span>
-          <div>
-            <p className={styles.trustTitle}>Secure Payment</p>
-            <p className={styles.trustDesc}>Your data is protected</p>
-          </div>
-        </div>
-        <div className={styles.trustItem}>
-          <span className={styles.trustIcon}>
-            <SupportIcon />
-          </span>
-          <div>
-            <p className={styles.trustTitle}>Customer Support</p>
-            <p className={styles.trustDesc}>Available 24/7</p>
-          </div>
-        </div>
+        {(promises ?? CLASSIC_PROMISES).map(promise => {
+          const Icon = PROMISE_ICONS[promise.icon];
+          return (
+            <div className={styles.trustItem} key={promise.title}>
+              <span className={styles.trustIcon}>
+                <Icon />
+              </span>
+              <div>
+                <p className={styles.trustTitle}>{promise.title}</p>
+                <p className={styles.trustDesc}>{promise.text}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
+      )}
 
       <button type="submit" className={styles.placeOrderBtn} disabled={!canPlaceOrder || placeOrderPending}>
         {submitLabel}

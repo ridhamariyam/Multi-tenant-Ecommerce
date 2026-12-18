@@ -1,6 +1,10 @@
 import { addressApi } from '@/lib/api/addresses';
 import { checkoutApi, couponApi } from '@/lib/api/orders';
 import { getAccessToken } from '@/lib/auth/session';
+import { storeTemplate } from '@/clients/shared/storeTemplate';
+import { getBrand, getStoreSite } from '@/lib/storefront/brand';
+import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import type { Address } from '@/types/addresses';
 import type { Offer } from '@/types/orders';
 import Checkout from './_components/Checkout';
@@ -13,13 +17,28 @@ import GuestCheckout from './_components/GuestCheckout';
  * customer a failed call degrades to an empty address list and no preview
  * rather than crashing, and the form surfaces the real error on its next action.
  */
+/**
+ * A client store's own checkout promises: its dashboard's (Site settings), else its template's,
+ * else only what holds for every shop. The demo keeps Classic's.
+ */
+async function shopPromises(): Promise<CheckoutPromise[] | undefined> {
+  const brand = await getBrand();
+  if (!brand || brand.slug === DEMO_STORE_SLUG) return undefined;
+  const site = await getStoreSite();
+  return site.checkoutPromises ?? storeTemplate(brand).checkoutPromises ?? [
+    { icon: 'shield', title: 'Secure payment', text: 'Paid through Razorpay; your card details never reach us' },
+    { icon: 'support', title: 'Help with your order', text: 'See Contact for how to reach us' },
+  ];
+}
+
 export default async function CheckoutPageRoute() {
   const token = await getAccessToken();
+  const promises = await shopPromises();
 
   // Guests check out without an account (cash on delivery).
   if (!token) {
     const offers = await couponApi.listOffers().catch((): Offer[] => []);
-    return <GuestCheckout availableOffers={offers} />;
+    return <GuestCheckout availableOffers={offers} promises={promises} />;
   }
 
   const [addresses, preview, offers] = await Promise.all([
@@ -28,5 +47,5 @@ export default async function CheckoutPageRoute() {
     couponApi.listOffers().catch((): Offer[] => []),
   ]);
 
-  return <Checkout initialAddresses={addresses} initialPreview={preview} availableOffers={offers} />;
+  return <Checkout initialAddresses={addresses} initialPreview={preview} availableOffers={offers} promises={promises} />;
 }

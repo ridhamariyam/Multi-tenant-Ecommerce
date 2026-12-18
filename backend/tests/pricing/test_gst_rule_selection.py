@@ -12,6 +12,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.core.error_codes import TaxErrorCode
 from app.core.exceptions import ConflictError
 from app.pricing.constants import TaxSource, TaxVerification
 from app.pricing.defaults import DEFAULT_RULES
@@ -86,12 +87,26 @@ def test_a_category_hsn_classifies_the_product():
     assert resolution.hsn_code == "6109"
 
 
-def test_without_an_hsn_the_store_classification_is_assumed_and_flagged():
-    resolution = resolve("2000.00")
+def test_a_gst_registered_store_refuses_an_item_without_an_hsn_code():
+    """User, 2026-12-18: GST on means every item needs an HSN code; nothing is assumed."""
+    with pytest.raises(ConflictError) as refused:
+        resolve("2000.00")
+
+    assert refused.value.error_code == TaxErrorCode.HSN_REQUIRED
+
+
+def test_a_category_hsn_covers_its_products():
+    resolution = resolve("2000.00", category_hsn="6204")
 
     assert resolution.rate == Decimal("5.00")
-    assert resolution.verification == TaxVerification.AWAITING_VERIFICATION
-    assert "assumed" in resolution.reason
+    assert resolution.hsn_code == "6204"
+
+
+def test_with_gst_off_no_hsn_is_needed_and_nothing_is_charged():
+    resolution = resolve("2000.00", profile=TaxProfile(enabled=False))
+
+    assert resolution.rate == Decimal("0")
+    assert resolution.source == TaxSource.DISABLED
 
 
 def test_a_reviewed_store_has_its_defaults_verified():
@@ -110,10 +125,9 @@ def test_an_hsn_outside_the_rules_falls_back_for_review():
     assert resolution.rule_code == "FALLBACK_UNCLASSIFIED"
 
 
-def test_no_assumed_classification_falls_back():
-    resolution = resolve("500.00", profile=TaxProfile(default_classification=None))
-
-    assert resolution.source == TaxSource.FALLBACK
+def test_no_hsn_is_refused_even_without_an_assumed_classification():
+    with pytest.raises(ConflictError):
+        resolve("500.00", profile=TaxProfile(default_classification=None))
 
 
 def test_the_tenant_fallback_rate_replaces_the_system_one():
@@ -146,7 +160,7 @@ def test_a_manual_rate_beats_the_default_but_stays_unverified():
 
 def test_a_product_rate_beats_its_category_rate():
     resolution = resolve(
-        "3000.00", product_rate=Decimal("12.00"), category_rate=Decimal("5.00")
+        "3000.00", product_hsn="6205", product_rate=Decimal("12.00"), category_rate=Decimal("5.00")
     )
 
     assert resolution.rate == Decimal("12.00")

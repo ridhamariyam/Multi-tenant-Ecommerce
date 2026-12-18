@@ -11,6 +11,7 @@ import { useApi } from "../../hooks/useApi";
 import type { BannerItem, HomeSection, SiteSettings } from "../../types/cms";
 import type { Store } from "../../types/platform";
 import MediaPicker from "../cms/MediaPicker";
+import DesignManagedNote from "../../components/common/DesignManagedNote";
 import { mediaUrl } from "../../api/client";
 import { paletteFromImage, type Suggestion } from "./palette";
 import { categoryLink, EMPTY_SLIDE, linkKind, move, productLink, slidesToSave, type LinkKind } from "./slides";
@@ -41,8 +42,15 @@ export default function CustomiseSection() {
           View your store ↗
         </a>
       )}
-      {store.data ? <BrandCard key={store.data.id} initial={store.data} /> : !store.error && <div className="state">Loading…</div>}
-      {sections.data && <BannersCard sections={sections.data} />}
+      {/* A store with a code template: the Ecommee team's design, so no colour or banner controls that change nothing. */}
+      {store.data?.design_managed ? (
+        <DesignManagedNote what="Logo, colours and banners" />
+      ) : (
+        <>
+          {store.data ? <BrandCard key={store.data.id} initial={store.data} /> : !store.error && <div className="state">Loading…</div>}
+          {sections.data && <BannersCard sections={sections.data} />}
+        </>
+      )}
       {site.data && <AnnouncementCard initial={site.data} />}
     </div>
   );
@@ -287,7 +295,11 @@ function AnnouncementCard({ initial }: { initial: SiteSettings }) {
     }
     setError(null);
     await action.run(
-      () => updateSite({ announcement_text: text.trim() || null, whatsapp_number: whatsapp.trim() || null }),
+      () => updateSite(
+        initial.announcement_messages
+          ? { whatsapp_number: whatsapp.trim() || null }
+          : { announcement_text: text.trim() || null, whatsapp_number: whatsapp.trim() || null },
+      ),
       "Saved. It's live on your store now.",
       "Could not save",
     );
@@ -297,9 +309,14 @@ function AnnouncementCard({ initial }: { initial: SiteSettings }) {
     <section className="panel customise-card" aria-labelledby="announce-title">
       <h3 id="announce-title">Announcement bar and WhatsApp</h3>
       <form className="form" onSubmit={save} noValidate>
-        <Field label="Announcement bar" hint="A short line above your header. Leave empty to hide it.">
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={160} placeholder="Free delivery across Kerala on orders above ₹999" />
-        </Field>
+        {initial.announcement_messages ? (
+          // Several messages, each with its link: edited in full in Website pages, Site settings.
+          <p className="muted">Your promo bar has its own messages. Change them in My store → Website pages → Site settings → Promo bar.</p>
+        ) : (
+          <Field label="Announcement bar" hint="A short line above your header. Leave empty to hide it.">
+            <input value={text} onChange={(e) => setText(e.target.value)} maxLength={160} placeholder="Free delivery across Kerala on orders above ₹999" />
+          </Field>
+        )}
         <Field label="WhatsApp number" hint="Shoppers see a WhatsApp button that opens a chat with you." error={error}>
           <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" maxLength={30} placeholder="+91 98470 12345" />
         </Field>

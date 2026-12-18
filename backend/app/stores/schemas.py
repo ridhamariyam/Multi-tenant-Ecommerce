@@ -29,6 +29,8 @@ class StoreRead(BaseModel):
     secondary_color: str | None
     published: bool
     published_at: datetime | None
+    # The Ecommee team manages this store's design (a code template): no design controls.
+    design_managed: bool = False
 
 
 class StoreUpdate(BaseModel):
