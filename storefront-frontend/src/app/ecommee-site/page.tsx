@@ -164,7 +164,7 @@ export default async function EcommeeHomePage() {
                 <p>No more scrolling chats to find who paid. Orders, payments, stock and your sales are in one place, on your phone or laptop.</p>
                 <ul className={s.checks}>
                   <li>New orders with the size, address and payment</li>
-                  <li>An invoice for every order</li>
+                  <li>Your sales at a glance</li>
                   <li>Add, edit and remove products any time</li>
                 </ul>
               </div>

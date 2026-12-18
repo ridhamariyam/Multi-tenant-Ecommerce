@@ -45,7 +45,7 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
     title: 'Your dashboard',
     lead: 'One place for orders, products and how your business is doing.',
     rows: [
-      { icon: 'receipt', title: 'Orders in one list', text: 'Every order with the products, sizes, address and how it was paid, with an invoice for each.', plans: 'Every plan' },
+      { icon: 'receipt', title: 'Orders in one list', text: 'Every order with the products, sizes, address and how it was paid.', plans: 'Every plan' },
       { icon: 'upload', title: 'Products, sizes and stock', text: 'Add, edit and remove products yourself, any time. Up to 50 products with 3 photos each on Basic; 500 with 6 photos on Pro.', plans: 'Every plan' },
       { icon: 'chart', title: 'Your sales', text: 'See what you sold and how the business is doing.', plans: 'Every plan' },
       { icon: 'support', title: 'Priority support on WhatsApp', text: 'Every plan, Basic included.', plans: 'Every plan' },

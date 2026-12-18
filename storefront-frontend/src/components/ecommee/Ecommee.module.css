@@ -1212,3 +1212,59 @@
   color: var(--e-muted);
   line-height: 1.6;
 }
+
+/* /try: picture sizes, size warnings, and the phone jump to the preview. */
+.trySize {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 !important;
+  color: var(--e-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tryShape {
+  flex: none;
+  border: 1.5px dashed var(--e-navy);
+  border-radius: 3px;
+  background: var(--e-tint);
+}
+
+.tryNote {
+  margin: 0 !important;
+  padding: 10px 12px;
+  border-left: 3px solid var(--e-gold-deep);
+  border-radius: 6px;
+  background: #fff8e8;
+  color: var(--e-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tryJump {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .tryJump {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: var(--e-navy);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.45);
+  }
+}
+
+.tryPreview {
+  scroll-margin-top: 80px;
+}

@@ -49,9 +49,9 @@ function Analytics() {
  */
 export default async function EcommeeSiteLayout({ children }: Readonly<{ children: ReactNode }>) {
   await requireSiteHost();
-  const [{ consoleUrl }, referrals] = await Promise.all([siteLinks(), referralsOn()]);
+  const [{ consoleUrl, signupUrl }, referrals] = await Promise.all([siteLinks(), referralsOn()]);
   return (
-    <SiteChrome consoleUrl={consoleUrl} extraNav={referrals ? [{ href: '/refer', label: 'Refer & earn' }] : []}>
+    <SiteChrome consoleUrl={consoleUrl} signupUrl={signupUrl} extraNav={referrals ? [{ href: '/refer', label: 'Refer & earn' }] : []}>
       <JsonLd
         data={[
           {

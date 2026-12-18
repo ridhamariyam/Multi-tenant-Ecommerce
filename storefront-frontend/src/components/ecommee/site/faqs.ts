@@ -16,6 +16,10 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
     a: 'Your store is paused until the payment is made. Nothing is deleted, and it opens again once you pay.',
   },
   {
+    q: 'How do I cancel?',
+    a: 'Log in to your dashboard, open Plan & billing and choose Cancel plan, on Basic or Pro. Your store stays open until the end of what you have paid for, and no more payments are due. Nothing is deleted: pay again any time to reopen it.',
+  },
+  {
     q: 'How much does it cost to move from Basic to Pro?',
     a: 'Message us on WhatsApp and we move you over. You pay the Pro plan, plus the difference in setup fees (₹1,000).',
   },

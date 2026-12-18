@@ -13,8 +13,16 @@ type Links = readonly { href: string; label: string }[];
 export default function SiteChrome({
   children,
   consoleUrl,
+  signupUrl,
   extraNav = [],
-}: Readonly<{ children: ReactNode; consoleUrl: string; /** Pages that are on only sometimes (Refer & earn). */ extraNav?: Links }>) {
+}: Readonly<{
+  children: ReactNode;
+  consoleUrl: string;
+  /** Where a new client creates their account (the console's sign-up). */
+  signupUrl: string;
+  /** Pages that are on only sometimes (Refer & earn). */
+  extraNav?: Links;
+}>) {
   const nav: Links = [...NAV, ...extraNav];
   const year = new Date().getFullYear();
   return (
@@ -31,7 +39,10 @@ export default function SiteChrome({
           <NavLinks links={nav} className={s.nav} />
           <div className={s.headerActions}>
             <a href={consoleUrl} className={s.signIn}>
-              Sign in
+              Log in
+            </a>
+            <a href={signupUrl} className={`${s.btn} ${s.btnPrimary} ${s.btnSmall} ${s.signUp}`}>
+              Sign up
             </a>
             <a href={whatsappLink()} className={`${s.btn} ${s.btnWaSolid} ${s.btnSmall}`} target="_blank" rel="noopener">
               <WhatsAppIcon />
@@ -49,7 +60,10 @@ export default function SiteChrome({
                     {link.label}
                   </Link>
                 ))}
-                <a href={consoleUrl}>Sign in to your dashboard</a>
+                <a href={consoleUrl}>Log in to your dashboard</a>
+                <a href={signupUrl} className={s.menuSignUp}>
+                  Sign up: create your store
+                </a>
               </div>
             </details>
           </div>
@@ -86,14 +100,15 @@ export default function SiteChrome({
             <ul>
               <li>
                 <a href={whatsappLink()} target="_blank" rel="noopener">
-                  WhatsApp {WHATSAPP_LABEL}
+                  WhatsApp <span className={s.nowrap}>{WHATSAPP_LABEL}</span>
                 </a>
               </li>
               <li>
-                <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a>
-              </li>
-              <li>
-                <a href={consoleUrl}>Sign in to your dashboard</a>
+                <a href={`mailto:${TEAM_EMAIL}`}>
+                  {/* On phones the address breaks before the @, not mid-word. */}
+                  {TEAM_EMAIL.split('@')[0]}
+                  <wbr />@{TEAM_EMAIL.split('@')[1]}
+                </a>
               </li>
             </ul>
           </div>

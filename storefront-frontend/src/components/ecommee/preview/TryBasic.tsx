@@ -33,9 +33,80 @@ function pick(event: ChangeEvent<HTMLInputElement>): string | null {
 
 let nextId = 100;
 
+/** The shapes the Basic template shows pictures in. */
+const SHAPES = {
+  logo: { best: 'A wide PNG with a clear background, about 600 × 200 px.', w: 3, h: 1 },
+  banner: {
+    best: 'Wide, at least 1920 × 800 px. Phones show the middle part, so keep faces and words in the centre.',
+    w: 1920,
+    h: 800,
+  },
+  product: { best: 'Portrait 3:4, at least 1200 × 1600 px, on a plain background.', w: 3, h: 4 },
+} as const;
+type Shape = keyof typeof SHAPES;
+
+/** What to tell the visitor about a picked picture, once its real size is known. */
+function checkPicture(url: string, shape: Shape): Promise<string | null> {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const { naturalWidth: w, naturalHeight: h } = img;
+      const ratio = w / h;
+      const size = `${w} × ${h} px`;
+      if (shape === 'banner') {
+        if (ratio < 1.6) return resolve(`This picture is ${size}, not wide enough: the top and bottom will be cut off. Best: 1920 × 800 px.`);
+        if (w < 1600) return resolve(`This picture is ${size}: it may look blurry on a computer. Use one at least 1920 px wide.`);
+      }
+      if (shape === 'product') {
+        if (ratio > 0.9) return resolve(`This photo is ${size}: products show as a 3:4 portrait, so the sides will be cut off. Best: 1200 × 1600 px.`);
+        if (w < 800) return resolve(`This photo is ${size}: it may look blurry. Use one at least 1200 px wide.`);
+      }
+      if (shape === 'logo' && ratio < 1) return resolve(`This logo is ${size}: a tall logo shows small in the header. A wide one fits best.`);
+      resolve(null);
+    };
+    img.onerror = () => resolve('We could not read this picture. Try a JPG or PNG.');
+    img.src = url;
+  });
+}
+
+/** The right shape for a picture, drawn to scale, with the size in words. */
+function SizeHint({ shape }: Readonly<{ shape: Shape }>) {
+  const { best, w, h } = SHAPES[shape];
+  const long = 44;
+  const width = w >= h ? long : (long * w) / h;
+  const height = w >= h ? (long * h) / w : long;
+  return (
+    <p className={styles.trySize}>
+      <span aria-hidden="true" className={styles.tryShape} style={{ width, height }} />
+      <span>{best}</span>
+    </p>
+  );
+}
+
 export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome; basic: PublicPlan | null }>) {
   const [store, setStore] = useState<PreviewStore>(SAMPLE_STORE);
   const [device, setDevice] = useState<Device>('desktop');
+  const [notes, setNotes] = useState<Record<string, string | null>>({});
+  const preview = useRef<HTMLElement>(null);
+  const [previewVisible, setPreviewVisible] = useState(true);
+
+  /** Use a picked picture and say if its size will look wrong in the store. */
+  const takePicture = (key: string, shape: Shape, url: string | null, apply: (url: string) => void) => {
+    if (!url) return;
+    apply(url);
+    setNotes(n => ({ ...n, [key]: null }));
+    void checkPicture(url, shape).then(note => setNotes(n => ({ ...n, [key]: note })));
+  };
+
+  // On a phone the preview sits under the form: start it in phone view and offer a jump to it.
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 900px)').matches) setDevice('phone');
+    const element = preview.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setPreviewVisible(entry.isIntersecting), { threshold: 0.15 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const frame = useRef<HTMLIFrameElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [stageWidth, setStageWidth] = useState(0);
@@ -114,8 +185,14 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
             </div>
             <label>
               Logo (optional)
-              <input type="file" accept="image/*" onChange={e => set('logo', pick(e) ?? store.logo)} />
+              <input type="file" accept="image/*" onChange={e => takePicture('logo', 'logo', pick(e), url => set('logo', url))} />
             </label>
+            <SizeHint shape="logo" />
+            {notes.logo && (
+              <p className={styles.tryNote} role="status">
+                {notes.logo}
+              </p>
+            )}
             {store.logo && (
               <button type="button" className={styles.tryLink} onClick={() => set('logo', null)}>
                 Use my store name instead of a logo
@@ -133,6 +210,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
 
           <fieldset>
             <legend>Homepage banners</legend>
+            <SizeHint shape="banner" />
             {store.banners.map((banner, i) => (
               <div key={i} className={styles.tryItem}>
                 <div className={styles.tryItemHead}>
@@ -146,8 +224,17 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
                 </div>
                 <label>
                   Picture
-                  <input type="file" accept="image/*" onChange={e => setBanner(i, { image: pick(e) ?? banner.image })} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={e => takePicture(`banner-${i}`, 'banner', pick(e), url => setBanner(i, { image: url }))}
+                  />
                 </label>
+                {notes[`banner-${i}`] && (
+                  <p className={styles.tryNote} role="status">
+                    {notes[`banner-${i}`]}
+                  </p>
+                )}
                 <label>
                   Heading
                   <input value={banner.heading} maxLength={80} onChange={e => setBanner(i, { heading: e.target.value })} />
@@ -168,10 +255,11 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={e => {
-                    const image = pick(e);
-                    if (image) set('banners', [...store.banners, { image, heading: '', text: '', cta: 'Shop Now' }]);
-                  }}
+                  onChange={e =>
+                    takePicture(`banner-${store.banners.length}`, 'banner', pick(e), image =>
+                      set('banners', [...store.banners, { image, heading: '', text: '', cta: 'Shop Now' }]),
+                    )
+                  }
                 />
               </label>
             )}
@@ -183,6 +271,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
               The preview shows up to {PREVIEW_PRODUCTS}. A Basic store holds up to {BASIC_PRODUCT_LIMIT} products, each
               with its own sizes, stock and pictures. Categories become your store&apos;s menu.
             </p>
+            <SizeHint shape="product" />
             {store.products.map(product => (
               <div key={product.id} className={styles.tryItem}>
                 <div className={styles.tryProduct}>
@@ -190,7 +279,13 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
                   {product.image ? <img src={product.image} alt="" /> : <span aria-hidden="true">+</span>}
                   <label className={styles.tryPhoto}>
                     {product.image ? 'Change photo' : 'Add photo'}
-                    <input type="file" accept="image/*" onChange={e => setProduct(product.id, { image: pick(e) ?? product.image })} />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={e =>
+                        takePicture(`product-${product.id}`, 'product', pick(e), url => setProduct(product.id, { image: url }))
+                      }
+                    />
                   </label>
                   <button
                     type="button"
@@ -199,6 +294,11 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
                     Remove
                   </button>
                 </div>
+                {notes[`product-${product.id}`] && (
+                  <p className={styles.tryNote} role="status">
+                    {notes[`product-${product.id}`]}
+                  </p>
+                )}
                 <label>
                   Name
                   <input value={product.name} maxLength={80} onChange={e => setProduct(product.id, { name: e.target.value })} />
@@ -269,7 +369,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
           </button>
         </form>
 
-        <section className={styles.tryPreview} aria-label="Preview of your store">
+        <section ref={preview} id="try-preview" className={styles.tryPreview} aria-label="Preview of your store">
           <div className={styles.tryToolbar}>
             <div role="group" aria-label="Preview size" className={styles.tryDevices}>
               <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>
@@ -316,6 +416,12 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
           </p>
         </section>
       </div>
+
+      {!previewVisible && (
+        <a href="#try-preview" className={styles.tryJump}>
+          See your store
+        </a>
+      )}
     </div>
   );
 }

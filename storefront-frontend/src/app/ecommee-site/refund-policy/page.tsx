@@ -7,7 +7,7 @@ import { TEAM_EMAIL, WHATSAPP_LABEL } from '@/components/ecommee/site/site';
 
 export const metadata = pageMeta({
   title: 'Refund and cancellation policy | Ecommee',
-  description: 'Ecommee refunds and cancellation: the setup fee is non-refundable, plans are paid in advance, and how to cancel your plan.',
+  description: 'Ecommee refunds and cancellation: the setup fee is non-refundable, plans are paid in advance, and how to cancel your plan from your dashboard.',
   path: '/refund-policy',
   card: 'legal',
 });
@@ -36,8 +36,12 @@ export default function RefundPage() {
 
       <h2>How to cancel</h2>
       <ol>
-        <li>Message us on WhatsApp {WHATSAPP_LABEL} or email <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a> from your registered number or email, before your next payment is due.</li>
-        <li>Your store stays open until the end of the period you have paid for.</li>
+        <li>
+          Log in to your dashboard, open <strong>Plan &amp; billing</strong> and choose <strong>Cancel plan</strong>. This works for Basic and Pro. You can
+          also message us on WhatsApp {WHATSAPP_LABEL} or email <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a> from your registered number or email.
+        </li>
+        <li>Your store stays open until the end of the period you have paid for, and no more payments are due.</li>
+        <li>Changed your mind? Choose <strong>Keep my plan</strong> in Plan &amp; billing before that date.</li>
         <li>
           <Unsure>After that it is closed. Ask us before then if you want a copy of your products and orders.</Unsure>
         </li>

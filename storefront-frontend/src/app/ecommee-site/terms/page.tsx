@@ -66,7 +66,7 @@ export default function TermsPage() {
 
       <h2>7. Cancelling</h2>
       <p>
-        You can cancel any time; your store stays open until the end of the period you have paid for. See our{' '}
+        You can cancel any time from Plan &amp; billing in your dashboard; your store stays open until the end of the period you have paid for. See our{' '}
         <Link href="/refund-policy">Refund and cancellation policy</Link>. We may suspend or close a store that breaks these terms or is not paid for.
       </p>
 
