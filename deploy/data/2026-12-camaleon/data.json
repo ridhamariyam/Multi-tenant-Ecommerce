@@ -1,0 +1,280 @@
+{
+ "pages": [
+  {
+   "slug": "about",
+   "title": "About us",
+   "page_type": "ABOUT",
+   "body": "**Camaleon Payyans – Style for Every Generation!**\n\nBringing you the latest trends in Men's & Kids Fashion since 2013. Where quality, style and trust come together to make every moment fashionable. ❤️\n\nWe are a men's and kids' fashion shop in Konni, Pathanamthitta.\n\n## What we sell\nCasual and formal shirts, T-shirts, trousers and jeans, hoodies and sweatshirts, kids' wear, and accessories like belts and socks. Alongside our own picks we stock brands you know, including Peter England, Minister White, Cool Colors, Clarke Gable, OTTO, Jhon Kiwis, Blue Leaf and more.\n\n## Shop online or visit us\nOrder here and we deliver across Kerala by India Post. Or come and see us at the shop:\n\nYMCA Building, near private bus stand, Konni, Pathanamthitta, Kerala\n\n## Talk to us\nMessage us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511), email [payyans.konni13@gmail.com](mailto:payyans.konni13@gmail.com), or follow [@payyans_konni](https://www.instagram.com/payyans_konni) on Instagram for new arrivals.",
+   "seo_title": "About us",
+   "seo_description": "Camaleon Payyans: men's and kids' fashion in Konni, Pathanamthitta since 2013.",
+   "status": "PUBLISHED"
+  },
+  {
+   "slug": "privacy",
+   "title": "Privacy policy",
+   "page_type": "PRIVACY_POLICY",
+   "body": "This policy explains what Camaleon Payyans collects when you order from this website, why, and who it is shared with.\n\n## What we collect\nWhen you place an order: your name, mobile number, email address (if you give one) and delivery address, and the items you ordered. If you tick the box at checkout, we also keep your email to send you new arrivals and offers.\n\n## How we use it\nTo process, pack and deliver your order, to contact you about it, and to keep the records the law requires. We send offers only if you asked for them, and every such email has an unsubscribe link.\n\n## Who we share it with\nOnly those who help us run the store:\n\n- **Razorpay** takes your payment. Your card, UPI or bank details go to Razorpay directly; we never see or store them.\n- **India Post** delivers your parcel, so it receives your name, address and phone number.\n- **Ecommee** hosts this website and keeps its data on our behalf.\n\nWe do not sell your data.\n\n## Your choices\nTo see, correct or delete the details we hold about you, write to [payyans.konni13@gmail.com](mailto:payyans.konni13@gmail.com) or message us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511). Records of past orders are kept as long as tax and accounting law requires.",
+   "seo_title": "Privacy policy",
+   "seo_description": "What Camaleon Payyans collects when you order, why, and who it is shared with.",
+   "status": "PUBLISHED"
+  },
+  {
+   "slug": "shipping-returns",
+   "title": "Delivery and returns",
+   "page_type": "SHIPPING_POLICY",
+   "body": "## Where we deliver\nAcross Kerala, by India Post.\n\n## Delivery charge\n₹100 per order.\n\n## Delivery time\nOrders usually arrive in about 5 days after they are dispatched. You can follow your order on [Track my order](/track-order) with your order number and mobile number.\n\n## Payment\nAll orders are paid online through Razorpay: UPI, debit or credit card, or net banking. Cash on delivery is not available.\n\n## Returns and exchanges\nWe do not accept returns or exchanges, so please check the size and details before you order. If you are unsure, message us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511) before ordering and we will help.\n\n## Damaged or wrong item\nIf your item arrives damaged or isn't what you ordered, message us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511) within 48 hours with photos and we'll sort it out.\n\n## Cancellations\nTo cancel an order, message us on WhatsApp as soon as possible with your order number. Once an order has been dispatched it can no longer be cancelled.",
+   "seo_title": "Delivery and returns",
+   "seo_description": "Delivery across Kerala by India Post for ₹100, about 5 days. Online payment only (UPI, card or net banking). No returns or exchanges.",
+   "status": "PUBLISHED"
+  },
+  {
+   "slug": "terms",
+   "title": "Terms and conditions",
+   "page_type": "TERMS",
+   "body": "These terms apply when you order from Camaleon Payyans (YMCA Building, near private bus stand, Konni, Pathanamthitta, Kerala) through this website.\n\n## Orders\nYour order is accepted once payment succeeds and you see the order confirmation.\n\n## Prices and payment\nPrices are in Indian rupees. Delivery is ₹100 per order and is shown before you pay. Payment is online only, through Razorpay: UPI, debit or credit card, or net banking.\n\n## Delivery\nWe deliver across Kerala by India Post, usually in about 5 days after dispatch. Delivery times are estimates and can vary.\n\n## Returns and exchanges\nWe do not accept returns or exchanges. Please check sizes and details before you order; see [Delivery and returns](/policies/shipping-returns).\n\n## Damaged or wrong item\nIf your item arrives damaged or isn't what you ordered, message us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511) within 48 hours with photos and we'll sort it out.\n\n## Product pictures\nWe photograph our products as accurately as we can, but colours can look slightly different on different screens.\n\n## Complaints\nFor a complaint about an order or this website, message us on WhatsApp at [+91 94461 13511](https://wa.me/919446113511) or email [payyans.konni13@gmail.com](mailto:payyans.konni13@gmail.com).\n\n## Contact\nQuestions about these terms or an order: WhatsApp [+91 94461 13511](https://wa.me/919446113511) or email [payyans.konni13@gmail.com](mailto:payyans.konni13@gmail.com).",
+   "seo_title": "Terms and conditions",
+   "seo_description": "The terms for ordering from Camaleon Payyans online.",
+   "status": "PUBLISHED"
+  }
+ ],
+ "faq_categories": [
+  {
+   "id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "name": "Ordering and delivery",
+   "position": 0,
+   "is_active": true
+  }
+ ],
+ "faqs": [
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "Where do you deliver?",
+   "answer": "Across Kerala, by India Post.",
+   "position": 0,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "How much is delivery, and how long does it take?",
+   "answer": "Delivery is ₹100 per order. Orders usually arrive in about 5 days after dispatch.",
+   "position": 1,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "How can I pay?",
+   "answer": "Online only, through Razorpay: UPI (Google Pay, PhonePe, Paytm and others), debit or credit card, or net banking. Cash on delivery is not available.",
+   "position": 2,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "Can I return or exchange an item?",
+   "answer": "No, we do not accept returns or exchanges. Please check the size and details before you order, and message us on WhatsApp if you are unsure.",
+   "position": 3,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "How do I choose the right size?",
+   "answer": "Each product shows the sizes in stock. For help with fit, message us on WhatsApp at +91 94461 13511 before you order.",
+   "position": 4,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "How do I track my order?",
+   "answer": "Open Track my order (in the footer) and enter your order number and mobile number.",
+   "position": 5,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "Can I cancel my order?",
+   "answer": "Message us on WhatsApp as soon as possible with your order number. Once an order has been dispatched it can no longer be cancelled.",
+   "position": 6,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "Can I visit the shop?",
+   "answer": "Yes: YMCA Building, near private bus stand, Konni, Pathanamthitta, Kerala.",
+   "position": 7,
+   "status": "PUBLISHED"
+  },
+  {
+   "category_id": "10a0a4e6-13ee-4983-8935-325af34646ac",
+   "question": "What if my item arrives damaged or is not what I ordered?",
+   "answer": "If your item arrives damaged or isn't what you ordered, message us on WhatsApp at +91 94461 13511 within 48 hours with photos and we'll sort it out.",
+   "position": 8,
+   "status": "PUBLISHED"
+  }
+ ],
+ "site": {
+  "announcement_messages": [
+   {
+    "link": "/products",
+    "text": "Style for Every Generation"
+   },
+   {
+    "link": "/policies/shipping-returns",
+    "text": "Delivery across Kerala: ₹100"
+   },
+   {
+    "link": null,
+    "text": "Pay online: UPI, card or net banking"
+   },
+   {
+    "link": "/about",
+    "text": "Men's & Kids fashion since 2013"
+   }
+  ],
+  "checkout_promises": [
+   {
+    "icon": "truck",
+    "text": "₹100 by India Post, about 5 days",
+    "title": "Delivery across Kerala"
+   },
+   {
+    "icon": "shield",
+    "text": "UPI, card or net banking, through Razorpay",
+    "title": "Secure online payment"
+   },
+   {
+    "icon": "return",
+    "text": "Please check the size before you order",
+    "title": "No returns or exchanges"
+   },
+   {
+    "icon": "support",
+    "text": "+91 94461 13511",
+    "title": "Help on WhatsApp"
+   }
+  ],
+  "contact_email": "payyans.konni13@gmail.com",
+  "social_links": {
+   "facebook": "https://www.facebook.com/share/1Hx8edbYff/",
+   "instagram": "https://www.instagram.com/payyans_konni"
+  }
+ },
+ "products": [
+  {
+   "slug": "cream-paisley-print-shirt",
+   "name": "Cream Paisley Print Shirt",
+   "description": "A cream casual shirt with an all-over paisley print, for festive days and everyday wear.",
+   "short_description": "A cream casual shirt with an all-over paisley print, for festive days and everyday wear.",
+   "status": "ACTIVE",
+   "gender": "MEN",
+   "sleeve": "Half sleeve",
+   "country_of_origin": "India",
+   "category": "Casual Shirts",
+   "options": [
+    {
+     "name": "Size",
+     "position": 0
+    }
+   ],
+   "variants": [
+    {
+     "sku": "CP-PAISLEY-M",
+     "name": "M",
+     "price": "999.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "M"
+    },
+    {
+     "sku": "CP-PAISLEY-L",
+     "name": "L",
+     "price": "999.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "L"
+    },
+    {
+     "sku": "CP-PAISLEY-XL",
+     "name": "XL",
+     "price": "999.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "XL"
+    },
+    {
+     "sku": "CP-PAISLEY-XXL",
+     "name": "XXL",
+     "price": "999.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "XXL"
+    }
+   ]
+  },
+  {
+   "slug": "boys-navy-printed-shirt",
+   "name": "Boys' Navy Printed Shirt",
+   "description": "A navy printed shirt for boys.",
+   "short_description": "A navy printed shirt for boys.",
+   "status": "ACTIVE",
+   "gender": null,
+   "sleeve": "Half sleeve",
+   "country_of_origin": "India",
+   "category": "Kids",
+   "options": [
+    {
+     "name": "Size",
+     "position": 0
+    }
+   ],
+   "variants": [
+    {
+     "sku": "CP-BOYS-NAVY-4-5Y",
+     "name": "4-5Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "4-5Y"
+    },
+    {
+     "sku": "CP-BOYS-NAVY-6-7Y",
+     "name": "6-7Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "6-7Y"
+    },
+    {
+     "sku": "CP-BOYS-NAVY-8-9Y",
+     "name": "8-9Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "8-9Y"
+    },
+    {
+     "sku": "CP-BOYS-NAVY-10-11Y",
+     "name": "10-11Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "10-11Y"
+    },
+    {
+     "sku": "CP-BOYS-NAVY-12-13Y",
+     "name": "12-13Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "12-13Y"
+    },
+    {
+     "sku": "CP-BOYS-NAVY-14-16Y",
+     "name": "14-16Y",
+     "price": "599.00",
+     "status": "ACTIVE",
+     "option_name": "Size",
+     "value": "14-16Y"
+    }
+   ]
+  }
+ ]
+}
