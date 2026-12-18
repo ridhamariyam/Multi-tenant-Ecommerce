@@ -9,6 +9,7 @@ Run inside the api service:  PHASE=<hsn|camaleon> MODE=<dry|apply|undo> python p
 
 PHASE=hsn       Slyd (demo) HSN codes, as approved on 2026-12-18. Run BEFORE the push:
                 the new code refuses checkout of GST items without HSN.
+PHASE=slydgst   Slyd (demo) GST switch off (2026-12-19: no GST on Basic; replaces hsn). BEFORE the push.
 PHASE=camaleon  Camaleon content. Run AFTER the deploy (needs the new columns):
                 GST off, real logo + icon, 4 info pages (old 'shipping'/'returns' pages to DRAFT),
                 9 FAQs, contact email, Facebook link, promo bar, checkout box,
@@ -99,6 +100,26 @@ async def hsn_undo(s, ch):
     for r in ch["before"]:
         await s.execute(text("UPDATE products SET hsn_code=:c, updated_at=now() WHERE id=:i AND tenant_id=:t"), dict(c=r["hsn_code"], i=r["id"], t=DEMO))
     print("restored", len(ch["before"]), "products")
+
+
+# ------------------------------------------------------------------ slydgst
+# 2026-12-19 user decision: no GST on Basic. Slyd (demo) is on Basic, so its GST switch goes off
+# instead of writing HSN codes. Run BEFORE the push (the new code refuses GST items without HSN).
+
+
+async def slydgst(s):
+    before = await one(s, "SELECT gst_enabled FROM gst_settings WHERE tenant_id=:t", t=DEMO)
+    print("BEFORE", j(before))
+    if before is None:
+        sys.exit("STOP: demo has no gst_settings row")
+    await s.execute(text("UPDATE gst_settings SET gst_enabled=false, updated_at=now() WHERE tenant_id=:t"), dict(t=DEMO))
+    print("AFTER ", j(await one(s, "SELECT gst_enabled FROM gst_settings WHERE tenant_id=:t", t=DEMO)))
+    return {"before": before}
+
+
+async def slydgst_undo(s, ch):
+    await s.execute(text("UPDATE gst_settings SET gst_enabled=:g, updated_at=now() WHERE tenant_id=:t"), dict(g=ch["before"]["gst_enabled"], t=DEMO))
+    print("restored demo gst_enabled =", ch["before"]["gst_enabled"])
 
 
 # ------------------------------------------------------------------ camaleon
@@ -269,20 +290,23 @@ async def camaleon_undo(s, ch):
 
 # ------------------------------------------------------------------ main
 
+PHASES = {"hsn": (hsn, hsn_undo), "slydgst": (slydgst, slydgst_undo), "camaleon": (camaleon, camaleon_undo)}
+
 
 async def main():
     from app.core.database import AsyncSessionLocal
 
-    if PHASE not in ("hsn", "camaleon") or MODE not in ("dry", "apply", "undo"):
-        sys.exit("PHASE=hsn|camaleon MODE=dry|apply|undo")
+    if PHASE not in PHASES or MODE not in ("dry", "apply", "undo"):
+        sys.exit("PHASE=hsn|slydgst|camaleon MODE=dry|apply|undo")
     action = f"deploy_data.{PHASE}"
-    tenant = DEMO if PHASE == "hsn" else CAM
+    tenant = CAM if PHASE == "camaleon" else DEMO
+    step, undo = PHASES[PHASE]
     async with AsyncSessionLocal() as s:
         prev = await last_apply(s, action)
         if MODE == "undo":
             if not prev:
                 sys.exit("nothing to undo")
-            await (hsn_undo if PHASE == "hsn" else camaleon_undo)(s, prev["changes"])
+            await undo(s, prev["changes"])
             await s.execute(text("DELETE FROM platform_audit_events WHERE id=:i"), dict(i=prev["id"]))
             await audit(s, tenant, f"{action}.undo", f"Undid {action} from {prev['created_at']}", {})
             await s.commit()
@@ -290,7 +314,7 @@ async def main():
             return
         if prev and MODE == "apply":
             sys.exit(f"STOP: {action} already applied at {prev['created_at']}")
-        changes = await (hsn if PHASE == "hsn" else camaleon)(s)
+        changes = await step(s)
         await audit(s, tenant, action, f"Deploy data step {PHASE}", changes)
         if MODE == "apply":
             await s.commit()

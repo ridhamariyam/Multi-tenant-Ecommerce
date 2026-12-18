@@ -34,7 +34,8 @@ restores the snapshot that apply saved in `platform_audit_events`.
    `restore_drill ... result="ok"` in `railway logs -s backup`.
 4. Write down the current SUCCESS deployments of api, scheduler, admin and
    storefront.
-5. `PHASE=hsn` dry, then apply: Slyd's 5 HSN codes. This must happen before the
+5. `PHASE=slydgst` dry, then apply: Slyd's GST switch off (2026-12-19 decision:
+   no GST on Basic, so no HSN codes are written). This must happen before the
    push, because the new code refuses GST items without HSN at checkout.
 6. Push main to the branch head. Wait for api, scheduler, admin and storefront
    to report SUCCESS. `alembic_version` should then be `b2d4f6a8c0e1`.
