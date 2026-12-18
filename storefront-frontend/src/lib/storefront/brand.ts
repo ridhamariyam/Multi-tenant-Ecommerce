@@ -65,7 +65,7 @@ export type StorefrontState =
   | { status: 'ok'; brand: StorefrontBrand }
   /** No published store answers at this domain. */
   | { status: 'unknown' }
-  /** The Ecomme team paused this store: a polite "temporarily unavailable" page. */
+  /** The Ecommee team paused this store: a polite "temporarily unavailable" page. */
   | { status: 'paused' }
   /** The API could not be reached; pages render with fallbacks and fail on their own data. */
   | { status: 'unavailable' };
@@ -110,7 +110,7 @@ function devThemeOverride(): string | null {
 }
 
 /** Name used only when the API is down, so a page can still say something. */
-export const FALLBACK_BRAND_NAME = 'Ecomme';
+export const FALLBACK_BRAND_NAME = 'Ecommee';
 
 export const getStorefront = cache(async (): Promise<StorefrontState> => {
   try {

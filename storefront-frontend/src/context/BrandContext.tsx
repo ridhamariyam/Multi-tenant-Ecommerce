@@ -40,7 +40,7 @@ export interface NavCategory {
 }
 
 const BrandContext = createContext<BrandView>({
-  name: 'Ecomme',
+  name: 'Ecommee',
   slug: '',
   logoUrl: null,
   iconUrl: null,
@@ -71,7 +71,7 @@ export function BrandProvider({
   return (
     <BrandContext.Provider
       value={{
-        name: brand?.name ?? 'Ecomme',
+        name: brand?.name ?? 'Ecommee',
         logoUrl: brand?.logoUrl ?? null,
         // Client stores only: the demo's payment window stays as it always was.
         iconUrl: brand && brand.slug !== DEMO_STORE_SLUG ? mediaUrl(brand.faviconUrl || brand.logoUrl) : null,

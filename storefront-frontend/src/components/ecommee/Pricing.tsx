@@ -5,58 +5,19 @@ import { useState } from 'react';
 import type { PublicPlan } from '@/lib/api/plans';
 
 import { freeLabel, rupees, SALES_WHATSAPP } from './contact';
-import styles from './Ecommee.module.css';
+import { CUSTOM_LINES, planLines as lines } from './plans';
+import defaultStyles from './Ecommee.module.css';
 
 /**
  * The three plans from "Ecomme plans and how it works": Basic and Pro with
  * the prices the API sells at, and Custom, which is quoted per client.
  */
 
-const count = (value: number | null, many: string) =>
-  value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${many}`;
-
-/** What each plan's card lists, in the document's words. */
-function lines(plan: PublicPlan): string[] {
-  if (plan.code === 'PRO') {
-    return [
-      `Up to ${count(plan.product_limit, 'products')}, 6 photos each`,
-      `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
-      'Choose from the template gallery, matched to your brand',
-      'Your own domain',
-      `${count(plan.staff_limit, 'staff logins')}`,
-      'Meta Pixel and Google Analytics for your ads',
-      'Abandoned carts with a one-tap WhatsApp message',
-      'Product feed for Instagram and Google Shopping',
-      'Coupons and discount codes',
-      'Customer accounts with Google or email sign-in',
-      'Bulk product upload from Excel',
-      '10 days setup, 2 free revisions',
-    ];
-  }
-  return [
-    `Up to ${count(plan.product_limit, 'products')}, 3 photos each`,
-    `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
-    '1 template, matched to your brand colours and theme',
-    'Your store at yourbrand.ecommee.online',
-    `${plan.staff_limit === 1 ? '1 staff login' : count(plan.staff_limit, 'staff logins')}`,
-    'Online payments with your own Razorpay, and cash on delivery',
-    '“Order on WhatsApp” button and guest checkout',
-    'Order dashboard with your sales',
-    'Priority support on WhatsApp',
-    '7 days setup, 1 free revision',
-  ];
-}
-
-const CUSTOM_LINES = [
-  'Everything in Pro',
-  'Your own design and concept',
-  'Products, photos, orders and staff logins agreed per project',
-  'Your own domain',
-  'Setup time agreed per project, 2 free revisions',
-  'Build from ₹14,999: half before work starts, half before going live',
-];
-
-export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPlan[]; signupUrl: string }>) {
+export default function Pricing({
+  plans,
+  signupUrl,
+  styles = defaultStyles,
+}: Readonly<{ plans: PublicPlan[]; signupUrl: string; /** The look: the class names this component uses. */ styles?: Record<string, string> }>) {
   const [yearly, setYearly] = useState(false);
   const onSale = plans.filter(p => p.code === 'BASIC' || p.code === 'PRO');
   // "2 months free till 31 Dec" during the New Year offer, "1 month free" after it.

@@ -11,6 +11,7 @@ import {
   sessionCookieOptions,
 } from '@/lib/auth/cookies';
 import { SIGN_IN_PARAM } from '@/lib/auth/sign-in-url';
+import { isMarketingHost, keepsStorePath, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
 
 /**
  * Routes that need a signed-in customer.
@@ -40,6 +41,11 @@ function matches(pathname: string, prefixes: string[]): boolean {
  */
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  /* ecommee.online is the Ecommee website (app/ecommee-site); a store's domain
+     never takes this branch, and the root files below pass through untouched. */
+  const site = ecommeeSite(request);
+  if (site) return site;
 
   /* Local development through a tunnel only: Next's /api/v1 proxy forwards the
      Host header (localhost:3000), so pass the tunnel's public address on as the
@@ -137,6 +143,47 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+/** The Ecommee website's routing, on its own domain only. Null: carry on as a store. */
+function ecommeeSite(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  if (!isMarketingHost(shopperHost(request.headers))) {
+    // A store's domain: its own root files as before, and no way into the website's pages.
+    if (pathname in SITE_FILES) return NextResponse.next();
+    if (pathname === SITE_PREFIX || pathname.startsWith(`${SITE_PREFIX}/`)) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/_missing${pathname}`;
+      return NextResponse.rewrite(url);
+    }
+    return null;
+  }
+  const url = request.nextUrl.clone();
+  if (pathname === SITE_PREFIX || pathname.startsWith(`${SITE_PREFIX}/`)) {
+    // One address per page: the clean one.
+    url.pathname = pathname.slice(SITE_PREFIX.length) || '/';
+    return NextResponse.redirect(url, 308);
+  }
+  if (pathname in SITE_FILES) {
+    url.pathname = SITE_FILES[pathname];
+    return NextResponse.rewrite(url);
+  }
+  if (SITE_PAGES.has(pathname) || pathname.startsWith('/og/')) {
+    url.pathname = pathname === '/' ? SITE_PREFIX : `${SITE_PREFIX}${pathname}`;
+    return NextResponse.rewrite(url);
+  }
+  const target = siteRedirect(pathname);
+  if (target) {
+    const [path, hash] = target.split('#');
+    url.pathname = path;
+    url.search = '';
+    url.hash = hash ? `#${hash}` : '';
+    return NextResponse.redirect(url, 301);
+  }
+  if (keepsStorePath(pathname)) return null;
+  // Anything else is the website's 404, not a store page.
+  url.pathname = `${SITE_PREFIX}${pathname}`;
+  return NextResponse.rewrite(url);
+}
+
 export const config = {
   matcher: [
     /*
@@ -144,5 +191,12 @@ export const config = {
      * the refresh runs on navigations rather than on every image request.
      */
     '/((?!_next/static|_next/image|favicon.ico|assets|.*\\.).*)',
+    /* The Ecommee website's root files (ecommee.online only; stores pass straight through). */
+    '/sitemap.xml',
+    '/robots.txt',
+    '/manifest.webmanifest',
+    '/icon.svg',
+    '/favicon.ico',
+    '/apple-touch-icon.png',
   ],
 };
