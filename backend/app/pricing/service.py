@@ -302,6 +302,11 @@ class GstService:
         if data.registration_status != "REGISTERED" and data.gstin:
             raise ValidationError("GSTIN can be saved only when registration status is Registered")
 
+        if data.gst_enabled:
+            from app.subscriptions.entitlements import is_basic
+
+            if await is_basic(self.session, self.tenant_id):  # no GST on Basic (user, 2026-12-19)
+                raise ValidationError("GST isn't part of the Basic plan. Move to Pro to charge GST.")
         settings = await self.session.scalar(
             select(GstSettings).where(GstSettings.tenant_id == self.tenant_id).with_for_update()
         )

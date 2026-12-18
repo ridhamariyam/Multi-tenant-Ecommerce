@@ -138,7 +138,6 @@ export const BASIC_NAV: BasicEntry[] = [
     ],
   },
   { path: "/delivery", label: "Delivery", permission: P.settingsView },
-  { path: "/gst", label: "GST & invoices", permission: P.settingsView },
   { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },
 ];
 
@@ -180,6 +179,7 @@ export const screenFor = (pathname: string) => FEATURE_SCREENS.find((s) => s.pat
 // Pages Basic does not include: hidden from its menu, and an upgrade notice if opened directly.
 export const BASIC_HIDDEN = [
   "/analytics", "/ai-studio", "/activity", "/audit-logs", "/return-reasons", "/integrations",
+  "/gst", // no GST on Basic (2026-12-19): a Basic store is never GST registered
 ];
 
 /** Whether `pathname` is `path` or a page under it ("/" matches only itself). */

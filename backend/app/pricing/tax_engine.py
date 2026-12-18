@@ -175,6 +175,11 @@ class TaxEngine:
         profile = TaxProfile.of(
             await self.session.scalar(gst_query), await self.session.scalar(tax_query)
         )
+        if profile.enabled:
+            from app.subscriptions.entitlements import is_basic
+
+            if await is_basic(self.session, self.tenant_id):  # no GST on Basic (user, 2026-12-19)
+                profile.enabled = False
         return profile
 
     async def rules_on(self, on: date) -> list[GstDefaultRule]:

@@ -44,6 +44,12 @@ describe("pages Basic doesn't include", () => {
     expect(within(main).queryByText("Not included in Basic")).not.toBeInTheDocument();
   });
 
+  it("shows a notice instead of the GST page on Basic (no GST on Basic)", async () => {
+    const main = await open("/gst", false);
+    expect(await within(main).findByText("Not included in Basic")).toBeInTheDocument();
+    expect(within(main).queryByRole("heading", { name: "Tax & GST settings" })).not.toBeInTheDocument();
+  });
+
   it("opens Online payments with only the Razorpay settings", async () => {
     const main = await open("/online-payments", false);
     expect(await within(main).findByRole("heading", { name: "Online payments — Razorpay" })).toBeInTheDocument();
