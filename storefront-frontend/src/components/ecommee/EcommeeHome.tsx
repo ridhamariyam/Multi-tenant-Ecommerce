@@ -5,7 +5,8 @@ import type { PlatformHome } from '@/lib/storefront/brand';
 
 import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP } from './contact';
 import styles from './Ecommee.module.css';
-import Pricing, { FAQ } from './Pricing';
+import { FAQ } from './faq';
+import Pricing from './Pricing';
 
 /** What every plan has, Basic included ("Ecomme plans and how it works"). */
 const BASIC_HAS = [

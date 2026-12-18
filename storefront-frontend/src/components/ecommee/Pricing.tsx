@@ -129,39 +129,3 @@ export default function Pricing({ plans, signupUrl }: Readonly<{ plans: PublicPl
     </>
   );
 }
-
-/** "Common client questions", word for word from the plans document. */
-export const FAQ = [
-  {
-    q: 'Do I pay before I see the store?',
-    a: 'Only the setup fee. You see the full working store before paying the first month.',
-  },
-  {
-    q: 'Do you take a cut of my sales?',
-    a: 'No. You pay only the plan. Razorpay charges its own fee on online payments.',
-  },
-  {
-    q: 'Can I add products myself?',
-    a: 'Yes. You add, edit and remove products from your dashboard any time.',
-  },
-  {
-    q: 'What if my product photos aren’t good?',
-    a: 'We improve them during setup where we can.',
-  },
-  {
-    q: 'Can I start with Basic and move to Pro later?',
-    a: 'Yes, you can upgrade any time.',
-  },
-  {
-    q: 'Can I use my own website name?',
-    a: 'Yes, on Pro and Custom. You pay for the domain and we set it up.',
-  },
-  {
-    q: 'What if I need changes after the store is live?',
-    a: 'Small changes are charged per request. Anything bigger becomes a Custom project.',
-  },
-  {
-    q: 'Do I need online payments from day one?',
-    a: 'No. Your store goes live with cash on delivery and WhatsApp ordering, and you connect Razorpay when you’re ready.',
-  },
-];
