@@ -49,10 +49,19 @@ export const PAGES: { path: string; priority: number; changeFrequency: 'weekly' 
   { path: '/refund-policy', priority: 0.2, changeFrequency: 'yearly' },
 ];
 
-/* Legal pages: the business named on the Razorpay merchant account.
-   CHECK: fill in the exact name and address from the Razorpay account. */
-export const LEGAL_ENTITY = {
-  name: '[BUSINESS NAME]',
-  address: '[ADDRESS]',
-  lastUpdated: '18 December 2026',
-};
+/* Legal pages: the business named on the Razorpay merchant account. Set on the storefront
+   service (Railway variables), no code change needed; a line whose value is not set is left out. */
+export const LEGAL_LAST_UPDATED = '18 December 2026';
+
+export type LegalEntity = { name?: string; address?: string; city?: string; grievanceOfficer?: string };
+
+/** Read at request time, so a changed variable shows after a restart, not a rebuild. */
+export function legalEntity(): LegalEntity {
+  const read = (key: string) => process.env[key]?.trim() || undefined;
+  return {
+    name: read('ECOMMEE_LEGAL_NAME'),
+    address: read('ECOMMEE_LEGAL_ADDRESS'),
+    city: read('ECOMMEE_LEGAL_CITY'),
+    grievanceOfficer: read('ECOMMEE_GRIEVANCE_OFFICER'),
+  };
+}

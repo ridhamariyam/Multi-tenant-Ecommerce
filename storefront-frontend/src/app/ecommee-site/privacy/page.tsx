@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { LegalPage } from '@/components/ecommee/site/Legal';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { Unsure } from '@/components/ecommee/site/Parts';
-import { TEAM_EMAIL } from '@/components/ecommee/site/site';
+import { legalEntity, TEAM_EMAIL } from '@/components/ecommee/site/site';
 
 export const metadata = pageMeta({
   title: 'Privacy policy | Ecommee',
@@ -13,6 +13,7 @@ export const metadata = pageMeta({
 });
 
 export default function PrivacyPage() {
+  const officer = legalEntity().grievanceOfficer;
   return (
     <LegalPage title="Privacy policy" path="/privacy" crumb="Privacy policy">
       <p>This policy explains what information we collect when you visit ecommee.online or use Ecommee for your business, and what we do with it.</p>
@@ -70,7 +71,7 @@ export default function PrivacyPage() {
 
       <h2>Grievance officer</h2>
       <p>
-        <Unsure>Name: [GRIEVANCE OFFICER NAME]. Email: {TEAM_EMAIL}.</Unsure> We acknowledge complaints within 48 hours and resolve them within 30 days.
+        {officer ? `Name: ${officer}. ` : ''}Email: {TEAM_EMAIL}. We acknowledge complaints within 48 hours and resolve them within 30 days.
       </p>
 
       <h2>Changes</h2>

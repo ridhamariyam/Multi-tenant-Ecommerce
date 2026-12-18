@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { LegalPage } from '@/components/ecommee/site/Legal';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { Unsure } from '@/components/ecommee/site/Parts';
+import { legalEntity } from '@/components/ecommee/site/site';
 
 export const metadata = pageMeta({
   title: 'Terms of service | Ecommee',
@@ -12,6 +13,7 @@ export const metadata = pageMeta({
 });
 
 export default function TermsPage() {
+  const { city } = legalEntity();
   return (
     <LegalPage title="Terms of service" path="/terms" crumb="Terms of service">
       <p>These terms apply when you use ecommee.online or an Ecommee online store for your business (“you”). By paying a setup fee or a plan you agree to them.</p>
@@ -78,7 +80,7 @@ export default function TermsPage() {
 
       <h2>9. Law</h2>
       <p>
-        <Unsure>These terms are governed by the laws of India. Disputes go to the courts of [CITY], Kerala.</Unsure>
+        These terms are governed by the laws of India.{city ? ` Disputes go to the courts of ${city}, Kerala.` : ''}
       </p>
 
       <h2>10. Changes to these terms</h2>
