@@ -140,12 +140,11 @@ export const camaleonPayyans: ClientRefine = base => ({
       href: SHOP,
       cta: 'Shop Now',
     },
-    // Shop by category, as the demo's card row: the store's own categories, each with one of its product photos.
-    // Until the store has categories with pictured products, these cards of their own photos show instead.
+    // Shop by category, as the demo's card row: always these six cards of their own photos (the user's
+    // choice, 18 Dec 2026), not the store's categories, even once it has products; each opens that category.
     {
       kind: 'cards',
       title: 'Shop by category',
-      fromStore: 12,
       cards: [
         // Their categories (from the onboarding form, as the user chose them), each with a photo of theirs.
         { image: shirtsBannerMobile.src, label: 'Casual Shirts', href: find('Casual Shirts') },
