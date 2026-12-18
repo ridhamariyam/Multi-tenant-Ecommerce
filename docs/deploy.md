@@ -314,6 +314,34 @@ railway logs -s api | tail                            # no errors
 Also, in the console: Platform admin → System shows the database, Redis,
 the jobs and any missing provider keys.
 
+**Load the public pages on live, every deploy, straight after it reports
+SUCCESS.** A 200 from `/health/ready` says nothing about the pages: on
+2026-12-18 the plans deploy passed every local check and the health check, yet
+the ecommee.online home page returned 500 (`FAQ.map is not a function`: data
+exported from a `'use client'` file and used by a server page) until the next
+fix. Local `next dev` renders that fine; only the production build breaks.
+
+Load each of these in a real browser (headless Playwright is fine) on desktop
+and phone widths, and fail the deploy if any page is not 200, shows
+"Application error" or throws a script error:
+
+- ecommee.online: `/` (open the pricing section and click Monthly and
+  Yearly), `/try`, `/about`, `/faq`, `/contact`, `/policies/privacy`,
+  `/policies/terms`
+- every live client store and the demo: `/`, `/products`, a product page,
+  `/cart`, `/checkout`, `/about`, `/faq`, `/contact`, the three
+  `/policies/*` pages
+- the console sign-in pages: `app.ecommee.online/admin/signin` and
+  `/superadmin`
+
+If the storefront changed, also compare the client stores and the demo with
+full-page captures taken just before the deploy. Scroll each page to the
+bottom first so lazy images load, otherwise late logos show up as false
+differences.
+
+Then `railway logs -s storefront | grep -i ERRO` must show nothing new since
+the deploy.
+
 ## 9. Rollback plan
 
 - **Bad app release:** Railway dashboard → the service → Deployments →
