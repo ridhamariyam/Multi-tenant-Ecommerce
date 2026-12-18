@@ -379,7 +379,12 @@ class ReferralsRead(BaseModel):
     referrals: list[ReferralRead]
 
 
-@router.get("/brand/referrals", response_model=ApiResponse[ReferralsRead], summary="This brand's referral link and rewards")
+@router.get(
+    "/brand/referrals",
+    response_model=ApiResponse[ReferralsRead],
+    summary="This brand's referral link and rewards",
+    dependencies=[flags.flag_required(flags.PlatformFlag.REFERRALS)],
+)
 async def get_referrals(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     from app.core.config import get_settings
     from app.stores.models import Store

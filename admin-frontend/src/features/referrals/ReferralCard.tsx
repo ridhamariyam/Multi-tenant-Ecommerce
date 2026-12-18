@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getReferrals } from "../../api/billing";
+import { useFlag } from "../../flags/FlagsContext";
 import { useApi } from "../../hooks/useApi";
 
 const STATUS: Record<string, string> = {
@@ -10,8 +11,13 @@ const STATUS: Record<string, string> = {
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** "Refer a brand": the brand's link and what each referral has earned. */
+/** Hidden (and never loaded) while the platform's referral switch is off. */
 export default function ReferralCard() {
+  return useFlag("referrals") ? <ReferralCardBody /> : null;
+}
+
+/** "Refer a brand": the brand's link and what each referral has earned. */
+function ReferralCardBody() {
   const referrals = useApi(getReferrals, []);
   const [copied, setCopied] = useState(false);
   const data = referrals.data;

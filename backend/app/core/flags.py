@@ -34,6 +34,7 @@ class PlatformFlag(str, Enum):
     VIDEO_UPLOADS = "video_uploads"
     FREE_DOMAINS = "free_domains"
     RAZORPAY_OAUTH = "razorpay_oauth"
+    REFERRALS = "referrals"
 
 
 LABELS = {
@@ -44,6 +45,7 @@ LABELS = {
     PlatformFlag.VIDEO_UPLOADS: "Video uploads",
     PlatformFlag.FREE_DOMAINS: "Free domains",
     PlatformFlag.RAZORPAY_OAUTH: "Connect with Razorpay",
+    PlatformFlag.REFERRALS: "Referral rewards",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

@@ -128,3 +128,37 @@ async def test_the_console_shows_the_link_and_the_rewards(platform, session, mak
     assert data["free_months"] == 1
     assert [(r["brand_name"], r["status"]) for r in data["referrals"]] == [("Ref View New", "given")]
     assert (await session.scalars(select(PlanPayment).where(PlanPayment.tenant_id == referrer.id))).all() == []
+
+
+# ---- The referrals switch (FEATURE_REFERRALS, off by default; the suite forces it on).
+
+
+def test_the_referrals_switch_defaults_to_off():
+    from app.core.config import Settings
+
+    assert Settings.model_fields["feature_referrals"].default is False
+
+
+async def test_with_the_switch_off_nothing_is_settled_and_the_card_is_refused(platform, session, make_merchant, make_brand, monkeypatch):
+    from app.commands import scheduler
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "feature_referrals", False)
+    referrer = await make_brand(await make_merchant("ref-off@referrals.example.com"), "Ref Off")
+    referred = await make_brand(await make_merchant("ref-off-new@referrals.example.com"), "Ref Off New", plan="TRIAL", referral_code=referrer.subdomain)
+    await _pay(session, referred)
+    end_before = (await _sub(session, referrer)).current_period_end
+    refund_calls = []
+    monkeypatch.setattr(billing, "refund_payment", lambda *a, **k: refund_calls.append(a))
+
+    assert await settle(session) == {"earned": 0, "given": 0, "failed": 0}
+    assert (await _reward(session, referred)).status == "signed_up"  # sign-up kept, no reward
+    assert (await _sub(session, referrer)).current_period_end == end_before  # no extension
+    assert refund_calls == []  # no refund
+    assert "referrals" not in {job.name for job in scheduler._jobs()}
+    response = await platform.get("/api/v1/brand/referrals", headers=referrer.headers)
+    assert response.status_code == 403 and response.json()["error"]["code"] == "FEATURE_DISABLED"
+    assert (await platform.get("/api/v1/platform/flags")).json()["data"]["referrals"] is False
+
+    monkeypatch.setattr(get_settings(), "feature_referrals", True)
+    assert "referrals" in {job.name for job in scheduler._jobs()}

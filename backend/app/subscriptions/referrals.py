@@ -127,9 +127,16 @@ async def _give(session: AsyncSession, reward: ReferralReward, now: datetime) ->
 
 
 async def settle(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
-    """Earn and give what is due. Commits after each reward, so one failure never undoes another."""
-    now = now or datetime.now(timezone.utc)
+    """Earn and give what is due. Commits after each reward, so one failure never undoes another.
+
+    Does nothing while FEATURE_REFERRALS is off (no refunds, no extensions).
+    """
+    from app.core import flags
+
     counts = {"earned": 0, "given": 0, "failed": 0}
+    if not flags.enabled(flags.PlatformFlag.REFERRALS):
+        return counts
+    now = now or datetime.now(timezone.utc)
     waiting = (await session.scalars(select(ReferralReward.id).where(ReferralReward.status.in_(("signed_up", "earned"))))).all()
     for reward_id in waiting:
         reward = await session.get(ReferralReward, reward_id, with_for_update=True)

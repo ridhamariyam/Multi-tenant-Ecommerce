@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     feature_free_domains: bool = False
     # "Connect with Razorpay" (OAuth) needs Razorpay Technology Partner approval.
     feature_razorpay_oauth: bool = False
+    # Referral rewards (a free month per referred brand). Off: no rewards are
+    # settled (no refunds, no extensions) and the console hides the referral card.
+    feature_referrals: bool = False
     # Merchants may type Razorpay API keys themselves (off: the team enters them).
     merchant_razorpay_keys: bool = False
     # Basic merchants may move themselves to Pro from the console (off: they

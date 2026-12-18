@@ -36,6 +36,7 @@ settings.feature_whatsapp_api = True
 settings.feature_sms_otp = True
 settings.feature_video_uploads = True
 settings.feature_free_domains = True
+settings.feature_referrals = True
 # Most payment tests connect a store the old way (merchant enters keys); the
 # team-only rule has its own test (tests/brands/test_lifecycle.py).
 settings.merchant_razorpay_keys = True

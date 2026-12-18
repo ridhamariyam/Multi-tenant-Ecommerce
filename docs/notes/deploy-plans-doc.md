@@ -73,3 +73,21 @@ alembic downgrade b9e3d5f7a1c2
 - Camaleon keeps its hotfix behaviour, because that is code, not schema.
 
 **C. Last resort.** Restore the dump from step 2 (see `docs/railway.md` §5).
+
+## Follow-up: referral switch (`hotfix/referral-switch`)
+
+plans-doc reached main (`8de057b`) before this was ready, so it ships as a
+follow-up push. No migration, no data change.
+
+- New switch `FEATURE_REFERRALS`, **off by default**. Do not set it on Railway.
+  While off: the `referrals` scheduler job is not scheduled and `settle()`
+  does nothing (no refunds, no period extensions); `GET /brand/referrals`
+  answers 403 FEATURE_DISABLED; the console's "Refer a brand" card is hidden
+  (`GET /platform/flags` → `referrals: false`). Brands that sign up with a
+  `?ref=` link are still recorded, so nothing is lost.
+- Deploy: back up first, push, wait for api, scheduler and admin SUCCESS.
+- Check: `GET /api/v1/platform/flags` shows `"referrals": false`; the
+  scheduler's start-up log lists no `referrals` job; Billing on Camaleon shows
+  no referral card; `SELECT status, count(*) FROM referral_rewards GROUP BY 1`
+  is the same before and after.
+- Rollback: redeploy the previous api/scheduler/admin deployment.

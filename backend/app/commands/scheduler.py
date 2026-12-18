@@ -66,7 +66,8 @@ def _jobs() -> list[Job]:
         *([Job("shipment-sync", every("shipment-sync", 900), 600, sync_shipments)] if flags.enabled(flags.PlatformFlag.SHIPROCKET) else []),
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
-        Job("referrals", every("referrals", 3600), 300, settle_referrals),
+        # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
+        *([Job("referrals", every("referrals", 3600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
         # Yearly is two months free only until 31 Dec 2026 (the New Year offer);
         # from 1 Jan 2027 (IST) it is one month free.
         Job("yearly-offer", every("yearly-offer", 3600), 120, end_offer),

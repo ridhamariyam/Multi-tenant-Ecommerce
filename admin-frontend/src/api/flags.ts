@@ -13,6 +13,7 @@ export interface PlatformFlags {
   video_uploads?: boolean;
   free_domains?: boolean;
   razorpay_oauth?: boolean;
+  referrals?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 
