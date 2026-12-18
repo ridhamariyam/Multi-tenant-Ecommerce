@@ -63,6 +63,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Store",
     items: [
       { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
+      { path: "/design", label: "Store design", adminOnly: true, brandOnly: true },
       { path: "/customise", label: "Customise store", adminOnly: true, brandOnly: true },
       { path: "/store", label: "Store & branding", adminOnly: true, brandOnly: true },
       { path: "/team", label: "Team", adminOnly: true, brandOnly: true, feature: "team_roles" },
@@ -122,8 +123,9 @@ export const BASIC_NAV: BasicEntry[] = [
   },
   { path: "/reviews", label: "Reviews", permission: P.reviewsView },
   {
-    path: "/customise", label: "My store", adminOnly: true, brandOnly: true,
+    path: "/design", label: "My store", adminOnly: true, brandOnly: true,
     tabs: [
+      { path: "/design", label: "Store design", adminOnly: true, brandOnly: true },
       { path: "/customise", label: "Look & banners", adminOnly: true, brandOnly: true },
       { path: "/store", label: "Store details", adminOnly: true, brandOnly: true },
       { path: "/cms", label: "Website pages", permission: P.cmsView },

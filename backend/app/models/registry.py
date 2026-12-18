@@ -39,6 +39,7 @@ from app.orders.models import Order, OrderItem, OrderTrackingEvent
 from app.marketing.models import EmailCampaign
 from app.notifications.models import MerchantPasswordReset, OutboxEmail
 from app.onboarding.models import StoreApplication
+from app.stores.design import StoreDesign
 from app.payments.gateway import PaymentGatewayAccount
 from app.payments.models import Payment
 from app.pricing.models import (
@@ -81,6 +82,7 @@ __all__ = [
     "StoreSetup",
     "TeamNotification",
     "StoreApplication",
+    "StoreDesign",
     "AiGenerationJob",
     "AiUsageLedger",
     "BillingWebhookEvent",

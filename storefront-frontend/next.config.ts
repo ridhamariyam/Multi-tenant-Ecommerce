@@ -1,10 +1,18 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+/* Who may show the store in a frame: the store itself and the merchant console (its Store design
+   page previews the store live). CONSOLE_ORIGIN is the console's address, e.g. https://app.ecommee.online. */
+const CONSOLE_ORIGINS = [
+  process.env.CONSOLE_ORIGIN,
+  process.env.RAILWAY_SERVICE_CONSOLE_URL && `https://${process.env.RAILWAY_SERVICE_CONSOLE_URL}`,
+  process.env.NODE_ENV !== 'production' && 'http://localhost:3001',
+].filter(Boolean);
+
 const SECURITY_HEADERS = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${CONSOLE_ORIGINS.join(' ')}`.trim() },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
 ];
