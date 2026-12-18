@@ -13,6 +13,7 @@ heads and `alembic upgrade head` refuses to run.
 | Line | Revisions |
 |---|---|
 | plans-doc | `b9e3d5f7a1c2` → `d1e3f5a7b9c1` → `e2f4a6b8c0d2` → `f3a5b7c9d1e3` |
+| camaleon-storefront | `f3a5b7c9d1e3` → `a1c3e5f7b9d2` → `b2d4f6a8c0e1` |
 | store-designs | `b9e3d5f7a1c2` → `c4d6e8f0a2b3` |
 
 Fix: in `backend/migrations/versions/c4d6e8f0a2b3_store_designs.py`, change
@@ -24,15 +25,18 @@ down_revision = "b9e3d5f7a1c2"
 to
 
 ```python
-down_revision = "f3a5b7c9d1e3"
+down_revision = "b2d4f6a8c0e1"
 ```
+
+(Updated 18 Dec: the Camaleon storefront migrations now come after
+`f3a5b7c9d1e3`, so store-designs goes after `b2d4f6a8c0e1`, the last of them.)
 
 Nothing else changes. `c4d6e8f0a2b3` only creates the new `store_designs`
 table, and none of the plans-doc migrations touch it, so the order doesn't
 matter for the data. Then check that there is one head:
 `alembic heads` should print only `c4d6e8f0a2b3`. Run `tests/core` for the
 `alembic check` test, and do a round trip on a copy of the database
-(upgrade → downgrade to `f3a5b7c9d1e3` → upgrade).
+(upgrade → downgrade to `b2d4f6a8c0e1` → upgrade).
 
 ## 2. Files changed on both sides
 

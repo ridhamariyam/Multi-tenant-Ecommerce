@@ -9,7 +9,7 @@ that charges GST today still does; a store that should not (e.g. Camaleon) is
 switched off in its settings.
 
 Revision ID: a1c3e5f7b9d2
-Revises: b9e3d5f7a1c2
+Revises: f3a5b7c9d1e3
 Create Date: 2026-12-18
 """
 
@@ -18,7 +18,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = "a1c3e5f7b9d2"
-down_revision: Union[str, Sequence[str], None] = "b9e3d5f7a1c2"
+down_revision: Union[str, Sequence[str], None] = "f3a5b7c9d1e3"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
