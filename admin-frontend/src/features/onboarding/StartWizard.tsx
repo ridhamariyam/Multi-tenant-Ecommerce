@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { getBilling } from "../../api/billing";
@@ -21,6 +21,7 @@ const MAX_PRODUCTS = 15;
 const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const AREAS = ["All of India", "All of Kerala", "My district only"];
 const RETURNS = ["No returns or exchanges", "Exchange only, within 7 days", "Returns and exchanges, within 7 days"];
+const REDIRECT_SECONDS = 4;
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 /** The first step that still needs something (where a returning client carries on). */
@@ -43,6 +44,7 @@ export default function StartWizard() {
   const [step, setStep] = useState<number | null>(null);
   const [done, setDone] = useState<Application | null>(null);
   const [live, setLive] = useState(false);
+  const [registered, setRegistered] = useState<{ name: string; subdomain: string } | null>(null);
   const tenant = user?.tenant_id ?? null;
   const navigate = useNavigate();
 
@@ -72,6 +74,7 @@ export default function StartWizard() {
     return () => { on = false; };
   }, [checking, merchant, tenant, openBrand]);
 
+  if (registered) return <Registered {...registered} onContinue={() => navigate("/", { replace: true })} />;
   if (live) return <Navigate to="/" replace />;
   if (done) return <InReview application={done} />;
   if (step === null) return <div className="state" role="status">Loading…</div>;
@@ -100,7 +103,7 @@ export default function StartWizard() {
           </p>
         )}
         {step === 0 && <AccountStep onDone={next} />}
-        {step === 1 && <ShopStep hasBrand={!!tenant} answers={answers} openBrand={openBrand} save={save} onDone={next} />}
+        {step === 1 && <ShopStep hasBrand={!!tenant} answers={answers} openBrand={openBrand} save={save} onDone={next} onRegistered={setRegistered} />}
         {step === 2 && <LookStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 3 && <ProductsStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 4 && <DeliveryStep answers={answers} save={save} onDone={next} onBack={back} />}
@@ -190,9 +193,10 @@ function AccountStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ShopStep({ hasBrand, answers, openBrand, save, onDone }: {
+function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: {
   hasBrand: boolean; answers: Answers; openBrand: (id: string, token?: string) => Promise<void>;
   save: (part: Partial<Answers>) => Promise<Application>; onDone: () => void;
+  onRegistered: (store: { name: string; subdomain: string }) => void;
 }) {
   const [form, setForm] = useState({ name: "", subdomain: "", town: answers.shop?.town ?? "", instagram: answers.shop?.instagram ?? "" });
   const { busy, error, errors, run } = useRunner();
@@ -206,14 +210,17 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone }: {
       if (!hasBrand && subdomain && !SUBDOMAIN.test(subdomain)) local.subdomain = "Use lowercase letters, numbers and hyphens.";
       if (form.instagram.trim() && !/^https:\/\//.test(form.instagram.trim())) local.instagram = "Paste the full link, starting with https://";
       void run(local, async () => {
+        let created: Awaited<ReturnType<typeof registerBrand>> | null = null;
         if (!hasBrand) {
           const ref = referralCode();
-          const created = await registerBrand({ name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}), ...(ref ? { referral_code: ref } : {}) });
+          created = await registerBrand({ name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}), ...(ref ? { referral_code: ref } : {}) });
           forgetReferral();
           await openBrand(created.data.brand.id, created.data.token.access_token);
         }
         await save({ shop: { town: form.town.trim(), instagram: form.instagram.trim() } });
-        onDone();
+        // A new brand: say so, then the dashboard. The other steps wait in Start your store.
+        if (created) onRegistered({ name: created.data.store.name || form.name.trim(), subdomain: created.data.store.subdomain });
+        else onDone();
       });
     }}>
       {!hasBrand && (
@@ -445,5 +452,28 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
         </div>
       )}
     </Step>
+  );
+}
+
+/** Shown once, right after a new brand is registered; then the dashboard opens by itself. */
+function Registered({ name, subdomain, onContinue }: { name: string; subdomain: string; onContinue: () => void }) {
+  const [left, setLeft] = useState(REDIRECT_SECONDS);
+  const go = useRef(onContinue);
+  useEffect(() => { go.current = onContinue; }, [onContinue]);
+  useEffect(() => {
+    if (left <= 0) { go.current(); return; }
+    const timer = window.setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [left]);
+  return (
+    <div className="onboarding-page">
+      <main className="onboarding-card onboarding-done" aria-labelledby="registered-title">
+        <div className="onboarding-tick" aria-hidden="true">✓</div>
+        <h1 id="registered-title">{name} is registered</h1>
+        <p>Your store's address is <strong>{subdomain}.ecommee.online</strong>. Add your logo, products and delivery details from your dashboard whenever you're ready.</p>
+        <p className="muted" role="status">Opening your dashboard in {Math.max(left, 0)} second{left === 1 ? "" : "s"}…</p>
+        <button type="button" className="primary" onClick={onContinue}>Go to my dashboard</button>
+      </main>
+    </div>
   );
 }

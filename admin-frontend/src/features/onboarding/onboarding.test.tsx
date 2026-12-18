@@ -109,6 +109,40 @@ describe("Start your store", () => {
     expect(screen.getByText("Step 4 of 6")).toBeInTheDocument();
   });
 
+  it("says the brand is registered, then opens the dashboard", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    let registered = false;
+    let saved: unknown = null;
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/brands/me", () => ok(registered ? [{ membership_id: "m1", role: "OWNER", basic: true, brand: { id: "brand-9", name: "Asha Boutique" }, store: null }] : [])),
+      route("POST", "/brands/register", () => {
+        registered = true;
+        return ok({ brand: { id: "brand-9", name: "Asha Boutique" }, store: { name: "Asha Boutique", subdomain: "asha" }, token: { access_token: "brand-access" } });
+      }),
+      route("GET", "/auth/me", () => ok(profile({ role: "ADMIN", permissions: Object.values(P), tenant_id: "brand-9" }))),
+      route("GET", "/brand/application", () => ok(saved)),
+      route("PUT", "/brand/application", () => {
+        saved = application("DRAFT", { shop: { town: "", instagram: "" } }, { missing: ["Look: upload your logo"] });
+        return ok(saved);
+      }),
+      route("GET", "/brand/billing", () => ok(BILLING)),
+      (_url, init) => ((init.method ?? "GET") === "GET" ? ok([]) : undefined),
+    );
+    show("/start");
+    await screen.findByRole("heading", { name: "Your shop" });
+    await userEvent.type(screen.getByLabelText("Store name"), "Asha Boutique");
+    await userEvent.type(screen.getByLabelText(/Web address/), "asha");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByRole("heading", { name: "Asha Boutique is registered" })).toBeInTheDocument();
+    expect(screen.getByText("asha.ecommee.online")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Opening your dashboard in \d second/);
+    await userEvent.click(screen.getByRole("button", { name: "Go to my dashboard" }));
+    expect(await screen.findByRole("navigation", { name: "Admin sections" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Finish them" })).toHaveAttribute("href", "/start");
+  });
+
   it("can skip the remaining details once the store exists", async () => {
     brandOpen(application("DRAFT", { shop: COMPLETE.shop }, { missing: ["Look: upload your logo"] }));
     show("/start");
