@@ -23,11 +23,11 @@ export function lastSevenDays(): string[] {
 
 // Order states in a fixed colour order (categorical slots 1-5, validated; counts are always shown beside them).
 const STATUSES = [
-  { key: "pending", label: "New", color: "#257de0" },
-  { key: "processing", label: "Packing", color: "#f47230" },
-  { key: "shipped", label: "Shipped", color: "#00b894" },
-  { key: "delivered", label: "Delivered", color: "#f2a600" },
-  { key: "cancelled", label: "Cancelled", color: "#ee7fac" },
+  { key: "pending", label: "New", color: "#001462" },
+  { key: "processing", label: "Packing", color: "#c9a043" },
+  { key: "shipped", label: "Shipped", color: "#5a6fc4" },
+  { key: "delivered", label: "Delivered", color: "#167a42" },
+  { key: "cancelled", label: "Cancelled", color: "#8c3341" },
 ] as const;
 
 /** Home on Basic: a few big numbers and three simple charts. */

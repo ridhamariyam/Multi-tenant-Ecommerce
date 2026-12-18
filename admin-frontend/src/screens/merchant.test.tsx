@@ -51,7 +51,7 @@ describe("merchant accounts", () => {
 
     await userEvent.type(await screen.findByLabelText("Email"), "owner@northwind.example");
     await userEvent.type(screen.getByLabelText("Password"), "correct-horse-battery");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 
     const card = (await screen.findByText("Northwind")).closest("li")!;
     expect(within(card).getByText("Owner")).toBeInTheDocument();

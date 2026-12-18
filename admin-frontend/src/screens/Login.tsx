@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { LoginRole } from "../api/auth";
 import { STOREFRONT_ORIGIN } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import AuthShell from "../features/ecommee-auth/AuthShell";
 
 type Mode = "merchant" | LoginRole;
 
@@ -51,59 +52,64 @@ function Login() {
   }
 
   return (
-    <div className="login-page">
-      <main className="login-brand">
-        <form className="login-card form" onSubmit={submit} noValidate>
-          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
-          <div className="login-heading">
-            <h2>Sign in</h2>
-            <p className="muted">
-              {mode === "merchant"
-                ? "One account for every brand you run on Ecomme"
-                : "Use the email or phone and password your store gave you."}
-            </p>
-          </div>
-          {notice && <div className="notice">{notice}</div>}
-          <div className="tabs login-tabs" role="tablist" aria-label="Account type">
-            {MODES.map((m) => (
-              <button type="button" key={m.key} role="tab" aria-selected={mode === m.key} className={mode === m.key ? "active" : ""} onClick={() => { setMode(m.key); setError(null); }}>
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <label className="field">
-            <span className="field-label">{mode === "merchant" ? "Email" : "Email or phone"}</span>
-            <input
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              autoComplete="username"
-              type={mode === "merchant" ? "email" : "text"}
-              placeholder="you@yourbrand.com"
-            />
-          </label>
-          <label className="field">
-            <span className="field-label">Password</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-          </label>
-          {error && <div className="status status-error" role="alert">{error}</div>}
-          <button className="primary login-submit" type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"}
-          </button>
-          {mode === "merchant" && (
-            <p className="login-footnote muted">
-              New to Ecomme? <Link to="/register">Create a merchant account</Link>
-              {" · "}
-              <Link to="/forgot-password">Forgot password?</Link>
-            </p>
-          )}
-          {STOREFRONT_ORIGIN && (
-            <p className="login-footnote muted">
-              Shopping with us? <a href={STOREFRONT_ORIGIN}>Sign in on the store</a>
-            </p>
-          )}
-        </form>
-      </main>
-    </div>
+    <AuthShell
+      title="Welcome back."
+      lead="Log in to see if your store is live, get updates from our team, and run your store."
+      points={["See your store's progress, from setup to live", "Orders, products and payments in one place", "Help on WhatsApp in Malayalam or English"]}
+      aside={<>New to Ecommee? <Link to="/start">Sign up</Link></>}
+    >
+      <form className="eauth-card" onSubmit={submit} noValidate>
+        <div>
+          <h1>Log in</h1>
+          <p className="muted">
+            {mode === "merchant"
+              ? "One account for every store you run on Ecommee."
+              : "Use the email or phone and password your store gave you."}
+          </p>
+        </div>
+        {notice && <div className="notice">{notice}</div>}
+        <div className="eauth-tabs" role="tablist" aria-label="Account type">
+          {MODES.map((m) => (
+            <button type="button" key={m.key} role="tab" aria-selected={mode === m.key} onClick={() => { setMode(m.key); setError(null); }}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <label className="field">
+          <span className="field-label">{mode === "merchant" ? "Email" : "Email or phone"}</span>
+          <input
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            autoComplete="username"
+            type={mode === "merchant" ? "email" : "text"}
+            placeholder="you@yourbrand.com"
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Password</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <div className="status status-error" role="alert">{error}</div>}
+        <button className="primary eauth-submit" type="submit" disabled={busy}>
+          {busy ? "Logging in…" : "Log in"}
+        </button>
+        {mode === "merchant" && (
+          <p className="eauth-foot">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </p>
+        )}
+        {mode === "merchant" && (
+          <p className="eauth-foot">
+            New business? <Link to="/start">Sign up and start your store</Link>
+          </p>
+        )}
+        {STOREFRONT_ORIGIN && (
+          <p className="eauth-foot">
+            Shopping with us? <a href={STOREFRONT_ORIGIN}>Sign in on the store</a>
+          </p>
+        )}
+      </form>
+    </AuthShell>
   );
 }
 

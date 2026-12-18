@@ -24,7 +24,7 @@ const orders = (rows: unknown[]) => route("GET", "/admin/orders", () => ok(rows,
 describe("admin panel access", () => {
   it("sends signed-out visitors to the login page", async () => {
     renderAt("/orders");
-    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
   });
 
   it("signs staff in through the staff endpoint and shows only permitted sections", async () => {
@@ -38,7 +38,7 @@ describe("admin panel access", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Staff" }));
     await userEvent.type(screen.getByLabelText("Email or phone"), "staff@cliq.example");
     await userEvent.type(screen.getByLabelText("Password"), "secret-pass");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByText("ZN-1001")).toBeInTheDocument();
     expect(calls.some((c) => c.url.pathname === "/api/v1/staff/auth/login")).toBe(true);
@@ -57,7 +57,7 @@ describe("admin panel access", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Store admin" }));
     await userEvent.type(await screen.findByLabelText("Email or phone"), "x@y.com");
     await userEvent.type(screen.getByLabelText("Password"), "secret-pass");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await userEvent.click(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("cannot use the admin panel");
   });
@@ -70,7 +70,7 @@ describe("admin panel access", () => {
     );
     renderAt("/orders");
 
-    expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Log in" })).toBeInTheDocument();
     expect(await screen.findByText("This account cannot use the admin panel.")).toBeInTheDocument();
     expect(localStorage.length).toBe(0);
   });
