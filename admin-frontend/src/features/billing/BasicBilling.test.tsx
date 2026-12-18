@@ -189,4 +189,47 @@ describe("Plan & billing in setup, not on Basic", () => {
     expect(screen.queryByRole("button", { name: /Choose|Pay for|Switch to|Buy/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Pro" })).not.toBeInTheDocument();
   });
+
+  it("lets a paid store cancel its plan from the dashboard, then keep it again", async () => {
+    const basic = { code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: true };
+    const active = billing(basic, { status: "ACTIVE", end: "2027-01-18T00:00:00Z", setupPaid: true }, false);
+    const cancelled = { ...active, subscription: { ...active.subscription!, cancel_at_period_end: true } } as Billing;
+    const { calls } = mockFetch(
+      route("POST", "/brand/billing/cancel", () => ok(cancelled)),
+      route("POST", "/brand/billing/resume", () => ok(active)),
+    );
+    show(active);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
+    expect(screen.getByText(/stays open until 18 Jan 2027 and no more payments are due/)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole("button", { name: "Cancel plan" }).at(-1)!);
+    expect(await screen.findByText("Cancelled: your store stays open until 18 Jan 2027, then closes")).toBeInTheDocument();
+    expect(calls.some((c) => c.url.pathname === "/api/v1/brand/billing/cancel" && c.init.method === "POST")).toBe(true);
+    expect(screen.queryByText(/Due on/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
+    expect(await screen.findByText("Paid until 18 Jan 2027")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+  });
+
+  it("offers no cancel while the store is still being built", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 0, is_public: true }, { status: "TRIALING", end: "2027-01-18T00:00:00Z", setupPaid: true }, false, { in_setup: true }));
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
+  });
+
+  it("lets an active Pro store paid by hand cancel from the dashboard too", async () => {
+    const pro = billing({ code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1499000, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2027-01-18T00:00:00Z", setupPaid: true }, false, { is_basic: false });
+    const cancelled = { ...pro, subscription: { ...pro.subscription!, cancel_at_period_end: true } } as Billing;
+    mockFetch(
+      route("GET", "/brand/billing", () => ok(pro)),
+      route("GET", "/brand/referrals", () => ok({ code: "x", link: "x", referrals: [] })),
+      route("POST", "/brand/billing/cancel", () => ok(cancelled)),
+      route("POST", "/brand/billing/resume", () => ok(pro)),
+    );
+    render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel subscription" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Cancel subscription" }).at(-1)!);
+    expect(await screen.findByText(/ends 18 Jan 2027, then your store pauses/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
+    expect(await screen.findByRole("button", { name: "Cancel subscription" })).toBeInTheDocument();
+  });
 });

@@ -43,6 +43,7 @@
 .basic-billing-amount { font-size: 1.8rem; line-height: 1.2; }
 .basic-billing .primary { justify-self: start; min-height: 44px; padding-inline: 24px; }
 .basic-billing .basic-billing-upgrade { justify-self: start; min-height: 40px; }
+.basic-billing .basic-billing-cancel { justify-self: start; min-height: 40px; }
 .basic-billing .basic-billing-confirm { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border, #ddd); border-radius: 8px; }
 .basic-billing .basic-billing-confirm dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; }
 .basic-billing .basic-billing-confirm dd { margin: 0; text-align: right; }

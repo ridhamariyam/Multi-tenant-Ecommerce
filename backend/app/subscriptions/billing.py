@@ -41,6 +41,8 @@ from app.subscriptions.service import (
     add_period,
     apply_plan_limits,
     grant_allowance,
+    in_setup,
+    lapsed,
     plan_by_code,
     with_plan_tax,
 )
@@ -334,9 +336,27 @@ async def confirm_checkout(
 
 
 async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
-    """Stop renewing; the paid plan lasts until the end of the period already paid."""
+    """Stop renewing; the paid plan lasts until the end of the period already paid.
+
+    Plans paid by hand (payment links, recorded payments) are cancelled here
+    too: the store stays open until the period ends, then closes; reminders stop.
+    """
+    from app.notifications import client_notices
+
     subscription = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    if subscription is None or subscription.billing_provider != "razorpay" or not subscription.external_subscription_id:
+    if subscription is None or lapsed(subscription):
+        raise ConflictError("There is no plan to cancel.")
+    if subscription.billing_provider != "razorpay":
+        if in_setup(subscription):
+            raise ConflictError("Your store is still being built. Message us on WhatsApp if you don't want to go ahead.")
+        if subscription.billing_exempt:
+            raise ConflictError("This store is not billed.")
+        if not subscription.cancel_at_period_end:
+            subscription.cancel_at_period_end = True
+            await client_notices.plan_cancelled(session, subscription)
+        await session.commit()
+        return subscription
+    if not subscription.external_subscription_id:
         raise ConflictError("There is no paid subscription to cancel.")
     if subscription.status == SubscriptionStatus.TRIALING.value:
         # Nothing has been charged yet: drop the mandate; the free trial runs on.
@@ -347,7 +367,25 @@ async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscripti
         subscription.cancel_at_period_end = False
     else:
         await _call("POST", f"/subscriptions/{subscription.external_subscription_id}/cancel", {"cancel_at_cycle_end": 1})
-        subscription.cancel_at_period_end = True
+        if not subscription.cancel_at_period_end:
+            subscription.cancel_at_period_end = True
+            await client_notices.plan_cancelled(session, subscription)
+    await session.commit()
+    return subscription
+
+
+async def resume(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
+    """Undo a cancel on a plan paid by hand, before its period ends.
+
+    A Razorpay subscription can't be restarted once cancelled: the merchant pays
+    again instead, which starts a new one.
+    """
+    subscription = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
+    if subscription is None or not subscription.cancel_at_period_end or lapsed(subscription):
+        raise ConflictError("There is no cancelled plan to keep.")
+    if subscription.billing_provider == "razorpay":
+        raise ConflictError("Pay again from Plan & billing to keep your plan.")
+    subscription.cancel_at_period_end = False
     await session.commit()
     return subscription
 

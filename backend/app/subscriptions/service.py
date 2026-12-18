@@ -244,6 +244,12 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
         return True
     if in_setup(subscription):
         return False
+    if (
+        subscription.cancel_at_period_end
+        and subscription.billing_provider != "razorpay"
+        and subscription.current_period_end <= now
+    ):
+        return True  # paid by hand and cancelled by the merchant: closes when the paid period ends
     if subscription.status == SubscriptionStatus.PAST_DUE.value:
         since = subscription.past_due_since or subscription.current_period_end
         return now - since > timedelta(days=PAST_DUE_GRACE_DAYS)

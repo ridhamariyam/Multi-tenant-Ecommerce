@@ -186,6 +186,7 @@ export const confirmPack = (body: { razorpay_order_id: string; razorpay_payment_
   request<Billing>("/brand/billing/packs/confirm", { method: "POST", body });
 export const platformUsage = () => request<BrandUsage[]>("/platform/admin/usage", { session: "platform" });
 export const cancelSubscription = () => request<Billing>("/brand/billing/cancel", { method: "POST" });
+export const keepSubscription = () => request<Billing>("/brand/billing/resume", { method: "POST" });
 
 // Platform operators.
 export type PlanTerms = Pick<

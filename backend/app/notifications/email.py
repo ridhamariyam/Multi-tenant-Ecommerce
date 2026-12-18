@@ -49,7 +49,7 @@ CLIENT_KINDS = frozenset({
     "account-created", "merchant-password-reset", "merchant-invite", "application-live", "application-changes",
     "payment-received", "pack-receipt", "trial-ending", "renewal-due", "payment-overdue",
     "new-order", "monthly-summary", "order-limit", "order-limit-80", "usage-products-80", "usage-products-100",
-    "quota-80", "quota-100", "smtp-check",
+    "quota-80", "quota-100", "smtp-check", "plan-cancelled", "plan-cancelled-team",
 })  # fmt: skip
 
 
