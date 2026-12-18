@@ -21,7 +21,7 @@ export function serverApiUrl(): string {
 
   if (!url) {
     throw new Error(
-      'NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local and point it at the Ecomme API.',
+      'NEXT_PUBLIC_API_URL is not set. Copy .env.example to .env.local and point it at the Ecommee API.',
     );
   }
 

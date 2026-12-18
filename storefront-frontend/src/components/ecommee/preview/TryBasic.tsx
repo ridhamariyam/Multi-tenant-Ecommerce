@@ -80,7 +80,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
   const setup = basic && basic.setup_fee > 0 ? rupees(basic.setup_fee) : null;
 
   return (
-    <main className={styles.try}>
+    <div className={styles.try}>
       <header className={styles.tryIntro}>
         <p className={styles.kickerDark}>Try the Basic plan</p>
         <h1>See your own store before you buy</h1>
@@ -316,6 +316,6 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
           </p>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

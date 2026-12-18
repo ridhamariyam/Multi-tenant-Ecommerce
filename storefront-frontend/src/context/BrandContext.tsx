@@ -32,7 +32,7 @@ export interface NavCategory {
 }
 
 const BrandContext = createContext<BrandView>({
-  name: 'Ecomme',
+  name: 'Ecommee',
   logoUrl: null,
   onlinePayments: false,
   razorpayKeyId: null,
@@ -60,7 +60,7 @@ export function BrandProvider({
   return (
     <BrandContext.Provider
       value={{
-        name: brand?.name ?? 'Ecomme',
+        name: brand?.name ?? 'Ecommee',
         logoUrl: brand?.logoUrl ?? null,
         onlinePayments: brand?.onlinePayments ?? false,
         razorpayKeyId: brand?.razorpayKeyId ?? null,

@@ -1,0 +1,26 @@
+import { FAQ } from '../faq';
+
+/** The full FAQ on /pricing: the plans document's questions, then costs and terms in plain words. */
+export const PRICING_FAQ: readonly { q: string; a: string }[] = [
+  ...FAQ,
+  {
+    q: 'Is the setup fee refundable?',
+    a: 'No. The setup fee pays for building your store, so it is not refunded. You see the complete store before you pay anything else.',
+  },
+  {
+    q: 'When do I pay the monthly plan?',
+    a: 'The first month is paid after you review your store, before it goes live. After that you pay every month (or once a year) in advance.',
+  },
+  {
+    q: 'What happens if I miss a monthly payment?',
+    a: 'Your store is paused until the payment is made. Nothing is deleted, and it opens again once you pay.',
+  },
+  {
+    q: 'How much does it cost to move from Basic to Pro?',
+    a: 'Message us on WhatsApp and we move you over. You pay the Pro plan, plus the difference in setup fees (₹1,000).',
+  },
+  {
+    q: 'Are there any other costs?',
+    a: 'Razorpay takes its own fee on each online payment. On Pro and Custom you pay for your own domain each year. Changes after your free revisions are quoted before we make them.',
+  },
+];

@@ -1,0 +1,56 @@
+// Plain data, not a client module: server pages and the client pricing toggle both read it.
+import type { PublicPlan } from '@/lib/api/plans';
+
+const count = (value: number | null, many: string) =>
+  value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${many}`;
+
+/** What each plan's card lists, in the plans document's words. */
+export function planLines(plan: PublicPlan): string[] {
+  if (plan.code === 'PRO') {
+    return [
+      `Up to ${count(plan.product_limit, 'products')}, 6 photos each`,
+      `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
+      'Choose from the template gallery, matched to your brand',
+      'Your own domain',
+      `${count(plan.staff_limit, 'staff logins')}`,
+      'Meta Pixel and Google Analytics for your ads',
+      'Abandoned carts with a one-tap WhatsApp message',
+      'Product feed for Instagram and Google Shopping',
+      'Coupons and discount codes',
+      'Customer accounts with Google or email sign-in',
+      'Bulk product upload from Excel',
+      '10 days setup, 2 free revisions',
+    ];
+  }
+  return [
+    `Up to ${count(plan.product_limit, 'products')}, 3 photos each`,
+    `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
+    '1 template, matched to your brand colours and theme',
+    'Your store at yourbrand.ecommee.online',
+    `${plan.staff_limit === 1 ? '1 staff login' : count(plan.staff_limit, 'staff logins')}`,
+    'Online payments with your own Razorpay, and cash on delivery',
+    '“Order on WhatsApp” button and guest checkout',
+    'Order dashboard with your sales',
+    'Priority support on WhatsApp',
+    '7 days setup, 1 free revision',
+  ];
+}
+
+export const CUSTOM_LINES = [
+  'Everything in Pro',
+  'Your own design and concept',
+  'Products, photos, orders and staff logins agreed per project',
+  'Your own domain',
+  'Setup time agreed per project, 2 free revisions',
+  'Build from ₹14,999: half before work starts, half before going live',
+];
+
+/** "Why choose Pro", from the plans document. */
+export const WHY_PRO = [
+  { title: 'Customers find you on Instagram and Google', text: 'A product feed you connect to your Instagram shop and Google Merchant Center, so your products can show up on Instagram and Google Shopping.' },
+  { title: 'You win back lost sales', text: 'See who added a dress to the cart and left, and message them on WhatsApp in one tap.' },
+  { title: 'Your ads actually work', text: 'Meta Pixel and Google Analytics show which ads bring buyers, so you stop wasting ad money.' },
+  { title: 'You look like a big brand', text: 'Your own domain, your own design from the gallery, and no Ecommee branding.' },
+  { title: 'You run offers and keep regulars', text: 'Coupon codes for festival sales like Eid, Onam, Vishu and Christmas, and customer accounts for repeat buyers.' },
+  { title: 'You never outgrow it', text: '500 products and 1,000 orders a month, so a big sale day never stops you.' },
+];

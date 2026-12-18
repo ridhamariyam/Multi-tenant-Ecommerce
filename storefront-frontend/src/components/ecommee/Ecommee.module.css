@@ -683,6 +683,7 @@
 
 .tryGrid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   max-width: 1400px;
   margin: 0 auto;
@@ -707,6 +708,7 @@
 }
 
 .tryForm fieldset {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -736,6 +738,8 @@
 }
 
 .tryForm input:not([type='checkbox']):not([type='color']):not([type='file']) {
+  min-width: 0;
+  width: 100%;
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid #cfd2df;
@@ -766,7 +770,7 @@
 
 .tryRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 

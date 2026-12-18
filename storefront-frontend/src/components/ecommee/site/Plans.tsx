@@ -1,0 +1,82 @@
+import type { PublicPlan } from '@/lib/api/plans';
+
+import { rupees } from '../contact';
+import Pricing from '../Pricing';
+import { SITE_URL } from './site';
+import s from './site.module.css';
+
+const byCode = (plans: PublicPlan[], code: string) => plans.find(p => p.code === code) ?? null;
+
+/** The three plans in a line each (home page). Prices come from the API. */
+export function PlanTeaser({ plans }: Readonly<{ plans: PublicPlan[] }>) {
+  const basic = byCode(plans, 'BASIC');
+  const pro = byCode(plans, 'PRO');
+  return (
+    <ul className={s.teaser} role="list">
+      {basic && (
+        <li className={s.teaserCard}>
+          <h3>Basic</h3>
+          <p className={s.teaserPrice}>
+            {rupees(basic.monthly_price)}
+            <small> a month</small>
+          </p>
+          <p>Your store online, with payments, cash on delivery and your order dashboard. {rupees(basic.setup_fee)} one-time setup.</p>
+        </li>
+      )}
+      {pro && (
+        <li className={`${s.teaserCard} ${s.teaserPro}`}>
+          <h3>Pro</h3>
+          <p className={s.teaserPrice}>
+            {rupees(pro.monthly_price)}
+            <small> a month</small>
+          </p>
+          <p>Everything in Basic, plus your own domain, Instagram and Google selling, abandoned carts and coupons. {rupees(pro.setup_fee)} one-time setup.</p>
+        </li>
+      )}
+      <li className={s.teaserCard}>
+        <h3>Custom</h3>
+        <p className={s.teaserPrice}>
+          from ₹1,999<small> a month</small>
+        </p>
+        <p>Your own design and concept, built to your brief. Build from ₹14,999.</p>
+      </li>
+    </ul>
+  );
+}
+
+/** The plan cards with the monthly/yearly switch: the shared Pricing component in the website's look. */
+export function PlanCards({ plans, signupUrl }: Readonly<{ plans: PublicPlan[]; signupUrl: string }>) {
+  const look = { ...s, cta: s.planCta, ghostDark: s.ghostDark } as Record<string, string>;
+  return <Pricing plans={plans} signupUrl={signupUrl} styles={look} />;
+}
+
+/** SoftwareApplication with Basic and Pro as offers in INR (monthly price). */
+export function softwareJsonLd(plans: PublicPlan[]) {
+  const offers = plans
+    .filter(p => p.code === 'BASIC' || p.code === 'PRO')
+    .map(p => ({
+      '@type': 'Offer',
+      name: `${p.name} plan`,
+      price: (p.monthly_price / 100).toFixed(0),
+      priceCurrency: 'INR',
+      url: `${SITE_URL}/pricing`,
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: (p.monthly_price / 100).toFixed(0),
+        priceCurrency: 'INR',
+        unitText: 'MONTH',
+        referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' },
+      },
+    }));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Ecommee',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    url: `${SITE_URL}/`,
+    description: 'Your own online store with UPI, cards, cash on delivery and an order dashboard, set up for you. No commission on sales.',
+    publisher: { '@id': `${SITE_URL}/#organization` },
+    offers,
+  };
+}
