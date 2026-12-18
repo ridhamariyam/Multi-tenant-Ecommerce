@@ -429,6 +429,12 @@ async def cancel(tenant: CurrentTenant, user: BrandManager, session: AsyncSessio
     return ok(await _billing_read(session, tenant.id), message="Subscription cancelled")
 
 
+@router.post("/brand/billing/resume", response_model=ApiResponse[BillingRead], summary="Undo a cancel before the plan ends")
+async def resume(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    await billing.resume(session, tenant.id)
+    return ok(await _billing_read(session, tenant.id), message="Plan kept")
+
+
 @router.get("/brand/billing/payments/{payment_id}/receipt", summary="A plan payment's receipt (PDF)")
 async def payment_receipt(payment_id: UUID, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     from fastapi.responses import Response

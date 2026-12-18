@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { cancelSubscription, keepSubscription } from "../../api/billing";
 import type { Billing, NextPayment } from "../../api/billing";
+import ConfirmButton from "../../components/common/ConfirmButton";
 import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
@@ -14,10 +16,11 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const [data, setData] = useState(initial);
   const [openedAt] = useState(() => Date.now());
   const [confirming, setConfirming] = useState(false);
-  const { action, pay } = usePlanCheckout((next) => {
+  const update = (next: Billing) => {
     setData(next);
     planState.refresh();
-  });
+  };
+  const { action, pay } = usePlanCheckout(update);
   const plan = data.effective_plan;
   const sub = data.subscription;
   if (!plan) return null;
@@ -37,8 +40,24 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const closed = data.checkout_open === false; // in setup, before the client's review (the API refuses checkouts too)
   const canPayOnline = !closed && (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
 
+  // Cancelled: the store stays open until the paid period ends, then closes.
+  const ending = !data.paused && !!sub?.cancel_at_period_end;
+  // Anything running and billed can be cancelled here; a store still being built is not billed yet.
+  const canCancel = !!sub && !data.paused && !data.in_setup && !sub.cancel_at_period_end
+    && (sub.status === "ACTIVE" || sub.status === "TRIALING" || sub.status === "PAST_DUE");
+
+  async function cancelPlan() {
+    const r = await action.run(() => cancelSubscription(), "Plan cancelled. Your store stays open until the end of what you've paid for.", "Could not cancel");
+    if (r?.data) update(r.data);
+  }
+  async function keepPlan() {
+    const r = await action.run(() => keepSubscription(), "Your plan is kept.", "Could not keep your plan");
+    if (r?.data) update(r.data);
+  }
+
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";
+  else if (ending) status = `Cancelled: your store stays open until ${day(sub!.current_period_end)}, then closes`;
   else if (data.in_setup) status = "In setup: we're building your store";
   else if (sub?.status === "TRIALING") status = `Free trial until ${day(sub.current_period_end)}`;
   else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
@@ -55,7 +74,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           <strong className="basic-billing-amount">{rupees(due)}</strong>
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
-      ) : sub && (
+      ) : sub && !ending && (
         <div className="basic-billing-due">
           <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
@@ -63,7 +82,14 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
         </div>
       )}
-      {data.in_setup ? (
+      {ending ? (
+        <>
+          <p className="muted">No more payments are due. Nothing is deleted: pay again any time to reopen your store.</p>
+          {!byRazorpay && (
+            <button className="btn" disabled={action.busy} onClick={keepPlan}>Keep my plan</button>
+          )}
+        </>
+      ) : data.in_setup ? (
         <p className="muted">Once you've reviewed your store, we'll send you the payment link on WhatsApp.</p>
       ) : notDueYet && !byRazorpay ? (
         <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
@@ -91,6 +117,18 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       )}
       {pro && plan.code !== "PRO" && (
         <p className="muted">Pro brings you customers: ads tracking, abandoned carts, Instagram &amp; Google feed, coupons, your own domain and more.</p>
+      )}
+      {canCancel && (
+        <ConfirmButton
+          className="btn basic-billing-cancel"
+          disabled={action.busy}
+          title="Cancel your plan?"
+          confirmLabel="Cancel plan"
+          message={`Your store stays open until ${day(sub!.current_period_end)} and no more payments are due. After that it closes: shoppers can't see it. Nothing is deleted, and you can pay again any time to reopen it.`}
+          onConfirm={cancelPlan}
+        >
+          Cancel plan
+        </ConfirmButton>
       )}
       <SupportWhatsApp
         number={data.support_whatsapp}

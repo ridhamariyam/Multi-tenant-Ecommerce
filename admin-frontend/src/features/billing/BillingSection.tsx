@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cancelSubscription, confirmPack, getBilling, startPackCheckout } from "../../api/billing";
+import { cancelSubscription, confirmPack, getBilling, keepSubscription, startPackCheckout } from "../../api/billing";
 import type { Billing, Pack, Plan } from "../../api/billing";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
@@ -56,6 +56,9 @@ function BillingView({ initial }: { initial: Billing }) {
   const effective = data.effective_plan ?? current;
   const sub = data.subscription;
   const paid = sub?.billing_provider === "razorpay";
+  // Any running plan can be cancelled here, paid by Razorpay or by hand; a store still being built is not billed yet.
+  const canCancel = !!sub && !data.paused && !data.in_setup && !sub.cancel_at_period_end
+    && (paid || sub.status === "ACTIVE" || sub.status === "PAST_DUE");
 
   const checkout = usePlanCheckout(update, action);
   const upgrade = (plan: Plan) => checkout.pay(plan.code);
@@ -116,7 +119,19 @@ function BillingView({ initial }: { initial: Billing }) {
             ))}
           </dl>
         )}
-        {paid && !sub?.cancel_at_period_end && (
+        {sub?.cancel_at_period_end && !paid && !data.paused && (
+          <button
+            className="btn"
+            disabled={action.busy}
+            onClick={async () => {
+              const r = await action.run(() => keepSubscription(), "Your plan is kept.", "Could not keep your plan");
+              if (r?.data) update(r.data);
+            }}
+          >
+            Keep my plan
+          </button>
+        )}
+        {canCancel && (
           <ConfirmButton
             className="btn"
             title="Cancel your subscription?"

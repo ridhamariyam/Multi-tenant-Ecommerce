@@ -71,6 +71,31 @@ async def account_created(session: AsyncSession, account) -> None:
     )  # fmt: skip
 
 
+async def plan_cancelled(session: AsyncSession, sub) -> None:
+    """The merchant cancelled their plan in the console: tell them and the team. Caller commits."""
+    to, brand = await owner_address(session, sub.tenant_id)
+    ends = f"{sub.current_period_end:%d %b %Y}"
+    if to:
+        await _send(
+            session, kind="plan-cancelled", key=f"plan-cancelled:{sub.tenant_id}:{sub.current_period_end:%Y-%m-%d}", to=to,
+            headline=f"{brand}'s plan is cancelled",
+            paragraphs=[
+                f"You cancelled your plan. {brand} stays open until {ends}; no more payments are due.",
+                "After that your store closes: shoppers can't see it. Nothing is deleted, and you can pay again any time to reopen it.",
+                "Changed your mind? Open Plan & billing and choose Keep my plan before that date.",
+            ],
+            button=("Open Plan & billing", _console("/billing")), tenant_id=sub.tenant_id,
+        )  # fmt: skip
+    team = (get_settings().email_from_address or "").strip()
+    if team:
+        await _send(
+            session, kind="plan-cancelled-team", key=f"plan-cancelled-team:{sub.tenant_id}:{sub.current_period_end:%Y-%m-%d}",
+            to=team, headline=f"Client cancelled: {brand}",
+            paragraphs=[f"{brand} ({to or 'no owner email'}) cancelled their plan in the console. Their store stays open until {ends}, then closes."],
+            button=None, tenant_id=sub.tenant_id,
+        )  # fmt: skip
+
+
 CHARGE_NAMES = {"setup_fee": "one-time setup fee", "domain_service": "custom domain set-up"}
 
 
@@ -204,8 +229,8 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
         if trialing:
             if in_setup(sub):
                 continue  # being built: no trial (none is given); the first month is paid after the review
-            if sub.billing_provider == "razorpay":
-                continue  # paid for during the trial: Razorpay charges when it ends
+            if sub.billing_provider == "razorpay" or sub.cancel_at_period_end:
+                continue  # paid for during the trial (Razorpay charges when it ends), or cancelled
             if end > now:
                 mark = next((d for d in sorted(TRIAL_WARN_DAYS) if left <= d), None)
                 if mark is not None:
@@ -248,8 +273,8 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
                                   headline=headline, paragraphs=lines, button=billing, tenant_id=tid)  # fmt: skip
             continue
 
-        if sub.billing_provider == "manual":
-            continue  # a plan set by hand rolls on by itself and never pauses: nothing to warn about
+        if sub.billing_provider == "manual" or sub.cancel_at_period_end:
+            continue  # a plan set by hand rolls on by itself; a cancelled plan just ends: nothing to warn about
         if sub.status == SubscriptionStatus.PAST_DUE.value or active:  # active here: the paid period has ended
             since = sub.past_due_since or end
             pause_on = since + timedelta(days=PAST_DUE_GRACE_DAYS)
