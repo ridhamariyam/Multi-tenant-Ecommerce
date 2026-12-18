@@ -13,6 +13,7 @@ import { usePlanCheckout } from "../billing/usePlanCheckout";
 import { forgetReferral, referralCode, rememberReferral } from "../referrals/referralCode";
 import InReview from "./InReview";
 import "./onboarding.css";
+import AuthShell from "../ecommee-auth/AuthShell";
 
 export const STEPS = ["You", "Your shop", "Look", "Products", "Delivery & payments", "Plan & pay"] as const;
 const MIN_PASSWORD = 10;
@@ -89,9 +90,14 @@ export default function StartWizard() {
   const back = step > 2 || (step === 2 && !tenant) ? () => setStep(step - 1) : undefined;
 
   return (
-    <div className="onboarding-page">
-      <main className="onboarding-card">
-        <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">START YOUR STORE</span></div>
+    <AuthShell
+      wide
+      title="Start your store."
+      lead="Tell us about your shop in six short steps. Pay the setup fee, we build your store in 7 days, and you see all of it working before the first month is due."
+      points={["Have ready: your logo and photos of 3 products", "Every step saves: stop and carry on any time", "Help on WhatsApp in Malayalam or English"]}
+      aside={<>Already a client? <a href="signin">Log in</a></>}
+    >
+      <div className="onboarding-card">
         <p className="onboarding-step-count">Step {step + 1} of {STEPS.length}</p>
         <div className="onboarding-progress" aria-hidden="true"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
         {app?.status === "CHANGES_REQUESTED" && app.review_note && (
@@ -108,8 +114,8 @@ export default function StartWizard() {
         {step === 3 && <ProductsStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 4 && <DeliveryStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 5 && <PlanStep app={app} save={save} onBack={back} onSubmitted={setDone} />}
-      </main>
-    </div>
+      </div>
+    </AuthShell>
   );
 }
 
@@ -172,7 +178,7 @@ function AccountStep({ onDone }: { onDone: () => void }) {
     <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} aria-invalid={!!errors[key]} {...props} />
   );
   return (
-    <Step title="You" lead="Let's set up your account. You'll use it to sign in to your store." busy={busy} error={error} onSubmit={(e) => {
+    <Step title="You" lead="Let's set up your account. You'll use it to log in to your store." busy={busy} error={error} onSubmit={(e) => {
       e.preventDefault();
       const local: Errors = {};
       if (!form.name.trim()) local.name = "Enter your name.";
@@ -188,7 +194,9 @@ function AccountStep({ onDone }: { onDone: () => void }) {
       <Field label="WhatsApp number" error={errors.phone} hint="We'll message you here when your store is live.">{input("phone", { type: "tel", autoComplete: "tel" })}</Field>
       <Field label="Email" error={errors.email}>{input("email", { type: "email", autoComplete: "email" })}</Field>
       <Field label="Password" error={errors.password}>{input("password", { type: "password", autoComplete: "new-password" })}</Field>
-      <p className="muted">Already have an account? <a href="signin">Sign in</a> and we'll carry on where you stopped.</p>
+      <p className="muted">Already have an account? <a href="signin">Log in</a> and we'll carry on where you stopped.</p>
+      {/* The team registers a client from the super admin console: only the owner and the store's name and address, no steps. */}
+      <p className="muted onboarding-team">Ecommee team? <a href="/superadmin">Register a client in the super admin console</a>: no details or photos needed.</p>
     </Step>
   );
 }

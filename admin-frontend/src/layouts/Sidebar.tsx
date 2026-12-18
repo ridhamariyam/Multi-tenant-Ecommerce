@@ -9,6 +9,9 @@ import { useBasicEntry, useEntryTarget } from "./BasicTabs";
 import NavIcon from "./NavIcon";
 import BrandSwitcher from "./BrandSwitcher";
 import SidebarProfile from "./SidebarProfile";
+import logoWhite from "../features/ecommee-auth/logo-white.svg";
+
+const logoSrc = typeof logoWhite === "string" ? logoWhite : (logoWhite as { src: string }).src;
 
 // Shows only the screens the signed-in account may open.
 function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
@@ -26,7 +29,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const locked = proScreens.filter((item) => !unlocked.includes(item));
   return (
     <nav id="admin-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Admin sections">
-      <div className="brand"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span><span className="brand-workspace">Admin workspace</span></div>
+      <div className="brand"><img className="brand-logo" src={logoSrc} alt="Ecommee" width={163} height={34} /><span className="brand-workspace">Your dashboard</span></div>
       <button type="button" className="sidebar-close" onClick={onNavigate} aria-label="Close menu">×</button>
       <BrandSwitcher onNavigate={onNavigate} />
       <div className="sidebar-navigation">

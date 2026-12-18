@@ -7,7 +7,7 @@ test("a merchant signs in, opens their brand and sees its plan and orders", asyn
   await page.goto(`${CONSOLE}/signin`);
   await page.getByLabel("Email").fill(MERCHANT_EMAIL);
   await page.getByLabel("Password").fill(MERCHANT_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Log in" }).click();
 
   const card = page.locator("li", { hasText: SECOND_BRAND }).first();
   await card.getByRole("button", { name: "Manage" }).click();

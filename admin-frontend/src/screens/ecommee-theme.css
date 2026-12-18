@@ -1,0 +1,109 @@
+/* The client dashboard in the Ecommee website's theme (storefront components/ecommee/site):
+   ink navy #001462 from the icon, kasavu gold for rules and highlights (never text on white),
+   Bricolage Grotesque headings, Hanken Grotesk text. Loaded after admin.css: it re-points
+   admin.css's colour tokens and restyles the frame (sidebar, header, cards, buttons); the
+   screens themselves keep their markup. */
+
+:root {
+  --e-ink: #001462;
+  --e-night: #000c4e;
+  --e-gold: #c9a043;
+  --e-gold-deep: #7a5c14;
+  --e-gold-soft: #ecdcab;
+  --e-mist: #f3f5fb;
+  --e-display: var(--e-font-display), var(--e-font-body), system-ui, sans-serif;
+
+  --bg: var(--e-mist);
+  --panel: #fff;
+  --surface: #f7f8fc;
+  --surface-strong: #e9edf7;
+  --text: #0e1433;
+  --text-soft: #262e52;
+  --muted: #464e72;
+  --line: #dce2f2;
+  --accent: var(--e-ink);
+  --accent-hover: var(--e-night);
+  --accent-soft: #e6eaf6;
+  --accent-contrast: #fff;
+  --chart-secondary: var(--e-gold);
+  --ok: #167a42;
+  --ok-soft: #e7f4ec;
+  --warn: var(--e-gold-deep);
+  --warn-soft: #fbf5e6;
+  --info: var(--text-soft);
+  --info-soft: var(--e-mist);
+  --shadow: rgb(0 20 98 / 7%);
+  --shadow-strong: rgb(0 20 98 / 22%);
+  --overlay: rgb(0 12 78 / 50%);
+  --focus-ring: rgb(201 160 67 / 60%);
+  font-family: var(--e-font-body), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14.5px;
+  -webkit-font-smoothing: antialiased;
+}
+body, .admin-layout { font-family: var(--e-font-body), system-ui, sans-serif; }
+:where(h1, h2, h3) { font-family: var(--e-display); color: var(--e-ink); letter-spacing: -0.02em; }
+.page-header h2, .basic-dashboard-head h2 { font-weight: 800; letter-spacing: -0.03em; }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--e-gold); outline-offset: 2px; }
+
+/* Buttons: the website's shape, ink navy primary with white text. */
+button, .btn { border-radius: 12px; font-weight: 600; }
+button.primary, .btn.primary { background: var(--e-ink); border-color: var(--e-ink); color: #fff; font-weight: 700; }
+button.primary:hover:not(:disabled), .btn.primary:hover { background: var(--e-night); border-color: var(--e-night); }
+input, select, textarea { border-width: 1.5px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--e-ink); box-shadow: 0 0 0 3px rgb(201 160 67 / 30%); }
+
+/* Sidebar: night navy, white logo, gold for where you are. */
+.admin-sidebar { background: var(--e-night); border-color: var(--e-night); color: #c7cdee; box-shadow: 0 20px 40px -28px rgb(0 12 78 / 0.6); }
+.admin-sidebar .brand { padding: 4px 16px 18px; }
+.brand-logo { display: block; height: 30px; width: auto; }
+.brand-workspace { color: #aab3e0; margin-top: 10px; }
+.admin-sidebar .brand::after { content: ""; display: block; margin-top: 16px; height: 6px; background: linear-gradient(var(--e-gold) 0 3px, transparent 3px 4px, var(--e-gold) 4px 5px, transparent 5px); }
+.admin-sidebar .nav-group { color: var(--e-gold-soft); opacity: 0.85; }
+.admin-sidebar a { color: #dfe3f7; font-size: 13px; }
+.admin-sidebar a:hover { background: rgb(255 255 255 / 8%); color: #fff; }
+.admin-sidebar a.active { background: var(--e-gold-soft); color: var(--e-ink); font-weight: 700; box-shadow: none; }
+.admin-sidebar .sidebar-close { color: #fff; background: transparent; border-color: rgb(255 255 255 / 25%); }
+.brand-switcher { background: rgb(255 255 255 / 8%); color: #fff; }
+.brand-switcher :is(small, span, .muted) { color: #aab3e0; }
+.brand-switcher :is(strong, b, select, button) { color: #fff; }
+.brand-switcher select { background: transparent; border-color: rgb(255 255 255 / 25%); }
+.brand-switcher option { color: var(--text); }
+.sidebar-profile { border-top-color: rgb(255 255 255 / 14%); }
+.sidebar-profile-trigger { color: #fff; background: transparent; }
+.sidebar-profile-trigger:hover, .sidebar-profile-trigger[aria-expanded="true"] { background: rgb(255 255 255 / 8%); }
+.sidebar-profile .account-detail small { color: #aab3e0; }
+.sidebar-profile .account-avatar { background: var(--e-gold-soft); color: var(--e-ink); }
+.sidebar-profile-menu { color: var(--text); }
+.admin-sidebar .sidebar-navigation { scrollbar-color: rgb(255 255 255 / 25%) transparent; }
+
+/* Header: white, with the kasavu gold line under it. */
+.admin-header { border-radius: 18px; box-shadow: 0 10px 30px -24px rgb(0 20 98 / 0.5); border-bottom: 0; background:
+  linear-gradient(var(--e-gold), var(--e-gold)) bottom / 100% 3px no-repeat, #fff; }
+.account-avatar { background: var(--e-gold-soft); color: var(--e-ink); }
+
+/* Cards and tabs. */
+.panel { border-radius: 20px; box-shadow: 0 18px 40px -34px rgb(0 20 98 / 0.45); }
+.stat-card { border-radius: 18px; }
+.tabs { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.tabs button { font-weight: 600; }
+.tabs button.active { background: var(--e-ink); color: #fff; box-shadow: none; }
+.dashboard-kpis > .stat-card:nth-child(2) { background: var(--e-night); }
+.dashboard-kpis > .stat-card:nth-child(2) .stat-change { background: rgb(255 255 255 / 12%); }
+
+/* Basic dashboard: white tiles with an ink or gold bar, not pastels. */
+.admin-content .basic-tile a, .admin-content .basic-tile.tone-blue a, .admin-content .basic-tile.tone-orange a, .admin-content .basic-tile.tone-aqua a, .admin-content .basic-tile.tone-pink a {
+  background: #fff; border-color: var(--line); border-radius: 18px; box-shadow: 0 18px 40px -34px rgb(0 20 98 / 0.45);
+}
+.admin-content .basic-tile.tone-blue a::before, .admin-content .basic-tile.tone-aqua a::before { background: var(--e-ink); }
+.admin-content .basic-tile.tone-orange a::before, .admin-content .basic-tile.tone-pink a::before { background: var(--e-gold); }
+.admin-content .basic-tile-label { color: var(--muted); opacity: 1; font-weight: 600; }
+.admin-content .basic-tile-value { font-family: var(--e-display); color: var(--e-ink); font-weight: 800; }
+.admin-content .basic-razorpay { background: var(--e-night); border-radius: 18px; }
+.admin-content .basic-razorpay .btn.primary { background: var(--e-gold-soft); color: var(--e-ink); border-color: var(--e-gold-soft); }
+.admin-content .basic-bar path { fill: var(--e-ink); }
+.admin-content .basic-bar:hover path { fill: var(--e-night); }
+.admin-content .basic-best-fill { background: var(--e-gold); }
+
+/* Notices (trial, plan): warm kasavu tint with a gold edge, not grey. */
+.notice { background: #fbf5e6; color: var(--text); border: 1px solid var(--e-gold-soft); border-left: 4px solid var(--e-gold); border-radius: 12px; }
+.admin-content .plan-banner:not(.plan-banner-paused) { background: #fbf5e6; border-color: var(--e-gold-soft); border-left: 4px solid var(--e-gold); }

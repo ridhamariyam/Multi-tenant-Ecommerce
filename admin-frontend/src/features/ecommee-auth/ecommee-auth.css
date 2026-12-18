@@ -1,0 +1,114 @@
+/* Log in and sign up, in the Ecommee website's look (storefront components/ecommee/site):
+   ink navy from the icon, kasavu gold only for rules and highlights (never text on white),
+   Bricolage Grotesque for headings, Hanken Grotesk for reading. Everything is under .eauth,
+   so the console's own screens are untouched. */
+
+.eauth {
+  --e-ink: #001462;
+  --e-night: #000c4e;
+  --e-gold: #c9a043;
+  --e-gold-soft: #ecdcab;
+  --e-text: #0e1433;
+  --e-muted: #464e72;
+  --e-line: #dce2f2;
+  --e-mist: #f3f5fb;
+  --e-radius: 14px;
+  --e-display: var(--e-font-display), var(--e-font-body), system-ui, sans-serif;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: var(--e-text);
+  font-family: var(--e-font-body), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.eauth a { color: var(--e-ink); font-weight: 700; text-underline-offset: 3px; text-decoration-color: var(--e-gold); }
+.eauth :where(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--e-gold); outline-offset: 2px; }
+
+/* Header: the logo back to the website, and the other page's link. */
+.eauth-header { width: min(1200px, 100% - 40px); margin-inline: auto; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.eauth-logo { display: inline-flex; flex: none; }
+.eauth-logo img { display: block; height: 30px; width: auto; }
+.eauth-aside { font-size: 14.5px; color: var(--e-muted); text-align: right; }
+.eauth-kasavu { height: 12px; background: linear-gradient(var(--e-gold) 0 6px, transparent 6px 8px, var(--e-gold) 8px 10px, transparent 10px); }
+
+/* Body: the navy panel, then the form. */
+.eauth-body { flex: 1; width: min(1200px, 100% - 40px); margin: 0 auto; padding: 20px 0 40px; display: grid; gap: 22px; align-content: start; }
+.eauth-panel { background: var(--e-night); color: #c7cdee; border-radius: 20px; padding: 22px 22px 20px; display: grid; gap: 10px; }
+.eauth-title { margin: 0; font: 800 clamp(26px, 6vw, 44px)/1.08 var(--e-display); letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+.eauth-lead { margin: 0; font-size: 16px; }
+.eauth-points { list-style: none; margin: 4px 0 0; padding: 0; display: none; gap: 12px; }
+.eauth-points li { display: flex; gap: 12px; align-items: flex-start; color: #fff; font-weight: 500; }
+.eauth-tick { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--e-gold-soft); color: var(--e-ink); display: grid; place-items: center; margin-top: 1px; }
+.eauth-tick svg { width: 14px; height: 14px; }
+.eauth-main { min-width: 0; }
+
+@media (min-width: 900px) {
+  .eauth-header { min-height: 76px; }
+  .eauth-logo img { height: 34px; }
+  .eauth-body { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 56px; padding: 48px 0 64px; align-items: start; }
+  .eauth-body-wide { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); }
+  .eauth-panel { position: sticky; top: 24px; padding: 44px 40px; gap: 16px; border-radius: 24px; }
+  .eauth-lead { font-size: 18px; }
+  .eauth-points { display: grid; margin-top: 12px; }
+}
+
+/* The form card. */
+.eauth-card { background: #fff; border: 1px solid var(--e-line); border-radius: 20px; padding: 24px 20px; display: grid; gap: 16px; box-shadow: 0 24px 48px -32px rgb(0 20 98 / 0.35); }
+@media (min-width: 600px) { .eauth-card { padding: 32px; } }
+.eauth h1, .eauth h2, .eauth h3 { font-family: var(--e-display); color: var(--e-ink); letter-spacing: -0.02em; margin: 0; font-weight: 800; }
+.eauth-card h1, .eauth-card h2 { font-size: clamp(26px, 4vw, 32px); line-height: 1.15; }
+.eauth .muted { color: var(--e-muted); }
+.eauth .field { display: grid; gap: 6px; }
+.eauth .field-label { font-weight: 700; font-size: 15px; color: var(--e-text); }
+.eauth .field-hint { font-size: 14px; }
+.eauth .field-error { color: #b3261e; font-size: 14px; font-weight: 500; }
+.eauth input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .eauth select, .eauth textarea {
+  width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid var(--e-line); border-radius: 12px;
+  background: #fff; color: var(--e-text); font: 500 16px/1.4 var(--e-font-body), system-ui, sans-serif; box-shadow: none;
+}
+.eauth input:focus, .eauth select:focus, .eauth textarea:focus { outline: none; border-color: var(--e-ink); box-shadow: 0 0 0 3px rgb(201 160 67 / 0.35); }
+.eauth input[aria-invalid="true"] { border-color: #b3261e; }
+
+/* Buttons: ink navy, as on the website. */
+.eauth button.primary, .eauth .eauth-primary {
+  min-height: 52px; padding: 0 24px; border-radius: var(--e-radius); border: 2px solid var(--e-ink);
+  background: var(--e-ink); color: #fff; font: 700 16px/1.2 var(--e-font-body), system-ui, sans-serif; cursor: pointer; box-shadow: none;
+}
+.eauth button.primary:hover:not(:disabled) { background: var(--e-night); border-color: var(--e-night); }
+.eauth button.secondary {
+  min-height: 52px; padding: 0 22px; border-radius: var(--e-radius); border: 2px solid var(--e-ink);
+  background: #fff; color: var(--e-ink); font: 700 16px/1.2 var(--e-font-body), system-ui, sans-serif; cursor: pointer;
+}
+.eauth button:disabled { opacity: 0.6; cursor: default; }
+.eauth button.link { background: none; border: 0; padding: 0; color: var(--e-ink); font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--e-gold); text-underline-offset: 3px; cursor: pointer; }
+.eauth .status-error { border-radius: 12px; }
+.eauth .notice { border-radius: 12px; background: var(--e-mist); border: 1px solid var(--e-line); padding: 12px 14px; }
+
+/* Log in: who is signing in, as one pill row. */
+.eauth-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--e-mist); border: 1px solid var(--e-line); border-radius: 999px; }
+.eauth-tabs button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--e-muted); font: 700 14px/1.2 var(--e-font-body), system-ui, sans-serif; cursor: pointer; padding: 0 8px; }
+.eauth-tabs button[aria-selected="true"] { background: var(--e-ink); color: #fff; }
+.eauth-submit { width: 100%; }
+.eauth-foot { margin: 0; text-align: center; font-size: 15px; color: var(--e-muted); }
+.eauth-foot + .eauth-foot { margin-top: -6px; }
+
+/* Sign up's steps (onboarding.css), in the same colours. */
+.eauth .onboarding-card { width: 100%; background: #fff; padding: 24px 20px; border: 1px solid var(--e-line); border-radius: 20px; box-shadow: 0 24px 48px -32px rgb(0 20 98 / 0.35); }
+@media (min-width: 600px) { .eauth .onboarding-card { padding: 32px; } }
+.eauth .onboarding-card h1 { font-size: clamp(26px, 4vw, 32px); line-height: 1.15; }
+.eauth .onboarding-step-count { color: var(--e-ink); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
+.eauth .onboarding-progress { height: 8px; background: var(--e-mist); border: 1px solid var(--e-line); }
+.eauth .onboarding-progress span { background: linear-gradient(90deg, var(--e-ink), var(--e-gold)); }
+.eauth .onboarding-plan { border-color: var(--e-line); }
+.eauth .onboarding-plan.selected { border-color: var(--e-ink); background: var(--e-mist); }
+.eauth .onboarding-total { background: var(--e-mist); border: 1px solid var(--e-line); }
+.eauth .onboarding-total strong { font-family: var(--e-display); color: var(--e-ink); }
+.eauth .onboarding-note { background: #fbf5e6; border-color: var(--e-gold-soft); }
+.eauth .onboarding-products li { border-color: var(--e-line); }
+.eauth .onboarding-tick { background: var(--e-ink); }
+.eauth .onboarding-actions button { flex: 0 1 auto; }
+.eauth .onboarding-team { font-size: 14px; padding-top: 12px; border-top: 1px solid var(--e-line); }
