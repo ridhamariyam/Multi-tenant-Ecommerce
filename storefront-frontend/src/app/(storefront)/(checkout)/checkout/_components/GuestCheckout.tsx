@@ -11,6 +11,7 @@ import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
 import { confirmGuestPayment, placeGuestOrder, previewGuestCheckout, saveCartContact } from '@/lib/orders/guest-actions';
 import { pendingOnlinePayment } from '@/lib/payments/online';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { payWithRazorpay } from '@/lib/payments/razorpay';
 import type { CheckoutPreview, Offer, Order, PaymentMethod } from '@/types/orders';
 import { toast } from 'react-toastify';
@@ -245,7 +246,8 @@ export default function GuestCheckout({ availableOffers, promises }: { available
         <h1 className={styles.heading}>Checkout</h1>
         <p className={styles.subtitle}>
           Checking out as a guest.
-          {brand.customerAccounts && (
+          {/* The demo keeps its line exactly as it was (never change the demo). */}
+          {(brand.customerAccounts || brand.slug === DEMO_STORE_SLUG) && (
             <>
               {' '}
               <Link href={signInUrl('/checkout')}>Sign in</Link> to use your saved addresses.
