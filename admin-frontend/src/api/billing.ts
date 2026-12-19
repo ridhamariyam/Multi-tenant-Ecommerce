@@ -106,6 +106,8 @@ export interface Billing {
   checkout_open?: boolean;
   /** The first month was paid at sign-up with the setup fee; it starts when the store goes live. */
   first_month_prepaid?: boolean;
+  /** When the next payment for the current plan opens; set while a paid period has more than a few days left. */
+  payment_opens_at?: string | null;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;

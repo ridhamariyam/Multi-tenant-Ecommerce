@@ -44,6 +44,7 @@ def _jobs() -> list[Job]:
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
     from app.commands.missed_payments import missed_payments
+    from app.commands.reconcile_billing import reconcile_billing
     from app.commands.send_emails import send_emails
     from app.commands.send_review_requests import send_review_requests
     from app.commands.settle_partner_earnings import settle_partner_earnings
@@ -60,6 +61,8 @@ def _jobs() -> list[Job]:
         Job("emails", every("emails", 30), 120, send_emails),
         Job("client-notices", every("client-notices", 3600), 300, client_notices),
         Job("missed-payments", every("missed-payments", 3600), 120, missed_payments),
+        # Sign-up payments Razorpay captured but neither the browser nor the webhook reported.
+        Job("billing-reconcile", every("billing-reconcile", 600), 300, reconcile_billing),
         Job("order-sheets", every("order-sheets", 60), 300, sync_order_sheets),
         Job("expire-orders", every("expire-orders", 300), 300, expire_orders),
         # Parked behind FEATURE_SHIPROCKET: no tracking sync while it is off.

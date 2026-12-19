@@ -34,7 +34,8 @@ async def get_current_account(
 CurrentAccount = Annotated[MerchantAccount, Depends(get_current_account)]
 
 
-async def require_platform_admin(account: CurrentAccount) -> MerchantAccount:
+async def require_platform_admin_account(account: CurrentAccount) -> MerchantAccount:
+    """A super admin, with or without two-step login on (only for setting it up)."""
     if not account.is_platform_admin:
         raise PermissionDeniedError(
             "Platform administrators only",
@@ -43,4 +44,22 @@ async def require_platform_admin(account: CurrentAccount) -> MerchantAccount:
     return account
 
 
+def two_step_required() -> bool:
+    from app.core.config import get_settings
+
+    return bool(get_settings().platform_admin_two_step_required)
+
+
+async def require_platform_admin(account: CurrentAccount) -> MerchantAccount:
+    """A super admin who has two-step login on (when it is required, the default)."""
+    await require_platform_admin_account(account)
+    if two_step_required() and not account.two_step_enabled:
+        raise PermissionDeniedError(
+            "Turn on two-step login to use the platform console.",
+            error_code=MerchantErrorCode.TWO_STEP_SETUP_REQUIRED,
+        )
+    return account
+
+
+PlatformAdminAccount = Annotated[MerchantAccount, Depends(require_platform_admin_account)]
 PlatformAdmin = Annotated[MerchantAccount, Depends(require_platform_admin)]

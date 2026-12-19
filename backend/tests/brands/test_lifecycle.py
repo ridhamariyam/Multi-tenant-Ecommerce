@@ -59,8 +59,10 @@ async def test_a_basic_client_moves_from_registered_to_live(platform, session, m
     started = datetime.fromisoformat(in_setup["setup_started_at"])
     assert in_setup["setup_deadline"] == str((started + timedelta(hours=5, minutes=30)).date() + timedelta(days=7))
     assert review.status_code == 200 and review.json()["data"]["setup"]["stage"] == "REVIEW"
-    assert paid["stage"] == "FIRST_PAYMENT" and paid["first_paid_at"]
+    # Paid by hand before go-live: received, but the month waits for the store to go live.
+    assert paid["stage"] == "REVIEW" and paid["first_paid_at"] is None
     assert live.json()["data"]["setup"]["stage"] == "LIVE" and live.json()["data"]["setup"]["live_at"]
+    assert live.json()["data"]["setup"]["first_paid_at"]
     # The private review link is offered while the store isn't public.
     assert in_setup["preview_url"] and "preview=" in in_setup["preview_url"]
 

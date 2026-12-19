@@ -233,3 +233,34 @@ describe("Plan & billing in setup, not on Basic", () => {
     expect(await screen.findByRole("button", { name: "Cancel subscription" })).toBeInTheDocument();
   });
 });
+
+describe("Plan & billing after go-live, on a month paid ahead", () => {
+  const proPlan = { code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1499000, setup_fee: 150000, is_public: true };
+  const live = (opens: string | null) => {
+    const base = billing(proPlan, { status: "ACTIVE", end: "2027-01-27T00:00:00Z", setupPaid: true }, true, { is_basic: false, trial_days_left: null });
+    return {
+      ...base, payment_opens_at: opens, checkout_open: true,
+      subscription: { ...base.subscription!, billing_provider: "offline" },
+      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, published_look_limit: null, monthly_message_quota: 0, monthly_ai_images: 0 }],
+    } as unknown as Billing;
+  };
+
+  it("offers no Pay for Pro while the paid month runs, and says when payment opens", async () => {
+    mockFetch(
+      route("GET", "/brand/billing", () => ok(live("2027-01-24T00:00:00Z"))),
+      route("GET", "/brand/referrals", () => ok({ code: "x", link: "x", referrals: [] })),
+    );
+    render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
+    expect(await screen.findByText(/The next payment opens on 24 Jan 2027/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay for Pro" })).not.toBeInTheDocument();
+  });
+
+  it("offers Pay for Pro once the payment has opened", async () => {
+    mockFetch(
+      route("GET", "/brand/billing", () => ok(live(null))),
+      route("GET", "/brand/referrals", () => ok({ code: "x", link: "x", referrals: [] })),
+    );
+    render(<AuthProvider><MemoryRouter><BillingSection /></MemoryRouter></AuthProvider>);
+    expect(await screen.findByRole("button", { name: "Pay for Pro" })).toBeInTheDocument();
+  });
+});

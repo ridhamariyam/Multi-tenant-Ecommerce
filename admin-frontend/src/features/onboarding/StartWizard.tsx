@@ -427,8 +427,26 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const first = due ? (yearly ? chosen.yearly_price : chosen.monthly_price) : 0;
   const total = setup + first;
 
-  /** Takes the sign-up payment in Razorpay; true once it is confirmed. */
+  const paying = useRef(false);
+  /** Takes the sign-up payment in Razorpay; true once it is confirmed. One at a time, however often Pay is pressed. */
   async function paySetupFee(code: string): Promise<boolean> {
+    if (paying.current) return false;
+    paying.current = true;
+    try {
+      return await takePayment(code);
+    } catch (e) {
+      // Paid already (another tab, or recorded by the team): nothing more to pay.
+      if (e instanceof ApiError && e.code === "ALREADY_PAID") {
+        setSetupPaid(true);
+        return true;
+      }
+      throw e;
+    } finally {
+      paying.current = false;
+    }
+  }
+
+  async function takePayment(code: string): Promise<boolean> {
     const c = (await startSetupFeeCheckout(code, period)).data;
     let failed: string | null = null;
     const result = await payOrder(
@@ -452,7 +470,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
           const saved = await save({}, { plan_code: plan, billing_period: period });
           setMissing(saved.missing);
           if (saved.missing.length) return;
-          if (online && total > 0) await paySetupFee(plan);
+          if (online && total > 0 && !(await paySetupFee(plan))) return;
           await submit();
         });
       }}>

@@ -35,7 +35,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
   // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
-  const notDueYet = !data.paused && sub?.status === "ACTIVE" && new Date(sub.current_period_end).getTime() > openedAt;
+  const notDueYet = !data.paused && sub?.status === "ACTIVE"
+    && (!!data.payment_opens_at || new Date(sub.current_period_end).getTime() > openedAt);
   // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
   const closed = data.checkout_open === false; // in setup, before the client's review (the API refuses checkouts too)
   const canPayOnline = !closed && (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);

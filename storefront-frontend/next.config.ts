@@ -2,12 +2,36 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 /* Who may show the store in a frame: the store itself and the merchant console (its Store design
-   page previews the store live). CONSOLE_ORIGIN is the console's address, e.g. https://app.ecommee.online. */
-const CONSOLE_ORIGINS = [
-  process.env.CONSOLE_ORIGIN,
-  process.env.RAILWAY_SERVICE_CONSOLE_URL && `https://${process.env.RAILWAY_SERVICE_CONSOLE_URL}`,
-  process.env.NODE_ENV !== 'production' && 'http://localhost:3001',
-].filter(Boolean);
+   page previews the store live). CONSOLE_ORIGIN is the console's address, e.g. https://app.ecommee.online;
+   without it, the console is taken to be app.<the site's domain> (NEXT_PUBLIC_SITE_URL). Read at build
+   time: the Dockerfile passes both in as build arguments. */
+function consoleOrigins(env: Record<string, string | undefined> = process.env): string[] {
+  const origins = new Set<string>();
+  const add = (value: string | undefined) => {
+    if (!value) return;
+    try {
+      const url = new URL(value.includes('://') ? value : `https://${value}`);
+      const hostOk = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(url.hostname);
+      if (hostOk && (url.protocol === 'https:' || url.protocol === 'http:')) origins.add(url.origin);
+    } catch {
+      /* not an address: ignored */
+    }
+  };
+  for (const value of (env.CONSOLE_ORIGIN || '').split(/[\s,]+/)) add(value);
+  add(env.RAILWAY_SERVICE_CONSOLE_URL);
+  if (!env.CONSOLE_ORIGIN && env.NEXT_PUBLIC_SITE_URL) {
+    try {
+      const site = new URL(env.NEXT_PUBLIC_SITE_URL);
+      if (site.protocol === 'https:' && site.hostname.includes('.')) add(`https://app.${site.hostname.replace(/^www\./, '')}`);
+    } catch {
+      /* no site address */
+    }
+  }
+  if (env.NODE_ENV !== 'production') origins.add('http://localhost:3001');
+  return [...origins];
+}
+
+const CONSOLE_ORIGINS = consoleOrigins();
 
 const SECURITY_HEADERS = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },

@@ -144,6 +144,8 @@ class PaymentRead(BaseModel):
     paid_at: datetime
     # Plan payments only: the subscription part is refundable until then.
     refundable_until: datetime | None
+    # Paid before go-live: the period above is a placeholder until the store goes live.
+    awaiting_go_live: bool = False
 
 
 class NextPaymentRead(BaseModel):
@@ -200,6 +202,8 @@ class BillingRead(BaseModel):
     checkout_open: bool = True
     # Paid at sign-up with the setup fee; starts when the store goes live.
     first_month_prepaid: bool = False
+    # When the next payment for the current plan opens (None: it can be paid now, or nothing is paid ahead).
+    payment_opens_at: datetime | None = None
     order_limit: OrderLimitNotice | None = None
 
 
@@ -311,6 +315,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         paused=bool(sub) and lapsed(sub),
         in_setup=setting_up,
         first_month_prepaid=prepaid,
+        payment_opens_at=billing.payment_opens_at(sub),
         exempt=bool(sub and sub.billing_exempt),
         is_basic=not ent.unrestricted and ent.plan_code is not None and ent.basic_terms,
         enabled_features=sorted(ent.features),
@@ -358,7 +363,7 @@ def _payment_read(p, refunded: int, refundable_until: datetime | None) -> Paymen
         subscription_amount=p.subscription_amount, setup_fee_amount=p.setup_fee_amount,
         charge_amount=p.charge_amount, tax_amount=p.tax_amount,
         refunded=refunded, provider=p.provider, reference=p.reference, paid_at=p.paid_at,
-        refundable_until=refundable_until,
+        refundable_until=refundable_until, awaiting_go_live=bool(getattr(p, "awaiting_go_live", False)),
     )  # fmt: skip
 
 
@@ -789,6 +794,9 @@ class ManualPaymentWrite(BaseModel):
     # None: the setup fee is taken out of the first payment automatically.
     setup_fee_amount: int | None = Field(default=None, ge=0, le=MAX_PRICE)
     note: str | None = Field(default=None, max_length=1000)
+    # Plan payments for a store still in setup wait for go-live, like a sign-up payment.
+    # True: the store is already live (its setup record lags), start the period from paid_at.
+    start_now: bool = False
 
 
 class RefundWrite(BaseModel):
@@ -828,18 +836,22 @@ async def record_manual_payment(
         )  # fmt: skip
         what = "setup fee"
     else:
+        from app.subscriptions.payments import pre_live
+
+        waits = not data.start_now and await pre_live(session, brand_id)
         payment = await record_payment(
             session, brand_id, plan_code=data.plan_code, billing_period=data.billing_period, amount=data.amount,
             paid_at=paid_at, reference=data.reference, provider="manual", recorded_by=admin.email, note=data.note,
-            setup_fee_amount=data.setup_fee_amount,
+            setup_fee_amount=data.setup_fee_amount, prepaid=waits,
         )  # fmt: skip
-        what = f"{payment.plan_code}, {payment.billing_period}"
+        what = f"{payment.plan_code}, {payment.billing_period}" + (", starts at go-live" if payment.awaiting_go_live else "")
     summary = f"Payment {payment.receipt_number} of Rs {payment.amount / 100:.2f} recorded for {tenant.name} ({what})"
     await record_platform_action(session, brand_id, admin.email, "billing.payment_recorded", "payment", payment.id, summary=summary, request=request)
     await record_platform_event(
         session, admin.email, "billing.payment_recorded", "payment", str(payment.id), summary,
         {"kind": payment.kind, "amount": payment.amount, "subscription_amount": payment.subscription_amount, "setup_fee_amount": payment.setup_fee_amount,
-         "reference": payment.reference, "paid_at": payment.paid_at, "period_end": payment.period_end},
+         "reference": payment.reference, "paid_at": payment.paid_at, "period_end": payment.period_end,
+         "awaiting_go_live": payment.awaiting_go_live},
         tenant_id=brand_id, request=request,
     )  # fmt: skip
     await session.commit()
@@ -870,3 +882,73 @@ async def record_refund_endpoint(
         _payment_read(payment, await refunded_so_far(session, payment), await refund_deadline(session, payment)),
         message="Refund recorded",
     )
+
+
+# -------------------------------------------------- sign-up payments to reconcile
+
+
+class DuplicatePaymentRead(BaseModel):
+    id: UUID
+    brand_id: UUID
+    brand_name: str | None
+    razorpay_order_id: str
+    razorpay_payment_id: str | None
+    amount: int
+    plan_code: str
+    paid_at: datetime | None
+    paid_via: str | None
+    resolved_at: datetime | None
+    resolution: str | None
+    resolution_reference: str | None
+    resolution_note: str | None
+
+
+class DuplicateResolve(BaseModel):
+    resolution: str = Field(pattern="^(refunded|kept)$")
+    reference: str | None = Field(default=None, max_length=100)  # the Razorpay refund id
+    note: str | None = Field(default=None, max_length=1000)
+
+
+async def _duplicate_read(session: AsyncSession, row) -> DuplicatePaymentRead:
+    name = await session.scalar(select(Tenant.name).where(Tenant.id == row.tenant_id))
+    return DuplicatePaymentRead(
+        id=row.id, brand_id=row.tenant_id, brand_name=name, razorpay_order_id=row.razorpay_order_id,
+        razorpay_payment_id=row.razorpay_payment_id, amount=row.amount, plan_code=row.plan_code, paid_at=row.paid_at,
+        paid_via=row.paid_via, resolved_at=row.resolved_at, resolution=row.resolution,
+        resolution_reference=row.resolution_reference, resolution_note=row.resolution_note,
+    )  # fmt: skip
+
+
+@router.get(
+    "/platform/admin/billing/duplicate-payments",
+    response_model=ApiResponse[list[DuplicatePaymentRead]],
+    summary="Sign-up payments received after the brand had already paid: refund or settle them",
+)
+async def duplicate_payments(admin: PlatformAdmin, include_resolved: bool = False, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions import setup_fee
+
+    rows = await setup_fee.duplicates(session, include_resolved=include_resolved)
+    return ok([await _duplicate_read(session, r) for r in rows], message="Duplicate payments")
+
+
+@router.post(
+    "/platform/admin/billing/duplicate-payments/{row_id}/resolve",
+    response_model=ApiResponse[DuplicatePaymentRead],
+    summary="Mark a duplicate sign-up payment refunded (in Razorpay) or kept",
+)
+async def resolve_duplicate_payment(
+    row_id: UUID, data: DuplicateResolve, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    from app.subscriptions import setup_fee
+
+    row = await setup_fee.resolve_duplicate(
+        session, row_id, resolution=data.resolution, actor=admin.email, reference=data.reference, note=data.note
+    )
+    summary = f"Duplicate sign-up payment {row.razorpay_payment_id} marked {data.resolution}"
+    await record_platform_event(
+        session, admin.email, "billing.duplicate_resolved", "signup_order", str(row.id), summary,
+        {"resolution": data.resolution, "reference": data.reference, "amount": row.amount},
+        tenant_id=row.tenant_id, request=request,
+    )  # fmt: skip
+    await session.commit()
+    return ok(await _duplicate_read(session, row), message="Saved")

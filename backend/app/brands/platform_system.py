@@ -35,6 +35,7 @@ EXPECTED_JOBS = {
     "referrals": 3600,
     "partner-earnings": 3600,
     "missed-payments": 3600,
+    "billing-reconcile": 600,
 }
 
 

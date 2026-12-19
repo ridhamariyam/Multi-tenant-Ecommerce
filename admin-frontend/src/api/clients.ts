@@ -103,3 +103,23 @@ export const addSalesperson = (body: { name: string; phone: string | null; is_ac
 export const editSalesperson = (id: string, body: { name: string; phone: string | null; is_active: boolean }) =>
   request<Salesperson>(`/platform/admin/salespeople/${id}`, { ...P, method: "PUT", body });
 export const commissionReport = (month: string) => request<CommissionReport>(`/platform/admin/commissions?month=${month}`, P);
+
+/** A sign-up payment that arrived after the brand had already paid: the team refunds it in Razorpay, then marks it here. */
+export type DuplicatePayment = {
+  id: string;
+  brand_id: string;
+  brand_name: string | null;
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  amount: number;
+  plan_code: string;
+  paid_at: string | null;
+  paid_via: string | null;
+  resolved_at: string | null;
+  resolution: "refunded" | "kept" | null;
+  resolution_reference: string | null;
+  resolution_note: string | null;
+};
+export const listDuplicatePayments = () => request<DuplicatePayment[]>("/platform/admin/billing/duplicate-payments", P);
+export const resolveDuplicatePayment = (id: string, body: { resolution: "refunded" | "kept"; reference: string | null; note: string | null }) =>
+  request<DuplicatePayment>(`/platform/admin/billing/duplicate-payments/${id}/resolve`, { ...P, method: "POST", body });
