@@ -38,7 +38,8 @@ interface AuthState {
   checking: boolean;
   notice: string | null;
   login: (role: LoginRole, identifier: string, password: string) => Promise<void>;
-  merchantLogin: (email: string, password: string) => Promise<void>;
+  /** code: the authenticator app code, for an account with two-step login on. */
+  merchantLogin: (email: string, password: string, code?: string) => Promise<void>;
   merchantRegister: (data: { name: string; email: string; password: string; phone?: string | null }) => Promise<void>;
   /** Open one of the merchant's brands; every admin screen then works on it. */
   openBrand: (brandId: string, token?: string) => Promise<void>;
@@ -113,8 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setNotice(null);
   }, []);
 
-  const merchantLogin = useCallback(async (email: string, password: string) => {
-    startMerchantSession((await loginMerchant(email, password)).data);
+  const merchantLogin = useCallback(async (email: string, password: string, code?: string) => {
+    startMerchantSession((await loginMerchant(email, password, code)).data);
   }, [startMerchantSession]);
 
   const merchantRegister = useCallback(async (data: { name: string; email: string; password: string; phone?: string | null }) => {

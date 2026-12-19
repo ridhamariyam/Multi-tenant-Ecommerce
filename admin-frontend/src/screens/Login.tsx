@@ -2,7 +2,9 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import type { LoginRole } from "../api/auth";
-import { STOREFRONT_ORIGIN } from "../api/client";
+import { ApiError, STOREFRONT_ORIGIN } from "../api/client";
+import { TWO_STEP_REQUIRED } from "../api/platform";
+import { TwoStepCodeField } from "../features/platform/TwoStep";
 import { useAuth } from "../auth/AuthContext";
 import AuthShell from "../features/ecommee-auth/AuthShell";
 
@@ -21,6 +23,8 @@ function Login() {
   const [mode, setMode] = useState<Mode>("merchant");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,13 +42,18 @@ function Login() {
     setError(null);
     try {
       if (mode === "merchant") {
-        await merchantLogin(identifier.trim(), password);
+        await merchantLogin(identifier.trim(), password, needsCode ? code : undefined);
         navigate("/brands", { replace: true });
       } else {
         await login(mode, identifier.trim(), password);
         navigate(from, { replace: true });
       }
     } catch (e) {
+      if (e instanceof ApiError && e.code === TWO_STEP_REQUIRED) {
+        setNeedsCode(true);
+        setError(null);
+        return;
+      }
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -89,6 +98,7 @@ function Login() {
           <span className="field-label">Password</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
+        {mode === "merchant" && needsCode && <TwoStepCodeField value={code} onChange={setCode} autoFocus />}
         {error && <div className="status status-error" role="alert">{error}</div>}
         <button className="primary eauth-submit" type="submit" disabled={busy}>
           {busy ? "Logging in…" : "Log in"}

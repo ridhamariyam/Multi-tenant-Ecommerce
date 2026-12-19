@@ -23,6 +23,7 @@ from app.dashboard import router as dashboard
 from app.integrations import router as integrations
 from app.tenants import tls as tenant_tls
 from app.merchants import router as merchants
+from app.merchants import two_step as merchants_two_step
 from app.orders import router as orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
@@ -59,6 +60,7 @@ for router in (
     auth.admin_router,
     auth.staff_router,
     merchants.router,
+    merchants_two_step.router,
     brands.router,
     brands_platform.router,
     platform_system.router,

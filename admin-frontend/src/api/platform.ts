@@ -23,8 +23,21 @@ import { getPlatformRefreshToken } from "../utils/storage";
 // Merchant account (one login for every brand the person belongs to).
 export const registerMerchant = (body: { name: string; email: string; password: string; phone?: string | null }) =>
   request<MerchantSession>("/platform/auth/register", { method: "POST", body, auth: false });
-export const loginMerchant = (email: string, password: string) =>
-  request<MerchantSession>("/platform/auth/login", { method: "POST", body: { email, password }, auth: false });
+export const loginMerchant = (email: string, password: string, code?: string) =>
+  request<MerchantSession>("/platform/auth/login", { method: "POST", body: code ? { email, password, code } : { email, password }, auth: false });
+
+/** The error code login answers with when the account needs its app code. */
+export const TWO_STEP_REQUIRED = "AUTH_TWO_STEP_REQUIRED";
+
+// Two-step login (super admins): authenticator app codes.
+export interface TwoStepStatus { enabled: boolean; enabled_at: string | null }
+export const getTwoStep = () => request<TwoStepStatus>("/platform/auth/two-step", { session: "platform" });
+export const startTwoStep = () =>
+  request<{ secret: string; otpauth_uri: string }>("/platform/auth/two-step/setup", { method: "POST", session: "platform" });
+export const enableTwoStep = (code: string) =>
+  request<TwoStepStatus>("/platform/auth/two-step/enable", { method: "POST", body: { code }, session: "platform" });
+export const disableTwoStep = (password: string, code: string) =>
+  request<TwoStepStatus>("/platform/auth/two-step/disable", { method: "POST", body: { password, code }, session: "platform" });
 export const logoutMerchant = (refreshToken: string) =>
   request<null>("/platform/auth/logout", { method: "POST", body: { refresh_token: refreshToken }, auth: false });
 export const getMerchant = () => request<MerchantAccount>("/platform/auth/me", { session: "platform" });

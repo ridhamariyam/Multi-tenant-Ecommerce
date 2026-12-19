@@ -40,6 +40,7 @@ import ApplicationsTab from "./ApplicationsTab";
 import ClientsTab from "./ClientsTab";
 import InboxTab from "./InboxTab";
 import SalesTab from "./SalesTab";
+import { TwoStepCard } from "./TwoStep";
 import "./platform.css";
 
 type Tab = "clients" | "inbox" | "sales" | "applications" | "brands" | "domains" | "plans" | "usage" | "system";
@@ -510,6 +511,7 @@ function SystemTab() {
   ];
   return (
     <section aria-label="System" className="platform-system">
+      <TwoStepCard />
       <p className="muted">
         Environment <strong>{h.environment}</strong>{h.release ? <> · release <strong>{h.release}</strong></> : null}
         {" "}<button type="button" className="btn btn-sm" onClick={() => health.reload()}>Refresh</button>

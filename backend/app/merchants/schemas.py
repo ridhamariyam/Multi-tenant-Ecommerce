@@ -23,6 +23,8 @@ class MerchantRegister(BaseModel):
 class MerchantLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    # The 6-digit app code, for an account with two-step login on.
+    code: str | None = Field(default=None, max_length=12)
 
     @field_validator("email")
     @classmethod
@@ -64,6 +66,7 @@ class MerchantAccountRead(BaseModel):
     phone: str | None
     status: str
     is_platform_admin: bool
+    two_step_enabled: bool = False
     created_at: datetime
 
 

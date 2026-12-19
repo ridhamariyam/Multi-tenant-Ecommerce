@@ -2,6 +2,9 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { ApiError } from "../api/client";
+import { TWO_STEP_REQUIRED } from "../api/platform";
+import { TwoStepCodeField } from "../features/platform/TwoStep";
 
 /** A plain email + password form for platform operators only. */
 export default function SuperAdminLogin() {
@@ -9,6 +12,8 @@ export default function SuperAdminLogin() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,9 +29,14 @@ export default function SuperAdminLogin() {
     setBusy(true);
     setError(null);
     try {
-      await merchantLogin(email.trim(), password);
+      await merchantLogin(email.trim(), password, needsCode ? code : undefined);
       navigate("/", { replace: true });
     } catch (e) {
+      if (e instanceof ApiError && e.code === TWO_STEP_REQUIRED) {
+        setNeedsCode(true);
+        setError(null);
+        return;
+      }
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
@@ -56,6 +66,7 @@ export default function SuperAdminLogin() {
             <span className="field-label">Password</span>
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </label>
+          {needsCode && <TwoStepCodeField value={code} onChange={setCode} autoFocus />}
           {error && <div className="status status-error" role="alert">{error}</div>}
           <button className="primary login-submit" type="submit" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}

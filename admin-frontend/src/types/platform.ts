@@ -5,6 +5,8 @@ export interface MerchantAccount {
   phone: string | null;
   status: string;
   is_platform_admin: boolean;
+  /** Two-step login (authenticator app codes) is on for this account. */
+  two_step_enabled?: boolean;
   created_at: string;
 }
 

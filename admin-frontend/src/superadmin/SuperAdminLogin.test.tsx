@@ -41,4 +41,31 @@ describe("super admin login", () => {
     const login = calls.find((c) => c.url.pathname.endsWith("/platform/auth/login"))!;
     expect(JSON.parse(String(login.init.body))).toEqual({ email: "ops@platform.example", password: "secret-pass" });
   });
+
+  it("asks for the app code when the account has two-step login on", async () => {
+    let tries = 0;
+    const { calls } = mockFetch(
+      route("POST", "/platform/auth/login", () =>
+        ++tries === 1
+          ? { status: 401, body: { success: false, message: "Enter the 6-digit code from your authenticator app.", error: { code: "AUTH_TWO_STEP_REQUIRED" } } }
+          : ok({ access_token: "a", refresh_token: "r", account: OPERATOR }),
+      ),
+      route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
+      route("GET", "/platform/admin/applications/summary", () => ok({ waiting: 0, live_last_7_days: 0, revenue_this_month: 0 })),
+      route("GET", "/platform/admin/applications", () => ok([])),
+    );
+    renderAt("/login");
+    await userEvent.type(screen.getByLabelText("Email"), "ops@platform.example");
+    await userEvent.type(screen.getByLabelText("Password"), "secret-pass");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const box = await screen.findByLabelText("6-digit code from your authenticator app");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.type(box, "12a3456");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("heading", { name: "Platform" })).toBeInTheDocument();
+    const logins = calls.filter((c) => c.url.pathname.endsWith("/platform/auth/login"));
+    expect(JSON.parse(String(logins[1].init.body))).toEqual({ email: "ops@platform.example", password: "secret-pass", code: "123456" });
+  });
 });

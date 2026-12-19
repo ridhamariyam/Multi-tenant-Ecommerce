@@ -102,6 +102,19 @@ class MerchantAuthService:
             raise PermissionDeniedError(
                 "This account is suspended", error_code=MerchantErrorCode.ACCOUNT_SUSPENDED
             )
+        if account.two_step_enabled:
+            from app.merchants import two_step
+
+            if not (data.code or "").strip():
+                raise AuthenticationError(
+                    "Enter the 6-digit code from your authenticator app.",
+                    error_code=AuthErrorCode.TWO_STEP_REQUIRED,
+                )
+            if not two_step.accept_code(account, data.code or ""):
+                raise AuthenticationError(
+                    "That code is not right. Use the newest code from your authenticator app.",
+                    error_code=AuthErrorCode.INVALID_TWO_STEP_CODE,
+                )
         account.last_login_at = datetime.now(timezone.utc)
         session = await self._issue(account)
         await self.session.commit()
