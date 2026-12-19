@@ -111,3 +111,66 @@ body:has([data-store-pages='retail'])
 body:has([data-store-pages='retail']) :is([class*='ProductDetails_accordionSummary'], [class*='ProductDetails_select'], [class*='Collection_optionRow']) {
   font-size: 15px !important;
 }
+
+/* Empty bag: say it once (the card below), with the main button in the store's colour. */
+body:has([data-store-pages='retail']):has([class*='Cart_empty']) [class*='Listing_subtitle'] {
+  display: none;
+}
+
+body:has([data-store-pages='retail']) [class*='Cart_empty'] [class*='Home_pillOutline'] {
+  border-radius: 6px !important;
+  background: var(--s-primary, #5f259f) !important;
+  color: #ffffff !important;
+  text-decoration: none;
+}
+
+/* Track my order: the store's button, not the black capitals. */
+body:has([data-store-pages='retail']) [class*='TrackOrder_button'] {
+  border-radius: 6px !important;
+  border-color: var(--s-primary, #5f259f) !important;
+  background: var(--s-primary, #5f259f) !important;
+  color: #ffffff !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-size: 15px !important;
+  font-weight: 700;
+}
+
+body:has([data-store-pages='retail']) [class*='TrackOrder_button']:hover:not(:disabled) {
+  background: var(--s-hover, #4b1b80) !important;
+}
+
+/* Page not found: white, the store's colour and font, not the cream/brown serif. */
+body:has([data-store-pages='retail']) [class*='NotFound_page'] {
+  background: #ffffff;
+  color: var(--s-text, #1a1714);
+}
+
+body:has([data-store-pages='retail']) [class*='NotFound_code'] {
+  color: var(--s-primary, #5f259f);
+  font-weight: 800;
+}
+
+body:has([data-store-pages='retail']) [class*='NotFound_title'] {
+  font-weight: 800;
+  color: var(--s-dark, #2d1650);
+}
+
+body:has([data-store-pages='retail']) [class*='NotFound_btn'] {
+  border-radius: 6px;
+  background: var(--s-primary, #5f259f);
+  color: #ffffff;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+body:has([data-store-pages='retail']) [class*='NotFound_btn']:hover {
+  background: var(--s-hover, #4b1b80);
+}
+
+/* Contact cards: a long email address wraps instead of being cut off. */
+body:has([data-store-pages='retail']) [class*='Info_contactValue'] {
+  overflow-wrap: anywhere;
+}
