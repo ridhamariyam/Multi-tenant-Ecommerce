@@ -27,6 +27,7 @@ export default function PayNowButton({ request, className }: { request: OnlinePa
         onAttemptFailed: message => toast.error(message),
         keyId: brand.razorpayKeyId,
         storeName: brand.name,
+        storeImage: brand.iconUrl,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not open the payment window.');

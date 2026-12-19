@@ -9,6 +9,7 @@ import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
 import { DEFAULT_OG_IMAGE, NO_INDEX, siteDescription, siteUrl } from '@/lib/seo';
 import { FALLBACK_BRAND_NAME, getStoreSite, getStorefront } from '@/lib/storefront/brand';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { getNavCategories } from '@/lib/storefront/nav';
 import { themeStyle } from '@/lib/storefront/theme';
 
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (state.status === 'unknown') return { title: 'Store not available', robots: NO_INDEX };
   if (state.status === 'paused') return { title: 'Temporarily unavailable', robots: NO_INDEX };
 
-  const brand = state.status === 'ok' ? state.brand : { name: FALLBACK_BRAND_NAME, description: null, faviconUrl: null };
+  const brand = state.status === 'ok' ? state.brand : { name: FALLBACK_BRAND_NAME, slug: null, description: null, faviconUrl: null };
   const name = brand.name;
   const description = siteDescription(brand);
   const favicon = mediaUrl(brand.faviconUrl);
@@ -44,7 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
     twitter: { card: 'summary_large_image', title: name, description, images: [DEFAULT_OG_IMAGE.url] },
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     formatDetection: { telephone: false },
-    ...(favicon ? { icons: { icon: favicon } } : {}),
+    // Client stores also use their own icon on phone home screens; the demo stays as it is.
+    ...(favicon ? { icons: brand.slug === DEMO_STORE_SLUG ? { icon: favicon } : { icon: favicon, apple: favicon } } : {}),
   };
 }
 
