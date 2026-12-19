@@ -31,6 +31,8 @@ class StoreRead(BaseModel):
     published_at: datetime | None
     # The Ecommee team manages this store's design (a code template): no design controls.
     design_managed: bool = False
+    # Why the owner can't publish yet (sign-up not made live by the team), or null.
+    publish_blocked: str | None = None
 
 
 class StoreUpdate(BaseModel):

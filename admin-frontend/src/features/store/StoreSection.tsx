@@ -84,11 +84,14 @@ function PublishPanel({ store, onChange }: { store: Store; onChange: (s: Store) 
             Unpublish
           </ConfirmButton>
         ) : (
-          <button type="button" className="primary" onClick={() => toggle(true)} disabled={action.busy}>
+          <button type="button" className="primary" onClick={() => toggle(true)} disabled={action.busy || Boolean(store.publish_blocked)}>
             Publish store
           </button>
         )}
       </div>
+      {!store.published && store.publish_blocked && (
+        <p className="muted" role="note">{store.publish_blocked}</p>
+      )}
       <StatusMessage status={action.status} />
     </section>
   );

@@ -15,6 +15,7 @@ from app.brands.constants import MemberStatus
 from app.brands.models import BrandMember
 from app.brands.schemas import BrandRead, BrandRegister, LowerEmail
 from app.stores.models import SUBDOMAIN_PATTERN
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode, StoreErrorCode
 from app.core.exceptions import NotFoundError
@@ -397,7 +398,9 @@ async def create_client_store(
             description=data.description,
             contact_email=data.owner_email,
             phone=data.support_phone or data.owner_phone,
-        )
+        ),
+        # A store built in advance for this client (listed in AUTO_LIVE_SUBDOMAINS) is live at once.
+        publish=data.subdomain.lower() in get_settings().auto_live_subdomain_set,
     )  # commits the account and brand together
     tenant = await _brand(session, registered.brand.id)
     link = None if existing else await password_reset.invite(session, account, tenant.name)

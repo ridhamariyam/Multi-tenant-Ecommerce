@@ -44,6 +44,8 @@ export interface Store {
   published_at: string | null;
   /** The Ecommee team manages this store's design (home, menu, header logo): no design controls. */
   design_managed?: boolean;
+  /** Why the owner can't publish yet (sign-up not made live by the team), or null. */
+  publish_blocked?: string | null;
 }
 
 export interface BrandMembership {

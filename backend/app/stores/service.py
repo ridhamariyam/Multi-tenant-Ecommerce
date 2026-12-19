@@ -33,7 +33,31 @@ def store_url(store: Store) -> str:
     )
 
 
-def store_read(store: Store) -> StoreRead:
+# Why a self-signed-up store can't go live yet, by its sign-up's status.
+AWAITING_REVIEW_REASONS = {
+    "DRAFT": "Finish your store details in Start your store and send them to us. We'll check them and make your store live.",
+    "SUBMITTED": "Your store details are with our team for review. We'll make your store live once they're checked.",
+    "CHANGES_REQUESTED": "Our team asked for a few changes. Update your details in Start your store and send them again; we'll make your store live after that.",
+}
+
+
+async def publish_blocked(session: AsyncSession, store: Store) -> str | None:
+    """Why the owner may not publish, or None.
+
+    A brand that signed up on ecommee.online goes live the first time only
+    through the platform team's Make live (onboarding admin_router.make_live).
+    Brands the team set up (no sign-up row) and stores already live once
+    publish and unpublish freely.
+    """
+    if store.published_at is not None:
+        return None
+    from app.onboarding.models import StoreApplication
+
+    status = await session.scalar(select(StoreApplication.status).where(StoreApplication.tenant_id == store.tenant_id))
+    return AWAITING_REVIEW_REASONS.get(status) if status else None
+
+
+def store_read(store: Store, *, blocked: str | None = None) -> StoreRead:
     return StoreRead(
         id=store.id,
         name=store.name,
@@ -47,6 +71,7 @@ def store_read(store: Store) -> StoreRead:
         published=store.published,
         published_at=store.published_at,
         design_managed=store.design_managed,
+        publish_blocked=blocked,
     )
 
 
@@ -159,6 +184,10 @@ class StoreService:
 
     async def set_published(self, published: bool) -> Store:
         store = await self.get()
+        if published:
+            reason = await publish_blocked(self.session, store)
+            if reason:
+                raise ConflictError(reason, error_code=StoreErrorCode.AWAITING_REVIEW)
         store.published = published
         # published_at keeps the first publication date across unpublishing.
         if published and store.published_at is None:

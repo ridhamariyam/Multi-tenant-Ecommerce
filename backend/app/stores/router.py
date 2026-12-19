@@ -23,7 +23,7 @@ from app.stores.schemas import (
     StoreRead,
     StoreUpdate,
 )
-from app.stores.service import StoreService, domain_check_read, domain_read, store_read
+from app.stores.service import StoreService, domain_check_read, domain_read, publish_blocked, store_read
 from app.tenants.resolver import CurrentTenant
 
 router = APIRouter(prefix="/brand", tags=["Brand Store"])
@@ -42,7 +42,8 @@ async def get_setup(
 async def get_store(
     tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[StoreRead]:
-    return ok(store_read(await StoreService(session, tenant).get()), message="Store")
+    store = await StoreService(session, tenant).get()
+    return ok(store_read(store, blocked=await publish_blocked(session, store)), message="Store")
 
 
 @router.put("/store", response_model=ApiResponse[StoreRead], summary="Change the store's settings")
@@ -52,7 +53,8 @@ async def update_store(
     user: BrandManager,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[StoreRead]:
-    return ok(store_read(await StoreService(session, tenant).update(data, user.id)), message="Store updated")
+    store = await StoreService(session, tenant).update(data, user.id)
+    return ok(store_read(store, blocked=await publish_blocked(session, store)), message="Store updated")
 
 
 @router.post(
@@ -65,7 +67,8 @@ async def publish_store(
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[StoreRead]:
     store = await StoreService(session, tenant).set_published(data.published)
-    return ok(store_read(store), message="Store published" if data.published else "Store unpublished")
+    blocked = await publish_blocked(session, store)
+    return ok(store_read(store, blocked=blocked), message="Store published" if data.published else "Store unpublished")
 
 
 @router.get("/domains", response_model=ApiResponse[list[DomainRead]], summary="Custom domains")

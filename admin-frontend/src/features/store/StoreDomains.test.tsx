@@ -148,3 +148,12 @@ describe("hostLabel", () => {
     expect(hostLabel("www.mybrand.co.in", "www.mybrand.co.in")).toBe("www");
   });
 });
+
+describe("publish button", () => {
+  it("is disabled and says why while the sign-up is waiting for review", async () => {
+    const reason = "Your store details are with our team for review. We'll make your store live once they're checked.";
+    renderStore(() => ({}), undefined, { ...STORE, published: false, published_at: null, publish_blocked: reason } as unknown as typeof STORE);
+    expect(await screen.findByRole("button", { name: "Publish store" })).toBeDisabled();
+    expect(screen.getByRole("note")).toHaveTextContent(reason);
+  });
+});

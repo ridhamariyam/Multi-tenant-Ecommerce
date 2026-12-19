@@ -177,6 +177,8 @@ class StoreErrorCode(ErrorCode):
     DOMAIN_INVALID = "STORE_DOMAIN_INVALID"
     DOMAIN_NOT_FOUND = "STORE_DOMAIN_NOT_FOUND"
     NOT_PUBLISHABLE = "STORE_NOT_PUBLISHABLE"
+    # A self-signed-up store goes live the first time only through the platform team's Make live.
+    AWAITING_REVIEW = "STORE_AWAITING_REVIEW"
 
 
 class ThemeErrorCode(ErrorCode):
