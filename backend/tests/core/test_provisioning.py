@@ -57,3 +57,27 @@ def test_production_needs_a_secrets_encryption_key():
         Settings(environment="production", **weak)
     with pytest.raises(ValidationError, match="must be a Fernet key"):
         Settings(environment="production", **{**weak, "secrets_encryption_key": "CHANGE_ME"})
+
+
+@pytest.mark.parametrize("environment", ["staging", "production", "prod"])
+def test_outside_development_a_missing_secrets_encryption_key_refuses_to_start(environment):
+    weak = {k: v for k, v in STRONG_SECRETS.items() if k != "secrets_encryption_key"}
+    with pytest.raises(ValidationError, match="SECRETS_ENCRYPTION_KEY is required"):
+        Settings(environment=environment, **weak)
+
+
+def test_development_without_a_key_starts():
+    weak = {k: v for k, v in STRONG_SECRETS.items() if k != "secrets_encryption_key"}
+    assert Settings(environment="development", **weak).secrets_encryption_key is None
+
+
+def test_a_hosted_service_left_on_the_development_default_refuses_to_start(monkeypatch):
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+    with pytest.raises(ValidationError, match="Set ENVIRONMENT=production"):
+        Settings(environment="development", **STRONG_SECRETS)
+    assert Settings(environment="production", **STRONG_SECRETS).is_production
+
+
+def test_a_malformed_previous_key_refuses_to_start():
+    with pytest.raises(ValidationError, match="SECRETS_ENCRYPTION_KEY_PREVIOUS must be a Fernet key"):
+        Settings(environment="production", **STRONG_SECRETS, secrets_encryption_key_previous="nope")

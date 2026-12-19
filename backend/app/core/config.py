@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -26,6 +27,11 @@ DEV_PLACEHOLDER_SECRETS = frozenset(
 KNOWN_ENVIRONMENTS = frozenset(
     {"development", "test", "testing", "staging", "production", "prod"}
 )
+# The only environments where secrets may fall back to development defaults
+# (e.g. SECRETS_ENCRYPTION_KEY derived from JWT_SECRET).
+DEV_ENVIRONMENTS = frozenset({"development", "test", "testing"})
+# Railway sets this on every service; a dev ENVIRONMENT there means it was left unset.
+HOSTED_MARKER = "RAILWAY_ENVIRONMENT_NAME"
 
 
 class Settings(BaseSettings):
@@ -285,6 +291,9 @@ class Settings(BaseSettings):
     # key; required in production. Changing it makes stored secrets unreadable
     # (brands re-enter them), so keep it with the database backups' secrets.
     secrets_encryption_key: str | None = Field(default=None, repr=False)
+    # Only while rotating SECRETS_ENCRYPTION_KEY: the old key, still accepted
+    # for reading (see app/core/secret_box.py). Remove once re-encrypted.
+    secrets_encryption_key_previous: str | None = Field(default=None, repr=False)
     # Brands whose shoppers pay into the platform's own Razorpay account (the
     # keys below). Every other brand connects its own account in its console.
     # Empty = only the seeded operator store (SEED_TENANT_SLUG).
@@ -368,6 +377,10 @@ class Settings(BaseSettings):
         return {part.strip().lower() for part in self.auto_live_subdomains.split(",") if part.strip()}
 
     @property
+    def is_dev_environment(self) -> bool:
+        return self.environment.lower() in DEV_ENVIRONMENTS
+
+    @property
     def platform_payment_slugs(self) -> set[str]:
         return set(self.razorpay_platform_tenant_slugs or [self.seed_tenant_slug])
 
@@ -429,21 +442,29 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_origins:
                 raise ValueError("Refusing to start in production with CORS_ORIGINS='*'")
-            if not self.secrets_encryption_key:
-                raise ValueError(
-                    "SECRETS_ENCRYPTION_KEY is required in production (brands' payment keys "
-                    "are encrypted with it). Generate one with: python -c \"from "
-                    "cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
-                )
-        if self.secrets_encryption_key:
+        if self.is_dev_environment and os.environ.get(HOSTED_MARKER):
+            raise ValueError(
+                f"ENVIRONMENT is {self.environment!r} on a hosted service ({HOSTED_MARKER} is set). "
+                "Set ENVIRONMENT=production (or staging) on this service."
+            )
+        if not self.secrets_encryption_key and not self.is_dev_environment:
+            raise ValueError(
+                "SECRETS_ENCRYPTION_KEY is required outside development and test (brands' payment "
+                "keys are encrypted with it; there is no fallback). Generate one with: python -c "
+                "\"from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())\""
+            )
+        for name, value in (
+            ("SECRETS_ENCRYPTION_KEY", self.secrets_encryption_key),
+            ("SECRETS_ENCRYPTION_KEY_PREVIOUS", self.secrets_encryption_key_previous),
+        ):
+            if not value:
+                continue
             from cryptography.fernet import Fernet
 
             try:
-                Fernet(self.secrets_encryption_key.encode())
+                Fernet(value.encode())
             except (ValueError, TypeError) as exc:
-                raise ValueError(
-                    "SECRETS_ENCRYPTION_KEY must be a Fernet key (32 url-safe base64 bytes)"
-                ) from exc
+                raise ValueError(f"{name} must be a Fernet key (32 url-safe base64 bytes)") from exc
         if self.is_production and self.ai_provider == "mock":
             raise ValueError("AI_PROVIDER=mock is for development only")
         if self.is_production and self.google_auth_mock:
