@@ -81,6 +81,8 @@ export default function GuestCheckout({ availableOffers, promises }: { available
 
   // Pro: once a phone or email is typed, keep it on the cart (abandoned-cart list).
   const saveContact = brand.features.abandonedCartList;
+  // Only ask about offer emails where the store sends them (the demo keeps its checkout as it was).
+  const askOptIn = brand.slug === DEMO_STORE_SLUG || brand.features.marketingEmails;
   useEffect(() => {
     if (!saveContact) return;
     const phone = fields.phone.replace(/\D/g, '');
@@ -164,7 +166,7 @@ export default function GuestCheckout({ availableOffers, promises }: { available
         name: fields.name.trim(),
         phone: fields.phone.trim(),
         email: fields.email.trim() || null,
-        marketing_opt_in: optIn && !!fields.email.trim(),
+        marketing_opt_in: askOptIn && optIn && !!fields.email.trim(),
       },
       address: {
         full_name: fields.name.trim(),
@@ -293,15 +295,17 @@ export default function GuestCheckout({ availableOffers, promises }: { available
                   maxLength: 16,
                 })}
                 {input('email', 'Email (optional)', { type: 'email', autoComplete: 'email', maxLength: 255 })}
-                <label className={`${styles.formField} ${styles.formFieldFull} ${styles.optIn}`}>
-                  <input
-                    type="checkbox"
-                    checked={optIn}
-                    disabled={placing || !fields.email.trim()}
-                    onChange={event => setOptIn(event.target.checked)}
-                  />{' '}
-                  Email me new arrivals and offers (unsubscribe any time)
-                </label>
+                {askOptIn && (
+                  <label className={`${styles.formField} ${styles.formFieldFull} ${styles.optIn}`}>
+                    <input
+                      type="checkbox"
+                      checked={optIn}
+                      disabled={placing || !fields.email.trim()}
+                      onChange={event => setOptIn(event.target.checked)}
+                    />{' '}
+                    Email me new arrivals and offers (unsubscribe any time)
+                  </label>
+                )}
               </div>
             </section>
 

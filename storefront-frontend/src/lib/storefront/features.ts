@@ -10,6 +10,8 @@ export interface StorefrontFeatures {
   coupons: boolean;
   /** Checkout saves the shopper's contact on the cart (Pro: abandoned carts). */
   abandonedCartList: boolean;
+  /** The store sends offer emails, so checkout may ask shoppers to opt in. */
+  marketingEmails: boolean;
   /** Photos shown per product; null = all. */
   photoLimit: number | null;
   /** Pro with IDs filled in: Meta Pixel / Google Analytics. Null otherwise. */
@@ -23,6 +25,7 @@ export const NO_FEATURES: StorefrontFeatures = {
   poweredByFooter: false,
   coupons: true,
   abandonedCartList: false,
+  marketingEmails: false,
   photoLimit: null,
   ads: null,
 };

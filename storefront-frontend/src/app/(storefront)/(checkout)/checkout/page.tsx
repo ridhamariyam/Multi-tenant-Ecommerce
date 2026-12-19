@@ -25,10 +25,12 @@ async function shopPromises(): Promise<CheckoutPromise[] | undefined> {
   const brand = await getBrand();
   if (!brand || brand.slug === DEMO_STORE_SLUG) return undefined;
   const site = await getStoreSite();
-  return site.checkoutPromises ?? storeTemplate(brand).checkoutPromises ?? [
+  const promises = site.checkoutPromises ?? storeTemplate(brand).checkoutPromises ?? [
     { icon: 'shield', title: 'Secure payment', text: 'Paid through Razorpay; your card details never reach us' },
     { icon: 'support', title: 'Help with your order', text: 'See Contact for how to reach us' },
   ];
+  // No promise about paying online while the store takes no online payment (orders go by WhatsApp then).
+  return brand.onlinePayments ? promises : promises.filter(promise => promise.icon !== 'shield');
 }
 
 export default async function CheckoutPageRoute() {

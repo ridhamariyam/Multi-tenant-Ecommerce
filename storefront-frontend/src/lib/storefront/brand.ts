@@ -95,6 +95,8 @@ interface ResolveResponse {
     powered_by_footer: boolean;
     coupons: boolean;
     abandoned_cart_list: boolean;
+    /** Absent from an API older than the marketing-email switch. */
+    marketing_emails?: boolean;
     photo_limit: number | null;
     ads: { meta_pixel_id: string | null; ga_measurement_id: string | null } | null;
   };
@@ -146,6 +148,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
               poweredByFooter: features.powered_by_footer,
               coupons: features.coupons,
               abandonedCartList: features.abandoned_cart_list,
+              marketingEmails: features.marketing_emails ?? false,
               photoLimit: features.photo_limit,
               ads: features.ads ? { metaPixelId: features.ads.meta_pixel_id, gaMeasurementId: features.ads.ga_measurement_id } : null,
             }

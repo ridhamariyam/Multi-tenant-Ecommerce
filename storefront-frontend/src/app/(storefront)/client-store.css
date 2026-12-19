@@ -174,3 +174,25 @@ body:has([data-store-pages='retail']) [class*='NotFound_btn']:hover {
 body:has([data-store-pages='retail']) [class*='Info_contactValue'] {
   overflow-wrap: anywhere;
 }
+
+/* Bag page's checkout button and product names in the bag drawer and order summary: normal case like the rest. */
+body:has([data-store-pages='retail']) [class*='Cart_checkoutBtn'] {
+  border-radius: 6px !important;
+  border-color: var(--s-primary, #5f259f) !important;
+  background: var(--s-primary, #5f259f) !important;
+  color: #ffffff !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-size: 15px !important;
+  font-weight: 700;
+}
+
+body:has([data-store-pages='retail']) [class*='Cart_checkoutBtn']:hover {
+  background: var(--s-hover, #4b1b80) !important;
+}
+
+body:has([data-store-pages='retail']) :is([class*='CartDrawer_itemName'], [class*='Checkout_summaryItemName'], [class*='Checkout_summaryTitle']) {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-weight: 700;
+}
