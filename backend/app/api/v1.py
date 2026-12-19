@@ -42,6 +42,7 @@ from app.reports import router as reports
 from app.returns import router as returns
 from app.search_filter import router as search_filter
 from app.shipments import router as shipments
+from app.stores import design as store_design
 from app.stores import router as stores
 from app.stores import storefront as stores_storefront
 from app.themes import router as themes
@@ -66,6 +67,8 @@ for router in (
     platform_system.router,
     stores.router,
     stores_storefront.router,
+    store_design.router,
+    store_design.storefront_router,
     themes.router,
     virtual_models.router,
     virtual_models.admin_router,

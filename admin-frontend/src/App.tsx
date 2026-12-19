@@ -10,6 +10,7 @@ import { ForgotPassword, ResetPassword } from "./screens/PasswordReset";
 import Brands from "./screens/Brands";
 import StoreSection from "./features/store/StoreSection";
 import CustomiseSection from "./features/customise/CustomiseSection";
+import DesignSection from "./features/design/DesignSection";
 import TeamSection from "./features/store/TeamSection";
 import BillingSection from "./features/billing/BillingSection";
 import SetupSection from "./features/setup/SetupSection";
@@ -110,6 +111,7 @@ export function AppRoutes() {
         <Route path="roles" element={guard(null, <UserSection />)} />
         <Route path="activity" element={guard(P.audit, <AuditLogSection />)} />
         <Route path="customise" element={<RequireBrand><CustomiseSection /></RequireBrand>} />
+        <Route path="design" element={<RequireBrand><DesignSection /></RequireBrand>} />
         <Route path="store" element={<RequireBrand><StoreSection /></RequireBrand>} />
         <Route path="domains" element={<Navigate to="/domain" replace />} />
         <Route path="team" element={<RequireBrand><TeamSection /></RequireBrand>} />

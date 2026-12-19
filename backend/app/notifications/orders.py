@@ -1,5 +1,8 @@
 """Customer emails about orders: a confirmation once an order is a sale, and
-review requests. Queued from the scheduler, never from checkout itself."""
+review requests. Queued from the scheduler, never from checkout itself.
+
+Order confirmations are a Pro tool (Feature.ORDER_EMAILS): a Basic store's
+shoppers get none."""
 
 from __future__ import annotations
 
@@ -18,6 +21,8 @@ from app.orders.models import Order
 from app.ratings.service import ReviewRequestMessage
 from app.stores.models import Store
 from app.stores.service import store_url
+from app.subscriptions.constants import Feature
+from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
 from app.users.models import User
 
@@ -65,16 +70,27 @@ async def queue_order_confirmations(session: AsyncSession, *, limit: int = 200) 
     since = datetime.now(timezone.utc) - CONFIRMATION_WINDOW
     key = literal("order-confirmation:") + func.cast(Order.id, OutboxEmail.dedupe_key.type)
     recipient = func.coalesce(Order.contact_email, User.email)
+    waiting = (
+        is_sale(),
+        Order.created_at >= since,
+        recipient.is_not(None),
+        ~exists().where(OutboxEmail.dedupe_key == key),
+    )
+    # Only stores whose plan has order emails; checked before the limit so a busy
+    # Basic store's orders can never crowd out a Pro store's.
+    tenant_ids = (
+        await session.scalars(
+            select(Order.tenant_id).distinct().join(User, and_(User.id == Order.customer_id), isouter=True).where(*waiting)
+        )
+    ).all()
+    allowed = [t for t in tenant_ids if await has_feature(session, t, Feature.ORDER_EMAILS)]
+    if not allowed:
+        return 0
     rows = (
         await session.execute(
             select(Order, recipient)
             .join(User, and_(User.id == Order.customer_id), isouter=True)
-            .where(
-                is_sale(),
-                Order.created_at >= since,
-                recipient.is_not(None),
-                ~exists().where(OutboxEmail.dedupe_key == key),
-            )
+            .where(*waiting, Order.tenant_id.in_(allowed))
             .options(selectinload(Order.items))
             .order_by(Order.created_at)
             .limit(limit)

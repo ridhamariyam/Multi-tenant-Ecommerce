@@ -588,5 +588,6 @@ input, select, textarea { max-width: 100%; }
 
 /* A store whose design the Ecommee team manages: a note in place of design controls. */
 .design-managed p { margin: 0 0 12px; }
+.design-managed-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .design-managed .whatsapp-button { background: #1f9d55; border-color: #1f9d55; color: #fff; font-weight: 600; }
 .design-managed .whatsapp-button:hover { background: #17834a; border-color: #17834a; }

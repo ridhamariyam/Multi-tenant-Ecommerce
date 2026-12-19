@@ -64,7 +64,7 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
 # Every gated feature has at least one endpoint in the matrix, except those
 # that only drive background jobs, the storefront or the console (tested in
 # their own files), and the multipart bulk upload (test_plan_limits.py).
-JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS}
+JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS, Feature.ORDER_EMAILS}  # orders: tests/orders/test_order_emails.py
 NO_ENDPOINT = {
     Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
     Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND, Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER,
@@ -85,7 +85,7 @@ def test_each_plan_has_its_features():
     assert on["PRO"] == {
         "whatsapp_order_button", "priority_support", "audit_log", "ads_tracking", "abandoned_cart_list",
         "product_feed", "coupons", "customer_accounts", "bulk_upload", "custom_domains", "theme_templates_all",
-        "team_roles",
+        "team_roles", "order_emails",
     }  # fmt: skip
     assert on["CUSTOM"] == on["PRO"]  # a Custom quote starts as Pro; extras are switched on per client
     # Extras, "not included right now" and never-offered features are on no listed plan.

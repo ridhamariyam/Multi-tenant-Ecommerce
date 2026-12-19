@@ -8,6 +8,7 @@
  * Never used for the demo store: its template is fixed.
  */
 import { getStoreSite } from './brand';
+import { classicDesign } from './design';
 import type { StoreSite } from './brand';
 import { sizeDemo } from './sizeDemo';
 import type { CheckoutPromise, ClassicFooterDemo, DemoLink, SizeDemo } from './sizeDemo';
@@ -73,9 +74,13 @@ export function withSiteSettings(template: SizeDemo, site: StoreSite, storeName:
   return { ...template, header, footer, checkoutPromises };
 }
 
-/** sizeDemo() with a client store's dashboard settings filled in; the demo exactly as it is. */
+/**
+ * A client store's Classic content (its saved design from the console's Store design page, else
+ * its code template) with its dashboard settings filled in; the demo exactly as it is.
+ */
 export async function storeDesign(store?: { slug: string; subdomain?: string | null; name: string } | null): Promise<SizeDemo | null> {
   const template = sizeDemo(store);
   if (!template || !store || store.slug === DEMO_STORE_SLUG) return template;
-  return withSiteSettings(template, await getStoreSite(), store.name);
+  const designed = (await classicDesign(store)) ?? template;
+  return withSiteSettings(designed, await getStoreSite(), store.name);
 }

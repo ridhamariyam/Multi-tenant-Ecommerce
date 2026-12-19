@@ -50,6 +50,7 @@ class Feature(str, Enum):
     CUSTOM_DOMAINS = "custom_domains"
     THEME_TEMPLATES_ALL = "theme_templates_all"  # the template gallery
     TEAM_ROLES = "team_roles"  # staff logins with permissions
+    ORDER_EMAILS = "order_emails"  # order confirmation emails to shoppers
     # Extras outside the plans: off on Basic and Pro, switched on per Custom client.
     LOOKBOOKS = "lookbooks"
     THEME_EDITOR = "theme_editor"
@@ -86,6 +87,7 @@ FEATURE_LABELS = {
     Feature.CUSTOM_DOMAINS.value: "Your own domain",
     Feature.THEME_TEMPLATES_ALL.value: "Template gallery",
     Feature.TEAM_ROLES.value: "Staff logins",
+    Feature.ORDER_EMAILS.value: "Order confirmation emails to shoppers",
     Feature.LOOKBOOKS.value: "Lookbooks",
     Feature.THEME_EDITOR.value: "Theme editor",
     Feature.THEME_CUSTOM_CSS.value: "Custom CSS",
@@ -116,6 +118,7 @@ FEATURE_DESCRIPTIONS = {
     Feature.CUSTOM_DOMAINS.value: "Your store at your own domain (for example theirshop.com). We set it up.",
     Feature.THEME_TEMPLATES_ALL.value: "Choose a template from the gallery; we adapt it to your brand.",
     Feature.TEAM_ROLES.value: "Staff logins with their own permissions.",
+    Feature.ORDER_EMAILS.value: "Shoppers get an email with their order details and a tracking link.",
     Feature.LOOKBOOKS.value: "Styled photos with shoppable product pins on your home page.",
     Feature.THEME_EDITOR.value: "Add, remove, reorder and restyle your store's sections, with a live preview.",
     Feature.THEME_CUSTOM_CSS.value: "Add your own CSS on top of your store's theme.",
@@ -142,7 +145,7 @@ BASIC_FEATURES: frozenset[Feature] = frozenset({
 PRO_ONLY_FEATURES: frozenset[Feature] = frozenset({
     Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED, Feature.COUPONS,
     Feature.CUSTOMER_ACCOUNTS, Feature.BULK_UPLOAD, Feature.CUSTOM_DOMAINS, Feature.THEME_TEMPLATES_ALL,
-    Feature.TEAM_ROLES,
+    Feature.TEAM_ROLES, Feature.ORDER_EMAILS,
 })  # fmt: skip
 # Pro: everything in Basic except the "Powered by" footer, plus the Pro tools.
 PRO_FEATURES: frozenset[Feature] = (BASIC_FEATURES - {Feature.POWERED_BY_FOOTER}) | PRO_ONLY_FEATURES

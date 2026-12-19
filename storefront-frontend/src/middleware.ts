@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth/cookies';
 import { SIGN_IN_PARAM } from '@/lib/auth/sign-in-url';
 import { isMarketingHost, keepsStorePath, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
+import { DESIGN_PREVIEW_COOKIE, DESIGN_PREVIEW_HEADER, DESIGN_PREVIEW_PARAM } from '@/lib/storefront/design-preview';
 
 /**
  * Routes that need a signed-in customer.
@@ -76,6 +77,11 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
+  /* The console's live preview of an unpublished design: the link's token, kept in a cookie so
+     the draft still shows after clicking around inside the preview. The API checks the token. */
+  const previewFromLink = request.nextUrl.searchParams.get(DESIGN_PREVIEW_PARAM);
+  const designPreview = previewFromLink ?? request.cookies.get(DESIGN_PREVIEW_COOKIE)?.value ?? null;
+
   let accessToken = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value ?? null;
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value ?? null;
 
@@ -121,9 +127,26 @@ export async function middleware(request: NextRequest) {
     jar.set(ACCESS_TOKEN_COOKIE, refreshed.access);
     jar.set(REFRESH_TOKEN_COOKIE, refreshed.refresh);
     headers.set('cookie', jar.toString());
+    if (designPreview) headers.set(DESIGN_PREVIEW_HEADER, designPreview);
+    else headers.delete(DESIGN_PREVIEW_HEADER); // only the middleware sets it
     response = NextResponse.next({ request: { headers } });
   } else {
-    response = NextResponse.next();
+    const headers = new Headers(request.headers);
+    if (designPreview) headers.set(DESIGN_PREVIEW_HEADER, designPreview);
+    else headers.delete(DESIGN_PREVIEW_HEADER); // only the middleware sets it
+    response = NextResponse.next({ request: { headers } });
+  }
+
+  if (previewFromLink) {
+    const production = process.env.NODE_ENV === 'production';
+    response.cookies.set(DESIGN_PREVIEW_COOKIE, previewFromLink, {
+      httpOnly: true,
+      path: '/',
+      maxAge: 2 * 60 * 60,
+      // Framed by the console on another host: cross-site in production (custom domains).
+      sameSite: production ? 'none' : 'lax',
+      secure: production,
+    });
   }
 
   if (refreshed) {

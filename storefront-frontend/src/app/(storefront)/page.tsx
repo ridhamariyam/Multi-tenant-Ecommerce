@@ -11,14 +11,14 @@ import { mediaUrl } from '@/lib/media';
 import { absoluteUrl, DEFAULT_OG_IMAGE, JsonLd } from '@/lib/seo';
 import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { loadCategories, loadHome } from '@/lib/storefront/home';
-import { sizeDemo } from '@/lib/storefront/sizeDemo';
+import { classicDesign } from '@/lib/storefront/design';
 import type { DemoBlock, DemoProduct } from '@/lib/storefront/sizeDemo';
 import { fallbackTheme } from '@/lib/storefront/themeFallback';
 
 export async function generateMetadata(): Promise<Metadata> {
   const [name, brand, site] = await Promise.all([brandName(), getBrand(), getStoreSite()]);
   // The size-style home is Classic's look; any other template draws its own.
-  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : sizeDemo(brand);
+  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : await classicDesign(brand);
   if (demo) {
     const description = `Shop at ${demo.name}.`;
     return {
@@ -54,7 +54,7 @@ export const dynamic = 'force-dynamic';
 export default async function Home() {
   const [brand, site] = await Promise.all([getBrand(), getStoreSite()]);
   // The size-style home is Classic's look; any other template draws its own.
-  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : sizeDemo(brand);
+  const demo = brand?.platformHome || (brand && brand.themeDocument.template !== 'classic') ? null : await classicDesign(brand);
   if (brand?.platformHome) {
     const homeUrl = await absoluteUrl('/');
     return (
