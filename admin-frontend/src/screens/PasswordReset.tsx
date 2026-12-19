@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { request } from "../api/client";
+import EcommeeLogo from "../components/common/EcommeeLogo";
 
 const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
 
@@ -10,7 +11,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle?: string
     <div className="login-page">
       <main className="login-brand">
         <div className="login-card form">
-          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
+          <div className="login-wordmark"><EcommeeLogo /></div>
           <div className="login-heading">
             <h2>{title}</h2>
             {subtitle && <p className="muted">{subtitle}</p>}

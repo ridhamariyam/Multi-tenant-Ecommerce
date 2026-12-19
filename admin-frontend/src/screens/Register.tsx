@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { rememberReferral } from "../features/referrals/referralCode";
+import EcommeeLogo from "../components/common/EcommeeLogo";
 
 const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
 
@@ -66,7 +67,7 @@ function Register() {
     <div className="login-page">
       <main className="login-brand">
         <form className="login-card form" onSubmit={submit} noValidate>
-          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
+          <div className="login-wordmark"><EcommeeLogo /></div>
           <div className="login-heading">
             <h2>Create your merchant account</h2>
             <p className="muted">Then create your first brand and its store.</p>

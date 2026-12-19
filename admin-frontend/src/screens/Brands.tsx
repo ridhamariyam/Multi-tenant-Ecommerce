@@ -8,6 +8,8 @@ import { useApi } from "../hooks/useApi";
 import type { BrandMembership } from "../types/platform";
 import { forgetReferral, referralCode } from "../features/referrals/referralCode";
 import "./brands.css";
+import EcommeeLogo from "../components/common/EcommeeLogo";
+import StoreMark from "../components/common/StoreMark";
 
 const SUBDOMAIN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const ROLE_LABELS: Record<string, string> = {
@@ -52,7 +54,7 @@ function Brands() {
   return (
     <div className="brands-page">
       <header className="brands-header">
-        <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">COMMERCE</span></div>
+        <div className="login-wordmark"><EcommeeLogo /></div>
         <div className="brands-account">
           {merchant.is_platform_admin && <a href="/superadmin">Platform admin</a>}
           <span className="muted">{merchant.name ?? merchant.email}</span>
@@ -61,7 +63,7 @@ function Brands() {
       </header>
 
       <main className="brands-main">
-        <h1>{firstRun ? (welcome ? "Welcome to Ecomme" : "Create your first brand") : "Your brands"}</h1>
+        <h1>{firstRun ? (welcome ? "Welcome to Ecommee" : "Create your first brand") : "Your brands"}</h1>
         <p className="muted">
           {firstRun
             ? "A brand gets its own store, products, orders, customers and team. You can add more brands later."
@@ -91,9 +93,7 @@ function BrandCard({ membership, busy, disabled, onOpen }: { membership: BrandMe
   const suspended = brand.status !== "ACTIVE";
   return (
     <li className="brand-card">
-      <div className="brand-card-mark" aria-hidden="true" style={store?.primary_color ? { background: store.primary_color } : undefined}>
-        {brand.name.trim().charAt(0).toUpperCase()}
-      </div>
+      <StoreMark className="brand-card-mark" name={store?.name || brand.name} iconUrl={store?.favicon_url} logoUrl={store?.logo_url} color={store?.primary_color} />
       <div className="brand-card-body">
         <strong>{brand.name}</strong>
         <span className="muted">{ROLE_LABELS[role] ?? role}</span>

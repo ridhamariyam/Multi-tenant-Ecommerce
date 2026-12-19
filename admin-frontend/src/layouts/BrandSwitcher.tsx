@@ -3,6 +3,7 @@ import { getStore, listMyBrands } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
 import { isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
+import StoreMark from "../components/common/StoreMark";
 import { useApi } from "../hooks/useApi";
 
 /** In merchant mode: which brand is open, and the way back to the brand list. */
@@ -24,7 +25,10 @@ function OpenBrand({ brandId, onNavigate }: { brandId: string; onNavigate?: () =
   return (
     <div className="brand-switcher">
       <span className="brand-switcher-label">Managing</span>
-      <strong className="brand-switcher-name">{store.data?.name ?? "…"}</strong>
+      <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+        {store.data && <StoreMark name={store.data.name} iconUrl={store.data.favicon_url} logoUrl={store.data.logo_url} color={store.data.primary_color} size={32} />}
+        <strong className="brand-switcher-name">{store.data?.name ?? "…"}</strong>
+      </span>
       {!single && <button
         type="button"
         className="brand-switcher-button"
