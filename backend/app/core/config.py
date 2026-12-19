@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     feature_referrals: bool = False
     # The Referral Partner Program (app.partners). Off until legal review of the compensation model.
     feature_partners: bool = False
+    # Super admins must have two-step login on to use the platform console. Until they
+    # turn it on they can reach only the two-step setup. Recovery: the shell command
+    # python -m app.commands.platform_admin reset-two-step EMAIL.
+    platform_admin_two_step_required: bool = True
     # Where ecommee.online's enquiry form is emailed. Unset: the sending address
     # itself (EMAIL_FROM_ADDRESS, the team Gmail). Also lands in the team inbox.
     team_inbox_email: str | None = None

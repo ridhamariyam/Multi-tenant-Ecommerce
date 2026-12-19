@@ -162,8 +162,10 @@ function BillingView({ initial }: { initial: Billing }) {
       {!closed && <div className="billing-plans">
         {data.plans.map((plan) => {
           const isCurrent = plan.code === current?.code;
-          // On the free trial (or paused) the current plan still needs paying for.
-          const payable = !isCurrent || !paid || data.paused;
+          // On the free trial (or paused) the current plan still needs paying for; a period paid by hand
+          // opens for renewal a few days before it ends (the API refuses earlier charges too).
+          const notDue = !!data.payment_opens_at || (data.in_setup && !!data.first_month_prepaid);
+          const payable = !isCurrent || data.paused || (!paid && !notDue);
           const label = !isCurrent
             ? sub?.status === "TRIALING" && !paid ? `Choose ${plan.name}` : `Switch to ${plan.name}`
             : `Pay for ${plan.name}`;
@@ -188,6 +190,9 @@ function BillingView({ initial }: { initial: Billing }) {
                 ))}
               </ul>
               {isCurrent && !payable && <span className="badge badge-ok">Your plan</span>}
+              {isCurrent && !payable && !paid && data.payment_opens_at && sub && (
+                <p className="muted">Paid until {new Date(sub.current_period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}. The next payment opens on {new Date(data.payment_opens_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.</p>
+              )}
               {payable && (
                 <button className="primary" disabled={action.busy || !data.online_billing} onClick={() => upgrade(plan)}>
                   {label}

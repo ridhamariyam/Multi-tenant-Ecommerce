@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import {
   assignTemplate,
   createClientStore,
   platformTemplates,
+  getTwoStep,
   platformBrands,
   platformCheckDomain,
   platformDomains,
@@ -27,7 +28,7 @@ import {
   savePlatformSettings,
 } from "../../api/billing";
 import type { FeatureInfo, Plan, PlanTerms, PlatformSettings } from "../../api/billing";
-import type { ClientStoreCreated, ClientStoreInput } from "../../api/platform";
+import type { ClientStoreCreated, ClientStoreInput, TwoStepStatus } from "../../api/platform";
 import { useAuth } from "../../auth/AuthContext";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import Modal from "../../components/common/Modal";
@@ -39,6 +40,7 @@ import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/pla
 import ApplicationsTab from "./ApplicationsTab";
 import ClientsTab from "./ClientsTab";
 import InboxTab from "./InboxTab";
+import DuplicatePayments from "./DuplicatePayments";
 import PartnersTab from "./PartnersTab";
 import SalesTab from "./SalesTab";
 import { TwoStepCard } from "./TwoStep";
@@ -61,10 +63,36 @@ const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "partners", "application
 export default function PlatformConsole() {
   const { merchant, checking, logout } = useAuth();
   const [tab, setTab] = useState<Tab>("clients");
+  // Two-step login is required for super admins: until it is on, only its setup is shown (the API refuses the rest).
+  const [twoStep, setTwoStep] = useState<TwoStepStatus | null | "error">(null);
+  const isAdmin = !!merchant?.is_platform_admin;
+  useEffect(() => {
+    if (!isAdmin) return;
+    let live = true;
+    getTwoStep().then((r) => live && setTwoStep(r.data)).catch(() => live && setTwoStep("error"));
+    return () => { live = false; };
+  }, [isAdmin]);
 
   if (checking) return <div className="state">Checking your session…</div>;
   // Paths are relative to /superadmin; the login page explains a non-operator account.
   if (!merchant || !merchant.is_platform_admin) return <Navigate to="/login" replace />;
+  if (twoStep === null) return <div className="state">Checking your session…</div>;
+  if (twoStep !== "error" && twoStep.required && !twoStep.enabled) {
+    return (
+      <div className="brands-page platform-page">
+        <header className="brands-header">
+          <div className="brands-account">
+            <span className="muted">{merchant.email}</span>
+            <button type="button" className="link" onClick={() => logout()}>Sign out</button>
+          </div>
+        </header>
+        <main className="platform-main">
+          <h1>Turn on two-step login</h1>
+          <TwoStepCard onEnabled={() => setTwoStep({ ...twoStep, enabled: true })} />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="brands-page platform-page">
@@ -79,6 +107,7 @@ export default function PlatformConsole() {
       <main className="platform-main">
         <h1>Platform</h1>
         <Overview />
+        <DuplicatePayments />
         <div className="tabs" role="tablist" aria-label="Platform sections">
           {SHOWN_TABS.map((t) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>

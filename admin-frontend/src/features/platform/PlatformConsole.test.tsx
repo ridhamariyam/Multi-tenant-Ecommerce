@@ -53,6 +53,18 @@ describe("platform console", () => {
     expect(screen.queryByRole("tab", { name: "Brands" })).not.toBeInTheDocument();
   });
 
+  it("shows only two-step setup to a super admin who has not turned it on", async () => {
+    mockFetch(
+      route("GET", "/platform/auth/me", () => ok(account(true))),
+      route("GET", "/platform/auth/two-step", () => ok({ enabled: false, enabled_at: null, required: true })),
+    );
+    renderAt("/");
+
+    expect(await screen.findByRole("heading", { name: "Turn on two-step login" })).toBeInTheDocument();
+    expect(await screen.findByText(/Super admins must turn on two-step login/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Brands" })).not.toBeInTheDocument();
+  });
+
   it("shows totals and suspends a brand with a reason", async () => {
     let row = brandRow();
     const { calls } = mockFetch(

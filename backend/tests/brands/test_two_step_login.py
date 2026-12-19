@@ -164,3 +164,38 @@ async def test_the_shell_command_resets_a_lost_phone(platform, make_merchant, se
         LOGIN, json={"email": "boss6@ecommee.example", "password": PASSWORD}
     )
     assert login.status_code == 200, login.text
+
+
+# ----------------------------------------------------- mandatory for super admins (launch audit, Dec 2026)
+
+
+async def test_a_super_admin_without_two_step_can_only_set_it_up(platform, make_merchant, session, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "platform_admin_two_step_required", True)
+    admin = await make_merchant("enrol@ecommee.example", platform_admin=True)
+
+    blocked = await platform.get("/api/v1/platform/admin/plans", headers=admin.headers)
+    status = await platform.get(TWO_STEP, headers=admin.headers)
+    secret = await _turn_on(platform, admin)
+    allowed = await platform.get("/api/v1/platform/admin/plans", headers=admin.headers)
+    off = await platform.post(
+        f"{TWO_STEP}/disable", json={"password": PASSWORD, "code": two_step.code_now(secret)}, headers=admin.headers
+    )
+
+    assert blocked.status_code == 403 and blocked.json()["error"]["code"] == "TWO_STEP_SETUP_REQUIRED"
+    assert status.status_code == 200 and status.json()["data"] == {"enabled": False, "enabled_at": None, "required": True}
+    assert allowed.status_code == 200, allowed.text
+    assert off.status_code == 409  # cannot be switched off while required; the shell reset is the recovery
+    await session.refresh(admin.account)
+    assert admin.account.two_step_enabled
+
+
+async def test_a_merchant_who_is_not_a_super_admin_is_unaffected(platform, make_merchant, make_brand, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "platform_admin_two_step_required", True)
+    brand = await make_brand(await make_merchant("plain-owner@ecommee.example"), "Plain Owner")
+
+    assert (await platform.get("/api/v1/brand/billing", headers=brand.headers)).status_code == 200
+    assert (await platform.get(TWO_STEP, headers=brand.headers)).status_code in (401, 403)

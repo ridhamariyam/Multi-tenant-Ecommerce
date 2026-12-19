@@ -301,6 +301,58 @@ class PackOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+SIGNUP_ORDER_STATUSES = ("OPEN", "PAID", "DUPLICATE", "SUPERSEDED")
+
+
+class SignupOrder(IdMixin, TenantMixin, TimestampMixin, Base):
+    """A sign-up checkout (setup fee + first period) on the platform's Razorpay account.
+
+    Every Razorpay order made for a sign-up is kept here, so a payment is
+    recognised by its order id alone (Razorpay does not have to copy the
+    order's notes onto the payment). A brand has at most one OPEN order: a
+    second click reuses it. An order replaced because the client chose
+    another plan is SUPERSEDED but still watched, since Razorpay keeps it
+    payable. A payment that arrives after the brand already paid is kept as
+    DUPLICATE for the team to refund or settle; it is never recorded as a
+    second sign-up payment.
+    """
+
+    __tablename__ = "signup_orders"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_signup_orders_tenant_id_id"),
+        UniqueConstraint("razorpay_order_id", name="uq_signup_orders_razorpay_order_id"),
+        UniqueConstraint("razorpay_payment_id", name="uq_signup_orders_razorpay_payment_id"),
+        CheckConstraint("status IN (" + ", ".join(f"'{s}'" for s in SIGNUP_ORDER_STATUSES) + ")", name="status_valid"),
+        CheckConstraint("amount > 0 AND amount = setup_fee + subscription_amount + tax_amount", name="amount_valid"),
+        CheckConstraint("billing_period IN ('monthly', 'yearly')", name="billing_period_valid"),
+        # One open order per brand: concurrent clicks cannot make two.
+        Index("uq_signup_orders_one_open", "tenant_id", unique=True, postgresql_where=text("status = 'OPEN'")),
+        Index("ix_signup_orders_status_created", "status", "created_at"),
+    )
+
+    plan_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    billing_period: Mapped[str] = mapped_column(String(7), nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)  # paise expected, tax included
+    setup_fee: Mapped[int] = mapped_column(Integer, nullable=False)
+    subscription_amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    tax_amount: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default=text("'INR'"))
+    razorpay_order_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="OPEN", server_default=text("'OPEN'"))
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_via: Mapped[str | None] = mapped_column(String(10), nullable=True)  # confirm | webhook | reconcile
+    plan_payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A DUPLICATE payment, once the team has dealt with it (refunded in Razorpay, or settled otherwise).
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resolution: Mapped[str | None] = mapped_column(String(10), nullable=True)  # refunded | kept
+    resolution_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 PAYMENT_PROVIDERS = ("razorpay", "manual")
 
 
@@ -367,6 +419,10 @@ class PlanPayment(IdMixin, KeptTenantMixin, TimestampMixin, Base):
     receipt_number: Mapped[str] = mapped_column(String(30), nullable=False)
     recorded_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Paid before the store went live (sign-up, or by hand during setup): the period
+    # above is a placeholder until go-live, when it is set to the real one. paid_at is
+    # always when the money arrived.
+    awaiting_go_live: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class PlanRefund(IdMixin, KeptTenantMixin, TimestampMixin, Base):

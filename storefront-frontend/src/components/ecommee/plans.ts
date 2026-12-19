@@ -60,7 +60,7 @@ export const startingPayment = (plan: { setup_fee: number; monthly_price: number
 export const WHY_PRO = [
   { title: 'Customers find you on Instagram and Google', text: 'A product feed you connect to your Instagram shop and Google Merchant Center, so your products can show up on Instagram and Google Shopping.' },
   { title: 'You win back lost sales', text: 'See who added a dress to the cart and left, and message them on WhatsApp in one tap.' },
-  { title: 'Your ads actually work', text: 'Meta Pixel and Google Analytics show which ads bring buyers, so you stop wasting ad money.' },
+  { title: 'See how your ads do', text: 'Meta Pixel and Google Analytics receive product views, add-to-carts, checkouts and purchases from your store, for your ad reports.' },
   { title: 'You look like a big brand', text: 'Your own domain, your own design from the gallery, and no Ecommee branding.' },
   { title: 'You run offers and keep regulars', text: 'Coupon codes for festival sales like Eid, Onam, Vishu and Christmas, and customer accounts for repeat buyers.' },
   { title: 'You never outgrow it', text: '500 products and 1,000 orders a month, so a big sale day never stops you.' },

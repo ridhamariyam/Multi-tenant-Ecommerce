@@ -35,6 +35,9 @@ def razorpay(monkeypatch):
             order_id = f"order_{len(state['orders']) + 1}"
             state["orders"][order_id] = {"id": order_id, **body}
             return state["orders"][order_id]
+        if method == "GET" and path.startswith("/orders/") and path.endswith("/payments"):
+            order_id = path.split("/")[2]
+            return {"items": [p for p in state["payments"].values() if p["order_id"] == order_id]}
         if method == "GET" and path.startswith("/orders/"):
             return state["orders"][path.split("/")[2]]
         if method == "GET" and path.startswith("/payments/"):

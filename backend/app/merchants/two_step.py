@@ -35,7 +35,7 @@ from app.core.database import get_db
 from app.core.error_codes import AuthErrorCode
 from app.core.exceptions import AuthenticationError, ConflictError, ValidationError
 from app.core.responses import ApiResponse, ok
-from app.merchants.dependencies import PlatformAdmin
+from app.merchants.dependencies import PlatformAdminAccount, two_step_required
 from app.merchants.models import MerchantAccount
 
 STEP_SECONDS = 30
@@ -106,6 +106,8 @@ router = APIRouter(prefix="/platform/auth/two-step", tags=["Platform Auth"])
 class TwoStepStatus(BaseModel):
     enabled: bool
     enabled_at: datetime | None
+    # Super admins must have it on to use the console (and cannot turn it off there).
+    required: bool = False
 
 
 class TwoStepSetup(BaseModel):
@@ -123,7 +125,9 @@ class TwoStepOff(BaseModel):
 
 
 def _status(account: MerchantAccount) -> TwoStepStatus:
-    return TwoStepStatus(enabled=account.two_step_enabled, enabled_at=account.totp_enabled_at)
+    return TwoStepStatus(
+        enabled=account.two_step_enabled, enabled_at=account.totp_enabled_at, required=two_step_required()
+    )
 
 
 async def _throttle(request: Request, account: MerchantAccount) -> None:
@@ -149,7 +153,7 @@ async def _event(
 
 
 @router.get("", response_model=ApiResponse[TwoStepStatus], summary="Is two-step login on for me?")
-async def status(account: PlatformAdmin) -> ApiResponse[TwoStepStatus]:
+async def status(account: PlatformAdminAccount) -> ApiResponse[TwoStepStatus]:
     return ok(_status(account), message="Two-step login")
 
 
@@ -159,7 +163,7 @@ async def status(account: PlatformAdmin) -> ApiResponse[TwoStepStatus]:
     summary="Start turning on two-step login: a new secret for the app",
 )
 async def setup(
-    account: PlatformAdmin, session: AsyncSession = Depends(get_db)
+    account: PlatformAdminAccount, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[TwoStepSetup]:
     if account.two_step_enabled:
         raise ConflictError("Two-step login is already on.")
@@ -181,7 +185,7 @@ async def setup(
 async def enable(
     data: TwoStepCode,
     request: Request,
-    account: PlatformAdmin,
+    account: PlatformAdminAccount,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TwoStepStatus]:
     if account.two_step_enabled:
@@ -208,11 +212,17 @@ async def enable(
 async def disable(
     data: TwoStepOff,
     request: Request,
-    account: PlatformAdmin,
+    account: PlatformAdminAccount,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TwoStepStatus]:
     if not account.two_step_enabled:
         return ok(_status(account), message="Two-step login is off")
+    if two_step_required():
+        # Mandatory for super admins; a lost phone is reset from the server shell instead.
+        raise ConflictError(
+            "Two-step login is required for super admins. To move it to a new phone, ask for a reset "
+            "(python -m app.commands.platform_admin reset-two-step), then set it up again.",
+        )
     await _throttle(request, account)
     if not await verify_password(data.password, account.password_hash):
         raise AuthenticationError("Wrong password.", error_code=AuthErrorCode.INVALID_CREDENTIALS)

@@ -159,6 +159,28 @@ IN_SETUP_MESSAGE = (
     "Your store is being set up. You'll pay the first month after you've reviewed it."
 )
 PREPAID_MESSAGE = "Your store is being set up. Your first month is already paid and starts when your store goes live."
+# A period paid by hand (or at sign-up) can be renewed from this long before it ends; the
+# charge itself is always taken at the period's end, never earlier.
+PAYMENT_OPENS_BEFORE = timedelta(days=3)
+
+
+def paid_period_running(subscription: BrandSubscription | None, now: datetime | None = None) -> bool:
+    """A period paid for, not by Razorpay autopay, that has not ended yet."""
+    now = now or datetime.now(timezone.utc)
+    return (
+        subscription is not None
+        and subscription.status == SubscriptionStatus.ACTIVE.value
+        and subscription.billing_provider == "offline"  # paid by recorded payments (a plan set by the team is "manual")
+        and subscription.current_period_end > now
+    )
+
+
+def payment_opens_at(subscription: BrandSubscription | None) -> datetime | None:
+    """When the next payment for the current plan may be made (None: it may be made now)."""
+    if not paid_period_running(subscription):
+        return None
+    opens = subscription.current_period_end - PAYMENT_OPENS_BEFORE
+    return opens if opens > datetime.now(timezone.utc) else None
 
 
 async def checkout_open(
@@ -177,13 +199,13 @@ async def checkout_open(
         subscription = await session.scalar(
             select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id)
         )
-    if not in_setup(subscription):
-        return True
     from app.subscriptions.payments import prepaid_payment
 
-    # The first month was paid at sign-up: nothing more to pay until it has started.
+    # A period paid before go-live (sign-up, or by hand during setup): nothing more to pay until it has started.
     if await prepaid_payment(session, tenant_id) is not None:
         return False
+    if not in_setup(subscription):
+        return True
     stage = await session.scalar(select(StoreSetup.stage).where(StoreSetup.tenant_id == tenant_id))
     return stage is not None and stage not in _SETUP_STAGES_CLOSED
 
@@ -218,6 +240,14 @@ async def start_checkout(
     if subscription is None:
         raise ConflictError("This brand has no subscription record.")
     await require_checkout_open(session, tenant.id, subscription)
+    opens = payment_opens_at(subscription)
+    if subscription.plan_id == plan.id and opens is not None:
+        # Already paid for this period: no second charge for it, from the console or the API.
+        raise ValidationError(
+            f"Your plan is paid until {subscription.current_period_end:%d %b %Y}. "
+            f"The next payment opens on {opens:%d %b %Y}.",
+            error_code=BillingErrorCode.PAYMENT_NOT_DUE,
+        )
     if custom and subscription.plan_id != plan.id:
         # A Custom price is quoted per brand by the platform team; only a brand put on it pays it.
         raise ValidationError("Choose one of the listed plans.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
@@ -252,6 +282,9 @@ async def start_checkout(
         and not await under_review(session, tenant.id)
         else None
     )
+    if subscription.plan_id == plan.id and paid_period_running(subscription, now):
+        # Renewing a period already paid for: the first charge waits for its end.
+        trial_end = subscription.current_period_end
     body: dict[str, Any] = {
         "plan_id": razorpay_plan_id,
         "total_count": TOTAL_CYCLES,
@@ -312,6 +345,12 @@ async def confirm_checkout(
     now = datetime.now(timezone.utc)
     start_at = remote.get("start_at")
     trialing = bool(start_at) and int(start_at) > now.timestamp()
+    # Autopay set up before a paid period ends (its first charge at that end): the period stays as paid.
+    keep_paid = (
+        trialing and subscription.plan_id == plan.id and paid_period_running(subscription, now)
+        and subscription.current_period_end >= datetime.fromtimestamp(int(start_at), timezone.utc) - timedelta(days=1)
+    )
+    kept = (subscription.current_period_start, subscription.current_period_end)
     subscription.plan_id = plan.id
     subscription.pending_plan_id = None
     subscription.billing_provider = "razorpay"
@@ -330,6 +369,9 @@ async def confirm_checkout(
         subscription.status = SubscriptionStatus.ACTIVE.value
         subscription.trial_used = True
         subscription.current_period_end = add_period(now, subscription.billing_period)
+    if keep_paid:
+        subscription.status = SubscriptionStatus.ACTIVE.value
+        subscription.current_period_start, subscription.current_period_end = kept
     await session.flush()
     await apply_plan_limits(session, tenant_id)
     await grant_allowance(session, tenant_id, plan, subscription.current_period_start)
@@ -431,6 +473,32 @@ _PAST_DUE = ("subscription.pending", "subscription.halted")
 _ENDING = ("subscription.cancelled", "subscription.completed")
 
 
+async def _payment_purpose(session: AsyncSession, payment: dict[str, Any], order: dict[str, Any]) -> str | None:
+    """What a captured payment on the platform account paid for, without trusting Razorpay to copy notes.
+
+    Our own order tables first (sign-up and pack orders), then the payment's
+    notes, then the order's notes (from the event, or fetched from Razorpay).
+    """
+    from app.subscriptions import setup_fee
+    from app.subscriptions.models import PackOrder
+
+    order_id = str(payment.get("order_id") or "")
+    if order_id:
+        if await setup_fee.is_signup_order(session, order_id):
+            return setup_fee.PURPOSE
+        if await session.scalar(select(PackOrder.id).where(PackOrder.razorpay_order_id == order_id)) is not None:
+            return "credit_pack"
+    notes = payment.get("notes") if isinstance(payment.get("notes"), dict) else {}
+    if notes.get("purpose"):
+        return str(notes["purpose"])
+    if not order_id:
+        return None
+    if str(order.get("id") or "") != order_id:
+        order = await _call("GET", f"/orders/{order_id}")  # unreachable: 503, so Razorpay retries
+    order_notes = order.get("notes") if isinstance(order.get("notes"), dict) else {}
+    return str(order_notes["purpose"]) if order_notes.get("purpose") else None
+
+
 async def handle_webhook(
     session: AsyncSession, raw_body: bytes, signature: str | None, event_id: str | None = None
 ) -> str:
@@ -453,7 +521,10 @@ async def handle_webhook(
         raise ValidationError("Webhook body is not a JSON object")
     name = str(event.get("event", ""))[:60]
     payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
-    purpose = (payment.get("notes") or {}).get("purpose") if name in ("payment.captured", "order.paid") else None
+    purpose = None
+    if name in ("payment.captured", "order.paid"):
+        order_entity = ((event.get("payload") or {}).get("order") or {}).get("entity") or {}
+        purpose = await _payment_purpose(session, payment, order_entity)
     is_pack = purpose == "credit_pack"
     is_setup_fee = purpose in ("signup", "setup_fee")  # sign-up payment (setup_fee.PURPOSES)
     if is_setup_fee:

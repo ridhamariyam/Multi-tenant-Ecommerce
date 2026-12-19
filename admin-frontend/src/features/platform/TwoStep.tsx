@@ -24,7 +24,7 @@ export function TwoStepCodeField({ value, onChange, autoFocus = false }: { value
 }
 
 /** Super admin console: turn two-step login on (app key + first code) or off (password + code). */
-export function TwoStepCard() {
+export function TwoStepCard({ onEnabled }: { onEnabled?: () => void } = {}) {
   const [status, setStatus] = useState<TwoStepStatus | null>(null);
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [code, setCode] = useState("");
@@ -58,6 +58,7 @@ export function TwoStepCard() {
       setSetup(null);
       setCode("");
       setDone("Two-step login is on. From now on, signing in asks for a code from the app.");
+      onEnabled?.();
     });
   };
   const turnOff = (e: FormEvent) => {
@@ -77,8 +78,9 @@ export function TwoStepCard() {
       {status && !status.enabled && !setup && (
         <>
           <p>
-            <strong>Off.</strong> Anyone with your password can open this console. Turn on two-step login so signing in
-            also needs a 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator or similar).
+            <strong>Off.</strong> {status.required ? "Super admins must turn on two-step login before using the console. " : "Anyone with your password can open this console. "}
+            Turn on two-step login so signing in also needs a 6-digit code from an app on your phone (Google Authenticator,
+            Microsoft Authenticator or similar).
           </p>
           <button type="button" className="primary" onClick={() => void begin()} disabled={busy}>Turn on two-step login</button>
         </>
@@ -95,7 +97,14 @@ export function TwoStepCard() {
           <button className="primary" type="submit" disabled={busy || code.length !== 6}>Confirm and turn on</button>
         </form>
       )}
-      {status?.enabled && (
+      {status?.enabled && status.required && (
+        <p>
+          <strong>On</strong>{status.enabled_at ? ` since ${new Date(status.enabled_at).toLocaleDateString()}` : ""}. It is required
+          for super admins. Lost your phone? The team resets it from the server (<code>platform_admin reset-two-step</code>),
+          then you set it up again.
+        </p>
+      )}
+      {status?.enabled && !status.required && (
         <form className="form" onSubmit={turnOff}>
           <p>
             <strong>On</strong>{status.enabled_at ? ` since ${new Date(status.enabled_at).toLocaleDateString()}` : ""}. Signing in

@@ -168,9 +168,10 @@ async def record_payment(
     payment, the rest is the subscription. Idempotent per (provider, reference).
     Does not commit.
 
-    prepaid: the sign-up payment (setup fee + first month). The money is
-    recorded but the plan is not started and the store stays in setup;
-    start_prepaid_plan starts the month when the store goes live.
+    prepaid: paid before the store went live (the sign-up payment, or a
+    payment the team records during setup). The money is recorded (paid_at is
+    when it arrived) but the period does not start: the payment waits for
+    go-live (awaiting_go_live) and start_prepaid_plan starts it then.
     """
     if amount <= 0:
         raise ValidationError("The amount must be more than zero.")
@@ -205,7 +206,7 @@ async def record_payment(
         tenant_id=tenant_id, kind=PaymentKind.PLAN.value, plan_code=plan.code, billing_period=billing_period, period_start=period_start,
         period_end=period_end, amount=amount, subscription_amount=subscription_amount, setup_fee_amount=setup,
         tax_amount=tax, provider=provider, reference=reference[:100], paid_at=paid_at,
-        receipt_number=receipt_number(paid_at), recorded_by=recorded_by, note=note,
+        receipt_number=receipt_number(paid_at), recorded_by=recorded_by, note=note, awaiting_go_live=prepaid,
     )  # fmt: skip
     session.add(payment)
     if sub is not None and setup > 0 and sub.setup_fee_paid_at is None:
@@ -267,42 +268,91 @@ def _activate(
 
 
 async def prepaid_payment(session: AsyncSession, tenant_id: uuid.UUID, *, lock: bool = False) -> PlanPayment | None:
-    """The sign-up payment whose first month has not started yet (the store is still in setup), or None."""
-    from app.subscriptions.service import in_setup
-
-    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    if not in_setup(sub):
-        return None
+    """The first plan payment still waiting for the store to go live (paid at sign-up or during setup), or None."""
     query = (
         select(PlanPayment)
-        .where(PlanPayment.tenant_id == tenant_id, PlanPayment.kind == PaymentKind.PLAN.value)
-        .order_by(PlanPayment.paid_at.desc())
+        .where(
+            PlanPayment.tenant_id == tenant_id,
+            PlanPayment.kind == PaymentKind.PLAN.value,
+            PlanPayment.awaiting_go_live.is_(True),
+        )
+        .order_by(PlanPayment.paid_at, PlanPayment.created_at)
         .limit(1)
     )
     return await session.scalar(query.with_for_update() if lock else query)
 
 
-async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> PlanPayment | None:
-    """Start the month paid at sign-up, from `at` (now): the store leaves setup. Does not commit.
+async def pre_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether the store has not gone live yet, so a plan payment now must wait for go-live.
 
-    A no-op (None) when the store is not in setup or paid nothing in advance.
-    The payment's period moves to the real one, so receipts and reports show it.
+    Pre-live: the store's setup record is at REGISTERED, SETUP_FEE_PAID, IN_SETUP
+    or REVIEW, with no first payment or go-live recorded. Not pre-live once any
+    plan period has started, once the team made it live (application or stage),
+    and for older stores with no setup record.
+    """
+    from app.lifecycle import models as lm
+    from app.onboarding.models import LIVE as APPLICATION_LIVE, StoreApplication
+
+    started = await session.scalar(
+        select(PlanPayment.id).where(
+            PlanPayment.tenant_id == tenant_id,
+            PlanPayment.kind == PaymentKind.PLAN.value,
+            PlanPayment.awaiting_go_live.is_(False),
+        ).limit(1)
+    )
+    if started is not None:
+        return False
+    application = await session.scalar(select(StoreApplication.status).where(StoreApplication.tenant_id == tenant_id))
+    if application == APPLICATION_LIVE:
+        return False
+    setup = await session.scalar(select(lm.StoreSetup).where(lm.StoreSetup.tenant_id == tenant_id))
+    if setup is None:
+        return False  # no setup record: an older store, billed as before (period from the payment)
+    return (
+        setup.stage in (lm.REGISTERED, lm.SETUP_FEE_PAID, lm.IN_SETUP, lm.REVIEW)
+        and setup.live_at is None
+        and setup.first_paid_at is None
+    )
+
+
+async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> PlanPayment | None:
+    """Start the periods paid before go-live, from `at` (now): the store leaves setup. Does not commit.
+
+    The first waiting payment runs from `at` for one period; any later one
+    follows it. Each payment's period moves to the real one, so receipts and
+    reports show it. A no-op (None) when nothing is waiting.
     """
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update())
-    payment = await prepaid_payment(session, tenant_id, lock=True)
-    if sub is None or payment is None or payment.plan_code is None or payment.billing_period is None:
+    waiting = (
+        await session.scalars(
+            select(PlanPayment)
+            .where(
+                PlanPayment.tenant_id == tenant_id,
+                PlanPayment.kind == PaymentKind.PLAN.value,
+                PlanPayment.awaiting_go_live.is_(True),
+            )
+            .order_by(PlanPayment.paid_at, PlanPayment.created_at)
+            .with_for_update()
+        )
+    ).all()
+    if sub is None or not waiting:
         return None
     at = at or datetime.now(timezone.utc)
-    plan = await plan_by_code(session, payment.plan_code)
-    payment.period_start, payment.period_end = at, add_period(at, payment.billing_period)
-    _activate(session, sub, tenant_id, plan, payment.billing_period, payment.period_start, payment.period_end)
+    start = at
+    for payment in waiting:
+        payment.period_start, payment.period_end = start, add_period(start, payment.billing_period)
+        payment.awaiting_go_live = False
+        start = payment.period_end
+    first, last = waiting[0], waiting[-1]
+    plan = await plan_by_code(session, last.plan_code)
+    _activate(session, sub, tenant_id, plan, last.billing_period, first.period_start, last.period_end)
     await session.flush()
     await apply_plan_limits(session, tenant_id)
-    await grant_allowance(session, tenant_id, plan, payment.period_start)
+    await grant_allowance(session, tenant_id, plan, first.period_start)
     from app.lifecycle import service as lifecycle
 
     await lifecycle.first_payment(session, tenant_id, at)
-    return payment
+    return first
 
 
 def _same_payment(existing: PlanPayment, tenant_id: uuid.UUID) -> PlanPayment:
