@@ -35,6 +35,8 @@ class PlatformFlag(str, Enum):
     FREE_DOMAINS = "free_domains"
     RAZORPAY_OAUTH = "razorpay_oauth"
     REFERRALS = "referrals"
+    # The Referral Partner Program: off until its compensation model has had legal review.
+    PARTNERS = "partners"
 
 
 LABELS = {
@@ -46,6 +48,7 @@ LABELS = {
     PlatformFlag.FREE_DOMAINS: "Free domains",
     PlatformFlag.RAZORPAY_OAUTH: "Connect with Razorpay",
     PlatformFlag.REFERRALS: "Referral rewards",
+    PlatformFlag.PARTNERS: "Referral Partner Program",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

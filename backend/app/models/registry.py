@@ -36,6 +36,18 @@ from app.looks.models import Look, LookItem
 from app.media.models import MediaAsset
 from app.merchants.models import MerchantAccount, MerchantRefreshToken
 from app.orders.models import Order, OrderItem, OrderTrackingEvent
+from app.partners.models import (
+    CommissionContract,
+    CommissionRule,
+    CustomerAttribution,
+    LedgerEntry,
+    MarketingItem,
+    Partner,
+    PartnerAlert,
+    Payout,
+    PayoutAccount,
+    PayoutItem,
+)
 from app.marketing.models import EmailCampaign
 from app.notifications.models import MerchantPasswordReset, OutboxEmail
 from app.onboarding.models import StoreApplication
@@ -171,5 +183,15 @@ __all__ = [
     "User",
     "UserIdentity",
     "Wishlist",
-    "WishlistItem"
+    "WishlistItem",
+    "CommissionContract",
+    "CommissionRule",
+    "CustomerAttribution",
+    "LedgerEntry",
+    "MarketingItem",
+    "Partner",
+    "PartnerAlert",
+    "Payout",
+    "PayoutAccount",
+    "PayoutItem",
 ]

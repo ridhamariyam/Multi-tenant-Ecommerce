@@ -34,6 +34,8 @@ class BrandRegister(BaseModel):
     )
     # Another brand's store address from its referral link (?ref=); unknown codes are ignored.
     referral_code: str | None = Field(default=None, max_length=63)
+    # A referral partner's code from their customer link (?partner=); unknown codes are ignored.
+    partner_code: str | None = Field(default=None, max_length=16)
 
 
     @field_validator("currency")

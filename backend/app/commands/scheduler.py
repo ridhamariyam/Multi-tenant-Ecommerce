@@ -46,6 +46,7 @@ def _jobs() -> list[Job]:
     from app.commands.missed_payments import missed_payments
     from app.commands.send_emails import send_emails
     from app.commands.send_review_requests import send_review_requests
+    from app.commands.settle_partner_earnings import settle_partner_earnings
     from app.commands.settle_referrals import settle_referrals
     from app.commands.sync_order_sheets import sync_order_sheets
     from app.commands.sync_shipments import sync_shipments
@@ -67,6 +68,8 @@ def _jobs() -> list[Job]:
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
         *([Job("referrals", every("referrals", 3600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
+        # Parked behind FEATURE_PARTNERS: partner earnings stay pending while it is off.
+        *([Job("partner-earnings", every("partner-earnings", 3600), 300, settle_partner_earnings)] if flags.enabled(flags.PlatformFlag.PARTNERS) else []),
     ]
 
 

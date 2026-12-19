@@ -28,6 +28,8 @@ from app.orders import router as orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
 from app.lifecycle import router as lifecycle
+from app.partners import admin_router as partners_admin
+from app.partners import router as partners
 from app.growth import router as growth
 from app.onboarding import admin_router as onboarding_admin
 from app.onboarding import router as onboarding
@@ -121,6 +123,8 @@ for router in (
     onboarding.router,
     onboarding_admin.router,
     lifecycle.router,
+    partners.router,
+    partners_admin.router,
     growth.router,
     growth.storefront_router,
     website_enquiry.router,

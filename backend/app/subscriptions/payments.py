@@ -229,7 +229,10 @@ async def record_payment(
     if not prepaid:
         await lifecycle.first_payment(session, tenant_id, paid_at)
     from app.notifications.client_notices import payment_received
+    from app.partners import earnings as partner_earnings
 
+    # Referral Partner Program (no-op while it is off): in this transaction, so both commit or neither.
+    await partner_earnings.on_plan_payment(session, payment)
     await payment_received(session, payment, plan.name)
     return payment
 
@@ -420,6 +423,9 @@ async def record_refund(
     )  # fmt: skip
     session.add(refund)
     await session.flush()
+    from app.partners import earnings as partner_earnings
+
+    await partner_earnings.on_refund(session, payment, await refunded_so_far(session, payment), recorded_by)
     return refund
 
 
