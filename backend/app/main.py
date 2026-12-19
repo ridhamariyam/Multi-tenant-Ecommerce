@@ -13,6 +13,7 @@ from app.api.v1 import api_router
 from app.core.cache import close_redis, redis_healthy
 from app.core.config import get_settings
 from app.core.database import dispose_engine, engine
+from app.core.deployed import deployed
 from app.core.error_handlers import register_exception_handlers
 from app.core.observability import configure_logging, init_error_reporting
 from app.core.request_context import sanitize_request_id, set_request_id
@@ -111,8 +112,8 @@ def create_app() -> FastAPI:
 
     @app.get("/health", include_in_schema=False)
     async def health() -> dict[str, str]:
-        """Liveness: the process is up and serving."""
-        return {"status": "ok"}
+        """Liveness: the process is up and serving, and which code it runs."""
+        return {"status": "ok", **deployed()}
 
     @app.get("/health/ready", include_in_schema=False)
     async def ready() -> JSONResponse:
@@ -132,6 +133,7 @@ def create_app() -> FastAPI:
                 "status": "ok" if healthy else "unavailable",
                 "database": "ok" if database else "unavailable",
                 "redis": "ok" if cache else "unavailable",
+                **deployed(),
             },
         )
 
