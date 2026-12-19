@@ -59,6 +59,23 @@ async def test_a_cod_order_gets_one_confirmation(client, session, variant, smtp)
     assert row.status == EmailStatus.SENT and row.tenant_id is not None
 
 
+async def test_order_emails_are_a_pro_tool(client, session, tenant, variant, smtp):
+    """Basic shoppers get no confirmation (user, 2026-12-19: shopper emails are for Pro)."""
+    from app.subscriptions.constants import SubscriptionStatus
+    from app.subscriptions.service import SubscriptionService
+
+    await SubscriptionService(session, tenant.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
+    await session.commit()
+    await _guest_order(client, variant["id"])
+
+    assert await queue_order_confirmations(session) == 0
+    assert await session.scalar(select(OutboxEmail)) is None
+
+    await SubscriptionService(session, tenant.id).change_plan("PRO", SubscriptionStatus.ACTIVE)
+    await session.commit()
+    assert await queue_order_confirmations(session) == 1
+
+
 async def test_an_unpaid_online_order_waits_for_payment(client, session, variant, smtp):
     placed = await _guest_order(client, variant["id"])
     order = await session.get(Order, UUID(placed["id"]))
