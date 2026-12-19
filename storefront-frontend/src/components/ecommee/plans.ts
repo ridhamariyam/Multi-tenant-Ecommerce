@@ -31,6 +31,7 @@ export function planLines(plan: PublicPlan): string[] {
     'Online payments with your own Razorpay, and cash on delivery',
     '“Order on WhatsApp” button and guest checkout',
     'Order dashboard with your sales',
+    'Bulk product upload from Excel',
     'Priority support on WhatsApp',
     '7 days setup, 1 free revision',
   ];

@@ -1,6 +1,12 @@
 // Small, decorative line icons; navigation labels remain the accessible names.
 const paths: Record<string, string> = {
-  "/": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  "/": "M3 11 12 3l9 8 M5 9.5V21h5v-6h4v6h5V9.5",
+  "/setup": "M9 4h6v3H9z M7 5H5v16h14V5h-2 M8 12l2 2 4-4 M8 17h8",
+  "/customise": "M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z M7.5 11h.01 M10 7h.01 M14.5 7h.01",
+  "/abandoned-carts": "M3 4h2l2.5 11h11L21 7H6 M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2",
+  "/ads-tracking": "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12",
+  "/product-feed": "M4 4h16v16H4z M4 9h16 M9 20V9",
+  "/domain": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M3 12h18 M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z",
   "/reports": "M4 20V10h4v10 M10 20V4h4v16 M16 20v-7h4v7",
   "/orders": "M5 7h14l1 14H4L5 7z M8 7V5a4 4 0 0 1 8 0v2",
   "/customers": "M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3 M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M17 3a4 4 0 0 1 0 8 M22 21v-3a4 4 0 0 0-3-4",

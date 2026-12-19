@@ -290,7 +290,7 @@ describe("plan & billing", () => {
     const basic = screen.getByRole("region", { name: "Basic" });
     expect(basic).toHaveTextContent(/699\.00\/month/);
     expect(basic).not.toHaveTextContent(/GST/);
-    expect(within(basic).getByText("or INR 6990.00/year · INR 500.00 one-time setup")).toBeInTheDocument();
+    expect(within(basic).getByText("or ₹6,990.00/year · ₹500.00 one-time setup")).toBeInTheDocument();
     expect(screen.getByText(/Prices are final: no tax is added/)).toBeInTheDocument();
     expect(within(basic).getByRole("button", { name: "Pay for Basic" })).toBeInTheDocument();
     const pro = screen.getByRole("region", { name: "Pro" });

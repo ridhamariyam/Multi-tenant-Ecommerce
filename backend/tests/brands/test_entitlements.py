@@ -81,7 +81,7 @@ def test_each_plan_has_its_features():
     from app.subscriptions.constants import DEFAULT_PLANS
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
-    assert on["BASIC"] == {"whatsapp_order_button", "powered_by_footer", "priority_support", "audit_log"}
+    assert on["BASIC"] == {"whatsapp_order_button", "powered_by_footer", "priority_support", "audit_log", "bulk_upload"}
     assert on["PRO"] == {
         "whatsapp_order_button", "priority_support", "audit_log", "ads_tracking", "abandoned_cart_list",
         "product_feed", "coupons", "customer_accounts", "bulk_upload", "custom_domains", "theme_templates_all",

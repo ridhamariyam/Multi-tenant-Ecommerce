@@ -1,6 +1,4 @@
 import { useMemo, useState } from "react";
-import { hasFeature } from "../billing/basic";
-import { usePlanState } from "../billing/PlanGate";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchAllPages } from "../../api/client";
@@ -13,7 +11,6 @@ import ConfirmButton from "../../components/common/ConfirmButton";
 import DataTable from "../../components/common/DataTable";
 import Modal from "../../components/common/Modal";
 import PageHeader from "../../components/common/PageHeader";
-import GuidedControl from "../../components/guidance/GuidedControl";
 import Pagination from "../../components/common/Pagination";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
@@ -33,9 +30,6 @@ function ProductSection() {
   const canManage = can(P.catalogueManage);
   const { params, setParams, setFilter, setPage } = useUrlFilters();
   const [search, setSearch] = useState(params.get("search") ?? "");
-  const { billing } = usePlanState();
-  // Bulk upload from Excel is a Pro tool; on Basic the button leads to the plan page.
-  const bulk = hasFeature(billing, "bulk_upload");
   const [importing, setImporting] = useState(false);
   const [lastArchived, setLastArchived] = useState<{ id: string; name: string } | null>(null);
   const categories = useApi(() => listCategories(), []);
@@ -72,32 +66,24 @@ function ProductSection() {
         title="Products"
         actions={canManage && (
           <>
-            {bulk
-              ? <button onClick={() => setImporting(true)}>Bulk upload</button>
-              : <Link className="btn nav-locked" to="/billing" title="Available on Pro">Bulk upload (Pro)</Link>}
-            <Link className="btn" to="/products/new">New product</Link>
+            <button type="button" onClick={() => setImporting(true)}>Bulk upload</button>
+            <Link className="btn primary" to="/products/new">+ Add product</Link>
           </>
         )}
       />
       <StatusMessage status={action.status} />
       {lastArchived && <p className="product-archive-link">Archived {lastArchived.name}. <Link to={`/products/${lastArchived.id}`}>View archived product</Link></p>}
-      <form className="filters product-filters" onSubmit={(e: FormEvent) => { e.preventDefault(); setFilter("search", search.trim()); }}>
-        <GuidedControl className="guided-control--wide" hint="Find products by name." dismissible><input type="search" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search products" /></GuidedControl>
-        <button>Search</button>
-        <GuidedControl hint="Limit results to one product category."><select aria-label="Category" value={params.get("category_id") ?? ""} onChange={(e) => setFilter("category_id", e.target.value)}>
+      {/* Search, category and status: enough to find any product; sorting is by newest. */}
+      <form className="filters product-filters simple-filters" role="search" onSubmit={(e: FormEvent) => { e.preventDefault(); setFilter("search", search.trim()); }}>
+        <input type="search" placeholder="Search products" value={search} onChange={(e) => setSearch(e.target.value)} onBlur={() => search.trim() !== (params.get("search") ?? "") && setFilter("search", search.trim())} aria-label="Search products" />
+        <select aria-label="Category" value={params.get("category_id") ?? ""} onChange={(e) => setFilter("category_id", e.target.value)}>
           <option value="">All categories</option>
           {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.parent_id ? `↳ ${c.name}` : c.name}</option>)}
-        </select></GuidedControl>
-        <select aria-label="Sort" value={params.get("sort") ?? "newest"} onChange={(e) => setFilter("sort", e.target.value)}>
-          <option value="newest">Newest</option>
-          <option value="name_asc">Name A–Z</option>
-          <option value="name_desc">Name Z–A</option>
         </select>
-        <GuidedControl hint="Show active, draft or archived products."><select aria-label="Product status" value={params.get("status") ?? ""} onChange={(e) => setFilter("status", e.target.value)}>
+        <select aria-label="Product status" value={params.get("status") ?? ""} onChange={(e) => setFilter("status", e.target.value)}>
           <option value="">All statuses</option><option value="ACTIVE">Active</option><option value="DRAFT">Draft</option><option value="ARCHIVED">Archived</option>
-        </select></GuidedControl>
-        <GuidedControl hint="Show only products marked as featured."><label className="check"><input type="checkbox" checked={params.get("featured") === "true"} onChange={(e) => setFilter("featured", e.target.checked ? "true" : "")} /> Featured only</label></GuidedControl>
-        <button type="button" onClick={clearFilters} disabled={!params.toString() && !search}>Clear Filters</button>
+        </select>
+        {(params.toString() || search) && <button type="button" className="link" onClick={clearFilters}>Clear</button>}
       </form>
       <div className="panel record-table-panel product-table-panel">
         <DataTable
@@ -109,12 +95,17 @@ function ProductSection() {
           onRowClick={(p) => navigate(`/products/${p.id}`)}
           columns={[
             { key: "img", header: "", render: (p) => { const img = p.images.find((i) => i.is_primary) ?? p.images[0]; return <ProductImage className="thumb" url={img?.url} />; } },
-            { key: "id", header: "Product ID", render: (p) => <span className="product-list-id" title={p.id}>{p.id}</span> },
-            { key: "name", header: "Name", render: (p) => <Link to={`/products/${p.id}`} className="product-code" onClick={(event) => event.stopPropagation()}>{p.name}</Link> },
-            { key: "category", header: "Category", render: (p) => categoryName(p.category_id) },
-            { key: "fabric", header: "Fabric", render: (p) => p.fabric ?? "-" },
+            {
+              key: "name",
+              header: "Product",
+              render: (p) => (
+                <span className="product-cell">
+                  <Link to={`/products/${p.id}`} className="product-code" onClick={(event) => event.stopPropagation()}>{p.name}</Link>
+                  <span className="muted">{categoryName(p.category_id)}{p.is_featured ? " · Featured" : ""}</span>
+                </span>
+              ),
+            },
             { key: "status", header: "Status", render: (p) => <Badge value={p.status} /> },
-            { key: "is_featured", header: "Featured", render: (p) => (p.is_featured ? "Yes" : "") },
             {
               key: "x",
               header: "",

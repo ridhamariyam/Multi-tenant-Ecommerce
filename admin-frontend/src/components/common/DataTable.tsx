@@ -28,7 +28,8 @@ function DataTable<T>({ columns, rows, loading, error, onRetry, empty = "Nothing
   if (!rows || rows.length === 0) return <div className="state muted">{empty}</div>;
   return (
     <div className="table-wrap">
-      <table className={loading ? "is-loading" : undefined}>
+      {/* Below 1024px each row is a card (screens/simple.css): every cell labelled with its column, nothing to scroll sideways. */}
+      <table className={`data-table${loading ? " is-loading" : ""}`}>
         <thead>
           <tr>
             {columns.map((c) => (
@@ -47,7 +48,7 @@ function DataTable<T>({ columns, rows, loading, error, onRetry, empty = "Nothing
               onClick={onRowClick ? () => onRowClick(row) : undefined}
             >
               {columns.map((c) => (
-                <td key={c.key} className={c.align === "right" ? "num" : undefined}>
+                <td key={c.key} className={c.align === "right" ? "num" : undefined} data-label={c.header}>
                   {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? "-")}
                 </td>
               ))}

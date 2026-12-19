@@ -90,11 +90,11 @@ describe("GST & invoicing page", () => {
     fireEvent.change(screen.getAllByLabelText("From")[0], { target: { value: "2026-09-01" } });
     fireEvent.change(screen.getAllByLabelText("To")[0], { target: { value: "2026-10-01" } });
     await waitFor(() => expect(calls.some((call) => call.url.pathname.endsWith("/admin/gst/report") && call.url.searchParams.get("start_date") === "2026-09-01" && call.url.searchParams.get("end_date") === "2026-10-01")).toBe(true));
-    expect((await screen.findAllByText("INR 200.00")).length).toBe(2);
+    expect((await screen.findAllByText("₹200.00")).length).toBe(2);
     expect(screen.getByRole("columnheader", { name: "Component" })).toBeInTheDocument();
     fireEvent.change(screen.getAllByLabelText("To")[0], { target: { value: "2026-08-01" } });
     expect(await screen.findByText(/Choose a valid date range/)).toBeInTheDocument();
-    expect(screen.queryByText("INR 200.00")).not.toBeInTheDocument();
+    expect(screen.queryByText("₹200.00")).not.toBeInTheDocument();
   });
 
   it("lists invoices and opens one from the invoice endpoint", async () => {

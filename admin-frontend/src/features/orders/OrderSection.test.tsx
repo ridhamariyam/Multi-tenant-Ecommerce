@@ -24,8 +24,8 @@ describe("orders filters and labels", () => {
     const orderLink = await screen.findByRole("link", { name: "ZN-1" });
     expect(orderLink).toHaveAttribute("href", "/orders/1");
     expect(orderLink).toHaveAttribute("title", "Open order and customer details");
-    expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", "/orders/1");
-    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    // The whole row opens the order; no separate "View" column.
+    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     const dateRange = screen.getByRole("group", { name: "Order date range" });
     expect(within(dateRange).getByLabelText("From date")).toBeInTheDocument();
     expect(within(dateRange).getByText("to")).toBeInTheDocument();
@@ -90,12 +90,12 @@ describe("orders filters and labels", () => {
     await waitFor(() => expect(paymentSelect).not.toBeDisabled());
     expect(paymentSelect).toHaveValue("PENDING");
     expect(within(paymentSelect).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["", "PENDING", "PAID"]);
-    await screen.findByRole("cell", { name: "ZN-2" });
+    await screen.findByRole("link", { name: "ZN-2" });
 
     await userEvent.selectOptions(statusSelect, "CANCELLED");
     await waitFor(() => expect(paymentSelect).toHaveValue(""));
     expect(within(paymentSelect).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual(["", "REFUNDED"]);
-    await screen.findByRole("cell", { name: "ZN-4" });
+    await screen.findByRole("link", { name: "ZN-4" });
     const final = calls.filter((call) => call.url.pathname.endsWith("/admin/orders") && call.url.searchParams.get("status") === "CANCELLED" && call.url.searchParams.get("page_size") !== "1").at(-1)!.url.searchParams;
     expect(final.get("payment_status")).toBeNull();
     expect(final.get("page")).toBe("1");
@@ -128,14 +128,14 @@ describe("orders filters and labels", () => {
     await userEvent.type(screen.getByRole("searchbox", { name: "Search orders" }), "name@example.com");
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
 
-    await screen.findByRole("cell", { name: "ZN-1" });
+    await screen.findByRole("link", { name: "ZN-1" });
     const last = calls.filter((call) => call.url.pathname.endsWith("/admin/orders")).at(-1)!.url.searchParams;
     expect(Object.fromEntries(last)).toMatchObject({
       status: "DELIVERED", payment_status: "PENDING", payment_method: "CASH_ON_DELIVERY",
       start_date: "2026-10-01", end_date: "2026-10-09", search: "name@example.com", page: "1",
     });
     expect(screen.getByRole("combobox", { name: "Payment status" })).toHaveValue("PENDING");
-    expect(screen.getByRole("cell", { name: "PENDING" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: /PENDING/ })).toBeInTheDocument();
     const counts = calls.filter((call) => call.url.pathname.endsWith("/admin/orders") && call.url.searchParams.get("page_size") === "1" && call.url.searchParams.get("search") === "name@example.com");
     expect(counts).toHaveLength(PAYMENT_STATUSES.length);
     expect(counts.every((call) => call.url.searchParams.get("payment_method") === "CASH_ON_DELIVERY" && call.url.searchParams.get("start_date") === "2026-10-01" && call.url.searchParams.get("end_date") === "2026-10-09")).toBe(true);
@@ -147,7 +147,7 @@ describe("orders filters and labels", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("end date cannot be before");
     expect(calls.filter((call) => call.url.pathname.endsWith("/admin/orders"))).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-10-10" } });
-    await screen.findByRole("cell", { name: "ZN-1" });
+    await screen.findByRole("link", { name: "ZN-1" });
     expect(calls.filter((call) => call.url.pathname.endsWith("/admin/orders"))).toHaveLength(1);
   });
 
@@ -172,7 +172,8 @@ describe("orders filters and labels", () => {
     await waitFor(() => expect(downloads()).toEqual(["labels.pdf"]));
     expect(JSON.parse(calls.find((call) => call.url.pathname.endsWith("/shipping-labels/pdf"))!.init.body as string)).toEqual({ order_ids: ["2", "3", "4", "5", "6"] });
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all eligible on this page" }));
-    expect(screen.getByRole("button", { name: "Print shipping labels" })).toBeDisabled();
+    // Nothing selected: no print button at all (it appears with a selection).
+    expect(screen.queryByRole("button", { name: /shipping label/ })).not.toBeInTheDocument();
   });
 
   it("keeps individual ineligible orders out of selection and formats the method without changing its value", async () => {
@@ -181,7 +182,7 @@ describe("orders filters and labels", () => {
     const pending = await screen.findByRole("checkbox", { name: "Select ZN-1" });
     expect(pending).toBeDisabled();
     expect(pending).toHaveAttribute("title", expect.stringContaining("unavailable"));
-    expect(screen.getAllByRole("cell", { name: "COD" })).toHaveLength(2);
+    expect(screen.getAllByRole("cell", { name: /^COD\b/ })).toHaveLength(2);
     await userEvent.click(screen.getByRole("checkbox", { name: "Select ZN-2" }));
     expect(screen.getByRole("button", { name: "Print 1 shipping label" })).toBeEnabled();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Payment method" }), "CASH_ON_DELIVERY");
@@ -193,10 +194,10 @@ describe("orders filters and labels", () => {
     renderApp("/orders");
     const selectAll = await screen.findByRole("checkbox", { name: "Select all eligible on this page" });
     expect(selectAll).toBeEnabled();
-    expect(screen.getByText("(0 eligible)")).toBeInTheDocument();
+    expect(screen.getByText("(0 ready)")).toBeInTheDocument();
     await userEvent.click(selectAll);
     expect(screen.getByRole("status")).toHaveTextContent("No orders on this page are eligible for shipping labels");
-    expect(screen.getByRole("button", { name: "Print shipping labels" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /shipping label/ })).not.toBeInTheDocument();
     expect(selectAll).not.toBeChecked();
   });
 
@@ -204,14 +205,18 @@ describe("orders filters and labels", () => {
     let currentStatus = "CONFIRMED";
     const { calls } = mockFetch(
       me,
-      route("GET", "/admin/orders", () => page([order("1", currentStatus)])),
+      route("GET", "/admin/orders", (url) => page([order(url.searchParams.get("page") === "2" ? "2" : "1", currentStatus)], Number(url.searchParams.get("page") ?? 1), 40)),
       route("POST", "/admin/orders/shipping-labels/pdf", () => ({ body: "%PDF", headers: { "content-type": "application/pdf" } }))
     );
     renderApp("/orders");
     await userEvent.click(await screen.findByRole("checkbox", { name: "Select ZN-1" }));
     expect(screen.getByRole("button", { name: "Print 1 shipping label" })).toBeEnabled();
     currentStatus = "CANCELLED";
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace data" }));
+    // The order is cancelled meanwhile; coming back to its page loads it fresh.
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("link", { name: "ZN-2" });
+    await userEvent.click(screen.getByRole("button", { name: "Previous" }));
+    await screen.findByRole("link", { name: "ZN-1" });
     expect(await screen.findByRole("alert")).toHaveTextContent("1 selected order is no longer eligible");
     expect(screen.getByRole("button", { name: "Print shipping labels" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Select ZN-1" })).toBeDisabled();
@@ -245,11 +250,11 @@ describe("orders filters and labels", () => {
     await userEvent.click(await screen.findByRole("checkbox", { name: "Select ZN-1" }));
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order status" }), "CANCELLED");
     await screen.findByText("No orders match these filters.");
-    expect(screen.getByRole("button", { name: "Print shipping labels" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /shipping label/ })).not.toBeInTheDocument();
     const filtered = calls.filter((call) => call.url.pathname.endsWith("/admin/orders")).at(-1)!.url.searchParams;
     expect(filtered.get("page")).toBe("1");
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    await screen.findByRole("cell", { name: "ZN-1" });
+    await screen.findByRole("link", { name: "ZN-1" });
     expect(screen.getByRole("combobox", { name: "Order status" })).toHaveValue("");
   });
 });

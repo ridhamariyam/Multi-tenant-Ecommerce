@@ -41,6 +41,7 @@ function PaymentSection() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Payment | null>(null);
+  const [moreFilters, setMoreFilters] = useState(false);
   const action = useAction();
 
   const payments = useApi(() => fetchAllPages((page) => listPayments({ page, page_size: FETCH_SIZE }), "payment records"), []);
@@ -65,39 +66,40 @@ function PaymentSection() {
   const rows = records && !dateError ? filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE) : null;
   const currency = dateRows[0]?.currency ?? "INR";
   const paidAmount = dateRows.filter((row) => row.status === "PAID").reduce((sum, row) => sum + Number(row.amount), 0);
-  const hasPartialRefunds = dateRows.some((row) => row.status === "PARTIALLY_REFUNDED");
-  const refundedAmount = dateRows.filter((row) => row.status === "REFUNDED").reduce((sum, row) => sum + Number(row.amount), 0);
   const clearFilters = () => { setStatus(""); setMethod(""); setPurpose(""); setStartDate(""); setEndDate(""); setSearch(""); setPage(1); };
   const change = (setter: (value: string) => void, value: string) => { setter(value); setPage(1); };
 
   return (
     <div className="record-page payments-page">
-      <PageHeader title="Payments" subtitle="Payment records for every order (COD, COD advance and prepaid)" />
+      <PageHeader title="Payments" />
       <StatusMessage status={action.status} />
       <div className="payment-summaries" aria-label="Payment summary">
         {[
-          ["Paid payment amount", records ? formatMoney(paidAmount, currency) : "—", "Paid records created in selected UTC range"],
-          ["Successful payments", records ? String(dateRows.filter((row) => row.status === "PAID").length) : "—", ""],
-          ["Pending payments", records ? String(dateRows.filter((row) => row.status === "PENDING").length) : "—", ""],
-          ["Failed payments", records ? String(dateRows.filter((row) => row.status === "FAILED").length) : "—", ""],
-          ["Refunded amount", records && !hasPartialRefunds ? formatMoney(refundedAmount, currency) : "—", hasPartialRefunds ? "Partial refund amounts unavailable" : "Fully refunded records"],
+          ["Received", records ? formatMoney(paidAmount, currency) : "—", ""],
+          ["Waiting for payment", records ? String(dateRows.filter((row) => row.status === "PENDING").length) : "—", ""],
+          ["Failed", records ? String(dateRows.filter((row) => row.status === "FAILED").length) : "—", ""],
         ].map(([title, value, hint]) => <div className="payment-summary" key={title}><span>{title}</span><strong>{value}</strong>{hint && <small>{hint}</small>}</div>)}
       </div>
-      <div className="filters payment-filters">
+      <div className="filters payment-filters record-responsive-filters">
+        <div className="record-search-row">
         <GuidedControl className="guided-control--wide" hint="Find a payment by its ID or related order ID." dismissible><input type="search" aria-label="Search payment or order ID" placeholder="Payment or order ID" value={search} onChange={(event) => change(setSearch, event.target.value)} /></GuidedControl>
         <GuidedControl hint="Filter by the payment record's current status."><select aria-label="Payment status" value={status} onChange={(event) => change(setStatus, event.target.value)}>
           <option value="">All statuses</option>
           {availableStatuses.map((item) => <option key={item} value={item}>{label(item)}</option>)}
         </select></GuidedControl>
+        </div>
+        <button type="button" className="record-filter-toggle" aria-expanded={moreFilters} aria-controls="payment-more-filters" onClick={() => setMoreFilters((open) => !open)}>Filters{method || purpose || startDate || endDate ? " •" : ""}</button>
+        <button type="button" className="link" onClick={clearFilters} disabled={!status && !method && !purpose && !startDate && !endDate && !search}>Clear</button>
+        <div id="payment-more-filters" className="record-secondary-filters" data-open={moreFilters}>
         <GuidedControl hint="Filter by the payment record's actual provider."><select aria-label="Payment method" value={method} onChange={(event) => change(setMethod, event.target.value)}>
           <option value="">All providers</option><option value="COD">COD</option><option value="PREPAID">Manual prepaid</option><option value="RAZORPAY">Razorpay</option>
         </select></GuidedControl>
         <GuidedControl hint="Separate full, advance and balance payments."><select aria-label="Payment purpose" value={purpose} onChange={(event) => change(setPurpose, event.target.value)}>
           <option value="">All purposes</option><option value="FULL">Full</option><option value="ADVANCE">Advance</option><option value="BALANCE">Balance</option>
         </select></GuidedControl>
-        <GuidedControl className="guided-control--date" hint="Start of the payment record's creation date range (UTC)."><label className="payment-date">From <input aria-label="Payment from date" type="date" value={startDate} max={endDate || undefined} onChange={(event) => change(setStartDate, event.target.value)} /></label></GuidedControl>
-        <GuidedControl className="guided-control--date" hint="End of the payment record's creation date range (UTC)."><label className="payment-date">To <input aria-label="Payment to date" type="date" value={endDate} min={startDate || undefined} onChange={(event) => change(setEndDate, event.target.value)} /></label></GuidedControl>
-        <button type="button" onClick={clearFilters} disabled={!status && !method && !purpose && !startDate && !endDate && !search}>Clear Filters</button>
+        <GuidedControl className="guided-control--date" hint="Paid from this date."><label className="payment-date">From <input aria-label="Payment from date" type="date" value={startDate} max={endDate || undefined} onChange={(event) => change(setStartDate, event.target.value)} /></label></GuidedControl>
+        <GuidedControl className="guided-control--date" hint="Paid up to this date."><label className="payment-date">To <input aria-label="Payment to date" type="date" value={endDate} min={startDate || undefined} onChange={(event) => change(setEndDate, event.target.value)} /></label></GuidedControl>
+        </div>
       </div>
       {dateError && <div className="status status-error" role="alert">{dateError}</div>}
       <div className="panel record-table-panel payment-table-panel">
@@ -109,11 +111,16 @@ function PaymentSection() {
           empty={filtered.length === 0 && (status || method || purpose || startDate || endDate || search) ? "No payments match these filters." : "No payment records yet."}
           rowKey={(payment) => payment.id}
           columns={[
-            { key: "id", header: "Payment ID", render: (payment) => <button type="button" className="link payment-id" title={payment.id} onClick={() => setSelected(payment)}>{payment.id.length > 13 ? `${payment.id.slice(0, 8)}…${payment.id.slice(-4)}` : payment.id}</button> },
-            { key: "created_at", header: "Payment Date", render: (payment) => formatDate(payment.created_at) },
+            {
+              key: "created_at",
+              header: "Date",
+              render: (payment) => {
+                const short = payment.id.length > 13 ? `${payment.id.slice(0, 8)}…${payment.id.slice(-4)}` : payment.id;
+                return <button type="button" className="link payment-id" title={payment.id} aria-label={`Payment ${short}, ${formatDate(payment.created_at)}`} onClick={() => setSelected(payment)}>{formatDate(payment.created_at)}</button>;
+              },
+            },
             { key: "order_id", header: "Order", render: (payment) => <Link to={`/orders/${payment.order_id}`} title={payment.order_id}>View order</Link> },
-            { key: "provider", header: "Provider", render: (payment) => providerLabel(payment.provider) },
-            { key: "purpose", header: "Purpose", render: (payment) => label(payment.purpose) },
+            { key: "provider", header: "Method", render: (payment) => providerLabel(payment.provider) + (payment.purpose === "FULL" ? "" : ` · ${label(payment.purpose)}`) },
             { key: "status", header: "Status", render: (payment) => <Badge value={payment.status} /> },
             { key: "amount", header: "Amount", align: "right", render: (payment) => formatMoney(payment.amount, payment.currency) },
             { key: "actions", header: "", render: (payment) => payment.purpose === "ADVANCE" && payment.status === "PENDING" && can(P.paymentsManage) ? (

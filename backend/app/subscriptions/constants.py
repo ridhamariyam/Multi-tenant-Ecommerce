@@ -135,13 +135,15 @@ FEATURE_DESCRIPTIONS = {
 # The plans, as in "Ecomme plans and how it works" (single source of truth).
 # Basic: one brand-matched template on an Ecommee subdomain, guest checkout,
 # COD, Razorpay (the merchant's own account), Order on WhatsApp, order
-# dashboard with simple reports, priority WhatsApp support, "Powered by Ecommee".
+# dashboard with simple reports, priority WhatsApp support, "Powered by Ecommee",
+# bulk product upload from Excel (every plan since 2026-12-19).
 BASIC_FEATURES: frozenset[Feature] = frozenset({
     Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER, Feature.PRIORITY_SUPPORT, Feature.AUDIT_LOG,
+    Feature.BULK_UPLOAD,
 })  # fmt: skip
 PRO_ONLY_FEATURES: frozenset[Feature] = frozenset({
     Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED, Feature.COUPONS,
-    Feature.CUSTOMER_ACCOUNTS, Feature.BULK_UPLOAD, Feature.CUSTOM_DOMAINS, Feature.THEME_TEMPLATES_ALL,
+    Feature.CUSTOMER_ACCOUNTS, Feature.CUSTOM_DOMAINS, Feature.THEME_TEMPLATES_ALL,
     Feature.TEAM_ROLES,
 })  # fmt: skip
 # Pro: everything in Basic except the "Powered by" footer, plus the Pro tools.

@@ -22,7 +22,8 @@ describe("Sidebar account controls", () => {
     expect(sidebar).toContainElement(profileButton);
     const header = screen.getByRole("banner");
     expect(within(header).queryByText(/Signed in as/)).not.toBeInTheDocument();
-    expect(within(header).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    // Sign out lives in the profile menu only (the header stays one simple row).
+    expect(within(header).queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
     expect(within(header).getByRole("button", { name: "Notifications" })).toBeInTheDocument();
     await user.click(profileButton);
     const menu = screen.getByRole("menu", { name: "Account" });

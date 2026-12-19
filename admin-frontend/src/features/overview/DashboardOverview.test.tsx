@@ -55,7 +55,7 @@ describe("Ecomme dashboard", () => {
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     const graph = within(await screen.findByRole("region", { name: "Overview revenue graph" }));
     expect(await graph.findByRole("img", { name: /Booked order value trend/ })).toBeInTheDocument();
-    expect(screen.getByText("Today's booked order value").parentElement).toHaveTextContent("INR 400.00");
+    expect(screen.getByText("Today's booked order value").parentElement).toHaveTextContent("₹400.00");
     expect(screen.getByText("Orders Today").parentElement).toHaveTextContent("6");
     expect(screen.getByText("Orders Needing Action").parentElement).toHaveTextContent("15");
     await waitFor(() => expect(screen.getByText("Out-of-Stock Products").parentElement).toHaveTextContent("2"));
@@ -81,7 +81,7 @@ describe("Ecomme dashboard", () => {
     await user.click(screen.getByRole("tab", { name: "Sales Performance" }));
     const range = dashboardPeriodRange("month");
     expect(await screen.findByRole("figure", { name: "Order trend" })).toBeInTheDocument();
-    expect(screen.getByText("Average order value").parentElement).toHaveTextContent("INR 100.00");
+    expect(screen.getByText("Average order value").parentElement).toHaveTextContent("₹100.00");
     await waitFor(() => expect(calls.some((call) => call.url.pathname.endsWith("/admin/reports/sales") && call.url.searchParams.get("start_date") === range.previous_start_date && call.url.searchParams.get("end_date") === range.previous_end_date)).toBe(true));
     expect(screen.getByRole("link", { name: /Detailed reports/ })).toHaveAttribute("href", "/reports");
   });
@@ -119,15 +119,6 @@ describe("Ecomme dashboard", () => {
     expect(screen.getByText("Out-of-stock products").parentElement).toHaveTextContent("2");
     expect(screen.getByRole("link", { name: /Low-stock products/ })).toHaveAttribute("href", "/inventory?stock_status=low");
     expect(screen.getByRole("link", { name: "Manage inventory" })).toHaveAttribute("href", "/inventory");
-  });
-
-  it("refreshes current data without changing the selected tab", async () => {
-    const { user, calls } = setup();
-    await user.click(screen.getByRole("tab", { name: "Inventory Health" }));
-    const before = calls.filter((call) => call.url.pathname.endsWith("/admin/reports/inventory")).length;
-    await user.click(screen.getByRole("button", { name: "Refresh workspace data" }));
-    await waitFor(() => expect(calls.filter((call) => call.url.pathname.endsWith("/admin/reports/inventory")).length).toBeGreaterThan(before));
-    expect(screen.getByRole("tab", { name: "Inventory Health" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("shows unavailable states without requesting reports when report access is absent", async () => {

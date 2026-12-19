@@ -9,7 +9,8 @@ export interface GuidanceControls {
   resetDismissed: () => void;
 }
 
-export const DEFAULT_GUIDANCE: GuidancePreference = { enabled: true, dismissed: [] };
+// Off until the merchant turns page tips on in Settings: the screens stay uncluttered.
+export const DEFAULT_GUIDANCE: GuidancePreference = { enabled: false, dismissed: [] };
 
 const descriptions: Record<string, { title: string; description: string }> = {
   "/": { title: "Dashboard", description: "See store highlights, sales trends, orders needing action, and stock alerts." },
@@ -53,7 +54,7 @@ export function readGuidance(key: string): GuidancePreference {
     const stored = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<GuidancePreference> | null;
     if (!stored) return { ...DEFAULT_GUIDANCE, dismissed: [] };
     return {
-      enabled: typeof stored.enabled === "boolean" ? stored.enabled : true,
+      enabled: typeof stored.enabled === "boolean" ? stored.enabled : DEFAULT_GUIDANCE.enabled,
       dismissed: Array.isArray(stored.dismissed) ? stored.dismissed.filter((value): value is string => typeof value === "string") : [],
     };
   } catch {

@@ -4,13 +4,18 @@ export function formatMoney(value: string | number | null | undefined, currency 
   if (value === null || value === undefined || value === "") return "-";
   const amount = Number(value);
   if (Number.isNaN(amount)) return String(value);
+  // Rupees as shoppers read them: "₹1,299.00".
+  if (currency === "INR") return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return `${currency} ${amount.toFixed(2)}`;
 }
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "-";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  // Indian style, the same on every computer: "18 Dec 2026, 1:09 am".
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 // Shows only the start of a UUID in tables; the full value is in the title tooltip.

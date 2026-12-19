@@ -177,8 +177,9 @@ describe("Products listing", () => {
     }));
     renderApp("/products");
     expect(await screen.findByText("Page 1 of 6 (101 items)")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Product ID" })).toBeInTheDocument();
-    expect(screen.getByText("0")).toBeInTheDocument();
+    // Name first (with its category under it); no long product ID column.
+    expect(screen.getByRole("columnheader", { name: "Product" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Product ID" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Product status" }), "ACTIVE");
     expect(await screen.findByText("Page 1 of 3 (51 items)")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Gender" })).not.toBeInTheDocument();
@@ -189,7 +190,7 @@ describe("Products listing", () => {
     expect(await screen.findByText(/No archived products match/)).toBeInTheDocument();
     expect(calls.some((call) => call.url.pathname.endsWith("/catalogue/products") && call.url.searchParams.get("status") === "ARCHIVED")).toBe(true);
     expect(calls.filter((call) => call.url.pathname.endsWith("/catalogue/products")).every((call) => !call.url.searchParams.has("gender"))).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(await screen.findByText("Page 1 of 6 (101 items)")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Product status" })).toHaveValue(""));
   });
