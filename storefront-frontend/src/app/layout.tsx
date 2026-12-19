@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 
 import AdsTracking from '@/components/AdsTracking';
 import StorePaused from '@/components/StorePaused';
-import StoreUnavailable from '@/components/StoreUnavailable';
 import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
 import { DEFAULT_OG_IMAGE, NO_INDEX, siteDescription, siteUrl } from '@/lib/seo';
@@ -60,8 +59,8 @@ export const viewport: Viewport = {
  * root not-found page render inside <body>; a second <html> there breaks
  * hydration on every page.
  *
- * A domain no published store answers at gets the "not available" page
- * instead of any storefront content. The published template's tokens and the
+ * A domain no published store answers at gets a 404 with the "not available"
+ * page instead of any storefront content (see app/not-found.tsx). The published template's tokens and the
  * brand's colours style everything under <body>.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -83,7 +82,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body style={palette} data-template={brand?.theme}>
         {state.status === 'unknown' ? (
-          <StoreUnavailable />
+          /* Every page under it calls notFound(), so the response is a 404 and app/not-found.tsx
+             shows the "store isn't available" page. */
+          children
         ) : state.status === 'paused' ? (
           <StorePaused />
         ) : (

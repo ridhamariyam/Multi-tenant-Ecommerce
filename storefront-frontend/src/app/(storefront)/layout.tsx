@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+
 import pageStyles from '@/components/luxe/Home.module.css';
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
 import './client-store.css';
@@ -10,7 +12,7 @@ import SiteFooter from '@/components/theme/SiteFooter';
 import SiteHeader from '@/components/theme/SiteHeader';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { getCart } from '@/lib/cart/read';
-import { getBrand, getStoreSite } from '@/lib/storefront/brand';
+import { getBrand, getStoreSite, getStorefront } from '@/lib/storefront/brand';
 import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { storeDesign } from '@/lib/storefront/siteContent';
 import type { RetailSkin } from '@/lib/storefront/sizeDemo';
@@ -45,6 +47,8 @@ async function loadShellData(): Promise<{
 
 /** Nested inside app/layout.tsx, which owns <html>, <head> and <body>. */
 export default async function StorefrontLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // No store at this address: a real 404 (the root layout shows the "store isn't available" page).
+  if ((await getStorefront()).status === 'unknown') notFound();
   const [{ user, cart, wishlist }, brand] = await Promise.all([loadShellData(), getBrand()]);
   // The platform's root domain (ecommee.online) is the Ecommee website, not a shop.
   if (brand?.platformHome) {
