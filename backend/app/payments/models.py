@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.catalogue.constants import PRICE_PRECISION, PRICE_SCALE
-from app.models.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.models.base import Base, IdMixin, KeptTenantMixin, TenantMixin, TimestampMixin
 from app.payments.constants import PaymentProvider, PaymentPurpose, PaymentStatus
 
 _STATUS_VALUES = ", ".join(f"'{status.value}'" for status in PaymentStatus)
@@ -25,7 +25,7 @@ _PROVIDER_VALUES = ", ".join(f"'{provider.value}'" for provider in PaymentProvid
 _PURPOSE_VALUES = ", ".join(f"'{purpose.value}'" for purpose in PaymentPurpose)
 
 
-class Payment(IdMixin, TenantMixin, TimestampMixin, Base):
+class Payment(IdMixin, KeptTenantMixin, TimestampMixin, Base):
     """What is owed on one order, and whether it has been collected."""
 
     __tablename__ = "payments"
@@ -36,7 +36,8 @@ class Payment(IdMixin, TenantMixin, TimestampMixin, Base):
             ["tenant_id", "order_id"],
             ["orders.tenant_id", "orders.id"],
             name="fk_payments_tenant_order_orders",
-            ondelete="CASCADE",
+            # Never deleted with its order (or, through it, with the brand).
+            ondelete="RESTRICT",
         ),
         CheckConstraint(f"status IN ({_STATUS_VALUES})", name="status_valid"),
         CheckConstraint(f"provider IN ({_PROVIDER_VALUES})", name="provider_valid"),

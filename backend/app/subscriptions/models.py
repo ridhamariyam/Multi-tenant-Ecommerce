@@ -24,7 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.models.base import Base, IdMixin, KeptTenantMixin, TenantMixin, TimestampMixin
 from app.subscriptions.constants import BILLING_PERIODS, DEFAULT_TRIAL_DAYS, SUBSCRIPTION_STATUSES
 
 
@@ -314,7 +314,7 @@ class PaymentKind(str, enum.Enum):
 PAYMENT_KINDS = tuple(k.value for k in PaymentKind)
 
 
-class PlanPayment(IdMixin, TenantMixin, TimestampMixin, Base):
+class PlanPayment(IdMixin, KeptTenantMixin, TimestampMixin, Base):
     """A payment the platform actually received from a brand, split into what it paid for.
 
     subscription_amount + setup_fee_amount + charge_amount + tax_amount = amount.
@@ -369,7 +369,7 @@ class PlanPayment(IdMixin, TenantMixin, TimestampMixin, Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
-class PlanRefund(IdMixin, TenantMixin, TimestampMixin, Base):
+class PlanRefund(IdMixin, KeptTenantMixin, TimestampMixin, Base):
     """Money given back for a plan payment (subscription part only; setup fees are not refundable)."""
 
     __tablename__ = "plan_refunds"
