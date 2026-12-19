@@ -116,9 +116,9 @@ function Head({ title, lead }: { title: string; lead?: string }) {
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+function Stat({ label, value, hint, lead = false }: { label: string; value: string | number; hint?: string; lead?: boolean }) {
   return (
-    <div className="pp-stat">
+    <div className={`pp-stat${lead ? " lead" : ""}`}>
       <span className="pp-stat-label">{label}</span>
       <strong className="pp-stat-value">{value}</strong>
       {hint && <span className="pp-stat-hint">{hint}</span>}
@@ -135,7 +135,7 @@ function OverviewSection() {
         {(o: Overview) => (
           <>
             <div className="pp-stats">
-              <Stat label="Total earnings" value={rupees(o.total_earnings)} />
+              <Stat label="Total earnings" value={rupees(o.total_earnings)} lead />
               <Stat label="This month" value={rupees(o.this_month)} />
               <Stat label="Available to pay" value={rupees(o.available)} hint="Ask for a payout under Payouts" />
               <Stat label="Waiting" value={rupees(o.pending)} hint="In the 7-day hold or being checked" />
@@ -146,7 +146,7 @@ function OverviewSection() {
               <Stat label="Sales commissions" value={rupees(o.sales_commissions)} />
               <Stat label="Referral rewards" value={rupees(o.referral_rewards)} />
               <Stat label="Customers" value={o.direct_customers} hint={`${o.active_customers} active · ${o.cancelled_customers} stopped`} />
-              <Stat label="Partners you invited" value={`${o.direct_partners} of 3`} hint={`${o.invite_slots_left} places left`} />
+              <Stat label="Partners you invited" value={`${o.direct_partners} of 3`} hint={`${o.invite_slots_left} ${o.invite_slots_left === 1 ? "place" : "places"} left`} />
             </div>
             <section className="pp-card">
               <h2>Earnings by month</h2>
@@ -167,7 +167,7 @@ function Chart({ history }: { history: { month: string; amount: number }[] }) {
     <div className="pp-chart" role="img" aria-label="Earnings for the last 12 months">
       {history.map((h) => (
         <div key={h.month} className="pp-bar" title={`${label(h.month)}: ${rupees(h.amount)}`}>
-          <span style={{ height: `${Math.max(h.amount > 0 ? 3 : 0, (h.amount / max) * 100)}%` }} />
+          <span className={h.amount > 0 ? undefined : "zero"} style={{ height: `${Math.max(h.amount > 0 ? 3 : 0, (h.amount / max) * 100)}%` }} />
           <small>{label(h.month)}</small>
         </div>
       ))}
