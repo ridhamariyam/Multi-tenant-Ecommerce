@@ -19,10 +19,13 @@
  * Everything of this client lives in this folder. originals/ holds the files
  * the client sent; they are not imported, so they never ship.
  */
+import { categorySlug } from '@/lib/catalogue/slug';
+
 import type { ClientRefine } from '../shared/types';
 
-// Their banners (originals/banner-image-1.png, banner-2.png, banner-3.png): the
-// three side by side for the wide hero, the first alone on phones; all at the photos' full resolution.
+// Their banners, men with boys (hero.jpg, 2172x724: three 724px panels side by side) for the wide hero;
+// on phones the first panel alone (hero-mobile.jpg, cropped from hero.jpg to the earlier phone shape).
+// originals/banner-*.png are their earlier men-with-women banners, no longer used.
 // Their "Every Occasion" strip (originals/Every Occasion.webp): cropped, white margins off, the same on every
 // device; at 2x (high-quality resize, light sharpening) so the text stays crisp on sharp screens. Cropped top and
 // bottom to the "Delivered across Kerala" banner's shape (1571:218), so the two bands are the same size.
@@ -82,6 +85,8 @@ import payVisa from '../shared/payments/pay-visa.svg';
 const SHOP = '/products';
 const NEW = '/products?sort=newest';
 const find = (q: string) => `/search-result?q=${encodeURIComponent(q)}`;
+// The store's own categories (Products > Categories in the dashboard): each opens its category page, not a search.
+const cat = (name: string) => `/collections/${categorySlug(name)}`;
 
 const WHATSAPP = 'https://wa.me/919446113511';
 const INSTAGRAM = 'https://www.instagram.com/payyans_konni';
@@ -89,7 +94,7 @@ const FACEBOOK = 'https://www.facebook.com/share/1Hx8edbYff/';
 const MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Camaleon Payyans, YMCA Building, Konni, Pathanamthitta, Kerala')}`;
 
 const PICTURES = {
-  hero: { src: hero.src, mobile: heroMobile.src, alt: 'New Collection 2026 S/S: violet and grey sweatshirts, a "Wish you were here" sweatshirt and "07" hoodies' },
+  hero: { src: hero.src, mobile: heroMobile.src, alt: 'A man and a boy in matching violet and grey sweatshirts, a "Wish you were here" sweatshirt and "07" hoodies' },
   newIn: { src: newIn.src, mobile: null, alt: 'Two pairs of linen trousers in taupe and sand, held up against a white wall: Extended Collections' },
   hoodies: { src: hoodies.src, mobile: null, alt: 'Grey half-zip sweatshirt with a violet label, on a wooden hanger' },
   all: { src: shopAll.src, mobile: null, alt: 'A beige shirt on a hanger, lowered into a white Camaleon Payyans shopping bag' },
@@ -121,14 +126,14 @@ export const camaleonPayyans: ClientRefine = base => ({
     region: '',
     nav: [
       { label: 'New In', href: NEW },
-      { label: 'Casual Shirts', href: find('Casual Shirts') },
-      { label: 'Formal Shirts', href: find('Formal Shirts') },
-      { label: 'T-Shirts', href: find('T Shirts') },
-      { label: 'Trousers', href: find('Trousers') },
-      { label: 'Jeans', href: find('Jeans') },
-      { label: 'Kids', href: find('Kids') },
-      { label: 'Hoodies & Jackets', href: find('Jackets') },
-      { label: 'Accessories', href: find('Belt') },
+      { label: 'Casual Shirts', href: cat('Casual Shirts') },
+      { label: 'Formal Shirts', href: cat('Formal Shirts') },
+      { label: 'T-Shirts', href: cat('T-Shirts') },
+      { label: 'Trousers', href: cat('Trousers') },
+      { label: 'Jeans', href: cat('Jeans') },
+      { label: 'Kids', href: cat('Kids') },
+      { label: 'Hoodies & Jackets', href: cat('Hoodies & Jackets') },
+      { label: 'Accessories', href: cat('Accessories') },
     ],
     searchPlaceholder: 'Search shirts, jeans, kids wear...',
   },
@@ -147,12 +152,12 @@ export const camaleonPayyans: ClientRefine = base => ({
       title: 'Shop by category',
       cards: [
         // Their categories (from the onboarding form, as the user chose them), each with a photo of theirs.
-        { image: shirtsBannerMobile.src, label: 'Casual Shirts', href: find('Casual Shirts') },
-        { image: trousersTile.src, label: 'Trousers', href: find('Trousers') },
-        { image: hoodieCard.src, label: 'Hoodies & Sweatshirts', href: find('Hoodies') },
-        { image: beltsCard.src, label: 'Belts', href: find('Belt') },
-        { image: socksCard.src, label: 'Socks', href: find('Socks') },
-        { image: kidsCard.src, label: 'Kids', href: find('Kids') },
+        { image: shirtsBannerMobile.src, label: 'Casual Shirts', href: cat('Casual Shirts') },
+        { image: trousersTile.src, label: 'Trousers', href: cat('Trousers') },
+        { image: hoodieCard.src, label: 'Hoodies & Sweatshirts', href: cat('Hoodies & Jackets') },
+        { image: beltsCard.src, label: 'Belts', href: cat('Accessories') },
+        { image: socksCard.src, label: 'Socks', href: cat('Accessories') },
+        { image: kidsCard.src, label: 'Kids', href: cat('Kids') },
       ].map(card => ({ ...card, alt: card.label })),
     },
     // Launches, as in the demo: the store's newest products, right after the categories; until it has
@@ -164,7 +169,7 @@ export const camaleonPayyans: ClientRefine = base => ({
       link: NEW,
       products: [
         { id: 'cp-launch-1', image: product1.src, name: 'Cream Paisley Print Shirt', href: find('Shirts') },
-        { id: 'cp-launch-2', image: product2.src, name: "Boys' Navy Printed Shirt", href: find('Kids') },
+        { id: 'cp-launch-2', image: product2.src, name: "Boys' Navy Printed Shirt", href: cat('Kids') },
       ].map(p => ({ ...p, brand: 'Camaleon Payyans', price: '', hover: p.image, badge: 'New In', swatches: [] })),
     },
     {
@@ -182,7 +187,7 @@ export const camaleonPayyans: ClientRefine = base => ({
       columns: 3,
       items: [
         { picture: PICTURES.newIn, title: 'New In', href: NEW, cta: 'Shop Now' },
-        { picture: PICTURES.hoodies, title: 'Hoodies & Sweatshirts', href: find('Hoodies'), cta: 'Shop Now' },
+        { picture: PICTURES.hoodies, title: 'Hoodies & Sweatshirts', href: cat('Hoodies & Jackets'), cta: 'Shop Now' },
         { picture: PICTURES.all, title: 'Shop All', href: SHOP, cta: 'Shop Now' },
       ],
     },
@@ -256,9 +261,9 @@ export const camaleonPayyans: ClientRefine = base => ({
         links: [
           { label: 'New In', href: NEW },
           { label: 'Shirts', href: find('Shirts') },
-          { label: 'T-Shirts', href: find('T Shirts') },
-          { label: 'Trousers & Jeans', href: find('Trousers') },
-          { image: kidsCard.src, label: 'Kids', href: find('Kids') },
+          { label: 'T-Shirts', href: cat('T-Shirts') },
+          { label: 'Trousers & Jeans', href: cat('Trousers') },
+          { image: kidsCard.src, label: 'Kids', href: cat('Kids') },
           { label: 'Shop All', href: SHOP },
         ],
       },
@@ -287,6 +292,8 @@ export const camaleonPayyans: ClientRefine = base => ({
     ],
     copyright: `© ${new Date().getFullYear()} ${base.name}. All rights reserved.`,
     logo: { src: logoIcon.src, alt: '' },
+    credit: true,
+    whatsapp: '919446113511',
     region: '',
     payments: [
       { src: payGpay.src, alt: 'Google Pay (UPI)' },

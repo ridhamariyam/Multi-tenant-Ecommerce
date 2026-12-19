@@ -13,9 +13,9 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { categorySlug } from '@/lib/catalogue/slug';
 import type { ProductStorefront } from '@/types/catalogue';
 
-import OrderOnWhatsApp from '@/components/OrderOnWhatsApp';
 import { siteUrl } from '@/lib/seo';
-import { brandName, getBrand } from '@/lib/storefront/brand';
+import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 
 import { ProductJsonLd } from './productSeo';
 
@@ -77,7 +77,15 @@ const SingleProductPage = async ({
   );
   // Photos within the plan's limit (Basic 3, Pro 6); every photo when there is none.
   const images = features?.photoLimit ? sorted.slice(0, features.photoLimit) : sorted;
-  const whatsapp = features?.whatsappOrderButton && features.whatsappNumber ? features.whatsappNumber : null;
+  // The plan's "Order on WhatsApp" switch; and any client store that takes no online payment yet, since
+  // WhatsApp is then the only way to order (the store's number from its settings).
+  const site = await getStoreSite().catch(() => null);
+  const whatsapp =
+    features?.whatsappOrderButton && features.whatsappNumber
+      ? features.whatsappNumber
+      : brand && brand.slug !== DEMO_STORE_SLUG && !brand.onlinePayments && site?.whatsapp
+        ? site.whatsapp
+        : null;
 
   return (
     <div className={homeStyles.page}>
@@ -98,8 +106,11 @@ const SingleProductPage = async ({
             <ProductGallery images={images} productName={product.name} />
           </div>
           <div className={styles.detailsColumn}>
-            <ProductDetails product={product} initialVariantId={variant} />
-            {whatsapp && <OrderOnWhatsApp number={whatsapp} productName={product.name} productUrl={`${await siteUrl()}/products/${product.slug}`} />}
+            <ProductDetails
+              product={product}
+              initialVariantId={variant}
+              whatsapp={whatsapp ? { number: whatsapp, url: `${await siteUrl()}/products/${product.slug}` } : null}
+            />
           </div>
         </div>
       </div>

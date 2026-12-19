@@ -10,7 +10,9 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { orderSizes, sizeLabel } from '@/lib/catalogue/size';
+import OrderOnWhatsApp from '@/components/OrderOnWhatsApp';
 import { formatDate, formatMoney, formatPriceRange } from '@/lib/format';
+import { whatsappOrderText } from '@/lib/storefront/whatsappOrder';
 import type { ProductStorefront, VariantStorefront } from '@/types/catalogue';
 
 import styles from './ProductDetails.module.css';
@@ -22,6 +24,8 @@ interface Props {
   product: ProductStorefront;
   /** `?variant=` from the URL, so a shared link opens on that variant. */
   initialVariantId?: string;
+  /** "Order on WhatsApp" under Add to cart, with the chosen size and quantity: the store's number and this page's link. */
+  whatsapp?: { number: string; url: string } | null;
 }
 
 const LOW_STOCK = 5;
@@ -107,7 +111,7 @@ function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
  * size select with a size guide, quantity, Add to Cart, wishlist, and
  * accordions for whatever detail the catalogue holds for this product.
  */
-export default function ProductDetails({ product, initialVariantId }: Props) {
+export default function ProductDetails({ product, initialVariantId, whatsapp = null }: Props) {
   const { addToCart, pending } = useCart();
   const { isVariantSaved, toggleVariant, pending: wishlistPending } = useWishlist();
   const { customerAccounts } = useBrand();
@@ -393,6 +397,27 @@ export default function ProductDetails({ product, initialVariantId }: Props) {
           </button>
         )}
       </div>
+
+      {whatsapp && (
+        <OrderOnWhatsApp
+          number={whatsapp.number}
+          text={whatsappOrderText({
+            lines: [
+              {
+                name: product.name,
+                option: variant
+                  ? Object.keys(variant.options).length > 1
+                    ? Object.entries(variant.options).map(([key, value]) => `${key}: ${value}`).join(', ')
+                    : Object.values(variant.options)[0] || variant.name
+                  : null,
+                quantity,
+                price: variant ? formatMoney(variant.price, STOREFRONT_CURRENCY) : null,
+                url: variant ? `${whatsapp.url}?variant=${variant.id}` : whatsapp.url,
+              },
+            ],
+          })}
+        />
+      )}
 
       {error && (
         <p className={styles.error} role="alert">

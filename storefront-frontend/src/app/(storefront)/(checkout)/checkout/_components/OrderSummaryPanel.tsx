@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 
 import { useBrand } from '@/context/BrandContext';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 
 import { mediaUrl } from '@/lib/media';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
@@ -155,7 +156,11 @@ export default function OrderSummaryPanel({
   promises?: CheckoutPromise[];
 }) {
   const [couponOpen, setCouponOpen] = useState(true);
-  const showCoupons = useBrand().features.coupons;
+  const brand = useBrand();
+  const showCoupons = brand.features.coupons;
+  // Client stores: no "Free" before the delivery is priced, no tax line when there is no tax, and no
+  // "secure payment" line while the store takes no online payment. The demo keeps its summary as it was.
+  const client = brand.slug !== DEMO_STORE_SLUG;
   const [couponsModalOpen, setCouponsModalOpen] = useState(false);
 
   // Count pieces, not lines, so this matches the header badge and cart page.
@@ -277,7 +282,13 @@ export default function OrderSummaryPanel({
 
           <div className={styles.summaryRow}>
             <span>Shipping</span>
-            <span>{shippingAmount > 0 ? formatMoney(preview?.shipping_amount, STOREFRONT_CURRENCY) : 'Free'}</span>
+            <span>
+              {shippingAmount > 0
+                ? formatMoney(preview?.shipping_amount, STOREFRONT_CURRENCY)
+                : client && !preview
+                  ? 'Added at checkout'
+                  : 'Free'}
+            </span>
           </div>
 
           {codFee > 0 && (
@@ -287,10 +298,12 @@ export default function OrderSummaryPanel({
             </div>
           )}
 
-          <div className={styles.summaryRow}>
-            <span>{preview ? taxLabel(preview, 'Estimated Tax') : 'Estimated Tax'}</span>
-            <span>{formatMoney(preview?.tax_amount, STOREFRONT_CURRENCY)}</span>
-          </div>
+          {!(client && !(Number(preview?.tax_amount) > 0)) && (
+            <div className={styles.summaryRow}>
+              <span>{preview ? taxLabel(preview, 'Estimated Tax') : 'Estimated Tax'}</span>
+              <span>{formatMoney(preview?.tax_amount, STOREFRONT_CURRENCY)}</span>
+            </div>
+          )}
         </div>
 
         <div className={styles.summaryTotalRow}>
@@ -318,19 +331,24 @@ export default function OrderSummaryPanel({
       </div>
       )}
 
-      <button type="submit" className={styles.placeOrderBtn} disabled={!canPlaceOrder || placeOrderPending}>
-        {submitLabel}
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M4 12h16M13 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+      {/* A client store with no way to pay here orders on WhatsApp (the button under Payment method) instead. */}
+      {!(client && !brand.onlinePayments && !brand.cashOnDelivery && brand.site?.whatsapp) && (
+        <button type="submit" className={styles.placeOrderBtn} disabled={!canPlaceOrder || placeOrderPending}>
+          {submitLabel}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M4 12h16M13 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      )}
 
       {placeOrderError && <p className={styles.couponError}>{placeOrderError}</p>}
 
-      <p className={styles.secureNote}>
-        <LockIcon />
-        Your payment information is secure and encrypted.
-      </p>
+      {!(client && !brand.onlinePayments) && (
+        <p className={styles.secureNote}>
+          <LockIcon />
+          Your payment information is secure and encrypted.
+        </p>
+      )}
 
       {/* Available Coupons Modal */}
       {couponsModalOpen && (

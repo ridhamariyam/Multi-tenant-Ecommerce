@@ -1,5 +1,6 @@
 import pageStyles from '@/components/luxe/Home.module.css';
 import layoutStyles from '@/app/(storefront)/StorefrontLayout.module.css';
+import './client-store.css';
 import ClassicFooter from '@/components/classic/ClassicFooter';
 import ClassicHeader from '@/components/classic/ClassicHeader';
 import EcommeeSite from '@/components/ecommee/EcommeeSite';
@@ -91,8 +92,8 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
         {classic ? <ClassicHeader demo={demo?.header} /> : <SiteHeader />}
         <div className={layoutStyles.content}>{children}</div>
         {classic ? <ClassicFooter demo={demo?.footer} /> : <SiteFooter />}
-        {/* Basic only (switched off for the live client and the demo). */}
-        {brand?.features.poweredByFooter && <PoweredBy />}
+        {/* Basic only (switched off for the live client and the demo); a footer with its own credit line skips it. */}
+        {brand?.features.poweredByFooter && !demo?.footer?.credit && <PoweredBy />}
       </div>
     </StorefrontShell>
   );

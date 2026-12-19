@@ -1545,3 +1545,22 @@
 }
 .optIn { display: flex; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; font-size: 13px; text-align: left; color: var(--cliq-text-muted, #555); }
 .optIn input { width: auto; margin: 0; }
+
+/* A client store's checkout with an empty bag (GuestCheckout). */
+.emptyBag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-top: 64px;
+  padding-bottom: 96px;
+  text-align: center;
+}
+
+.emptyBag .placeOrderBtn {
+  width: auto;
+  margin-top: 16px;
+  padding-left: 32px;
+  padding-right: 32px;
+  text-decoration: none;
+}
