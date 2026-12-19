@@ -1,18 +1,27 @@
+import { Link } from "react-router-dom";
+
 /** Ecommee's support WhatsApp (the same number as Billing's "Questions? Call …"). */
 export const ECOMMEE_SUPPORT_WHATSAPP = "https://wa.me/919037206737";
 
 /**
- * Shown instead of design controls on a store whose design the Ecommee team
- * manages (stores.design_managed): those controls would save but change nothing.
+ * Shown instead of design controls on a store whose design comes from its own
+ * template (stores.design_managed): those controls would save but change nothing.
+ * The template's words, pictures and links are edited on the Store design page.
  */
 export default function DesignManagedNote({ what }: { what?: string }) {
   return (
     <div className="panel design-managed" role="note">
       {what && <h3>{what}</h3>}
-      <p>Your store's design is managed by the Ecommee team. Message us on WhatsApp to change it.</p>
-      <a className="btn whatsapp-button" href={ECOMMEE_SUPPORT_WHATSAPP} target="_blank" rel="noreferrer">
-        Message us on WhatsApp
-      </a>
+      <p>
+        Your store has its own design. Change its words, pictures and links in Store design, or message us on
+        WhatsApp for anything else.
+      </p>
+      <div className="design-managed-actions">
+        <Link className="btn primary" to="/design">Open Store design</Link>
+        <a className="btn whatsapp-button" href={ECOMMEE_SUPPORT_WHATSAPP} target="_blank" rel="noreferrer">
+          Message us on WhatsApp
+        </a>
+      </div>
     </div>
   );
 }
