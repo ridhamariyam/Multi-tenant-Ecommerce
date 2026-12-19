@@ -10,7 +10,7 @@ them fails, and the brand must be paused or unpublished instead.
 No data changes; only the four constraints' delete rules.
 
 Revision ID: c4e6a8b0d2f1
-Revises: b9e3d5f7a1c2
+Revises: b2d4f6a8c0e1
 Create Date: 2026-12-15
 """
 
@@ -19,7 +19,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = "c4e6a8b0d2f1"
-down_revision: Union[str, Sequence[str], None] = "b9e3d5f7a1c2"
+down_revision: Union[str, Sequence[str], None] = "b2d4f6a8c0e1"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

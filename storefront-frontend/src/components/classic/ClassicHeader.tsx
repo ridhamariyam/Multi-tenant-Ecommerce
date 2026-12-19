@@ -9,7 +9,7 @@ import { useBrand } from '@/context/BrandContext';
 import { useCart } from '@/context/CartContext';
 import { useSignInModal } from '@/context/SignInModalContext';
 import { mediaUrl } from '@/lib/media';
-import type { ClassicHeaderDemo, DemoNavLink } from '@/lib/storefront/sizeDemo';
+import type { ClassicHeaderDemo } from '@/lib/storefront/sizeDemo';
 
 import { BagGlyph, CloseGlyph, HeartGlyph, MenuGlyph, PersonGlyph, SearchGlyph } from '../theme/icons';
 import styles from './Classic.module.css';
@@ -123,7 +123,7 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
     if (q) router.push(`/search-result?q=${encodeURIComponent(q)}`);
   };
 
-  const links: DemoNavLink[] = demo?.nav ?? [
+  const links = demo?.nav ?? [
     { label: 'New In', href: '/products?sort=newest' },
     ...brand.navCategories.slice(0, 6).map(c => ({ label: c.name, href: c.href })),
     { label: 'Shop All', href: '/products' },
@@ -178,7 +178,6 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
           </form>
 
           <div className={styles.actions}>
-            {demo?.locale && <span className={`${styles.locale} ${styles.hideOnPhone}`}>{demo.locale}</span>}
             <button
               type="button"
               className={`${styles.iconButton} ${styles.showOnPhone}`}
@@ -223,24 +222,10 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
         <nav className={styles.nav} aria-label="Main">
           <ul>
             {links.map(link => (
-              <li key={link.href + link.label} className={link.children?.length ? styles.navItemMenu : undefined}>
-                <Link
-                  href={link.href}
-                  className={styles.navLink}
-                  data-highlight={link.highlight || undefined}
-                  aria-current={path === link.href ? 'page' : undefined}>
+              <li key={link.href + link.label}>
+                <Link href={link.href} className={styles.navLink} aria-current={path === link.href ? 'page' : undefined}>
                   {link.label}
-                  {link.children?.length ? <ChevronGlyph size={12} direction="down" /> : null}
                 </Link>
-                {link.children?.length ? (
-                  <ul className={styles.navMenu} aria-label={link.label}>
-                    {link.children.map(child => (
-                      <li key={child.href}>
-                        <Link href={child.href}>{child.label}</Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -256,16 +241,11 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
           </button>
         </div>
         <ul className={styles.drawerLinks}>
-          {links.flatMap(link => [
+          {links.map(link => (
             <li key={link.href + link.label}>
-              <Link href={link.href} data-highlight={link.highlight || undefined}>{link.label}</Link>
-            </li>,
-            ...(link.children ?? []).map(child => (
-              <li key={`${link.label}-${child.href}`} className={styles.drawerChild}>
-                <Link href={child.href}>{child.label}</Link>
-              </li>
-            )),
-          ])}
+              <Link href={link.href}>{link.label}</Link>
+            </li>
+          ))}
         </ul>
         <ul className={styles.drawerMinor}>
           {brand.customerAccounts && (
