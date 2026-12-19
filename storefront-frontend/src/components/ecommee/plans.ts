@@ -1,5 +1,7 @@
 // Plain data, not a client module: server pages and the client pricing toggle both read it.
-import type { PublicPlan } from '@/lib/api/plans';
+import type { CustomStart, PublicPlan } from '@/lib/api/plans';
+
+import { rupees } from './contact';
 
 const count = (value: number | null, many: string) =>
   value === null ? `Unlimited ${many}` : `${value.toLocaleString('en-IN')} ${many}`;
@@ -37,14 +39,22 @@ export function planLines(plan: PublicPlan): string[] {
   ];
 }
 
-export const CUSTOM_LINES = [
-  'Everything in Pro',
-  'Your own design and concept',
-  'Products, photos, orders and staff logins agreed per project',
-  'Your own domain',
-  'Setup time agreed per project, 2 free revisions',
-  'Build from ₹14,999: half before work starts, half before going live',
-];
+export function customLines(custom: CustomStart): string[] {
+  return [
+    'Everything in Pro',
+    'Your own design and concept',
+    'Products, photos, orders and staff logins agreed per project',
+    'Your own domain',
+    'Setup time agreed per project, 2 free revisions',
+    `Setup from ${rupees(custom.setup_fee)}, paid with the first month (${rupees(custom.setup_fee + custom.monthly_price)} to start)`,
+  ];
+}
+
+/** Custom's seeded starting prices, for when the API can't be reached. */
+export const CUSTOM_FALLBACK: CustomStart = { monthly_price: 199900, setup_fee: 999900 };
+
+/** What a new client pays at sign-up: the setup fee and the first month together. */
+export const startingPayment = (plan: { setup_fee: number; monthly_price: number }) => plan.setup_fee + plan.monthly_price;
 
 /** "Why choose Pro", from the plans document. */
 export const WHY_PRO = [

@@ -39,17 +39,18 @@ import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/pla
 import ApplicationsTab from "./ApplicationsTab";
 import ClientsTab from "./ClientsTab";
 import InboxTab from "./InboxTab";
+import PartnersTab from "./PartnersTab";
 import SalesTab from "./SalesTab";
 import { TwoStepCard } from "./TwoStep";
 import "./platform.css";
 
-type Tab = "clients" | "inbox" | "sales" | "applications" | "brands" | "domains" | "plans" | "usage" | "system";
+type Tab = "clients" | "inbox" | "sales" | "partners" | "applications" | "brands" | "domains" | "plans" | "usage" | "system";
 const TAB_LABELS: Record<Tab, string> = {
-  clients: "Clients", inbox: "Inbox", sales: "Sales", applications: "Applications", brands: "Brands", domains: "Domains",
+  clients: "Clients", inbox: "Inbox", sales: "Sales", partners: "Partners", applications: "Applications", brands: "Brands", domains: "Domains",
   plans: "Plans", usage: "Usage", system: "System",
 };
 // "usage" (messages and AI images) stays in the code but is not shown: neither is offered right now.
-const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "applications", "brands", "domains", "plans", "system"];
+const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "partners", "applications", "brands", "domains", "plans", "system"];
 
 /**
  * The Ecommee operator console: platform totals, brands (suspend / reinstate)
@@ -85,7 +86,7 @@ export default function PlatformConsole() {
             </button>
           ))}
         </div>
-        {tab === "clients" ? <ClientsTab /> : tab === "inbox" ? <InboxTab /> : tab === "sales" ? <SalesTab /> : tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
+        {tab === "clients" ? <ClientsTab /> : tab === "inbox" ? <InboxTab /> : tab === "sales" ? <SalesTab /> : tab === "partners" ? <PartnersTab /> : tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
       </main>
     </div>
   );

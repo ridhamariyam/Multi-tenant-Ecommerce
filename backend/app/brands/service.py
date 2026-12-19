@@ -133,6 +133,13 @@ class BrandService:
             await record_signup(
                 self.session, code=data.referral_code, referred_tenant_id=tenant.id, owner_account_id=self.account.id
             )
+            from app.partners.service import capture_signup
+
+            # Pending until the brand's first verified payment; a no-op while the programme is off.
+            await capture_signup(
+                self.session, code=data.partner_code, tenant_id=tenant.id,
+                owner_email=self.account.email, owner_phone=getattr(self.account, "phone", None) or data.phone,
+            )
             await self.session.commit()
             for row in (tenant, store, membership):
                 await self.session.refresh(row)

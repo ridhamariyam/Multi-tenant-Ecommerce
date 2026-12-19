@@ -198,6 +198,8 @@ class BillingRead(BaseModel):
     self_upgrade: bool = False
     # False while the store is in setup (before the client's review): nothing can be paid yet.
     checkout_open: bool = True
+    # Paid at sign-up with the setup fee; starts when the store goes live.
+    first_month_prepaid: bool = False
     order_limit: OrderLimitNotice | None = None
 
 
@@ -301,10 +303,14 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
 
     over = await order_limit_notice(session, tenant_id)
     open_for_checkout = await billing.checkout_open(session, tenant_id, sub)
+    from app.subscriptions.payments import prepaid_payment
+
+    prepaid = await prepaid_payment(session, tenant_id) is not None
     await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
         in_setup=setting_up,
+        first_month_prepaid=prepaid,
         exempt=bool(sub and sub.billing_exempt),
         is_basic=not ent.unrestricted and ent.plan_code is not None and ent.basic_terms,
         enabled_features=sorted(ent.features),
@@ -360,6 +366,15 @@ def _payment_read(p, refunded: int, refundable_until: datetime | None) -> Paymen
 async def price_list(session: AsyncSession = Depends(get_db)):
     """The plans on sale (Basic and Pro). Custom is quoted per brand and never listed."""
     return ok([plan_read(p) for p in await entitlements.public_plans(session)], message="Plans")
+
+
+@router.get("/plans/custom", response_model=ApiResponse[PlanRead], summary="Custom's starting prices (quoted per client)")
+async def custom_starting_prices(session: AsyncSession = Depends(get_db)):
+    """What the website shows as "from": Custom is quoted per client, so it is not on the price list."""
+    from app.subscriptions.service import ensure_default_plans
+
+    await ensure_default_plans(session)
+    return ok(plan_read(await plan_by_code(session, CUSTOM_PLAN)), message="Custom starting prices")
 
 
 @router.get("/brand/billing", response_model=ApiResponse[BillingRead], summary="This brand's plan, usage and plans")
@@ -485,13 +500,14 @@ async def pack_confirm(data: PackConfirm, tenant: CurrentTenant, user: BrandMana
 
 class SetupFeeStart(BaseModel):
     plan_code: str = Field(min_length=2, max_length=30)
+    billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
 
 
-@router.post("/brand/billing/setup-fee/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying the one-time setup fee (sign-up)")
+@router.post("/brand/billing/setup-fee/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start the sign-up payment: setup fee + first month (or year)")
 async def setup_fee_checkout(data: SetupFeeStart, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     from app.subscriptions import setup_fee
 
-    return ok(await setup_fee.start_checkout(session, tenant, data.plan_code), message="Checkout ready")
+    return ok(await setup_fee.start_checkout(session, tenant, data.plan_code, data.billing_period), message="Checkout ready")
 
 
 @router.post("/brand/billing/setup-fee/confirm", response_model=ApiResponse[BillingRead], summary="Confirm a paid setup fee")

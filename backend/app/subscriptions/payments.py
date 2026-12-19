@@ -2,9 +2,14 @@
 
 - Every brand pays its plan's list price (a Custom brand: its own quote).
   There are no discounts or launch prices.
-- The one-time setup fee (per plan: ₹500 on Basic, ₹999 on Pro) is due
+- The one-time setup fee (per plan: ₹500 on Basic, ₹1,500 on Pro) is due
   with the first payment on a plan that has one, once per brand: a Basic
   brand moving to Pro pays it then.
+- Sign-up (from 19 Dec 2026) takes the setup fee and the first month in one
+  payment, recorded as one plan payment with the two amounts kept apart. That
+  month is prepaid: the store stays in setup while the team builds it, and the
+  month starts when the store moves to first payment or live
+  (start_prepaid_plan), so build and review days are not billed.
 - Tax: the platform's plan tax setting (0% by default: prices are final).
 - Two ways in: Razorpay Subscriptions (recorded from the charge webhook) and
   manual payments an operator records (payment link, UPI, bank transfer),
@@ -155,15 +160,22 @@ async def record_payment(
     period_start: datetime | None = None,
     period_end: datetime | None = None,
     activate: bool = True,
+    prepaid: bool = False,
 ) -> PlanPayment:
     """Record money received and (for manual payments) put the brand on the plan it paid for.
 
     Splits the amount: tax at the platform rate, the setup fee on the first
     payment, the rest is the subscription. Idempotent per (provider, reference).
     Does not commit.
+
+    prepaid: the sign-up payment (setup fee + first month). The money is
+    recorded but the plan is not started and the store stays in setup;
+    start_prepaid_plan starts the month when the store goes live.
     """
     if amount <= 0:
         raise ValidationError("The amount must be more than zero.")
+    if prepaid:
+        activate = False
     existing = await session.scalar(
         select(PlanPayment).where(PlanPayment.provider == provider, PlanPayment.reference == reference)
     )
@@ -198,23 +210,12 @@ async def record_payment(
     session.add(payment)
     if sub is not None and setup > 0 and sub.setup_fee_paid_at is None:
         sub.setup_fee_paid_at = paid_at
-    if activate:
-        if sub is None:
-            sub = BrandSubscription(
-                tenant_id=tenant_id, plan_id=plan.id, status=SubscriptionStatus.ACTIVE.value,
-                current_period_start=period_start, current_period_end=period_end, billing_period=billing_period,
-            )  # fmt: skip
-            session.add(sub)
+    if prepaid and sub is not None:
+        # The plan the client chose, so the store is built (and limited) for it; still in setup.
         sub.plan_id = plan.id
-        sub.status = SubscriptionStatus.ACTIVE.value
         sub.billing_period = billing_period
-        sub.billing_provider = OFFLINE
-        sub.external_subscription_id = None
-        sub.provider_event_at = None
-        sub.cancel_at_period_end = False
-        sub.past_due_since = None
-        sub.trial_used = True
-        sub.current_period_start, sub.current_period_end = period_start, period_end
+    if activate:
+        sub = _activate(session, sub, tenant_id, plan, billing_period, period_start, period_end)
         if setup > 0 and sub.setup_fee_paid_at is None:
             sub.setup_fee_paid_at = paid_at
     await session.flush()
@@ -225,10 +226,82 @@ async def record_payment(
 
     if setup > 0:
         await lifecycle.start_setup(session, tenant_id, paid_at)
-    await lifecycle.first_payment(session, tenant_id, paid_at)
+    if not prepaid:
+        await lifecycle.first_payment(session, tenant_id, paid_at)
     from app.notifications.client_notices import payment_received
+    from app.partners import earnings as partner_earnings
 
+    # Referral Partner Program (no-op while it is off): in this transaction, so both commit or neither.
+    await partner_earnings.on_plan_payment(session, payment)
     await payment_received(session, payment, plan.name)
+    return payment
+
+
+def _activate(
+    session: AsyncSession,
+    sub: BrandSubscription | None,
+    tenant_id: uuid.UUID,
+    plan: SubscriptionPlan,
+    billing_period: str,
+    period_start: datetime,
+    period_end: datetime,
+) -> BrandSubscription:
+    """Put the brand on a plan paid by recorded payments for this period."""
+    if sub is None:
+        sub = BrandSubscription(
+            tenant_id=tenant_id, plan_id=plan.id, status=SubscriptionStatus.ACTIVE.value,
+            current_period_start=period_start, current_period_end=period_end, billing_period=billing_period,
+        )  # fmt: skip
+        session.add(sub)
+    sub.plan_id = plan.id
+    sub.status = SubscriptionStatus.ACTIVE.value
+    sub.billing_period = billing_period
+    sub.billing_provider = OFFLINE
+    sub.external_subscription_id = None
+    sub.provider_event_at = None
+    sub.cancel_at_period_end = False
+    sub.past_due_since = None
+    sub.trial_used = True
+    sub.current_period_start, sub.current_period_end = period_start, period_end
+    return sub
+
+
+async def prepaid_payment(session: AsyncSession, tenant_id: uuid.UUID, *, lock: bool = False) -> PlanPayment | None:
+    """The sign-up payment whose first month has not started yet (the store is still in setup), or None."""
+    from app.subscriptions.service import in_setup
+
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
+    if not in_setup(sub):
+        return None
+    query = (
+        select(PlanPayment)
+        .where(PlanPayment.tenant_id == tenant_id, PlanPayment.kind == PaymentKind.PLAN.value)
+        .order_by(PlanPayment.paid_at.desc())
+        .limit(1)
+    )
+    return await session.scalar(query.with_for_update() if lock else query)
+
+
+async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> PlanPayment | None:
+    """Start the month paid at sign-up, from `at` (now): the store leaves setup. Does not commit.
+
+    A no-op (None) when the store is not in setup or paid nothing in advance.
+    The payment's period moves to the real one, so receipts and reports show it.
+    """
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update())
+    payment = await prepaid_payment(session, tenant_id, lock=True)
+    if sub is None or payment is None or payment.plan_code is None or payment.billing_period is None:
+        return None
+    at = at or datetime.now(timezone.utc)
+    plan = await plan_by_code(session, payment.plan_code)
+    payment.period_start, payment.period_end = at, add_period(at, payment.billing_period)
+    _activate(session, sub, tenant_id, plan, payment.billing_period, payment.period_start, payment.period_end)
+    await session.flush()
+    await apply_plan_limits(session, tenant_id)
+    await grant_allowance(session, tenant_id, plan, payment.period_start)
+    from app.lifecycle import service as lifecycle
+
+    await lifecycle.first_payment(session, tenant_id, at)
     return payment
 
 
@@ -350,6 +423,9 @@ async def record_refund(
     )  # fmt: skip
     session.add(refund)
     await session.flush()
+    from app.partners import earnings as partner_earnings
+
+    await partner_earnings.on_refund(session, payment, await refunded_so_far(session, payment), recorded_by)
     return refund
 
 

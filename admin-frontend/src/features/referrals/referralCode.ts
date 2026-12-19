@@ -4,6 +4,11 @@
  * a step later on the brand list.
  */
 const KEY = "ecommee.referral";
+/**
+ * A Referral Partner's code from their customer link (/register?partner=EP...),
+ * kept the same way. Separate from a brand's ?ref= (the two programmes never combine).
+ */
+const PARTNER_KEY = "ecommee.partner-code";
 
 export function rememberReferral(search: string): void {
   const code = new URLSearchParams(search).get("ref")?.trim().toLowerCase();
@@ -26,7 +31,26 @@ export function referralCode(): string | null {
 export function forgetReferral(): void {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(PARTNER_KEY);
   } catch {
     /* nothing to forget */
+  }
+}
+
+export function rememberPartnerCode(search: string): void {
+  const code = new URLSearchParams(search).get("partner")?.trim().toUpperCase();
+  if (!code || !/^[A-Z0-9]{4,16}$/.test(code)) return;
+  try {
+    localStorage.setItem(PARTNER_KEY, code);
+  } catch {
+    /* storage off */
+  }
+}
+
+export function partnerCode(): string | null {
+  try {
+    return localStorage.getItem(PARTNER_KEY);
+  } catch {
+    return null;
   }
 }

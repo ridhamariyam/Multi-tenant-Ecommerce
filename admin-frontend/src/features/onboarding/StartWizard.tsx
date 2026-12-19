@@ -9,7 +9,8 @@ import type { Answers, Application, SignupProduct } from "../../api/onboarding";
 import { listMyBrands, registerBrand } from "../../api/platform";
 import { useAuth } from "../../auth/AuthContext";
 import { payOrder } from "../billing/razorpayCheckout";
-import { forgetReferral, referralCode, rememberReferral } from "../referrals/referralCode";
+import { useFlag } from "../../flags/FlagsContext";
+import { forgetReferral, partnerCode, referralCode, rememberPartnerCode, rememberReferral } from "../referrals/referralCode";
 import InReview from "./InReview";
 import "./onboarding.css";
 import AuthShell from "../ecommee-auth/AuthShell";
@@ -48,7 +49,7 @@ export default function StartWizard() {
   const tenant = user?.tenant_id ?? null;
   const navigate = useNavigate();
 
-  useEffect(() => { rememberReferral(params.toString()); }, [params]);
+  useEffect(() => { rememberReferral(params.toString()); rememberPartnerCode(params.toString()); }, [params]);
 
   // Where to start: no account → step 1; account but no brand open → open theirs, or step 2; brand → its sign-up.
   useEffect(() => {
@@ -92,7 +93,7 @@ export default function StartWizard() {
     <AuthShell
       wide
       title="Start your store."
-      lead="Tell us about your shop in six short steps. Pay the setup fee, we build your store in 7 days, and you see all of it working before the first month is due."
+      lead="Tell us about your shop in six short steps. Pay the setup fee and your first month, we build your store in 7 days, and your month starts the day it goes live."
       points={["Have ready: your logo and photos of 3 products", "Every step saves: stop and carry on any time", "Help on WhatsApp in Malayalam or English"]}
       aside={<>Already a client? <a href="signin">Log in</a></>}
     >
@@ -207,6 +208,7 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
 }) {
   const [form, setForm] = useState({ name: "", subdomain: "", town: answers.shop?.town ?? "", instagram: answers.shop?.instagram ?? "" });
   const { busy, error, errors, run } = useRunner();
+  const partnerOn = useFlag("partners");
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
   return (
     <Step title="Your shop" lead="The name shoppers will see, and where your shop is." busy={busy} error={error} onSubmit={(e) => {
@@ -220,7 +222,11 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
         let created: Awaited<ReturnType<typeof registerBrand>> | null = null;
         if (!hasBrand) {
           const ref = referralCode();
-          created = await registerBrand({ name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}), ...(ref ? { referral_code: ref } : {}) });
+          const partner = partnerCode();
+          created = await registerBrand({
+            name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}),
+            ...(ref ? { referral_code: ref } : {}), ...(partner ? { partner_code: partner } : {}),
+          });
           forgetReferral();
           await openBrand(created.data.brand.id, created.data.token.access_token);
         }
@@ -230,6 +236,9 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
         else onDone();
       });
     }}>
+      {!hasBrand && partnerOn && partnerCode() && (
+        <p className="notice">Partner code <strong>{partnerCode()}</strong> will be linked to your store.</p>
+      )}
       {!hasBrand && (
         <>
           <Field label="Store name" error={errors.name}><input value={form.name} onChange={set("name")} aria-invalid={!!errors.name} /></Field>
@@ -411,13 +420,16 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const chosen = plans?.find((p) => p.code === plan);
   const yearly = period === "yearly";
   const priceOf = (p: Plan) => (yearly ? `${rupees(p.yearly_price)}/year` : `${rupees(p.monthly_price)}/month`);
-  // Sign-up takes only the one-time setup fee; the plan is paid after the client reviews the finished store.
-  // A setup fee already paid (or recorded by the team) is never charged again, nor is anything when the plan is paid.
-  const setup = chosen && !setupPaid && !app?.paid ? chosen.setup_fee : 0;
+  // Sign-up takes the one-time setup fee and the first month (or year) in one payment; the month starts
+  // when the store goes live. Nothing is charged again once paid (or recorded by the team).
+  const due = chosen && !setupPaid && !app?.paid;
+  const setup = due ? chosen.setup_fee : 0;
+  const first = due ? (yearly ? chosen.yearly_price : chosen.monthly_price) : 0;
+  const total = setup + first;
 
-  /** Pays the setup fee in Razorpay; true once it is confirmed. */
+  /** Takes the sign-up payment in Razorpay; true once it is confirmed. */
   async function paySetupFee(code: string): Promise<boolean> {
-    const c = (await startSetupFeeCheckout(code)).data;
+    const c = (await startSetupFeeCheckout(code, period)).data;
     let failed: string | null = null;
     const result = await payOrder(
       { keyId: c.key_id, orderId: c.order_id, amount: c.amount, description: c.label, email: merchant?.email },
@@ -431,16 +443,16 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
     return true;
   }
 
-  const submitLabel = !chosen ? "Choose a plan" : online && setup > 0 ? `Pay ${rupees(setup)} setup fee` : "Send for review";
+  const submitLabel = !chosen ? "Choose a plan" : online && total > 0 ? `Pay ${rupees(total)}` : "Send for review";
   return (
-    <Step title="Plan & pay" lead="Choose your plan. Today you pay only the one-time setup fee: we build your store, and your plan starts after you see it working." busy={busy} error={error}
+    <Step title="Plan & pay" lead="Choose your plan. Today you pay the one-time setup fee and your first month together. We build your store, and your month starts the day it goes live." busy={busy} error={error}
       onBack={onBack} submit={submitLabel} onSubmit={(e) => {
         e.preventDefault();
         void run(plan ? {} : { plan: "Choose Basic or Pro first." }, async () => {
           const saved = await save({}, { plan_code: plan, billing_period: period });
           setMissing(saved.missing);
           if (saved.missing.length) return;
-          if (online && setup > 0) await paySetupFee(plan);
+          if (online && total > 0) await paySetupFee(plan);
           await submit();
         });
       }}>
@@ -466,14 +478,21 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
       {chosen && (
         <div className="onboarding-total">
           <span>Pay today</span>
-          <strong>{setup > 0 ? rupees(setup) : rupees(0)}</strong>
+          <strong>{rupees(total)}</strong>
           <span className="muted">
-            {setup > 0 ? "One-time setup fee." : "Setup fee already paid."}{" "}
-            Then {priceOf(chosen)}, from when your store goes live.
+            {total > 0
+              ? `${rupees(setup)} one-time setup + ${rupees(first)} first ${yearly ? "year" : "month"}, which starts the day your store goes live. Then ${priceOf(chosen)}.`
+              : "Setup fee and first month already paid."}
           </span>
         </div>
       )}
-      {!online && setup > 0 && <p className="muted">After you send your details we&apos;ll message you on WhatsApp with a payment link for the setup fee.</p>}
+      {chosen && total > 0 && (
+        <p className="muted">
+          The setup fee is not refundable. Before you pay, read our{" "}
+          <a href="https://ecommee.online/refund-policy" target="_blank" rel="noreferrer">refund and cancellation policy</a>.
+        </p>
+      )}
+      {!online && total > 0 && <p className="muted">After you send your details we&apos;ll message you on WhatsApp with a payment link for the setup fee and first month.</p>}
       {missing.length > 0 && (
         <div className="status status-error" role="alert">
           <p>A few things are missing:</p>

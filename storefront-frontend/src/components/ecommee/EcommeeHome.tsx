@@ -55,7 +55,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <h1>Your own online store, ready to sell.</h1>
           <p className={styles.lead}>
             Ecommee gives small and growing businesses their own online store, set up for you and matched to your
-            brand. You see the complete working store before you pay the first month. No commission on your sales.
+            brand. Your first month starts the day your store goes live. No commission on your sales.
             {basic && ` From ${rupees(basic.monthly_price)} a month.`}
           </p>
           <div className={styles.heroActions}>

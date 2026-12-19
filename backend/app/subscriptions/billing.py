@@ -158,6 +158,7 @@ _SETUP_STAGES_CLOSED = ("REGISTERED", "SETUP_FEE_PAID", "IN_SETUP")
 IN_SETUP_MESSAGE = (
     "Your store is being set up. You'll pay the first month after you've reviewed it."
 )
+PREPAID_MESSAGE = "Your store is being set up. Your first month is already paid and starts when your store goes live."
 
 
 async def checkout_open(
@@ -178,6 +179,11 @@ async def checkout_open(
         )
     if not in_setup(subscription):
         return True
+    from app.subscriptions.payments import prepaid_payment
+
+    # The first month was paid at sign-up: nothing more to pay until it has started.
+    if await prepaid_payment(session, tenant_id) is not None:
+        return False
     stage = await session.scalar(select(StoreSetup.stage).where(StoreSetup.tenant_id == tenant_id))
     return stage is not None and stage not in _SETUP_STAGES_CLOSED
 
@@ -186,7 +192,10 @@ async def require_checkout_open(
     session: AsyncSession, tenant_id: uuid.UUID, subscription: BrandSubscription | None = None
 ) -> None:
     if not await checkout_open(session, tenant_id, subscription):
-        raise ValidationError(IN_SETUP_MESSAGE, error_code=BillingErrorCode.STORE_IN_SETUP)
+        from app.subscriptions.payments import prepaid_payment
+
+        message = PREPAID_MESSAGE if await prepaid_payment(session, tenant_id) is not None else IN_SETUP_MESSAGE
+        raise ValidationError(message, error_code=BillingErrorCode.STORE_IN_SETUP)
 
 
 async def start_checkout(
@@ -446,7 +455,7 @@ async def handle_webhook(
     payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
     purpose = (payment.get("notes") or {}).get("purpose") if name in ("payment.captured", "order.paid") else None
     is_pack = purpose == "credit_pack"
-    is_setup_fee = purpose == "setup_fee"
+    is_setup_fee = purpose in ("signup", "setup_fee")  # sign-up payment (setup_fee.PURPOSES)
     if is_setup_fee:
         is_pack = True  # recorded per order, like a pack (handled below)
     if not name.startswith("subscription.") and not is_pack:

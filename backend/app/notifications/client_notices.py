@@ -105,10 +105,19 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
     if not to:
         return
     if payment.kind == "plan":
-        period = f"{payment.period_start:%d %b %Y} to {payment.period_end:%d %b %Y}"
-        detail = f"Plan: {plan_name} ({payment.billing_period}), covering {period}."
-        if payment.setup_fee_amount:
-            detail += f" Includes the one-time setup fee of {rupees(payment.setup_fee_amount)}."
+        from app.subscriptions.payments import prepaid_payment
+
+        prepaid = await prepaid_payment(session, payment.tenant_id)
+        if prepaid is not None and prepaid.id == payment.id:  # sign-up: the month starts at go-live
+            detail = (
+                f"One-time setup fee: {rupees(payment.setup_fee_amount)}. First month of {plan_name}: "
+                f"{rupees(payment.subscription_amount)}, starting on the day your store goes live."
+            )
+        else:
+            period = f"{payment.period_start:%d %b %Y} to {payment.period_end:%d %b %Y}"
+            detail = f"Plan: {plan_name} ({payment.billing_period}), covering {period}."
+            if payment.setup_fee_amount:
+                detail += f" Includes the one-time setup fee of {rupees(payment.setup_fee_amount)}."
     else:
         detail = f"For: {CHARGE_NAMES.get(payment.kind, 'one-time charge')}."
     await _send(

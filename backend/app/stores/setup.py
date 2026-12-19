@@ -79,6 +79,9 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
     contact = bool(site and site.contact_email and site.contact_phone)
     paid = bool(sub) and sub.billing_provider == "razorpay" and not lapsed(sub)
     comped = bool(sub) and sub.billing_provider == "manual" and sub.status == SubscriptionStatus.ACTIVE.value
+    from app.subscriptions.payments import prepaid_payment
+
+    prepaid = await prepaid_payment(session, tid) is not None  # paid at sign-up, starts at go-live
 
     items = [
         SetupItem("branding", "Store", "Logo and colours",
@@ -116,9 +119,10 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
         SetupItem("domain", "Store", "Your own domain",
                   "Optional: serve the store at shop.yourbrand.com.", bool(domains), False, "/store"),
         SetupItem("plan", "Plan", "Plan paid",
-                  "Your first month is paid after you review your finished store."
+                  ("Your first month is paid. It starts when your store goes live." if prepaid
+                   else "Your first month is paid after you review your finished store.")
                   if in_setup(sub) else "Choose Basic or Pro before the free trial ends, or your store pauses.",
-                  paid or comped, True, "/billing"),
+                  paid or comped or prepaid, True, "/billing"),
         SetupItem("publish", "Store", "Store published",
                   "Make the storefront public once the items above are done.",
                   bool(store and store.published), True, "/store"),

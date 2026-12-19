@@ -214,12 +214,16 @@ def _features(*on: Feature) -> dict[str, bool]:
 ALL_FEATURES = _features(*Feature)
 # Internal plans (the platform's own store) get everything a client could have.
 INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FOOTER}))
-# Prices are integer paise. Yearly = 10 months (2 months free) until 31 Dec 2026; the
-# yearly-offer job then moves Basic and Pro to 11 months (1 month free).
-# Basic ₹699 / ₹6,990 / setup ₹500, 7 days, 1 free revision.
-# Pro ₹1,499 / ₹14,990 / setup ₹1,500, 10 days, 2 free revisions.
-# Custom: quoted per client (custom_plan_terms): from ₹1,999 a month and a build
-# from ₹14,999 (half before work, half before going live), 2 free revisions.
+# Prices are integer paise, and the subscription_plans rows are the one source of
+# truth (the console, the website, sign-up, receipts and emails read them; the
+# team edits them in the console). These are only the seed values.
+# Sign-up pays the setup fee and the first month together (setup_fee.py).
+# Basic ₹699 a month, setup ₹500 (₹1,199 at sign-up), 7 days, 1 free revision.
+# Pro ₹1,499 a month, setup ₹1,500 (₹2,999 at sign-up), 10 days, 2 free revisions.
+# Custom: quoted per client (custom_plan_terms), from ₹1,999 a month and a ₹9,999
+# setup (₹11,998 to start), 2 free revisions.
+# Yearly = 11 months (one month free). The December 2026 offer (10 months) ended
+# early on 19 Dec 2026 (migration e2b4c6d8f0a1); brands already paying yearly keep their price.
 # Growth was retired (2026-12-17): no plan has its code any more; it stays as
 # an inactive row for history and its stores moved to Pro.
 # Pro went on sale (f3a5b7c9d1e3) once ads tracking and the abandoned cart
@@ -227,7 +231,7 @@ INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FO
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
-        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 699000, "setup_fee": 50000,
+        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 768900, "setup_fee": 50000,
         "product_limit": 50, "photo_limit": 3, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
@@ -239,7 +243,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
         "is_public": False, "features": _features(*PRO_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 150000,
+        "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1648900, "setup_fee": 150000,
         "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": _features(*PRO_FEATURES),
@@ -247,7 +251,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     # Per-client quote: prices, limits and features live in custom_plan_terms
     # (these are only the starting values the team edits).
     {
-        "code": "CUSTOM", "name": "Custom", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": 1499900,
+        "code": "CUSTOM", "name": "Custom", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": 999900,
         "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
         "is_public": False, "features": _features(*PRO_FEATURES),

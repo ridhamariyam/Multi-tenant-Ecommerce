@@ -23,7 +23,10 @@ export default function RefundPage() {
       <h2>Monthly and yearly plans</h2>
       <ul>
         <li>Plans are paid in advance: monthly plans every month, yearly plans once a year.</li>
-        <li>You pay the first month only after you have seen your complete store.</li>
+        <li>The first month is paid at sign-up with the setup fee, and starts the day your store goes live.</li>
+        <li>
+          <Unsure>If you decide not to go ahead before your store goes live, your first month has not started: tell us and we refund it. The setup fee is not refunded.</Unsure>
+        </li>
         <li>
           <Unsure>Payments for a period that has started are not refunded, and we do not refund part of a month or the unused months of a yearly plan.</Unsure>
         </li>
@@ -31,7 +34,7 @@ export default function RefundPage() {
 
       <h2>Custom projects</h2>
       <p>
-        <Unsure>The advance (half of the build) is not refunded once work has started. The second half is paid before going live.</Unsure>
+        <Unsure>The setup fee is not refunded once work has started. The first month is treated as for Basic and Pro.</Unsure>
       </p>
 
       <h2>How to cancel</h2>

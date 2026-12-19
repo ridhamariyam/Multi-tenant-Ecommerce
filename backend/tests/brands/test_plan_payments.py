@@ -46,8 +46,8 @@ async def _pay(platform, admin, brand, *, amount, plan="BASIC", period="monthly"
 
 @pytest.mark.parametrize(
     ("plan", "period", "price", "setup"),
-    [("BASIC", "monthly", 69900, 50000), ("BASIC", "yearly", 699000, 50000),
-     ("PRO", "monthly", 149900, 150000), ("PRO", "yearly", 1499000, 150000)],
+    [("BASIC", "monthly", 69900, 50000), ("BASIC", "yearly", 768900, 50000),
+     ("PRO", "monthly", 149900, 150000), ("PRO", "yearly", 1648900, 150000)],
 )  # fmt: skip
 async def test_every_brand_is_quoted_its_plans_list_price(plan, period, price, setup, session, make_merchant, make_brand):
     # The plans document: Basic ₹699 / ₹6,990 + ₹500 setup; Pro ₹1,499 / ₹14,990 + ₹1,500 setup.
@@ -63,7 +63,7 @@ async def test_basic_and_pro_are_on_sale_and_custom_is_quoted(platform):
 
     assert [p["code"] for p in listed] == ["BASIC", "PRO"]
     pro = listed[1]
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (149900, 1499000, 150000)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"]) == (149900, 1648900, 150000)
     assert (pro["product_limit"], pro["staff_limit"], pro["monthly_order_limit"]) == (500, 2, 1000)
 
 
@@ -195,9 +195,9 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
     sig = hmac.new(b"platform-key-secret", b"pay_a|sub_9", hashlib.sha256).hexdigest()
     await platform.post(f"{BILLING}/confirm", json={"razorpay_payment_id": "pay_a", "razorpay_subscription_id": "sub_9", "razorpay_signature": sig}, headers=brand.headers)
 
-    assert plan_call[2]["period"] == "yearly" and plan_call[2]["item"]["amount"] == 1499000
+    assert plan_call[2]["period"] == "yearly" and plan_call[2]["item"]["amount"] == 1648900
     assert create[2]["addons"] == [{"item": {"name": "One-time setup fee", "amount": 150000, "currency": "INR"}}]
-    assert started["amount"] == 1499000 and started["setup_fee"] == 150000 and started["first_charge"] == 1499000 + 150000
+    assert started["amount"] == 1648900 and started["setup_fee"] == 150000 and started["first_charge"] == 1648900 + 150000
 
     now = int(time.time())
 
@@ -213,13 +213,13 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
         return await platform.post("/api/v1/billing/razorpay/webhook", content=body,
                                    headers={"Content-Type": "application/json", "X-Razorpay-Signature": sig, "X-Razorpay-Event-Id": event_id})
 
-    await charged("evt_c1", "pay_first", 1649000)
-    await charged("evt_c1", "pay_first", 1649000)  # retry
-    await charged("evt_c2", "pay_first", 1649000)  # same payment, new event id
+    await charged("evt_c1", "pay_first", 1798900)
+    await charged("evt_c1", "pay_first", 1798900)  # retry
+    await charged("evt_c2", "pay_first", 1798900)  # same payment, new event id
     payments = (await session.scalars(select(PlanPayment).where(PlanPayment.tenant_id == brand.id))).all()
 
     assert len(payments) == 1
-    assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1499000, 150000, "razorpay")
+    assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1648900, 150000, "razorpay")
 
 
 async def test_a_razorpay_upgrade_to_pro_charges_and_records_the_setup_fee_difference(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
@@ -388,7 +388,7 @@ async def test_the_database_keeps_each_kinds_amounts_apart(session, make_merchan
         await session.rollback()
 
 
-@pytest.mark.parametrize(("plan", "period", "amount"), [("BASIC", "monthly", 69900 + 50000), ("PRO", "yearly", 1499000 + 150000)])
+@pytest.mark.parametrize(("plan", "period", "amount"), [("BASIC", "monthly", 69900 + 50000), ("PRO", "yearly", 1648900 + 150000)])
 async def test_basic_and_yearly_payments_have_no_money_back(plan, period, amount, platform, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant(f"nomoneyback-{plan.lower()}@payments.example.com"), "No Refund", plan="TRIAL")

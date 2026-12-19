@@ -99,9 +99,9 @@ def test_the_plan_numbers_match_the_document():
 
     plans = {p["code"]: p for p in DEFAULT_PLANS}
     keys = ("monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "monthly_order_limit", "staff_limit")
-    assert {k: plans["BASIC"][k] for k in keys} == dict(zip(keys, (69900, 699000, 50000, 50, 3, 100, 1)))
-    assert {k: plans["PRO"][k] for k in keys} == dict(zip(keys, (149900, 1499000, 150000, 500, 6, 1000, 2)))
-    assert (plans["CUSTOM"]["monthly_price"], plans["CUSTOM"]["setup_fee"]) == (199900, 1499900)  # "from" prices
+    assert {k: plans["BASIC"][k] for k in keys} == dict(zip(keys, (69900, 768900, 50000, 50, 3, 100, 1)))
+    assert {k: plans["PRO"][k] for k in keys} == dict(zip(keys, (149900, 1648900, 150000, 500, 6, 1000, 2)))
+    assert (plans["CUSTOM"]["monthly_price"], plans["CUSTOM"]["setup_fee"]) == (199900, 999900)  # "from" prices
     assert PLAN_SETUP_DAYS["BASIC"] == 7 and PLAN_SETUP_DAYS["PRO"] == 10
     assert PLAN_FREE_REVISIONS == {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 

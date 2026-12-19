@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 
-import type { PublicPlan } from '@/lib/api/plans';
+import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { freeLabel, rupees, SALES_WHATSAPP } from './contact';
-import { CUSTOM_LINES, planLines as lines } from './plans';
+import { CUSTOM_FALLBACK, customLines, planLines as lines, startingPayment } from './plans';
 import defaultStyles from './Ecommee.module.css';
 
 /**
@@ -17,10 +17,18 @@ export default function Pricing({
   plans,
   signupUrl,
   styles = defaultStyles,
-}: Readonly<{ plans: PublicPlan[]; signupUrl: string; /** The look: the class names this component uses. */ styles?: Record<string, string> }>) {
+  custom = CUSTOM_FALLBACK,
+}: Readonly<{
+  plans: PublicPlan[];
+  signupUrl: string;
+  /** Custom's starting prices (customPlan()). */
+  custom?: CustomStart;
+  /** The look: the class names this component uses. */
+  styles?: Record<string, string>;
+}>) {
   const [yearly, setYearly] = useState(false);
   const onSale = plans.filter(p => p.code === 'BASIC' || p.code === 'PRO');
-  // "2 months free till 31 Dec" during the New Year offer, "1 month free" after it.
+  // "1 month free" on yearly.
   const free = onSale.length ? freeLabel(onSale[0]) : '';
 
   return (
@@ -52,7 +60,8 @@ export default function Pricing({
               {yearly
                 ? `${rupees(plan.monthly_price)} a month if paid monthly. `
                 : `or ${rupees(plan.yearly_price)} a year${freeLabel(plan) ? ` (${freeLabel(plan)})` : ''}. `}
-              {plan.setup_fee > 0 && `${rupees(plan.setup_fee)} one-time setup fee (non-refundable).`}
+              {plan.setup_fee > 0 &&
+                `${rupees(plan.setup_fee)} one-time setup fee (non-refundable). To start: ${rupees(startingPayment(plan))}, the setup fee and your first month.`}
             </p>
             <ul className={styles.planLines}>
               {lines(plan).map(line => (
@@ -69,14 +78,14 @@ export default function Pricing({
         <li className={styles.plan}>
           <h3>Custom</h3>
           <p className={styles.price}>
-            from {yearly ? 'a quote' : '₹1,999'}
+            from {yearly ? 'a quote' : rupees(custom.monthly_price)}
             {!yearly && <small> / month</small>}
           </p>
           <p className={styles.yearly}>
-            {yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time build from ₹14,999.
+            {yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time setup from {rupees(custom.setup_fee)}.
           </p>
           <ul className={styles.planLines}>
-            {CUSTOM_LINES.map(line => (
+            {customLines(custom).map(line => (
               <li key={line}>{line}</li>
             ))}
           </ul>

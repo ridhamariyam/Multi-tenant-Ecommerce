@@ -295,7 +295,7 @@ export async function download(
   path: string,
   query?: object,
   fallbackName = "download",
-  options: Pick<RequestOptions, "method" | "body"> = {}
+  options: Pick<RequestOptions, "method" | "body" | "session"> = {}
 ): Promise<void> {
   const response = await send(path, { query, ...options }, true);
   if (!response.ok) throw errorFromBody(response.status, await parse(response));

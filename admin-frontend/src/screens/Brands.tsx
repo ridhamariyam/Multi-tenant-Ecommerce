@@ -6,7 +6,7 @@ import { listMyBrands, registerBrand } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
 import { useApi } from "../hooks/useApi";
 import type { BrandMembership } from "../types/platform";
-import { forgetReferral, referralCode } from "../features/referrals/referralCode";
+import { forgetReferral, partnerCode, referralCode } from "../features/referrals/referralCode";
 import "./brands.css";
 import EcommeeLogo from "../components/common/EcommeeLogo";
 import StoreMark from "../components/common/StoreMark";
@@ -146,7 +146,9 @@ function CreateBrand({ open, onCreated }: { open: boolean; onCreated: (brandId: 
     setError(null);
     try {
       const ref = referralCode();
+      const partner = partnerCode();
       const created = await registerBrand({
+        ...(partner ? { partner_code: partner } : {}),
         name: name.trim(),
         ...(effectiveSubdomain.length >= 2 ? { subdomain: effectiveSubdomain } : {}),
         ...(ref ? { referral_code: ref } : {}),

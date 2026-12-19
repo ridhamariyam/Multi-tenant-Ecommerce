@@ -68,7 +68,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       <h3 id="basic-billing-plan">{plan.name}</h3>
       <p className="basic-billing-price">{rupees(price)}/{yearly ? "year" : "month"}</p>
       {status && <p className="muted">{status}</p>}
-      {sub && data.in_setup ? (
+      {sub && data.in_setup && data.first_month_prepaid ? (
+        <div className="basic-billing-due">
+          <span>First month paid</span>
+          <span className="muted">It starts the day your store goes live.</span>
+        </div>
+      ) : sub && data.in_setup ? (
         <div className="basic-billing-due">
           <span>First month due after your review</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
@@ -89,6 +94,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
             <button className="btn" disabled={action.busy} onClick={keepPlan}>Keep my plan</button>
           )}
         </>
+      ) : data.in_setup && data.first_month_prepaid ? (
+        <p className="muted">Nothing to pay now. Your next payment is due a month after your store goes live.</p>
       ) : data.in_setup ? (
         <p className="muted">Once you've reviewed your store, we'll send you the payment link on WhatsApp.</p>
       ) : notDueYet && !byRazorpay ? (

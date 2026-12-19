@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { rememberReferral } from "../features/referrals/referralCode";
+import { rememberPartnerCode, rememberReferral } from "../features/referrals/referralCode";
 import EcommeeLogo from "../components/common/EcommeeLogo";
 
 const MIN_PASSWORD = 10; // matches the API (app/merchants/constants.py)
@@ -16,6 +16,7 @@ function Register() {
   const [params] = useSearchParams();
   const store = (params.get("store") ?? "").trim().slice(0, 100);
   rememberReferral(params.toString());
+  rememberPartnerCode(params.toString());
   const brandsPath = store ? `/brands?store=${encodeURIComponent(store)}` : "/brands";
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});

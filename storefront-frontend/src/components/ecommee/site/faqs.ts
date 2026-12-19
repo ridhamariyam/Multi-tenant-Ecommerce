@@ -5,11 +5,11 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   ...FAQ,
   {
     q: 'Is the setup fee refundable?',
-    a: 'No. The setup fee pays for building your store, so it is not refunded. You see the complete store before you pay anything else.',
+    a: 'No. The setup fee pays for building your store, so it is not refunded.',
   },
   {
     q: 'When do I pay the monthly plan?',
-    a: 'The first month is paid after you review your store, before it goes live. After that you pay every month (or once a year) in advance.',
+    a: 'The first month is paid at sign-up, together with the setup fee, and it starts the day your store goes live, so the days we spend building it are not charged. After that you pay every month (or once a year) in advance.',
   },
   {
     q: 'What happens if I miss a monthly payment?',

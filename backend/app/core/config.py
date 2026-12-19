@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     # Referral rewards (a free month per referred brand). Off: no rewards are
     # settled (no refunds, no extensions) and the console hides the referral card.
     feature_referrals: bool = False
+    # The Referral Partner Program (app.partners). Off until legal review of the compensation model.
+    feature_partners: bool = False
     # Where ecommee.online's enquiry form is emailed. Unset: the sending address
     # itself (EMAIL_FROM_ADDRESS, the team Gmail). Also lands in the team inbox.
     team_inbox_email: str | None = None

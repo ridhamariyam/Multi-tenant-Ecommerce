@@ -84,10 +84,18 @@ async def first_payment(session: AsyncSession, tenant_id: uuid.UUID, paid_at: da
 
 
 async def went_live(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> StoreSetup:
+    await _start_prepaid_month(session, tenant_id, at)
     setup = await get_setup(session, tenant_id, lock=True)
     if _advance(setup, m.LIVE) or setup.live_at is None:
         setup.live_at = setup.live_at or at or _now()
     return setup
+
+
+async def _start_prepaid_month(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> None:
+    """The first month paid at sign-up starts when the store moves to first payment or live."""
+    from app.subscriptions.payments import start_prepaid_plan
+
+    await start_prepaid_plan(session, tenant_id, at)
 
 
 async def set_stage(session: AsyncSession, tenant_id: uuid.UUID, stage: str) -> StoreSetup:
@@ -98,6 +106,9 @@ async def set_stage(session: AsyncSession, tenant_id: uuid.UUID, stage: str) -> 
     if stage == m.IN_SETUP and setup.setup_started_at is None:
         setup.stage = m.REGISTERED
         setup = await start_setup(session, tenant_id)
+    if stage in (m.FIRST_PAYMENT, m.LIVE):
+        await _start_prepaid_month(session, tenant_id)
+        setup = await get_setup(session, tenant_id, lock=True)
     setup.stage = stage
     now = _now()
     if stage == m.REVIEW and setup.review_at is None:
