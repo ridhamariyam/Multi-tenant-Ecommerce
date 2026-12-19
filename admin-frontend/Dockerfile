@@ -1,12 +1,12 @@
 # Ecomme admin / merchant console — production image (Next.js standalone server).
 # NEXT_PUBLIC_* values and the /api/v1 proxy target are compiled in: build args.
 
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_API_ORIGIN=http://api:8000
 ARG NEXT_PUBLIC_STOREFRONT_URL=
@@ -22,7 +22,7 @@ COPY . .
 RUN test -n "$NEXT_PUBLIC_PLATFORM_ROOT_DOMAIN" || (echo "NEXT_PUBLIC_PLATFORM_ROOT_DOMAIN build arg is required" >&2; exit 1)
 RUN npm run build
 
-FROM node:20-alpine AS run
+FROM node:22-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3001 HOSTNAME=0.0.0.0
 RUN addgroup -S app -g 1001 && adduser -S app -u 1001 -G app

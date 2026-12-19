@@ -42,3 +42,7 @@ storefront-frontend/certificates/
 deploy/.rehearsal-ca.crt
 
 
+
+# Source footage (4K, ~150 MB): kept outside git; the web copies live in
+# backend/app/commands/demo_media and storefront-frontend/public.
+demo-website-video/

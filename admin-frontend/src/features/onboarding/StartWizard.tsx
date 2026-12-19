@@ -412,8 +412,8 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const yearly = period === "yearly";
   const priceOf = (p: Plan) => (yearly ? `${rupees(p.yearly_price)}/year` : `${rupees(p.monthly_price)}/month`);
   // Sign-up takes only the one-time setup fee; the plan is paid after the client reviews the finished store.
-  // A setup fee already paid (or recorded by the team) is never charged again.
-  const setup = chosen && !setupPaid ? chosen.setup_fee : 0;
+  // A setup fee already paid (or recorded by the team) is never charged again, nor is anything when the plan is paid.
+  const setup = chosen && !setupPaid && !app?.paid ? chosen.setup_fee : 0;
 
   /** Pays the setup fee in Razorpay; true once it is confirmed. */
   async function paySetupFee(code: string): Promise<boolean> {
