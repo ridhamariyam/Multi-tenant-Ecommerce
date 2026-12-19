@@ -1,0 +1,113 @@
+/*
+ * Client stores only (data-store-pages='retail' is set on every Classic store but the demo):
+ * the shop, product, bag and checkout pages in the same look as the store's home, header and
+ * footer: the body font (not Montserrat), the store's colour on main buttons, 6px corners and
+ * normal-case labels in place of the black pills and spaced capitals. The demo never matches.
+ *
+ * body:has(...) because the bag drawer sits outside the page wrapper that carries the attribute.
+ * The CSS-module class names are matched by their stable prefix ([class*='Collection_solidButton']).
+ */
+
+body:has([data-store-pages='retail']) :is(h1, h2, h3, h4, h5, h6, p, a, button, input, select, textarea, label, span, li, summary, strong, small, dt, dd, th, td, div) {
+  font-family: inherit !important;
+}
+
+/* Buttons and controls: 6px corners, normal case, no letter spacing. */
+body:has([data-store-pages='retail'])
+  :is(
+    [class*='Collection_solidButton'],
+    [class*='Collection_outlineButton'],
+    [class*='Collection_sizeChip'],
+    [class*='CartDrawer_secondaryButton'],
+    [class*='CartDrawer_viewCart'],
+    [class*='CartDrawer_checkout'],
+    [class*='ProductDetails_addButton'],
+    [class*='ProductDetails_select'],
+    [class*='ProductDetails_qty'],
+    [class*='ProductDetails_accordion'],
+    [class*='Home_pill'],
+    [class*='Checkout_couponApplyBtn'],
+    [class*='Checkout_placeOrderBtn']
+  ) {
+  border-radius: 6px !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+/* Main actions in the store's colour. */
+body:has([data-store-pages='retail'])
+  :is(
+    [class*='Collection_solidButton'],
+    [class*='CartDrawer_checkout'],
+    [class*='ProductDetails_addButton']:not(:disabled),
+    [class*='Checkout_placeOrderBtn']:not(:disabled)
+  ) {
+  border-color: var(--s-primary, #5f259f) !important;
+  background: var(--s-primary, #5f259f) !important;
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+body:has([data-store-pages='retail'])
+  :is([class*='Collection_solidButton'], [class*='CartDrawer_checkout'], [class*='ProductDetails_addButton']:not(:disabled), [class*='Checkout_placeOrderBtn']:not(:disabled)):hover {
+  background: var(--s-hover, #4b1b80) !important;
+}
+
+/* Second actions: outlined in the store's colour. */
+body:has([data-store-pages='retail'])
+  :is([class*='Collection_outlineButton'], [class*='CartDrawer_secondaryButton'], [class*='CartDrawer_viewCart'], [class*='Home_pillOutline'], [class*='Checkout_couponApplyBtn']) {
+  border-color: var(--s-primary, #5f259f) !important;
+  color: var(--s-primary, #5f259f) !important;
+  font-weight: 700;
+}
+
+/* Product names, sizes, filter rows, section labels: normal case (the home shows names this way). */
+body:has([data-store-pages='retail'])
+  :is(
+    [class*='Collection_name'],
+    [class*='Collection_optionRow'],
+    [class*='ProductDetails_optionLabel'],
+    [class*='ProductDetails_brand'],
+    [class*='Checkout_sectionTitle'],
+    [class*='Checkout_formLabel']
+  ) {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+body:has([data-store-pages='retail']) :is([class*='Collection_name'], [class*='ProductDetails_optionLabel'], [class*='Checkout_sectionTitle']) {
+  font-weight: 700;
+}
+
+/* "Sold out" and other dark stickers on product photos: the store's colour, like the home's. */
+body:has([data-store-pages='retail']) [class*='Collection_badgeDark'] {
+  border-radius: 4px;
+  background: var(--s-primary, #5f259f) !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  font-weight: 700;
+}
+
+/* The phone tab bar (Home / Shop) in the store's colour when active. */
+body:has([data-store-pages='retail']) [class*='Listing_mobileNavItemActive'] {
+  color: var(--s-primary, #5f259f) !important;
+}
+
+/* Readable sizes once the spaced capitals are gone. */
+body:has([data-store-pages='retail']) [class*='Collection_name'] {
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+}
+
+body:has([data-store-pages='retail']) :is([class*='Collection_price'], [class*='Collection_name'] + *) {
+  font-size: 14px;
+}
+
+body:has([data-store-pages='retail'])
+  :is([class*='ProductDetails_addButton'], [class*='Checkout_placeOrderBtn'], [class*='CartDrawer_checkout'], [class*='CartDrawer_viewCart'], [class*='CartDrawer_secondaryButton'], [class*='Collection_solidButton'], [class*='Collection_outlineButton'], [class*='Home_pill']) {
+  font-size: 15px !important;
+}
+
+body:has([data-store-pages='retail']) :is([class*='ProductDetails_accordionSummary'], [class*='ProductDetails_select'], [class*='Collection_optionRow']) {
+  font-size: 15px !important;
+}

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { mockFetch, ok, profile, route } from "../../test/fetchMock";
+import { guidanceStorageKey } from "../../components/guidance/guidanceConfig";
 import { renderApp } from "../../test/renderApp";
 
 const me = route("GET", "/auth/me", () => ok(profile({ role: "ADMIN", permissions: ["orders.view", "settings.manage"] })));
@@ -24,6 +25,8 @@ describe("Return reasons settings", () => {
         return ok(rows[1]);
       }),
     );
+    // Page tips are off by default; this checks where the tip sits once they are on.
+    localStorage.setItem(guidanceStorageKey("t1", "u1"), JSON.stringify({ enabled: true, dismissed: [] }));
     renderApp("/return-reasons");
     expect(await screen.findByText("size too small")).toBeInTheDocument();
     const guidance = screen.getByText("Add a reason customers can choose when returning an order.");

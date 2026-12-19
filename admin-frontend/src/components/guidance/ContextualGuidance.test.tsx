@@ -11,10 +11,21 @@ const requests = (id = "u1") => mockFetch(
   route("GET", "/admin/orders", () => ok([], { page: 1, page_size: 20, total_items: 0, total_pages: 1 })),
 );
 const orderSearchHint = /Search by order number, customer name, phone, email, product or SKU/;
+// Page tips start off (a simple dashboard); these tests are about tips once a merchant turns them on.
+const tipsOn = (id = "u1") => localStorage.setItem(guidanceStorageKey("t1", id), JSON.stringify({ enabled: true, dismissed: [] }));
 
 describe("inline Admin guidance", () => {
+  it("starts with page tips off, so the screens stay uncluttered", async () => {
+    requests();
+    renderApp("/orders");
+    expect(await screen.findByRole("searchbox", { name: "Search orders" })).toBeInTheDocument();
+    expect(screen.queryByText(orderSearchHint)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show page guidance" })).not.toBeInTheDocument();
+  });
+
   it("shows a control hint until Got it and remembers dismissal across navigation", async () => {
     requests();
+    tipsOn();
     const app = renderApp("/orders");
     const hint = await screen.findByText(orderSearchHint);
     const search = screen.getByRole("searchbox", { name: "Search orders" });
@@ -39,6 +50,7 @@ describe("inline Admin guidance", () => {
 
   it("reopens the current page's inline hint from Help", async () => {
     requests();
+    tipsOn();
     renderApp("/orders");
     await screen.findByText(orderSearchHint);
     await userEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -48,6 +60,7 @@ describe("inline Admin guidance", () => {
 
   it("turns hints off globally, then shows dismissed hints when turned on again", async () => {
     requests();
+    tipsOn();
     let app = renderApp("/settings");
     expect(await screen.findByText(/Turn this off to hide hints/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -68,6 +81,7 @@ describe("inline Admin guidance", () => {
 
   it("resets dismissals in Settings and keeps them per admin", async () => {
     requests("u1");
+    tipsOn("u1");
     let app = renderApp("/settings");
     await screen.findByText(/Turn this off to hide hints/);
     await userEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -86,7 +100,9 @@ describe("inline Admin guidance", () => {
     app.unmount();
     requests("u2");
     renderApp("/settings");
-    expect(await screen.findByText(/Turn this off to hide hints/)).toBeInTheDocument();
+    // Another admin keeps their own choice: tips still off for them.
+    expect(await screen.findByRole("checkbox", { name: /Show page guidance/ })).not.toBeChecked();
+    expect(screen.queryByText(/Turn this off to hide hints/)).not.toBeInTheDocument();
     expect(localStorage.getItem(guidanceStorageKey("t1", "u1"))).not.toBeNull();
     expect(localStorage.getItem(guidanceStorageKey("t1", "u2"))).toBeNull();
   });

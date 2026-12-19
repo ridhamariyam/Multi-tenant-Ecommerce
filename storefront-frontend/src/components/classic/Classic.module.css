@@ -956,7 +956,15 @@
 }
 
 :global([data-skin='retail']) .drawerTop {
-  color: var(--s-primary);
+  min-height: 60px;
+  border-bottom: 1px solid var(--s-line);
+  background: #ffffff;
+  color: var(--s-dark);
+  font-size: 17px;
+}
+
+:global([data-skin='retail']) .drawerTop button {
+  color: var(--s-dark);
 }
 
 :global([data-skin='retail']) .drawerLinks a:hover,
@@ -1020,4 +1028,16 @@
 
 :global([data-skin='retail']) .payments img {
   border-radius: 4px;
+}
+
+/* "Store by Ecommee" (client stores only): quieter than the copyright beside it. */
+.footerCredit {
+  font-weight: 400;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.footerCredit a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

@@ -11,7 +11,9 @@ import { confirmOnlinePayment, deleteAddress, placeOrder, previewCheckoutFor } f
 import { initialCheckoutState } from '@/lib/orders/state';
 import { payWithRazorpay } from '@/lib/payments/razorpay';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
+import OrderOnWhatsApp from '@/components/OrderOnWhatsApp';
 import { formatMoney } from '@/lib/format';
+import { type WhatsAppOrderContact, whatsappOrderText } from '@/lib/storefront/whatsappOrder';
 import type { Address } from '@/types/addresses';
 import { PAYMENT_METHOD_LABELS, type CheckoutPreview, type Offer, type PaymentMethod } from '@/types/orders';
 
@@ -278,6 +280,7 @@ export function PaymentSection({
   codUnavailableReason,
   codFee,
   onlineUnavailableReason = null,
+  whatsappContact,
 }: {
   selected: PaymentMethod;
   onSelect: (method: PaymentMethod) => void;
@@ -287,8 +290,11 @@ export function PaymentSection({
   /** Set when this store has not connected an online payment account. */
   onlineUnavailableReason?: string | null;
   codFee: string | null;
+  /** What the shopper has typed so far, added to the WhatsApp order while the store takes no payment here. */
+  whatsappContact?: WhatsAppOrderContact;
 }) {
   const brand = useBrand();
+  const { items: cartItems } = useCart();
   // A client store lists only the ways it is paid; the demo keeps the full list as it always showed.
   const clientStore = isClientStore(brand.slug);
   const options = clientStore
@@ -309,8 +315,32 @@ export function PaymentSection({
               <p className={styles.methodTitle}>Online orders open soon</p>
               <p className={styles.methodDesc}>
                 {brand.name} isn&apos;t taking payments online just yet.
-                {brand.site?.whatsapp ? ` Message us on WhatsApp at ${brand.site.whatsapp} to order.` : ''}
+                {brand.site?.whatsapp
+                  ? clientStore
+                    ? ' Send your order to us on WhatsApp: everything in your cart, with your details, is written for you.'
+                    : ` Message us on WhatsApp at ${brand.site.whatsapp} to order.`
+                  : ''}
               </p>
+              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && (
+                <OrderOnWhatsApp
+                  solid
+                  label="Send order on WhatsApp"
+                  number={brand.site.whatsapp}
+                  text={whatsappOrderText({
+                    lines: cartItems.map(item => ({
+                      name: item.product_name,
+                      option: item.variant_name && item.variant_name !== item.product_name ? item.variant_name : null,
+                      quantity: item.quantity,
+                      price: formatMoney(item.unit_price, STOREFRONT_CURRENCY),
+                    })),
+                    total: formatMoney(
+                      cartItems.reduce((sum, item) => sum + Number(item.subtotal), 0).toFixed(2),
+                      STOREFRONT_CURRENCY,
+                    ),
+                    contact: whatsappContact,
+                  })}
+                />
+              )}
             </div>
           </div>
         )}

@@ -99,13 +99,9 @@ export interface BasicEntry extends NavItem {
 // The Basic console: one flat list of what Basic includes (spec 2026-12-12-basic-console).
 // Each entry and tab keeps the permission of the matching NAV_GROUPS item.
 export const BASIC_NAV: BasicEntry[] = [
-  {
-    path: "/", label: "Home", permission: P.dashboard,
-    tabs: [
-      { path: "/", label: "Dashboard", permission: P.dashboard },
-      { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
-    ],
-  },
+  { path: "/", label: "Home", permission: P.dashboard },
+  // Its own menu entry, not a card or tab on Home (2026-12-19: keep the dashboard simple).
+  { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
   {
     path: "/orders", label: "Orders", permission: P.ordersView,
     tabs: [
@@ -134,7 +130,7 @@ export const BASIC_NAV: BasicEntry[] = [
   {
     path: "/payments", label: "Payments", permission: P.paymentsView,
     tabs: [
-      { path: "/payments", label: "Payments received", permission: P.paymentsView },
+      { path: "/payments", label: "Received", permission: P.paymentsView },
       { path: "/cod", label: "Cash on delivery", permission: P.paymentsView },
       { path: "/online-payments", label: "Online payments", permission: P.settingsView },
     ],

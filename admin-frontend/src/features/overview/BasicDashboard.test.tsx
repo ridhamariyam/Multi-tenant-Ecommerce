@@ -39,7 +39,7 @@ describe("Basic dashboard", () => {
     expect(within(tiles).getByText("Today's sales").closest("li")).toHaveTextContent("₹2,398");
     expect(within(tiles).getByText("Orders to pack").closest("li")).toHaveTextContent("7");
     expect(within(tiles).getByText("Products").closest("li")).toHaveTextContent("42");
-    expect(within(tiles).getByText("Out of stock").closest("li")).toHaveTextContent("5");
+    expect(within(tiles).getByText("Sizes sold out").closest("li")).toHaveTextContent("5");
   });
 
   it("asks to connect Razorpay until it is connected", async () => {

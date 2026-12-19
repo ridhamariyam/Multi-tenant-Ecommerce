@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Hanken_Grotesk } from "next/font/google";
 import "../index.css";
 import "../screens/admin.css";
 import "../screens/ecommee-theme.css";
+import "../screens/simple.css";
 
 export const metadata: Metadata = {
   title: "Ecommee dashboard",

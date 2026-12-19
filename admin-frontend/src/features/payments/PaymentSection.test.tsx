@@ -22,7 +22,7 @@ describe("Payments page", () => {
       route("GET", "/admin/payments", () => page([payment({ remittance_reference: "BANK-42" })])),
     );
     renderApp("/payments");
-    const idButton = await screen.findByRole("button", { name: "4f6553b0…ea11" });
+    const idButton = await screen.findByRole("button", { name: /Payment 4f6553b0…ea11,/ });
     expect(idButton).toHaveAttribute("title", paymentId);
     expect(screen.getByRole("link", { name: "View order" })).toHaveAttribute("href", `/orders/${orderId}`);
     expect(screen.queryByText(/CCAvenue merchant credentials are not configured/)).not.toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("Payments page", () => {
     // The loader requests page_size=100; this fixture simulates two API pages.
     // Its first page reports two pages while retaining the actual records.
     renderApp("/payments");
-    expect(await screen.findByRole("button", { name: "cod-pending" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Payment cod-pending,/ })).toBeInTheDocument();
     expect(screen.queryByText(/CCAvenue merchant credentials are not configured/)).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Payment status" }), "PAID");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Payment method" }), "PREPAID");
@@ -54,11 +54,11 @@ describe("Payments page", () => {
     fireEvent.change(screen.getByLabelText("Payment from date"), { target: { value: "2026-10-01" } });
     fireEvent.change(screen.getByLabelText("Payment to date"), { target: { value: "2026-10-31" } });
     await userEvent.type(screen.getByRole("searchbox", { name: "Search payment or order ID" }), "prepaid");
-    expect(screen.getByRole("button", { name: "prepaid-paid" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "cod-pending" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Payment prepaid-paid,/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payment cod-pending,/ })).not.toBeInTheDocument();
     expect(screen.getByText("Page 1 of 1 (1 items)")).toBeInTheDocument();
     expect(calls.filter((call) => call.url.pathname.endsWith("/admin/payments")).every((call) => !call.url.searchParams.has("status"))).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Page 1 of 1 (3 items)")).toBeInTheDocument();
   });
 
@@ -75,11 +75,13 @@ describe("Payments page", () => {
       route("GET", "/admin/integrations", () => ok([])),
     );
     renderApp("/payments");
-    expect(await screen.findByText("Partial refund amounts unavailable")).toBeInTheDocument();
+    // Three plain numbers: received, waiting, failed (no refund totals it cannot know).
+    expect(await screen.findByText("Waiting for payment")).toBeInTheDocument();
+    expect(screen.queryByText("Partial refund amounts unavailable")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Payment from date"), { target: { value: "2026-10-01" } });
     const summary = screen.getByLabelText("Payment summary");
-    expect(within(summary).getByText("INR 200.00")).toBeInTheDocument();
-    expect(within(summary).getByText("Partial refund amounts unavailable")).toBeInTheDocument();
+    expect(within(summary).getByText("₹200.00")).toBeInTheDocument();
+    expect(within(summary).getByText("Failed").closest(".payment-summary")).toHaveTextContent("1");
     fireEvent.change(screen.getByLabelText("Payment to date"), { target: { value: "2026-09-01" } });
     expect(screen.getByRole("alert")).toHaveTextContent("End date must be on or after start date.");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -91,10 +93,10 @@ describe("Payments page", () => {
       payment({ id: "cod-pay", provider: "COD", status: "PENDING" }),
     ])));
     renderApp("/payments");
-    expect(await screen.findByRole("button", { name: "gw-paid" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Payment gw-paid,/ })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Payment method" }), "RAZORPAY");
-    expect(screen.getByRole("button", { name: "gw-paid" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "cod-pay" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Payment gw-paid,/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Payment cod-pay,/ })).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Razorpay" })).toBeInTheDocument();
   });
 

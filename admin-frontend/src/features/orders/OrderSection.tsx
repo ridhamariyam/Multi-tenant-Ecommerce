@@ -130,10 +130,9 @@ function OrderSection() {
     <div className="record-page orders-page">
       <PageHeader
         title="Orders"
-        subtitle="Manage order fulfilment and shipping labels"
-        actions={
+        actions={selectedRows.length > 0 && (
           <>
-            {selectedRows.length > 0 && <button onClick={() => setSelected({})}>Clear selection</button>}
+            <button onClick={() => setSelected({})}>Clear selection</button>
             <button
               className="primary"
               disabled={eligibleSelected.length === 0 || tooMany || action.busy}
@@ -142,7 +141,7 @@ function OrderSection() {
               Print {eligibleSelected.length || ""} shipping label{eligibleSelected.length === 1 ? "" : "s"}
             </button>
           </>
-        }
+        )}
       />
       <StatusMessage status={action.status} />
       {ineligible.length > 0 && <div className="status status-error label-selection-warning" role="alert">
@@ -154,7 +153,6 @@ function OrderSection() {
         })}>Clear invalid selections</button>
       </div>}
       {tooMany && <div className="status status-error" role="alert">Select no more than 100 orders for one label PDF.</div>}
-      <p className="muted">Select confirmed, processing, packed, shipped or out-for-delivery orders for shipping labels (up to 100).</p>
       <form className="filters record-responsive-filters" onSubmit={submitSearch}>
         <div className="record-search-row"><GuidedControl className="guided-control--wide" hint="Search by order number, customer name, phone, email, product or SKU." dismissible><input type="search" placeholder="Search orders…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search orders" maxLength={100} /></GuidedControl>
           <button type="submit">Search</button></div>
@@ -252,7 +250,7 @@ function OrderResults({ query, queryKey, selected, setSelected, onPageChange }: 
               });
             }}
           />
-          Select all eligible on this page <span className="muted">({eligiblePageRows.length} eligible)</span>
+          Select orders to print shipping labels <span className="muted">({eligiblePageRows.length} ready)</span>
         </label></GuidedControl>}
         {selectionNotice?.key === queryKey && <p className="muted label-selection-notice" role="status">{selectionNotice.message}</p>}
         <DataTable
@@ -271,14 +269,23 @@ function OrderResults({ query, queryKey, selected, setSelected, onPageChange }: 
                 <input type="checkbox" aria-label={`Select ${o.order_number}`} title={canPrintLabel(o) ? undefined : "Shipping labels are unavailable for this order status"} disabled={!canPrintLabel(o)} checked={o.id in selected} onClick={(e) => e.stopPropagation()} onChange={() => toggle(o)} />
               ),
             },
-            { key: "order_number", header: "Order", render: (o) => <Link to={`/orders/${o.id}`} title="Open order and customer details" onClick={(e) => e.stopPropagation()}>{o.order_number}</Link> },
-            { key: "created_at", header: "Placed", render: (o) => formatDate(o.created_at) },
+            {
+              key: "order_number",
+              header: "Order",
+              render: (o) => (
+                <span className="order-cell">
+                  <Link to={`/orders/${o.id}`} title="Open order and customer details" onClick={(e) => e.stopPropagation()}>{o.order_number}</Link>
+                  <span className="muted">{formatDate(o.created_at)}</span>
+                </span>
+              ),
+            },
             { key: "status", header: "Status", render: (o) => <Badge value={o.status} /> },
-            { key: "payment_method", header: "Method", render: (o) => paymentMethodLabel(o.payment_method) },
-            { key: "payment_status", header: "Payment", render: (o) => <Badge value={o.payment_status} /> },
-            { key: "tracking_number", header: "Tracking" },
+            {
+              key: "payment_status",
+              header: "Payment",
+              render: (o) => <span className="order-payment">{paymentMethodLabel(o.payment_method)} <Badge value={o.payment_status} /></span>,
+            },
             { key: "total_amount", header: "Total", align: "right", render: (o) => formatMoney(o.total_amount, o.currency) },
-            { key: "actions", header: "Actions", render: (o) => <Link className="order-row-action" to={`/orders/${o.id}`} onClick={(e) => e.stopPropagation()}>View</Link> },
           ]}
         />
         <Pagination meta={loading ? null : meta} onPageChange={onPageChange} />

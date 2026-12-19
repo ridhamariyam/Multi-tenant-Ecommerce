@@ -232,6 +232,22 @@ export default function GuestCheckout({ availableOffers, promises }: { available
     </div>
   );
 
+  // A client store with an empty bag: say so and point back to the shop, not an address form that can't be sent.
+  // (The demo keeps its page exactly as it was.)
+  if (cartItems.length === 0 && !placed && brand.slug !== DEMO_STORE_SLUG) {
+    return (
+      <div className={styles.page}>
+        <div className={`${styles.container} ${styles.emptyBag}`}>
+          <h1 className={styles.heading}>Your cart is empty</h1>
+          <p className={styles.subtitle}>Add something you like, then come back here to order.</p>
+          <Link href="/products" className={styles.placeOrderBtn}>
+            Continue shopping
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <form onSubmit={submit} className={styles.container} noValidate={false}>
@@ -322,6 +338,15 @@ export default function GuestCheckout({ availableOffers, promises }: { available
               codUnavailableReason={codUnavailable}
               codFee={codFee}
               onlineUnavailableReason={brand.onlinePayments ? null : 'Not offered by this store yet'}
+              whatsappContact={{
+                name: fields.name.trim(),
+                phone: fields.phone.trim(),
+                email: fields.email.trim(),
+                address: [fields.address_line_1, fields.address_line_2, fields.city, fields.state, fields.postal_code]
+                  .map(part => part.trim())
+                  .filter(Boolean)
+                  .join(', '),
+              }}
             />
           </div>
 

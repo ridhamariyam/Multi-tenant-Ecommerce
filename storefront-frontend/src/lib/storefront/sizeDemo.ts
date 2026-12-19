@@ -93,6 +93,10 @@ export interface ClassicFooterDemo {
   payments: { src: string; alt: string }[];
   /** A small mark before the copyright line; left out, none. */
   logo?: { src: string; alt: string };
+  /** A client store: a small "Store by Ecommee" line beside the copyright. Left out (the demo): none. */
+  credit?: boolean;
+  /** A client store's WhatsApp number: the floating "chat with us" button on every page but checkout. */
+  whatsapp?: string;
 }
 
 export interface SizeDemo {

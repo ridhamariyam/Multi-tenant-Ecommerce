@@ -59,7 +59,7 @@ const OVERVIEW = {
   },
 };
 
-const BASIC_MENU = ["Home", "Orders", "Products", "Reviews", "My store", "Payments", "Delivery", "Plan & billing"];
+const BASIC_MENU = ["Home", "Setup checklist", "Orders", "Products", "Reviews", "My store", "Payments", "Delivery", "Plan & billing"];
 // Pro's screens are listed on Basic with a lock ("Available on Pro").
 const LOCKED = ["Abandoned carts", "Ads tracking", "Instagram & Google", "Coupons", "Customer accounts", "Staff logins", "Own domain"];
 

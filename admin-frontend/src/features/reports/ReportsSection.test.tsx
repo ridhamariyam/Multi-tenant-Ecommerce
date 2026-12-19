@@ -35,7 +35,7 @@ describe("Reports & Analytics", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Overview", "Sales", "Products", "Customers", "Payments", "Returns"]);
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     await screen.findByRole("figure", { name: "Booked order value trend" });
-    expect(screen.getByText("Gross sales").parentElement).toHaveTextContent("INR 210.00");
+    expect(screen.getByText("Gross sales").parentElement).toHaveTextContent("₹210.00");
     expect(screen.getByText("Refunds").parentElement).toHaveTextContent("Unavailable");
     expect(screen.getByRole("img", { name: /Booked order value trend/ })).toBeInTheDocument();
   });
@@ -114,7 +114,7 @@ describe("Reports & Analytics", () => {
     await screen.findByRole("heading", { name: "Contact" });
     expect(screen.getByText("buyer@example.com")).toBeInTheDocument();
     expect(screen.getByText("10 Main Road", { exact: false })).toBeInTheDocument();
-    expect(screen.getByText("Total spent").parentElement).toHaveTextContent("INR 350.00");
+    expect(screen.getByText("Total spent").parentElement).toHaveTextContent("₹350.00");
     expect(screen.getByRole("heading", { name: "Order history" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "ZN-1" })).toBeInTheDocument();
   });

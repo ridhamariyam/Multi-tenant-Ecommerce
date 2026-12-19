@@ -104,6 +104,7 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
               <img className={styles.footerLogo} src={demo.logo.src} alt={demo.logo.alt} />
             )}
             <p>{demo.copyright}</p>
+            {demo.credit && <EcommeeCredit />}
             {demo.region && (
               <span className={styles.footerRegion}>
                 <UkFlag /> {demo.region} <ChevronGlyph size={12} direction="down" />
@@ -122,7 +123,25 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
           )}
         </div>
       </footer>
+      {demo.whatsapp && <WhatsAppButton number={demo.whatsapp} storeName={demoStoreName(demo)} />}
     </div>
+  );
+}
+
+/** The store's name for the WhatsApp greeting: the copyright line without its "© 2026" and "All rights reserved". */
+function demoStoreName(demo: ClassicFooterDemo): string {
+  return demo.copyright.replace(/^©\s*\d{4}\s*/, '').replace(/\.?\s*All rights reserved\.?$/i, '').trim() || 'us';
+}
+
+/** "Store by Ecommee": the platform's small credit line in a client store's footer. */
+function EcommeeCredit() {
+  return (
+    <p className={styles.footerCredit}>
+      Store by{' '}
+      <a href="https://ecommee.online" target="_blank" rel="noopener">
+        Ecommee
+      </a>
+    </p>
   );
 }
 
@@ -214,7 +233,7 @@ function StoreFooter() {
         <div className={styles.footerBottom}>
           <p>{site?.copyright || `© ${year} ${brand.name}`}</p>
           <p>
-            Store by <a href="https://ecommee.online" target="_blank" rel="noopener noreferrer">Ecomme</a>
+            Store by <a href="https://ecommee.online" target="_blank" rel="noopener noreferrer">Ecommee</a>
           </p>
         </div>
       </footer>

@@ -6,7 +6,6 @@ import { useAuth } from "../../auth/AuthContext";
 import { P } from "../../auth/permissions";
 import { useApi } from "../../hooks/useApi";
 import { useElementWidth } from "../../hooks/useElementWidth";
-import SetupCard from "../setup/SetupCard";
 import { utcDate } from "./dashboardData";
 import type { SalesReport } from "./dashboardData";
 import "./basic-dashboard.css";
@@ -48,7 +47,7 @@ export default function BasicDashboard() {
     { label: "Today's sales", value: rupees(d.insights?.comparison.today_revenue ?? 0), tone: "blue", to: "/orders" },
     { label: "Orders to pack", value: (attention?.new_orders ?? 0) + (attention?.awaiting_packing ?? 0), tone: "orange", to: "/orders" },
     { label: "Products", value: d.products.total, tone: "aqua", to: "/products" },
-    { label: "Out of stock", value: d.inventory.out_of_stock_count, tone: "pink", to: "/inventory" },
+    { label: "Sizes sold out", value: d.inventory.out_of_stock_count, tone: "pink", to: "/inventory" },
   ] : [];
 
   return (
@@ -67,8 +66,6 @@ export default function BasicDashboard() {
           <Link className="btn primary" to="/online-payments">Connect Razorpay</Link>
         </section>
       )}
-
-      <SetupCard />
 
       {overview.error && <div className="status status-error" role="alert">Your numbers couldn't load. <button type="button" className="link" onClick={overview.reload}>Try again</button></div>}
       {overview.loading && !d && <p className="state" role="status">Loading…</p>}
