@@ -213,9 +213,9 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
         return await platform.post("/api/v1/billing/razorpay/webhook", content=body,
                                    headers={"Content-Type": "application/json", "X-Razorpay-Signature": sig, "X-Razorpay-Event-Id": event_id})
 
-    await charged("evt_c1", "pay_first", 1649000)
-    await charged("evt_c1", "pay_first", 1649000)  # retry
-    await charged("evt_c2", "pay_first", 1649000)  # same payment, new event id
+    await charged("evt_c1", "pay_first", 1798900)
+    await charged("evt_c1", "pay_first", 1798900)  # retry
+    await charged("evt_c2", "pay_first", 1798900)  # same payment, new event id
     payments = (await session.scalars(select(PlanPayment).where(PlanPayment.tenant_id == brand.id))).all()
 
     assert len(payments) == 1
