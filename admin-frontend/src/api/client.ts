@@ -16,7 +16,7 @@ import {
 } from "../utils/storage";
 
 // The backend resolves the store (tenant) from this host, so it must be the
-// Ecomme API's own domain in production. Configure with NEXT_PUBLIC_API_ORIGIN.
+// Ecommee API's own domain in production. Configure with NEXT_PUBLIC_API_ORIGIN.
 export const BACKEND_ORIGIN: string =
   process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://localhost:58000";
 // Browser requests stay same-origin; Next rewrites /api/v1 to BACKEND_ORIGIN.

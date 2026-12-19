@@ -169,7 +169,7 @@ function ClientDialog({ client, people, onClose, onSaved }: { client: Client; pe
       <label className="checkbox"><input type="checkbox" checked={exempt} onChange={(e) => setExempt(e.target.checked)} /> Exempt from billing, limits and pausing (demo store)</label>
       <p className="muted">Extras are for Custom clients. A switch left unset follows the plan.</p>
       <div className="platform-plan-features">
-        {[...extras.map((f) => ({ key: f.key, label: f.label })), ...storefrontSwitches.map((k) => ({ key: k, label: k === "whatsapp_order_button" ? "Order on WhatsApp button" : "“Powered by Ecomme” footer" }))].map((f) => (
+        {[...extras.map((f) => ({ key: f.key, label: f.label })), ...storefrontSwitches.map((k) => ({ key: k, label: k === "whatsapp_order_button" ? "Order on WhatsApp button" : "“Powered by Ecommee” footer" }))].map((f) => (
           <label key={f.key} className="checkbox">
             <select
               value={f.key in overrides ? (overrides[f.key] ? "on" : "off") : "plan"}

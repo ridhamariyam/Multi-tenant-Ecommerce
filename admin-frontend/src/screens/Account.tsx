@@ -12,11 +12,11 @@ import ContextualGuidance from "../components/guidance/ContextualGuidance";
 
 export function Profile() {
   const { user, merchant } = useAuth();
-  // Signed in with an Ecomme account: its name and phone are the ones to show and edit.
+  // Signed in with an Ecommee account: its name and phone are the ones to show and edit.
   const name = merchant?.name ?? user?.name;
   const phone = merchant ? merchant.phone : user?.phone;
   return <>
-    <PageHeader title="Profile" subtitle="Your Ecomme workspace account" />
+    <PageHeader title="Profile" subtitle="Your Ecommee workspace account" />
     <div className="panel account-panel"><dl className="account-fields">
       <div><dt>Name</dt><dd>{name || "—"}</dd></div>
       <div><dt>Email</dt><dd>{merchant?.email || user?.email || "—"}</dd></div>
@@ -112,7 +112,7 @@ export function Settings() {
     { label: "Integrations", to: "/integrations", permission: P.settingsView },
   ].filter((item) => can(item.permission));
   return <>
-    <PageHeader title="Settings" subtitle="Manage your Ecomme workspace" />
+    <PageHeader title="Settings" subtitle="Manage your Ecommee workspace" />
     <div className="panel account-panel"><div className="account-settings-links">
       <Link to="/profile">Your profile <span aria-hidden="true">↗</span></Link>
       {destinations.map((item) => <Link key={item.to} to={item.to}>{item.label}<span aria-hidden="true">↗</span></Link>)}

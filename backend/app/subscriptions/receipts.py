@@ -1,4 +1,4 @@
-"""A simple payment receipt PDF for a plan payment (from Ecomme to the brand).
+"""A simple payment receipt PDF for a plan payment (from Ecommee to the brand).
 
 No GST lines while the platform's plan tax is 0%: the receipt shows a tax
 line only when tax was actually charged. Helvetica has no rupee sign, so
@@ -32,7 +32,7 @@ def rs(paise: int) -> str:
 def build_receipt(payment: PlanPayment, brand_name: str, plan_name: str, refunds: list[tuple[str, int]]) -> bytes:
     out = io.BytesIO()
     doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=18 * mm, bottomMargin=18 * mm,
-                            title=f"Receipt {payment.receipt_number}", author="Ecomme")
+                            title=f"Receipt {payment.receipt_number}", author="Ecommee")
     rows = [["Description", "Amount"]]
     if payment.kind == "plan":
         rows.append([f"{plan_name} plan, {payment.billing_period} ({payment.period_start:%d %b %Y} to {payment.period_end:%d %b %Y})", rs(payment.subscription_amount)])
@@ -56,7 +56,7 @@ def build_receipt(payment: PlanPayment, brand_name: str, plan_name: str, refunds
     ]))  # fmt: skip
     method = "Razorpay" if payment.provider == "razorpay" else "Recorded payment"
     story = [
-        Paragraph("Ecomme", _styles["Title"]),
+        Paragraph("Ecommee", _styles["Title"]),
         Paragraph("Payment receipt", _styles["Heading2"]),
         Paragraph(f"Receipt no. {escape(payment.receipt_number)}", _styles["Normal"]),
         Paragraph(f"Date {payment.paid_at:%d %b %Y}", _styles["Normal"]),

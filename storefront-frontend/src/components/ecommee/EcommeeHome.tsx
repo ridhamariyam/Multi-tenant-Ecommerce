@@ -8,7 +8,7 @@ import styles from './Ecommee.module.css';
 import { FAQ } from './faq';
 import Pricing from './Pricing';
 
-/** What every plan has, Basic included ("Ecomme plans and how it works"). */
+/** What every plan has, Basic included ("Ecommee plans and how it works"). */
 const BASIC_HAS = [
   { title: 'A store matched to your brand', text: 'Our template, with banners and sections redesigned in your colours and style. Fast on any phone.' },
   { title: 'Online payments', text: 'UPI, cards and net banking through your own Razorpay account, paid straight to your bank.' },

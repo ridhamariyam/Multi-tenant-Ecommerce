@@ -14,7 +14,7 @@ export interface PaymentGateway {
   has_webhook_secret: boolean;
   verified_at: string | null;
   webhook_url: string;
-  /** False until "Connect with Razorpay" is approved: the Ecomme team enters keys; merchants ask for help. */
+  /** False until "Connect with Razorpay" is approved: the Ecommee team enters keys; merchants ask for help. */
   merchant_keys?: boolean;
   /** "Connect with Razorpay" (OAuth) is switched on. */
   oauth?: boolean;

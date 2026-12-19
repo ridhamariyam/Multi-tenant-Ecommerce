@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     # Platform feature flags for parked features (app.core.flags): off by default.
     feature_shiprocket: bool = False
     feature_ai_studio: bool = False
-    # "Not included right now" (Ecomme plans): parked, off for every plan.
+    # "Not included right now" (Ecommee plans): parked, off for every plan.
     feature_whatsapp_api: bool = False  # automatic WhatsApp messages (per-message cost)
     feature_sms_otp: bool = False  # phone OTP sign-in (per-SMS cost)
     feature_video_uploads: bool = False
@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # Basic merchants may move themselves to Pro from the console (off: they
     # message the team, who switch the plan; mid-period pricing comes later).
     merchant_self_upgrade: bool = False
-    # "Connect with Razorpay" partner app (empty until Razorpay approves Ecomme).
+    # "Connect with Razorpay" partner app (empty until Razorpay approves Ecommee).
     razorpay_oauth_client_id: str | None = None
     razorpay_oauth_redirect_url: str | None = None
 
@@ -264,7 +264,7 @@ class Settings(BaseSettings):
     # Run tasks inline instead of through the broker (tests).
     celery_task_always_eager: bool = False
 
-    seed_tenant_name: str = "Ecomme"
+    seed_tenant_name: str = "Ecommee"
     seed_tenant_slug: str = "zeen"
     seed_tenant_currency: str = DEFAULT_CURRENCY
     seed_tenant_domain: str = "localhost"
@@ -317,11 +317,11 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("email_from_address", "smtp_from_email"),
     )
     email_from_name: str = Field(
-        default="Ecomme",
+        default="Ecommee",
         validation_alias=AliasChoices("email_from_name", "smtp_from_name"),
     )
     email_max_attempts: int = Field(default=6, ge=1, le=20)
-    # "clients": only Ecomme -> client (merchant) emails are queued and sent;
+    # "clients": only Ecommee -> client (merchant) emails are queued and sent;
     # shopper emails (order confirmations, cart reminders...) are held back
     # until brands send from their own address. "all": every email.
     email_audience: Literal["all", "clients"] = "all"

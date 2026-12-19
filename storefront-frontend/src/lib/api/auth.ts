@@ -12,7 +12,7 @@ export interface SignInMethods {
 }
 
 export const authApi = {
-  /** Exchange the MSG91 widget's verified token for an Ecomme session. */
+  /** Exchange the MSG91 widget's verified token for an Ecommee session. */
   widgetLogin(accessToken: string): Promise<TokenPair> {
     return apiRequest<TokenPair>('/auth/widget/login', {
       method: 'POST',

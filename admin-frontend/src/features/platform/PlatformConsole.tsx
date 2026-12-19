@@ -52,7 +52,7 @@ const TAB_LABELS: Record<Tab, string> = {
 const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "applications", "brands", "domains", "plans", "system"];
 
 /**
- * The Ecomme operator console: platform totals, brands (suspend / reinstate)
+ * The Ecommee operator console: platform totals, brands (suspend / reinstate)
  * and custom domains (DNS check, manual approval). Counts only -- brands'
  * orders and customers are not visible here. Every action is written to the
  * affected brand's activity log.
@@ -68,7 +68,7 @@ export default function PlatformConsole() {
   return (
     <div className="brands-page platform-page">
       <header className="brands-header">
-        <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">PLATFORM</span></div>
+        <div className="login-wordmark"><span className="brand-name">Ecommee</span><span className="brand-caption">PLATFORM</span></div>
         <div className="brands-account">
           <a href="/admin/brands">My brands</a>
           <span className="muted">{merchant.email}</span>

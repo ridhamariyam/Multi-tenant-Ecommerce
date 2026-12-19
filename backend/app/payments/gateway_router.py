@@ -34,7 +34,7 @@ class GatewayRead(BaseModel):
     has_webhook_secret: bool
     verified_at: datetime | None
     webhook_url: str
-    # False until Razorpay approves "Connect with Razorpay": the Ecomme team
+    # False until Razorpay approves "Connect with Razorpay": the Ecommee team
     # enters keys (super admin); merchants ask for help instead.
     merchant_keys: bool = False
     # "Connect with Razorpay" (OAuth) is switched on for this platform.
@@ -102,12 +102,12 @@ async def put_gateway(
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
 ) -> ApiResponse[GatewayRead]:
-    # Until Razorpay approves Ecomme as a Technology Partner ("Connect with
+    # Until Razorpay approves Ecommee as a Technology Partner ("Connect with
     # Razorpay"), merchants don't enter API keys: the team does, from the super
     # admin, after a "Request help connecting Razorpay". Saved keys keep working.
     if not get_settings().merchant_razorpay_keys:
         raise PermissionDeniedError(
-            "Razorpay is connected by the Ecomme team. Use \"Request help connecting Razorpay\" and we'll set it up.",
+            "Razorpay is connected by the Ecommee team. Use \"Request help connecting Razorpay\" and we'll set it up.",
             error_code=CommonErrorCode.FEATURE_DISABLED,
             details=[{"reason": "razorpay_by_team"}],
         )
@@ -131,7 +131,7 @@ async def delete_gateway(
 ) -> ApiResponse[GatewayRead]:
     if not get_settings().merchant_razorpay_keys:
         raise PermissionDeniedError(
-            "Razorpay is managed by the Ecomme team. Message us on WhatsApp to change or disconnect it.",
+            "Razorpay is managed by the Ecommee team. Message us on WhatsApp to change or disconnect it.",
             error_code=CommonErrorCode.FEATURE_DISABLED,
             details=[{"reason": "razorpay_by_team"}],
         )
@@ -143,7 +143,7 @@ async def delete_gateway(
 
 
 # ------------------------------------------------- "Connect with Razorpay" (OAuth)
-# Ready behind the razorpay_oauth switch for when Razorpay approves Ecomme as a
+# Ready behind the razorpay_oauth switch for when Razorpay approves Ecommee as a
 # Technology Partner. Until then it answers FEATURE_DISABLED and the team enters
 # keys from the super admin. The token exchange is finished once the partner
 # app's client id/secret and redirect URL exist.

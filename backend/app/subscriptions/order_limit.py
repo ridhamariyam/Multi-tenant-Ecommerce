@@ -108,7 +108,7 @@ async def _nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID) -> None:
 
 
 async def _tell_team(session: AsyncSession, tenant_id: uuid.UUID, used: int, cap: int, mark: int) -> None:
-    """The Ecomme team's inbox: once per store, month and mark (80% / 100%)."""
+    """The Ecommee team's inbox: once per store, month and mark (80% / 100%)."""
     from app.lifecycle.models import NOTE_ORDER_LIMIT
     from app.lifecycle.service import notify
     from app.subscriptions.entitlements import current_period_key

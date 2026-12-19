@@ -1,4 +1,4 @@
-"""Tell the Ecomme team about clients billed by hand whose payment is overdue.
+"""Tell the Ecommee team about clients billed by hand whose payment is overdue.
 
     python -m app.commands.missed_payments   # one pass (the scheduler runs it hourly)
 

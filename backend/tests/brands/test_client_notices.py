@@ -1,4 +1,4 @@
-"""Ecomme -> client account emails: welcome, payment received, trial / renewal / overdue, products used up."""
+"""Ecommee -> client account emails: welcome, payment received, trial / renewal / overdue, products used up."""
 
 from __future__ import annotations
 

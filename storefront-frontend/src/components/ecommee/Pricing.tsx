@@ -9,7 +9,7 @@ import { CUSTOM_LINES, planLines as lines } from './plans';
 import defaultStyles from './Ecommee.module.css';
 
 /**
- * The three plans from "Ecomme plans and how it works": Basic and Pro with
+ * The three plans from "Ecommee plans and how it works": Basic and Pro with
  * the prices the API sells at, and Custom, which is quoted per client.
  */
 

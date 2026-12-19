@@ -32,7 +32,7 @@ class Feature(str, Enum):
     """Everything a plan can switch on or off. The API checks these, not the console.
 
     Which plan gets what is set once, below (BASIC_FEATURES, PRO_FEATURES,
-    EXTRA_FEATURES, NOT_INCLUDED_FEATURES), from "Ecomme plans and how it works".
+    EXTRA_FEATURES, NOT_INCLUDED_FEATURES), from "Ecommee plans and how it works".
     """
 
     # Every plan (Basic and up).
@@ -68,7 +68,7 @@ class Feature(str, Enum):
     PHONE_OTP = "phone_otp"
     AI_STUDIO = "ai_studio"
     AI_CHAT = "ai_chat"
-    # Switched off completely (against Ecomme's terms): no plan has it.
+    # Switched off completely (against Ecommee's terms): no plan has it.
     FIRST_MONTH_REFUND = "first_month_refund"
 
 
@@ -135,7 +135,7 @@ FEATURE_DESCRIPTIONS = {
     Feature.AI_CHAT.value: "A chat on your store that helps shoppers find products.",
     Feature.FIRST_MONTH_REFUND.value: "Not offered.",
 }
-# The plans, as in "Ecomme plans and how it works" (single source of truth).
+# The plans, as in "Ecommee plans and how it works" (single source of truth).
 # Basic: one brand-matched template on an Ecommee subdomain, guest checkout,
 # COD, Razorpay (the merchant's own account), Order on WhatsApp, order
 # dashboard with simple reports, priority WhatsApp support, "Powered by Ecommee",
@@ -265,7 +265,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
 PLAN_SETUP_DAYS = {"BASIC": 7, "PRO": 10, "CUSTOM": 30}
 PLAN_FREE_REVISIONS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 RETIRED_TO = {"GROWTH": "PRO"}  # plan code -> where its stores moved
-# Ecomme's WhatsApp support number (merchant console button, upgrade prompts).
+# Ecommee's WhatsApp support number (merchant console button, upgrade prompts).
 SUPPORT_WHATSAPP = "919037206737"
 
 PUBLIC_PLAN_CODES = ("BASIC",)

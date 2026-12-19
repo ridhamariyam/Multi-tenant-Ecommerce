@@ -44,7 +44,7 @@ def is_configured() -> bool:
     return bool(get_settings().smtp_host)
 
 
-# Emails from Ecomme to a brand's owner or team (never to shoppers).
+# Emails from Ecommee to a brand's owner or team (never to shoppers).
 CLIENT_KINDS = frozenset({
     "account-created", "merchant-password-reset", "merchant-invite", "application-live", "application-changes",
     "payment-received", "pack-receipt", "trial-ending", "renewal-due", "payment-overdue",

@@ -174,7 +174,7 @@ class BillingRead(BaseModel):
     # The features this store has now (plan, then per-store switches, minus
     # anything not offered): what the console unlocks.
     enabled_features: list[str] = []
-    # The Ecomme support WhatsApp number (digits, with country code).
+    # The Ecommee support WhatsApp number (digits, with country code).
     support_whatsapp: str = ""
     # When the team paused the store by hand (missed payment), and why.
     paused_by_team: bool = False

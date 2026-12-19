@@ -41,10 +41,10 @@ from app.core.database import AsyncSessionLocal, dispose_engine
 from app.tenants.models import Tenant
 
 DEMO_DESCRIPTION = (
-    "Complete looks, styled head to toe. A sample store showing what an Ecomme "
+    "Complete looks, styled head to toe. A sample store showing what an Ecommee "
     "storefront can do: lookbooks, sizes, cash on delivery and online payment."
 )
-BRAND = "Ecomme Sample"
+BRAND = "Ecommee Sample"
 APPAREL_SIZES = ["S", "M", "L", "XL"]
 SHOE_SIZES = ["40", "41", "42", "43", "44", "45", "46"]
 STOCK_PER_SIZE = 25

@@ -132,7 +132,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       )}
       <SupportWhatsApp
         number={data.support_whatsapp}
-        message={pro && plan.code !== "PRO" ? "Hi Ecomme, I'd like to upgrade to Pro." : "Hi Ecomme, I have a question about my plan."}
+        message={pro && plan.code !== "PRO" ? "Hi Ecommee, I'd like to upgrade to Pro." : "Hi Ecommee, I have a question about my plan."}
         label={pro && plan.code !== "PRO" ? (data.self_upgrade ? "Ask about Pro on WhatsApp" : "Want Pro? Message us on WhatsApp") : "WhatsApp support"}
       />
     </section>

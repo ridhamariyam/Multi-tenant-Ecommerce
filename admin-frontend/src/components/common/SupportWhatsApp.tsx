@@ -1,11 +1,11 @@
-/** Ecomme's support line (priority support on every plan). */
+/** Ecommee's support line (priority support on every plan). */
 export const SUPPORT_WHATSAPP = "919037206737";
 
-export function supportLink(message = "Hi Ecomme, I need help with my store.", number = SUPPORT_WHATSAPP): string {
+export function supportLink(message = "Hi Ecommee, I need help with my store.", number = SUPPORT_WHATSAPP): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-/** "WhatsApp support": opens a chat with the Ecomme team, with a message ready to send. */
+/** "WhatsApp support": opens a chat with the Ecommee team, with a message ready to send. */
 export default function SupportWhatsApp({
   message,
   label = "WhatsApp support",

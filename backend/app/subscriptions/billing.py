@@ -110,7 +110,7 @@ async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan, bi
         {
             "period": "yearly" if yearly else "monthly",
             "interval": 1,
-            "item": {"name": f"Ecomme {plan.name} ({billing_period})", "amount": amount, "currency": plan.currency},
+            "item": {"name": f"Ecommee {plan.name} ({billing_period})", "amount": amount, "currency": plan.currency},
             "notes": {"plan_code": plan.code, "billing_period": billing_period, "price_before_tax": str(price)},
         },
     )
@@ -141,7 +141,7 @@ async def _custom_razorpay_plan(session: AsyncSession, tenant: Tenant, plan: Sub
         {
             "period": "yearly" if billing_period == "yearly" else "monthly",
             "interval": 1,
-            "item": {"name": f"Ecomme {tenant.name} ({billing_period})", "amount": amount, "currency": plan.currency},
+            "item": {"name": f"Ecommee {tenant.name} ({billing_period})", "amount": amount, "currency": plan.currency},
             "notes": {
                 "plan_code": plan.code,
                 "tenant_id": str(tenant.id),

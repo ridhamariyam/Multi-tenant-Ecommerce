@@ -1,5 +1,5 @@
 """Lifecycle API: the merchant's view of its store's progress and requests, and
-the Ecomme team's client list, inbox, overrides, salespeople and commissions."""
+the Ecommee team's client list, inbox, overrides, salespeople and commissions."""
 
 from __future__ import annotations
 
@@ -337,7 +337,7 @@ async def razorpay_help(data: HelpRequest, tenant: CurrentTenant, user: BrandMan
         key=f"razorpay-help:{tenant.id}:{datetime.now(timezone.utc):%Y-%m-%d}",
     )  # fmt: skip
     await session.commit()
-    return ok({"sent": True, "new": new}, message="The Ecomme team will help you connect Razorpay")
+    return ok({"sent": True, "new": new}, message="The Ecommee team will help you connect Razorpay")
 
 
 @router.post("/brand/domain-request", response_model=ApiResponse[dict], status_code=201, summary="Ask the team to set up your own domain")

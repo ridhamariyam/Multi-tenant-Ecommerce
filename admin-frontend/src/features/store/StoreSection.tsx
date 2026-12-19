@@ -234,7 +234,7 @@ function DomainsPanel({ target }: { target: string }) {
   return (
     <section className="panel store-panel" aria-labelledby="domains-title">
       <h3 id="domains-title">Custom domains</h3>
-      <p className="muted">Use your own address (for example shop.yourbrand.com) as well as your Ecomme address.</p>
+      <p className="muted">Use your own address (for example shop.yourbrand.com) as well as your Ecommee address.</p>
       {canAdd ? (
         <form className="store-domain-add" onSubmit={add} noValidate>
           <Field label="Domain" error={error}>
@@ -244,7 +244,7 @@ function DomainsPanel({ target }: { target: string }) {
         </form>
       ) : (
         <div className="store-upgrade" role="note">
-          <span>Your own domain isn't included in your plan. Your store stays at your Ecomme address.</span>
+          <span>Your own domain isn't included in your plan. Your store stays at your Ecommee address.</span>
         </div>
       )}
       <StatusMessage status={action.status} />
@@ -331,7 +331,7 @@ function DomainRow({ domain, target, onChanged }: { domain: StoreDomain; target:
         </ConfirmButton>
       </div>
       <p className="muted">
-        Add these records where you bought the domain. Your store keeps working at your Ecomme address the whole time; the
+        Add these records where you bought the domain. Your store keeps working at your Ecommee address the whole time; the
         new address goes live once all three checks below are green.
       </p>
       <div className="store-dns-table-wrap">

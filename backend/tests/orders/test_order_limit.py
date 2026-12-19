@@ -1,7 +1,7 @@
 """The monthly order limit is SOFT: shoppers' orders are never refused.
 
 At 80% and at 100% of the month's orders the merchant gets one email each and
-the Ecomme team one inbox item each; from 100% the console shows an upgrade
+the Ecommee team one inbox item each; from 100% the console shows an upgrade
 banner (order_limit.notice). Orders past the limit are still accepted.
 """
 
@@ -64,7 +64,7 @@ async def test_orders_at_and_over_the_limit_are_accepted_and_the_owner_is_emaile
     assert banner["upgrade_plan"] == "PRO"
     assert (await usage(session, tenant.id))[Limit.ORDERS.value] == 3
     notes = await _team_notes(session, tenant)
-    assert len(notes) == 1 and notes[0].endswith(":100")  # the Ecomme team hears once
+    assert len(notes) == 1 and notes[0].endswith(":100")  # the Ecommee team hears once
 
 
 async def test_80_percent_of_the_orders_warns_the_owner_and_the_team(session, tenant, customer_auth, order_in):

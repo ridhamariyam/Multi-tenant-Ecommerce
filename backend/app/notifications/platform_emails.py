@@ -1,4 +1,4 @@
-"""Emails from the platform (Ecomme) to a brand's owner: pack receipts, renewal
+"""Emails from the platform (Ecommee) to a brand's owner: pack receipts, renewal
 reminders, quota warnings. Queued in the outbox inside the caller's transaction."""
 
 from __future__ import annotations

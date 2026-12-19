@@ -1,5 +1,5 @@
 /**
- * Where the Ecomme API is, read lazily and validated.
+ * Where the Ecommee API is, read lazily and validated.
  *
  * Resolved at call time rather than at module load so a missing variable
  * surfaces as a clear runtime error on the request that needed it, instead

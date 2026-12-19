@@ -1,4 +1,4 @@
-"""Queue Ecomme's account emails to brand owners: trial ending, renewal due,
+"""Queue Ecommee's account emails to brand owners: trial ending, renewal due,
 payment overdue, products used up and last month's order summary.
 
     python -m app.commands.client_notices   # one pass (the scheduler runs it hourly)

@@ -89,7 +89,7 @@ export default function SiteFooter() {
         <div className={styles.footerBottom}>
           <p>{site?.copyright || `© ${year} ${brand.name}`}</p>
           <p className={styles.footerPowered}>
-            Store by <a href="https://ecommee.online" target="_blank" rel="noopener noreferrer">Ecomme</a>
+            Store by <a href="https://ecommee.online" target="_blank" rel="noopener noreferrer">Ecommee</a>
           </p>
         </div>
       </footer>

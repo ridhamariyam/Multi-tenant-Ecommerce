@@ -35,7 +35,7 @@ def test_message(to: str) -> OutboxEmail:
     settings = get_settings()
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     paragraphs = [
-        "This is a test email from Ecomme to confirm outgoing mail works.",
+        "This is a test email from Ecommee to confirm outgoing mail works.",
         f"Sent {stamp} via {settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security}).",
         "If this text is in a styled white card with a dark button, HTML rendering works.",
     ]
@@ -45,9 +45,9 @@ def test_message(to: str) -> OutboxEmail:
         dedupe_key=f"smtp-check:{uuid.uuid4()}",
         to_address=to,
         from_name=settings.email_from_name,
-        subject=f"Ecomme SMTP test {stamp}",
+        subject=f"Ecommee SMTP test {stamp}",
         text_body="\n\n".join(paragraphs),
-        html_body=email.simple_html("SMTP test", paragraphs, ("Open Ecomme", settings.console_base_url)),
+        html_body=email.simple_html("SMTP test", paragraphs, ("Open Ecommee", settings.console_base_url)),
         status="PENDING",
         attempts=0,
     )

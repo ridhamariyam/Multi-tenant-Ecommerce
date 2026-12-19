@@ -77,7 +77,7 @@ def test_every_gated_feature_is_in_the_matrix():
 
 
 def test_each_plan_has_its_features():
-    """The plans of "Ecomme plans and how it works"."""
+    """The plans of "Ecommee plans and how it works"."""
     from app.subscriptions.constants import DEFAULT_PLANS
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}

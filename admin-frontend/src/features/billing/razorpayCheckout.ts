@@ -44,7 +44,7 @@ export async function authorizeSubscription(
     const checkout = new Razorpay({
       key: opts.keyId,
       subscription_id: opts.subscriptionId,
-      name: "Ecomme",
+      name: "Ecommee",
       description: opts.description,
       prefill: opts.email ? { email: opts.email } : undefined,
       modal: { confirm_close: true, ondismiss: () => resolve({ kind: "dismissed" }) },
@@ -74,7 +74,7 @@ export async function payOrder(
       order_id: opts.orderId,
       amount: opts.amount,
       currency: "INR",
-      name: "Ecomme",
+      name: "Ecommee",
       description: opts.description,
       prefill: opts.email ? { email: opts.email } : undefined,
       modal: { confirm_close: true, ondismiss: () => resolve({ kind: "dismissed" }) },

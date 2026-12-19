@@ -19,7 +19,7 @@ const DOMAIN = {
   created_at: "2026-11-21T10:00:00Z",
   records: [
     { type: "TXT", name: "_ecomme-verify.shop.northwind.co.in", value: "ecomme-verify=abc123", purpose: "Proves you own the domain" },
-    { type: "CNAME", name: "shop.northwind.co.in", value: "northwind.ecommee.online", purpose: "Points your domain at your Ecomme store" },
+    { type: "CNAME", name: "shop.northwind.co.in", value: "northwind.ecommee.online", purpose: "Points your domain at your Ecommee store" },
   ],
 };
 const ADMIN = profile({ role: "ADMIN", permissions: ["dashboard.view", "settings.view", "settings.manage"] });
@@ -66,11 +66,11 @@ describe("custom domain setup", () => {
     const rows = within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
     expect(rows).toEqual([
       ["TXT", "_ecomme-verify.shop", "ecomme-verify=abc123", "Proves you own the domain"],
-      ["CNAME", "shop", "northwind.ecommee.online", "Points your domain at your Ecomme store"],
+      ["CNAME", "shop", "northwind.ecommee.online", "Points your domain at your Ecommee store"],
     ]);
     await userEvent.click(within(row).getByText(/Where do I add these/));
     for (const registrar of ["GoDaddy", "Hostinger", "BigRock"]) expect(within(row).getByText(registrar)).toBeVisible();
-    expect(within(row).getByText(/keeps working at your Ecomme address/)).toBeInTheDocument();
+    expect(within(row).getByText(/keeps working at your Ecommee address/)).toBeInTheDocument();
   });
 
   it("checks ownership, pointing and HTTPS in one click and says what is missing", async () => {

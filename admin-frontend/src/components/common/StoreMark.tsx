@@ -5,7 +5,7 @@ import { mediaUrl } from "../../api/client";
  * the first letter of its name on its colour when it has neither.
  */
 export default function StoreMark({ name, iconUrl, logoUrl, color, size = 48, className }: {
-  name: string;
+  name?: string | null;
   iconUrl?: string | null;
   logoUrl?: string | null;
   color?: string | null;
@@ -23,7 +23,7 @@ export default function StoreMark({ name, iconUrl, logoUrl, color, size = 48, cl
   }
   return (
     <span className={className} aria-hidden="true" style={{ ...box, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700, fontSize: Math.round(size * 0.42), ...(color ? { background: color } : {}) }}>
-      {name.trim().charAt(0).toUpperCase()}
+      {(name ?? "").trim().charAt(0).toUpperCase()}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-"""Ecomme -> client emails about sales, and EMAIL_AUDIENCE=clients holding shopper mail back."""
+"""Ecommee -> client emails about sales, and EMAIL_AUDIENCE=clients holding shopper mail back."""
 
 from __future__ import annotations
 

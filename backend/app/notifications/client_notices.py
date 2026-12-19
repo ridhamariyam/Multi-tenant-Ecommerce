@@ -1,4 +1,4 @@
-"""Emails from Ecomme to a brand's owner about their account, money and sales.
+"""Emails from Ecommee to a brand's owner about their account, money and sales.
 
 Event emails are queued inside the caller's transaction:
   account_created   a merchant signs up
@@ -62,9 +62,9 @@ async def account_created(session: AsyncSession, account) -> None:
     name = (account.name or "").strip().split(" ")[0] or "there"
     await _send(
         session, kind="account-created", key=f"account-created:{account.id}", to=account.email,
-        headline="Your Ecomme account is ready",
+        headline="Your Ecommee account is ready",
         paragraphs=[
-            f"Hi {name}, welcome to Ecomme. Your account {account.email} has been created.",
+            f"Hi {name}, welcome to Ecommee. Your account {account.email} has been created.",
             "Sign in to your console to set up your store, add products and start taking orders.",
         ],
         button=("Open your console", _console()), tenant_id=None,

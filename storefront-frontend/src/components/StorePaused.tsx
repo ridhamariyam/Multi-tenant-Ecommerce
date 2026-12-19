@@ -1,4 +1,4 @@
-/** Shown while the Ecomme team has paused a store (a missed payment). Polite, and nothing about why. */
+/** Shown while the Ecommee team has paused a store (a missed payment). Polite, and nothing about why. */
 export default function StorePaused() {
   return (
     <main

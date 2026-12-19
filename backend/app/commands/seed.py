@@ -40,7 +40,7 @@ CATEGORIES: list[tuple[str, str]] = [
     ("Accessories", "Belts, sunglasses and small leather goods."),
 ]
 
-PRODUCT_BRAND = "Ecomme"
+PRODUCT_BRAND = "Ecommee"
 
 PRODUCTS: list[tuple[str, str, str, str, str, bool]] = [
     (

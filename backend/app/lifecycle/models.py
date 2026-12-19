@@ -1,4 +1,4 @@
-"""Lifecycle records the Ecomme team works from (see app.lifecycle)."""
+"""Lifecycle records the Ecommee team works from (see app.lifecycle)."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ class ChangeRequest(IdMixin, TenantMixin, TimestampMixin, Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-# What the Ecomme team is told about, in its notifications inbox.
+# What the Ecommee team is told about, in its notifications inbox.
 NOTE_RAZORPAY_HELP = "razorpay_help"
 NOTE_DOMAIN_REQUEST = "domain_request"
 NOTE_CHANGE_REQUEST = "change_request"

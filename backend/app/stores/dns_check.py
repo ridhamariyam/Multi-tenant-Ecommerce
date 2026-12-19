@@ -112,8 +112,8 @@ def routing_records(domain: str, cname_target: str, ingress_ips: list[str]) -> l
     if is_apex(domain):
         if not ingress_ips:
             return []
-        return [DnsRecord("A", domain, ip, "Points your domain at your Ecomme store") for ip in ingress_ips]
-    return [DnsRecord("CNAME", domain, cname_target, "Points your domain at your Ecomme store")]
+        return [DnsRecord("A", domain, ip, "Points your domain at your Ecommee store") for ip in ingress_ips]
+    return [DnsRecord("CNAME", domain, cname_target, "Points your domain at your Ecommee store")]
 
 
 async def lookup(name: str, rdtype: str) -> list[str]:

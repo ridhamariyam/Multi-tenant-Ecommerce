@@ -99,7 +99,7 @@ function SiteForm({ initial, managed, onDirtyChange }: { initial: SiteSettings; 
               <div>
                 <span className="field-label">How it looks in the header</span>
                 <div className="preview-box" style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: 64 }}>
-                  {f.logo_url ? <img src={mediaUrl(f.logo_url)} alt={f.logo_alt ?? ""} style={{ maxHeight: 40, maxWidth: 200 }} /> : <strong style={{ letterSpacing: "0.2em" }}>Ecomme</strong>}
+                  {f.logo_url ? <img src={mediaUrl(f.logo_url)} alt={f.logo_alt ?? ""} style={{ maxHeight: 40, maxWidth: 200 }} /> : <strong style={{ letterSpacing: "0.2em" }}>Ecommee</strong>}
                 </div>
               </div>
             </div>

@@ -34,7 +34,7 @@ export default function BillingSection() {
   const billing = useApi(getBilling, []);
   return (
     <div className="billing-page">
-      <PageHeader title="Plan & billing" subtitle={billing.data && isBasic(billing.data) ? "Your plan and what's due" : "Your plan, its limits, and payments to Ecomme"} />
+      <PageHeader title="Plan & billing" subtitle={billing.data && isBasic(billing.data) ? "Your plan and what's due" : "Your plan, its limits, and payments to Ecommee"} />
       {billing.error && <div className="status status-error" role="alert">{billing.error}</div>}
       {!billing.data && !billing.error && <div className="state">Loading…</div>}
       {billing.data && (isBasic(billing.data) ? <BasicBilling data={billing.data} /> : <BillingView initial={billing.data} />)}
@@ -152,7 +152,7 @@ function BillingView({ initial }: { initial: Billing }) {
       {!closed && data.packs && <MeteredUsage data={data} busy={action.busy || !data.online_billing} onBuy={buyPack} />}
 
       {!closed && !data.online_billing && (
-        <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the Ecomme team to change plans.</div>
+        <div className="notice" role="status">Online payment for plans isn't set up yet. Contact the Ecommee team to change plans.</div>
       )}
 
       {!closed && <div className="billing-plans">

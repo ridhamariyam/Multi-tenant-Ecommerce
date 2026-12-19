@@ -18,7 +18,7 @@ export default function PaymentGatewayPanel({ canEdit }: { canEdit: boolean }) {
   if (gw.error) return <div className="status status-error" role="alert">{gw.error}</div>;
   if (!gw.data) return <div className="state">Loading payments…</div>;
   // Until Razorpay approves "Connect with Razorpay", merchants don't type API keys:
-  // the Ecomme team connects the account. Keys already saved keep working.
+  // the Ecommee team connects the account. Keys already saved keep working.
   if (gw.data.source !== "platform" && gw.data.merchant_keys === false) return <TeamConnected gateway={gw.data} canEdit={canEdit} />;
   return <GatewayForm initial={gw.data} canEdit={canEdit} />;
 }

@@ -17,7 +17,7 @@ const ROLES: { value: AssignableRole; label: string; help: string }[] = [
 ];
 const ROLE_LABEL: Record<string, string> = { OWNER: "Owner", ...Object.fromEntries(ROLES.map((r) => [r.value, r.label])) };
 
-/** People with an Ecomme merchant account who can manage this brand. */
+/** People with an Ecommee merchant account who can manage this brand. */
 export default function TeamSection() {
   const { brandId, merchant } = useAuth();
   const members = useApi(() => (brandId ? listMembers(brandId) : Promise.reject(new Error("Open a brand first."))), [brandId]);
@@ -49,7 +49,7 @@ export default function TeamSection() {
       <PageHeader title="Team" subtitle="Who can manage this brand, and what they can do" />
       <section className="panel store-panel" aria-labelledby="team-add">
         <h3 id="team-add">Add someone</h3>
-        <p className="muted">They need an Ecomme merchant account first (they can create one at the sign-in page).</p>
+        <p className="muted">They need an Ecommee merchant account first (they can create one at the sign-in page).</p>
         <form className="store-team-add" onSubmit={add} noValidate>
           <Field label="Email" error={error}>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@yourbrand.com" />

@@ -59,7 +59,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request: { headers } });
   }
 
-  /* The private review link (?preview=<token>) from the Ecomme team: keep the
+  /* The private review link (?preview=<token>) from the Ecommee team: keep the
      token in a cookie and drop it from the address, so every page of the
      unpublished store opens for this visitor while they review it. */
   const preview = request.nextUrl.searchParams.get('preview');

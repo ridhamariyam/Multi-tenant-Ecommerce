@@ -5,7 +5,7 @@ import PageHeader from "../../components/common/PageHeader";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 
-/** Pro: ask the Ecomme team to put the store on the merchant's own domain (Hostinger DNS + Railway). */
+/** Pro: ask the Ecommee team to put the store on the merchant's own domain (Hostinger DNS + Railway). */
 export default function OwnDomain() {
   const [domain, setDomain] = useState("");
   const [note, setNote] = useState("");

@@ -217,7 +217,7 @@ class SubscriptionService:
 def in_setup(subscription: BrandSubscription | None) -> bool:
     """A store the team is building: billed by hand, setup fee paid, first month not paid yet.
 
-    It is not on a free trial (Ecomme gives no free months): the first month is
+    It is not on a free trial (Ecommee gives no free months): the first month is
     paid after the client reviews the finished store. It never pauses by itself.
     A self-registered store that has not paid a setup fee is still on its trial.
     """

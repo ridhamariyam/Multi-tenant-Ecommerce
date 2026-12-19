@@ -1,5 +1,5 @@
 /**
- * Line icons for the Classic and Pulse templates. Drawn for Ecomme on a
+ * Line icons for the Classic and Pulse templates. Drawn for Ecommee on a
  * 24px grid, 1.6px strokes, round caps; colour comes from currentColor.
  */
 import type { ReactNode } from 'react';

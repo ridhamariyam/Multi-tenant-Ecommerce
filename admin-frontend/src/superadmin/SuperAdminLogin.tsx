@@ -47,7 +47,7 @@ export default function SuperAdminLogin() {
     <div className="login-page">
       <main className="login-brand">
         <form className="login-card form" onSubmit={submit} noValidate>
-          <div className="login-wordmark"><span className="brand-name">Ecomme</span><span className="brand-caption">SUPER ADMIN</span></div>
+          <div className="login-wordmark"><span className="brand-name">Ecommee</span><span className="brand-caption">SUPER ADMIN</span></div>
           <div className="login-heading">
             <h2>Sign in</h2>
           </div>

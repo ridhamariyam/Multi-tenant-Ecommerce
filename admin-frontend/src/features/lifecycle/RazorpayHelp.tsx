@@ -4,7 +4,7 @@ import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { useAction } from "../../hooks/useAction";
 
-/** "Request help connecting Razorpay": the Ecomme team gets it in its inbox and connects the account. */
+/** "Request help connecting Razorpay": the Ecommee team gets it in its inbox and connects the account. */
 export default function RazorpayHelp({ connected }: { connected: boolean }) {
   const [note, setNote] = useState("");
   const [sent, setSent] = useState(false);
@@ -29,11 +29,11 @@ export default function RazorpayHelp({ connected }: { connected: boolean }) {
             if (done) setSent(true);
           }}
         >
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="Anything we should know? (optional)" aria-label="Note for the Ecomme team" />
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} placeholder="Anything we should know? (optional)" aria-label="Note for the Ecommee team" />
           <button className="primary" disabled={action.busy}>Request help connecting Razorpay</button>
         </form>
       )}
-      <SupportWhatsApp message="Hi Ecomme, I need help with Razorpay for my store." />
+      <SupportWhatsApp message="Hi Ecommee, I need help with Razorpay for my store." />
     </div>
   );
 }

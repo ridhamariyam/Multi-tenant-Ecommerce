@@ -169,13 +169,13 @@ async def test_the_owner_cannot_be_demoted_or_removed(platform, session, brand_a
     assert response.json()["error"]["code"] == "BRAND_OWNER_IMMUTABLE"
 
 
-# ---------------------------------------------------------------- tables added for Ecomme plans
+# ---------------------------------------------------------------- tables added for Ecommee plans
 
 NEW_TENANT_TABLES = ("custom_plan_terms", "customer_auth_tokens", "usage_counters", "credit_packs", "pack_orders", "plan_payments", "plan_refunds", "store_themes", "store_theme_versions", "store_setups", "change_requests", "store_designs")
 
 
 def test_new_tenant_tables_have_a_composite_tenant_key():
-    """Each tenant-owned table added since the Ecomme plans work is keyed (tenant_id, id)."""
+    """Each tenant-owned table added since the Ecommee plans work is keyed (tenant_id, id)."""
     from app.models.registry import Base
 
     for name in NEW_TENANT_TABLES:

@@ -99,14 +99,14 @@ S3_PUBLIC_BASE_URL=https://ecommee.online/ecommee-media
 S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY        # MinIO root user/password from §2
 SMTP_HOST / SMTP_PORT / SMTP_SECURITY / SMTP_USERNAME / SMTP_PASSWORD   # §10; you set these
 EMAIL_FROM_ADDRESS=noreply@ecommee.online     # set now; see §10 for Gmail
-EMAIL_FROM_NAME=Ecomme
+EMAIL_FROM_NAME=Ecommee
 RAZORPAY_ENVIRONMENT=production
 PRODUCTION_RAZORPAY_API_KEY / PRODUCTION_RAZORPAY_API_SECRET   # your live keys
 RAZORPAY_WEBHOOK_SECRET / RAZORPAY_BILLING_WEBHOOK_SECRET      # from §2, same values in Razorpay
 FEATURE_SHIPROCKET=false
 FEATURE_AI_STUDIO=false
 OTP_PROVIDER=msg91      # only once MSG91 is approved; otherwise leave OTP off
-SEED_TENANT_NAME=Ecomme
+SEED_TENANT_NAME=Ecommee
 SEED_TENANT_SLUG=ecomme
 SEED_TENANT_DOMAIN=ecommee.online
 SEED_ADMIN_EMAIL=<your email>

@@ -88,9 +88,9 @@ export interface Billing {
   is_basic?: boolean;
   /** Features this store has now (plan, per-store switches, minus anything not offered). */
   enabled_features?: string[];
-  /** Ecomme's support WhatsApp number, digits with country code. */
+  /** Ecommee's support WhatsApp number, digits with country code. */
   support_whatsapp?: string;
-  /** The Ecomme team paused the store (a missed payment). */
+  /** The Ecommee team paused the store (a missed payment). */
   paused_by_team?: boolean;
   trial_ends_at: string | null;
   trial_days_left: number | null;
