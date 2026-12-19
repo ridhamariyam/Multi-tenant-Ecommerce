@@ -78,9 +78,27 @@ export function withSiteSettings(template: SizeDemo, site: StoreSite, storeName:
  * A client store's Classic content (its saved design from the console's Store design page, else
  * its code template) with its dashboard settings filled in; the demo exactly as it is.
  */
-export async function storeDesign(store?: { slug: string; subdomain?: string | null; name: string } | null): Promise<SizeDemo | null> {
+export async function storeDesign(
+  store?: { slug: string; subdomain?: string | null; name: string; onlinePayments?: boolean } | null,
+): Promise<SizeDemo | null> {
   const template = sizeDemo(store);
   if (!template || !store || store.slug === DEMO_STORE_SLUG) return template;
   const designed = (await classicDesign(store)) ?? template;
-  return withSiteSettings(designed, await getStoreSite(), store.name);
+  const content = withSiteSettings(designed, await getStoreSite(), store.name);
+  return store.onlinePayments === false ? withoutOnlinePayment(content) : content;
+}
+
+const PAY_ONLINE = /pay(ing)? online|\bupi\b|net ?banking|razorpay|credit card|debit card/i;
+
+/**
+ * While a client store takes no online payment (orders go by WhatsApp), it promises none:
+ * no "Pay online" line in the promo bar and no card / UPI badges in the footer.
+ */
+export function withoutOnlinePayment(content: SizeDemo): SizeDemo {
+  const promo = content.header.promo?.filter(item => !PAY_ONLINE.test(item.text));
+  return {
+    ...content,
+    header: { ...content.header, promo: promo?.length ? promo : content.header.promo },
+    footer: content.footer && { ...content.footer, payments: [] },
+  };
 }
