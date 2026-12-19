@@ -23,6 +23,8 @@ export interface Application {
   live_at: string | null;
   missing: string[];
   product_limit: number;
+  /** The plan is paid: sending again after changes needs no second payment. */
+  paid?: boolean;
 }
 
 /** The open brand's sign-up, or null when it did not sign up on ecommee.online. */

@@ -229,4 +229,44 @@ describe("Start your store", () => {
     await userEvent.click(screen.getByRole("button", { name: "Choose a plan" }));
     expect(await screen.findByText("Choose Basic or Pro first.")).toBeInTheDocument();
   });
+  it("sends a paid sign-up again without asking to pay again", async () => {
+    const waiting = application("CHANGES_REQUESTED", COMPLETE, { paid: true, missing: ["Plan & pay: choose Basic or Pro"], plan_code: null });
+    const mocked = brandOpen(
+      waiting,
+      route("GET", "/brand/billing", () => ok({ ...BILLING, online_billing: true })),
+      route("PUT", "/brand/application", () => ok(application("CHANGES_REQUESTED", COMPLETE, { paid: true }))),
+      route("POST", "/brand/application/submit", () => ok(application("SUBMITTED", COMPLETE, { paid: true }))),
+    );
+    show("/start");
+    await screen.findByRole("heading", { name: "Plan & pay" });
+    await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Send for review" }));
+    expect(await screen.findByRole("heading", { name: "Your brand is registered" })).toBeInTheDocument();
+    expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/billing/checkout"))).toBe(false);
+  });
+
+  it("after paying, a failed send can be tried again without paying twice", async () => {
+    (window as unknown as { Razorpay: unknown }).Razorpay = class {
+      constructor(private options: Record<string, unknown>) {}
+      on() {}
+      open() { (this.options.handler as (r: unknown) => void)({ razorpay_payment_id: "pay_1", razorpay_subscription_id: "sub_1", razorpay_signature: "sig" }); }
+    };
+    let submits = 0;
+    const mocked = brandOpen(
+      application("DRAFT", COMPLETE, { missing: ["Plan & pay: choose Basic or Pro"], plan_code: null }),
+      route("GET", "/brand/billing", () => ok({ ...BILLING, online_billing: true })),
+      route("PUT", "/brand/application", () => ok(application("DRAFT"))),
+      route("POST", "/brand/billing/checkout", () => ok({ subscription_id: "sub_1", key_id: "rzp_test_Plat", plan_code: "BASIC", plan_name: "Basic", amount: 119900, amount_before_tax: 119900, currency: "INR", trial_days: 0, first_charge_at: null })),
+      route("POST", "/brand/billing/confirm", () => ok({ ...BILLING, online_billing: true })),
+      route("POST", "/brand/application/submit", () => (++submits === 1 ? { status: 500, body: { success: false, message: "Server busy" } } : ok(application("SUBMITTED")))),
+    );
+    show("/start");
+    await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₹1,199" }));
+    expect(await screen.findByText(/Server busy/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send for review" }));
+    expect(await screen.findByRole("heading", { name: "Your brand is registered" })).toBeInTheDocument();
+    expect(mocked.calls.filter((c) => c.url.pathname.endsWith("/brand/billing/checkout"))).toHaveLength(1);
+    delete (window as unknown as { Razorpay?: unknown }).Razorpay;
+  });
 });

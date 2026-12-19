@@ -25,6 +25,7 @@ class ApplicationRead(BaseModel):
     live_at: datetime | None
     missing: list[str]
     product_limit: int
+    paid: bool = False  # the plan is paid, so sending again after changes needs no new payment
 
 
 class ApplicationRow(BaseModel):

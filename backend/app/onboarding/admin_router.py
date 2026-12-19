@@ -12,29 +12,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.brands.models import BrandMember
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import PlatformAdmin
 from app.merchants.models import MerchantAccount
 from app.notifications import email
 from app.onboarding import rules, setup
 from app.onboarding.models import CHANGES_REQUESTED, LIVE, STATUSES, SUBMITTED, StoreApplication
-from app.onboarding.schemas import ApplicationDetail, ApplicationRow, ApplicationsSummary, ChangesRequest
+from app.onboarding.schemas import (
+    ApplicationDetail,
+    ApplicationRow,
+    ApplicationsSummary,
+    ChangesRequest,
+)
 from app.stores.models import Store
 from app.subscriptions.audit import record_platform_event
-from app.subscriptions.constants import SubscriptionStatus
-from app.subscriptions.models import BrandSubscription, PlanPayment
+from app.subscriptions.models import PlanPayment
 from app.tenants.models import Tenant
 
 router = APIRouter(prefix="/platform/admin/applications", tags=["Platform Admin"])
 
 
-async def _paid(session: AsyncSession, tenant_id: UUID) -> bool:
-    payments = await session.scalar(select(func.count()).select_from(PlanPayment).where(PlanPayment.tenant_id == tenant_id))
-    if payments:
-        return True
-    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    return bool(sub and sub.billing_provider == "razorpay" and sub.status == SubscriptionStatus.ACTIVE.value)
+_paid = rules.paid
 
 
 async def _row(session: AsyncSession, app: StoreApplication) -> ApplicationRow:
@@ -108,6 +107,9 @@ async def get_application(brand_id: UUID, admin: PlatformAdmin, session: AsyncSe
 @router.post("/{brand_id}/setup", response_model=ApiResponse[ApplicationDetail], summary="Fill the store from the answers")
 async def set_up_store(brand_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     app = await _get(session, brand_id)
+    gaps = rules.missing(app.answers or {}, app.plan_code)
+    if gaps:
+        raise ValidationError("Can't set up yet; some details are missing: " + "; ".join(gaps) + ".")
     tenant = await session.get(Tenant, brand_id)
     await setup.apply(session, tenant, app)
     await record_platform_event(session, admin.email, "application.set_up", "brand", str(brand_id),

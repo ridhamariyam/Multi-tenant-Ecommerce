@@ -120,3 +120,42 @@ async def test_paying_at_sign_up_charges_now_with_the_setup_fee(platform, make_m
     create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
     assert "start_at" not in create[2] and started["trial_days"] == 0
     assert started["first_charge"] == 69900 + 50000
+
+
+async def test_a_store_that_is_already_open_cannot_start_a_sign_up(platform, session, make_merchant, make_brand):
+    from datetime import datetime, timezone
+
+    from sqlalchemy import select
+
+    from app.stores.models import Store
+
+    brand = await _new(platform, make_merchant, make_brand, "open@onboard.example.com")
+    store = await session.scalar(select(Store).where(Store.tenant_id == brand.id))
+    store.published, store.published_at = True, datetime.now(timezone.utc)
+    await session.commit()
+
+    response = await platform.put(APP, json={"answers": {"shop": COMPLETE["shop"]}}, headers=brand.headers)
+
+    assert response.status_code == 409
+    assert "already open" in response.json()["message"]
+    assert (await platform.get(APP, headers=brand.headers)).json()["data"] is None
+
+
+async def test_the_sign_up_says_whether_it_is_paid(platform, make_merchant, make_brand):
+    brand = await _new(platform, make_merchant, make_brand, "unpaid@onboard.example.com")
+
+    saved = await platform.put(APP, json={"answers": COMPLETE, "plan_code": "BASIC"}, headers=brand.headers)
+
+    assert saved.json()["data"]["paid"] is False
+
+
+async def test_a_price_must_be_a_real_number(platform, make_merchant, make_brand):
+    brand = await _new(platform, make_merchant, make_brand, "infinity@onboard.example.com")
+    answers = copy.deepcopy(COMPLETE)
+    answers["catalogue"]["products"][0]["price"] = "Infinity"
+    answers["delivery"]["charge"] = "NaN"
+
+    data = (await platform.put(APP, json={"answers": answers, "plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
+
+    assert "Products: add a photo, name and price for every product" in data["missing"]
+    assert "Delivery & payments: enter your delivery charge" in data["missing"]

@@ -38,7 +38,16 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
   return (
     <div className={styles.root}>
       <footer className={styles.footer}>
-        <div className={styles.footerGrid}>
+        <div className={`${styles.footerGrid} ${demo.about ? styles.footerGridAbout : ''}`}>
+          {demo.about && (
+            <section aria-label="About" className={`${styles.footerColumn} ${styles.footerAbout}`}>
+              <Link href="/" aria-label={`${demo.about.alt} home`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- local store asset */}
+                <img src={demo.about.logo} alt={demo.about.alt} className={styles.footerLogo} loading="lazy" />
+              </Link>
+              <p>{demo.about.text}</p>
+            </section>
+          )}
           {demo.columns.map(column => (
             <nav key={column.title} aria-label={column.title} className={styles.footerColumn}>
               <h2>{column.title}</h2>
@@ -110,6 +119,13 @@ function DemoFooter({ demo }: { demo: ClassicFooterDemo }) {
               </span>
             )}
           </div>
+          {demo.paymentLabels && demo.paymentLabels.length > 0 && (
+            <ul className={styles.paymentChips} aria-label="Payment methods">
+              {demo.paymentLabels.map(label => (
+                <li key={label}>{label}</li>
+              ))}
+            </ul>
+          )}
           {demo.payments.length > 0 && (
           <ul className={styles.payments} aria-label="Payment methods">
             {demo.payments.map(p => (

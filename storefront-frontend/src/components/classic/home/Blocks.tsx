@@ -279,3 +279,82 @@ export function AppBand({ title, badges }: { title: string; badges: { src: strin
     </section>
   );
 }
+
+/** A row of five equal promo tiles: picture with a soft overlay, title and a small white button. */
+export function Tiles({ title, items }: { title: string; items: { key: string; media: ReactNode; title: string; href: string; cta: string }[] }) {
+  return (
+    <section className={`${styles.row} ${styles.tiles}`} aria-label={title}>
+      <h2 className={styles.srOnly}>{title}</h2>
+      <ul className={styles.tilesList}>
+        {items.map(item => (
+          <li key={item.key}>
+            <Link href={item.href} className={styles.tile}>
+              <span className={styles.tileMedia}>{item.media}</span>
+              <span className={styles.tileBody}>
+                <span className={styles.tileTitle}>{item.title}</span>
+                <span className={styles.tileCta}>{item.cta}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A wide campaign banner: words left on the dark colour, the picture right. */
+export function Campaign({
+  eyebrow,
+  title,
+  text,
+  media,
+  href,
+  cta,
+}: {
+  eyebrow: string;
+  title: string;
+  text: string;
+  media: ReactNode;
+  href: string;
+  cta: string;
+}) {
+  return (
+    <section className={`${styles.row} ${styles.campaign}`}>
+      <div className={styles.campaignBox}>
+        <div className={styles.campaignBody}>
+          <p className={styles.campaignEyebrow}>{eyebrow}</p>
+          <h2 className={styles.campaignTitle}>{title}</h2>
+          <p className={styles.campaignText}>{text}</p>
+          <Link href={href} className={`${styles.pill} ${styles.pillLight}`}>
+            <span>{cta}</span>
+          </Link>
+        </div>
+        <div className={styles.campaignMedia}>{media}</div>
+      </div>
+    </section>
+  );
+}
+
+/** The brands a store sells: a wall of logo cards, each opening a search for that brand. */
+export function BrandWall({ title, text, brands }: { title: string; text: string; brands: { name: string; logo: string; bg: string }[] }) {
+  return (
+    <section id="brands" className={`${styles.row} ${styles.brands}`} aria-labelledby="brands-title">
+      <div className={styles.brandsHead}>
+        <h2 id="brands-title" className={styles.heading}>
+          {title}
+        </h2>
+        <p className={styles.brandsText}>{text}</p>
+      </div>
+      <ul className={styles.brandsList}>
+        {brands.map(brand => (
+          <li key={brand.name}>
+            <Link href={`/search-result?q=${encodeURIComponent(brand.name)}`} className={styles.brandCard} style={{ background: brand.bg }} aria-label={`Shop ${brand.name}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local store asset */}
+              <img src={brand.logo} alt={brand.name} loading="lazy" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
