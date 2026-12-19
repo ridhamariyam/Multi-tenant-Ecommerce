@@ -45,6 +45,9 @@ import OwnDomain from "./features/growth/OwnDomain";
 import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
 import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
+import PartnerGate from "./features/partner/PartnerGate";
+import { PartnerLogin, PartnerRegister } from "./features/partner/PartnerAuth";
+import PartnerPortal, { PartnerTerms } from "./features/partner/PartnerPortal";
 
 const guard = (permission: string | null, element: ReactNode) => (
   <RequirePermission permission={permission ?? undefined} adminOnly={permission === null}>
@@ -69,6 +72,11 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/brands" element={<Brands />} />
+      {/* The Referral Partner portal: its own accounts, off until FEATURE_PARTNERS. */}
+      <Route path="/partner/register" element={<PartnerGate><PartnerRegister /></PartnerGate>} />
+      <Route path="/partner/login" element={<PartnerGate><PartnerLogin /></PartnerGate>} />
+      <Route path="/partner/terms" element={<PartnerGate><PartnerTerms /></PartnerGate>} />
+      <Route path="/partner/*" element={<PartnerGate><PartnerPortal /></PartnerGate>} />
       <Route
         element={
           <RequireAuth>

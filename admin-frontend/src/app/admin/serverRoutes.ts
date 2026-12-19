@@ -15,6 +15,13 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
   "store", "customise", "design", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
   // Pro tools
   "abandoned-carts", "ads-tracking", "product-feed", "domain",
+  // Referral Partner portal home (its pages below)
+  "partner",
+]);
+
+/** /partner/<page>: the partner portal's own screens (PartnerPortal.tsx, PartnerAuth.tsx). */
+export const PARTNER_PAGES = new Set([
+  "register", "login", "terms", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help",
 ]);
 
 const DETAIL_PARENTS = new Set(["orders", "customers", "products"]);
@@ -22,6 +29,7 @@ const DETAIL_PARENTS = new Set(["orders", "customers", "products"]);
 export function isExistingAdminRoute(segments: string[]): boolean {
   if (segments.length === 0) return true;
   if (segments.length === 1) return SINGLE_SEGMENT_ROUTES.has(segments[0]);
+  if (segments.length === 2 && segments[0] === "partner") return PARTNER_PAGES.has(segments[1]);
   if (segments.length === 2) return DETAIL_PARENTS.has(segments[0]) && Boolean(segments[1]);
   if (segments.length === 3) return segments[0] === "products" && segments[2] === "edit" && Boolean(segments[1]);
   return false;

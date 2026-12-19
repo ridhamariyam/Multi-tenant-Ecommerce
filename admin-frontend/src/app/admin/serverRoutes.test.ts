@@ -7,6 +7,7 @@ import { isExistingAdminRoute } from "./serverRoutes";
 const appRoutes = [...readFileSync(resolve(__dirname, "../../App.tsx"), "utf8").matchAll(/path="([^"]+)"/g)]
   .map((m) => m[1])
   .filter((p) => p !== "*")
+  .map((p) => p.replace(/\/\*$/, "")) // "partner/*": the portal's home; its pages are checked below
   .map((p) => p.replace(/^\//, "").split("/").map((s) => (s.startsWith(":") ? "x" : s)));
 
 describe("server-rendered console routes", () => {
@@ -14,6 +15,14 @@ describe("server-rendered console routes", () => {
     expect(appRoutes.length).toBeGreaterThan(30);
     const missing = appRoutes.filter((segs) => !isExistingAdminRoute(segs)).map((s) => s.join("/"));
     expect(missing).toEqual([]);
+  });
+
+  it("serves the partner portal's pages", () => {
+    const portal = readFileSync(resolve(__dirname, "../../features/partner/PartnerPortal.tsx"), "utf8");
+    const pages = [...portal.matchAll(/<Route path="([a-z-]+)"/g)].map((m) => m[1]);
+    expect(pages.length).toBeGreaterThan(8);
+    for (const page of pages) expect(isExistingAdminRoute(["partner", page])).toBe(true);
+    expect(isExistingAdminRoute(["partner", "nope"])).toBe(false);
   });
 
   it("still 404s unknown paths", () => {

@@ -14,6 +14,7 @@ export interface PlatformFlags {
   free_domains?: boolean;
   razorpay_oauth?: boolean;
   referrals?: boolean;
+  partners?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

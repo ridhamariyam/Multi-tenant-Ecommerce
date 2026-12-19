@@ -9,7 +9,8 @@ import type { Answers, Application, SignupProduct } from "../../api/onboarding";
 import { listMyBrands, registerBrand } from "../../api/platform";
 import { useAuth } from "../../auth/AuthContext";
 import { payOrder } from "../billing/razorpayCheckout";
-import { forgetReferral, referralCode, rememberReferral } from "../referrals/referralCode";
+import { useFlag } from "../../flags/FlagsContext";
+import { forgetReferral, partnerCode, referralCode, rememberPartnerCode, rememberReferral } from "../referrals/referralCode";
 import InReview from "./InReview";
 import "./onboarding.css";
 import AuthShell from "../ecommee-auth/AuthShell";
@@ -48,7 +49,7 @@ export default function StartWizard() {
   const tenant = user?.tenant_id ?? null;
   const navigate = useNavigate();
 
-  useEffect(() => { rememberReferral(params.toString()); }, [params]);
+  useEffect(() => { rememberReferral(params.toString()); rememberPartnerCode(params.toString()); }, [params]);
 
   // Where to start: no account → step 1; account but no brand open → open theirs, or step 2; brand → its sign-up.
   useEffect(() => {
@@ -207,6 +208,7 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
 }) {
   const [form, setForm] = useState({ name: "", subdomain: "", town: answers.shop?.town ?? "", instagram: answers.shop?.instagram ?? "" });
   const { busy, error, errors, run } = useRunner();
+  const partnerOn = useFlag("partners");
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value });
   return (
     <Step title="Your shop" lead="The name shoppers will see, and where your shop is." busy={busy} error={error} onSubmit={(e) => {
@@ -220,7 +222,11 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
         let created: Awaited<ReturnType<typeof registerBrand>> | null = null;
         if (!hasBrand) {
           const ref = referralCode();
-          created = await registerBrand({ name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}), ...(ref ? { referral_code: ref } : {}) });
+          const partner = partnerCode();
+          created = await registerBrand({
+            name: form.name.trim(), ...(subdomain.length >= 2 ? { subdomain } : {}),
+            ...(ref ? { referral_code: ref } : {}), ...(partner ? { partner_code: partner } : {}),
+          });
           forgetReferral();
           await openBrand(created.data.brand.id, created.data.token.access_token);
         }
@@ -230,6 +236,9 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
         else onDone();
       });
     }}>
+      {!hasBrand && partnerOn && partnerCode() && (
+        <p className="notice">Partner code <strong>{partnerCode()}</strong> will be linked to your store.</p>
+      )}
       {!hasBrand && (
         <>
           <Field label="Store name" error={errors.name}><input value={form.name} onChange={set("name")} aria-invalid={!!errors.name} /></Field>
