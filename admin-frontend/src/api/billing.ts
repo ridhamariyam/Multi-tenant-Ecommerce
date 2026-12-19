@@ -184,6 +184,11 @@ export const startPackCheckout = (code: string) =>
   request<PackCheckout>(`/brand/billing/packs/${encodeURIComponent(code)}/checkout`, { method: "POST" });
 export const confirmPack = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/packs/confirm", { method: "POST", body });
+/** Sign-up: the one-time setup fee on its own (the plan is paid after the client's review). */
+export const startSetupFeeCheckout = (planCode: string) =>
+  request<PackCheckout>("/brand/billing/setup-fee/checkout", { method: "POST", body: { plan_code: planCode } });
+export const confirmSetupFee = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+  request<Billing>("/brand/billing/setup-fee/confirm", { method: "POST", body });
 export const platformUsage = () => request<BrandUsage[]>("/platform/admin/usage", { session: "platform" });
 export const cancelSubscription = () => request<Billing>("/brand/billing/cancel", { method: "POST" });
 export const keepSubscription = () => request<Billing>("/brand/billing/resume", { method: "POST" });

@@ -483,6 +483,27 @@ async def pack_confirm(data: PackConfirm, tenant: CurrentTenant, user: BrandMana
     return ok(await _billing_read(session, tenant.id), message="Pack added")
 
 
+class SetupFeeStart(BaseModel):
+    plan_code: str = Field(min_length=2, max_length=30)
+
+
+@router.post("/brand/billing/setup-fee/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying the one-time setup fee (sign-up)")
+async def setup_fee_checkout(data: SetupFeeStart, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions import setup_fee
+
+    return ok(await setup_fee.start_checkout(session, tenant, data.plan_code), message="Checkout ready")
+
+
+@router.post("/brand/billing/setup-fee/confirm", response_model=ApiResponse[BillingRead], summary="Confirm a paid setup fee")
+async def setup_fee_confirm(data: PackConfirm, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.subscriptions import setup_fee
+
+    await setup_fee.confirm_checkout(
+        session, tenant.id, order_id=data.razorpay_order_id, payment_id=data.razorpay_payment_id, signature=data.razorpay_signature
+    )
+    return ok(await _billing_read(session, tenant.id), message="Setup fee paid")
+
+
 @router.post("/billing/razorpay/webhook", response_model=ApiResponse[dict[str, str]], summary="Razorpay subscription events")
 async def webhook(
     request: Request,
