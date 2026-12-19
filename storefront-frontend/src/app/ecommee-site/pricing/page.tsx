@@ -8,7 +8,7 @@ import { pageMeta } from '@/components/ecommee/site/meta';
 import { Faq, faqJsonLd, FinalCta, PageHead } from '@/components/ecommee/site/Parts';
 import { PlanCards, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
-import { listPlans } from '@/lib/api/plans';
+import { customPlan, listPlans } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
 
 export const metadata = pageMeta({
@@ -20,7 +20,7 @@ export const metadata = pageMeta({
 });
 
 export default async function PricingPage() {
-  const [{ demoUrl, signupUrl }, plans] = await Promise.all([siteLinks(), listPlans()]);
+  const [{ demoUrl, signupUrl }, plans, custom] = await Promise.all([siteLinks(), listPlans(), customPlan()]);
   const basic = plans.find(p => p.code === 'BASIC');
   const pro = plans.find(p => p.code === 'PRO');
   return (
@@ -28,7 +28,7 @@ export default async function PricingPage() {
       <JsonLd data={[softwareJsonLd(plans), faqJsonLd(PRICING_FAQ)]} />
       <PageHead
         title="Simple plans. No commission on your sales."
-        lead="Pay a one-time setup fee, see your complete store, then pay monthly or yearly. That is the whole deal."
+        lead="Pay the one-time setup fee and your first month to start. We build your store, and your month starts the day it goes live. Then pay monthly or yearly. That is the whole deal."
         path="/pricing"
         crumb="Pricing"
       />
@@ -38,7 +38,7 @@ export default async function PricingPage() {
           <h2 id="plans-title" className={s.srOnly}>
             Plans and prices
           </h2>
-          <PlanCards plans={plans} signupUrl={signupUrl} />
+          <PlanCards plans={plans} signupUrl={signupUrl} custom={custom} />
         </div>
       </section>
 
@@ -82,7 +82,7 @@ export default async function PricingPage() {
                 </tr>
                 <tr>
                   <th scope="row">Custom</th>
-                  <td>Build from ₹14,999 (half before work starts, half before going live)</td>
+                  <td>From {rupees(custom.setup_fee)}</td>
                   <td>Agreed per project</td>
                   <td>2 rounds</td>
                 </tr>

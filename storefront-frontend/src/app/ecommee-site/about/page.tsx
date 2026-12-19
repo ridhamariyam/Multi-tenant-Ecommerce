@@ -54,8 +54,8 @@ export default async function AboutPage() {
               <p>Basic included. Matched to your brand, never a bare template.</p>
             </li>
             <li className={s.card}>
-              <h3>You see it before you pay the month</h3>
-              <p>Only the setup fee comes first. You review the complete working store, then decide.</p>
+              <h3>Your month starts when your store does</h3>
+              <p>You pay the setup fee and first month to start, but the month only begins the day your store goes live.</p>
             </li>
             <li className={s.card}>
               <h3>Real help on WhatsApp</h3>

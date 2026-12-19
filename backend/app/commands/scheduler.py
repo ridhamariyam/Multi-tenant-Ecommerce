@@ -41,7 +41,6 @@ class Job:
 def _jobs() -> list[Job]:
     # Imported here so --check stays fast and needs no database settings.
     from app.commands.client_notices import client_notices
-    from app.commands.end_yearly_offer import end_offer
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
     from app.commands.missed_payments import missed_payments
@@ -68,9 +67,6 @@ def _jobs() -> list[Job]:
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
         *([Job("referrals", every("referrals", 3600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
-        # Yearly is two months free only until 31 Dec 2026 (the New Year offer);
-        # from 1 Jan 2027 (IST) it is one month free.
-        Job("yearly-offer", every("yearly-offer", 3600), 120, end_offer),
     ]
 
 

@@ -128,6 +128,10 @@ async def make_live(brand_id: UUID, request: Request, admin: PlatformAdmin, sess
     if store is not None and not store.published:
         store.published, store.published_at = True, now
     app.status, app.live_at, app.review_note = LIVE, now, None
+    # The first month paid at sign-up starts today, not on the day it was paid.
+    from app.subscriptions.payments import start_prepaid_plan
+
+    await start_prepaid_plan(session, brand_id, now)
     row = await _row(session, app)
     address = f"https://{row.subdomain}.{get_settings().platform_root_domain}" if row.subdomain else None
     await _tell_owner(session, row, "application-live", f"{row.brand_name} is live",

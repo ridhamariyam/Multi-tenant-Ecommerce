@@ -81,7 +81,7 @@ export function MainActions({ demoUrl, light = false }: Readonly<{ demoUrl: stri
 }
 
 /** The closing band on every page. */
-export function FinalCta({ demoUrl, title = 'See your store before you pay the first month.' }: Readonly<{ demoUrl: string; title?: string }>) {
+export function FinalCta({ demoUrl, title = 'Your store, built for you. Live in about a week.' }: Readonly<{ demoUrl: string; title?: string }>) {
   return (
     <section className={`${s.section} ${s.sectionNight}`} aria-labelledby="final-cta">
       <div className={`${s.shell} ${s.cta}`}>

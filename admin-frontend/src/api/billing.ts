@@ -104,6 +104,8 @@ export interface Billing {
   self_upgrade?: boolean;
   /** False while the store is in setup (before the client's review): no plan or pack can be paid yet. */
   checkout_open?: boolean;
+  /** The first month was paid at sign-up with the setup fee; it starts when the store goes live. */
+  first_month_prepaid?: boolean;
   /** Unused prepaid credits by kind; they never expire. */
   pack_credits: { message: number; ai_image: number };
   order_limit?: OrderLimitNotice | null;
@@ -185,8 +187,9 @@ export const startPackCheckout = (code: string) =>
 export const confirmPack = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/packs/confirm", { method: "POST", body });
 /** Sign-up: the one-time setup fee on its own (the plan is paid after the client's review). */
-export const startSetupFeeCheckout = (planCode: string) =>
-  request<PackCheckout>("/brand/billing/setup-fee/checkout", { method: "POST", body: { plan_code: planCode } });
+/** The sign-up payment: the one-time setup fee and the first month (or year) together. */
+export const startSetupFeeCheckout = (planCode: string, billingPeriod: "monthly" | "yearly" = "monthly") =>
+  request<PackCheckout>("/brand/billing/setup-fee/checkout", { method: "POST", body: { plan_code: planCode, billing_period: billingPeriod } });
 export const confirmSetupFee = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/setup-fee/confirm", { method: "POST", body });
 export const platformUsage = () => request<BrandUsage[]>("/platform/admin/usage", { session: "platform" });

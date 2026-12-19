@@ -96,12 +96,12 @@ async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, m
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
     assert data["trial_days_left"] == 7 and data["paused"] is False
     # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup, Pro ₹1,699 + ₹999 setup; yearly is
-    # ten months' price until 31 Dec 2026; Growth hidden. Only Basic is on sale for now.
+    # eleven months (the December offer ended early, 19 Dec 2026); Growth hidden. Only Basic is on sale for now.
     assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
     basic = data["plans"][0]
-    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 699000, 50000)
+    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 768900, 50000)
     pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (149900, 1499000, 150000, True)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (149900, 1648900, 150000, True)
     assert data["tax_percent"] == "0.00"
     # The AI studio is coming soon: on no plan on sale (2026-12-12).
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is False

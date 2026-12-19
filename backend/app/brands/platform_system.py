@@ -33,7 +33,6 @@ EXPECTED_JOBS = {
     "expire-carts": 3600,
     "review-requests": 3600,
     "referrals": 3600,
-    "yearly-offer": 3600,
     "missed-payments": 3600,
 }
 

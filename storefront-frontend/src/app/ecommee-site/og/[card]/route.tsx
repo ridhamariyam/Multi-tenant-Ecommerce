@@ -6,7 +6,7 @@ import { LOGO_PATH, LOGO_RATIO, LOGO_VIEWBOX } from './logo';
 
 /** Share cards (1200x630) for the Ecommee website's pages. */
 const CARDS: Record<string, { title: string; line: string }> = {
-  home: { title: 'Your own online store from ₹699 a month.', line: 'Stop taking orders in DMs. See your store before you pay the first month.' },
+  home: { title: 'Your own online store from ₹699 a month.', line: 'Stop taking orders in DMs. We build your store for you.' },
   pricing: { title: 'Basic ₹699. Pro ₹1,499. No commission.', line: 'One-time setup fee, then monthly or yearly.' },
   'how-it-works': { title: 'Live in about 8 days.', line: 'Demo, setup fee, we build, you review, you go live.' },
   features: { title: 'UPI, cards, cash on delivery and WhatsApp orders.', line: 'Everything your clothing shop needs to sell online.' },

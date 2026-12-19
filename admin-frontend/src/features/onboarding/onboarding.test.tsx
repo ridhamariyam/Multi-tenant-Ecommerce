@@ -162,7 +162,7 @@ describe("Start your store", () => {
     expect(screen.getByText("Add at least 3 products, each with a photo, name and price.")).toBeInTheDocument();
   });
 
-  it("shows only the setup fee to pay today, and sends for review when online payment is off", async () => {
+  it("shows the setup fee and first month to pay today, and sends for review when online payment is off", async () => {
     const mocked = brandOpen(
       application("DRAFT"),
       route("PUT", "/brand/application", () => ok(application("DRAFT"))),
@@ -173,10 +173,11 @@ describe("Start your store", () => {
     expect(step).toBeInTheDocument();
     const basic = await screen.findByRole("radio", { name: /Basic/ });
     await userEvent.click(basic);
-    expect(screen.getByText("₹500", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText(/Then ₹699\/month, from when your store goes live/)).toBeInTheDocument();
+    expect(screen.getByText("₹1,199", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText(/₹500 one-time setup \+ ₹699 first month, which starts the day your store goes live\. Then ₹699\/month/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Yearly" }));
-    expect(screen.getByText(/Then ₹6,990\/year/)).toBeInTheDocument();
+    expect(screen.getByText("₹7,490", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByText(/₹500 one-time setup \+ ₹6,990 first year/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Pro ₹16,990\/year/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Monthly" }));
     await userEvent.click(screen.getByRole("button", { name: "Send for review" }));
@@ -195,29 +196,29 @@ describe("Start your store", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
 
     expect(screen.getByText("₹0", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText(/Setup fee already paid/)).toBeInTheDocument();
+    expect(screen.getByText(/Setup fee and first month already paid/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send for review" })).toBeInTheDocument();
   });
 
-  it("with online payment on, takes the setup fee only, then sends for review", async () => {
+  it("with online payment on, takes the setup fee and first month in one payment, then sends for review", async () => {
     const mocked = brandOpen(
       application("DRAFT"),
       route("GET", "/brand/billing", () => ok({ ...BILLING, online_billing: true })),
       route("PUT", "/brand/application", () => ok(application("DRAFT"))),
-      route("POST", "/brand/billing/setup-fee/checkout", () => ok({ order_id: "order_1", key_id: "rzp_live_x", amount: 50000, currency: "INR", plan_code: "BASIC", label: "Basic — one-time setup" })),
+      route("POST", "/brand/billing/setup-fee/checkout", () => ok({ order_id: "order_1", key_id: "rzp_live_x", amount: 119900, currency: "INR", plan_code: "BASIC", label: "Basic: one-time setup + first month" })),
       route("POST", "/brand/billing/setup-fee/confirm", () => ok(BILLING)),
       route("POST", "/brand/application/submit", () => ok(application("SUBMITTED"))),
     );
     show("/start");
     await screen.findByRole("heading", { name: "Plan & pay" });
     await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Pay ₹500 setup fee" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₹1,199" }));
 
     await waitFor(() => expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/application/submit"))).toBe(true));
     const paths = mocked.calls.filter((c) => (c.init.method ?? "GET") === "POST").map((c) => c.url.pathname.replace(/.*\/api\/v1/, ""));
     expect(paths).toEqual(["/brand/billing/setup-fee/checkout", "/brand/billing/setup-fee/confirm", "/brand/application/submit"]);
     const started = mocked.calls.find((c) => c.url.pathname.endsWith("/setup-fee/checkout"));
-    expect(JSON.parse(String(started?.init.body))).toEqual({ plan_code: "BASIC" });
+    expect(JSON.parse(String(started?.init.body))).toEqual({ plan_code: "BASIC", billing_period: "monthly" });
     expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/billing/checkout"))).toBe(false);
   });
 
@@ -246,7 +247,7 @@ describe("Start your store", () => {
     expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/billing/checkout"))).toBe(false);
   });
 
-  it("after paying the setup fee, a failed send can be tried again without paying twice", async () => {
+  it("after paying, a failed send can be tried again without paying twice", async () => {
     (window as unknown as { Razorpay: unknown }).Razorpay = class {
       constructor(private options: Record<string, unknown>) {}
       on() {}
@@ -257,13 +258,13 @@ describe("Start your store", () => {
       application("DRAFT", COMPLETE, { missing: ["Plan & pay: choose Basic or Pro"], plan_code: null }),
       route("GET", "/brand/billing", () => ok({ ...BILLING, online_billing: true })),
       route("PUT", "/brand/application", () => ok(application("DRAFT"))),
-      route("POST", "/brand/billing/setup-fee/checkout", () => ok({ order_id: "order_1", key_id: "rzp_test_Plat", amount: 50000, currency: "INR", plan_code: "BASIC", label: "Basic — one-time setup" })),
+      route("POST", "/brand/billing/setup-fee/checkout", () => ok({ order_id: "order_1", key_id: "rzp_test_Plat", amount: 119900, currency: "INR", plan_code: "BASIC", label: "Basic: one-time setup + first month" })),
       route("POST", "/brand/billing/setup-fee/confirm", () => ok(BILLING)),
       route("POST", "/brand/application/submit", () => (++submits === 1 ? { status: 500, body: { success: false, message: "Server busy" } } : ok(application("SUBMITTED")))),
     );
     show("/start");
     await userEvent.click(await screen.findByRole("radio", { name: /Basic/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Pay ₹500 setup fee" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₹1,199" }));
     expect(await screen.findByText(/Server busy/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send for review" }));
     expect(await screen.findByRole("heading", { name: "Your brand is registered" })).toBeInTheDocument();

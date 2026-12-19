@@ -1,6 +1,7 @@
-import type { PublicPlan } from '@/lib/api/plans';
+import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees } from '../contact';
+import { CUSTOM_FALLBACK, startingPayment } from '../plans';
 import Pricing from '../Pricing';
 import { SITE_URL } from './site';
 import s from './site.module.css';
@@ -8,7 +9,7 @@ import s from './site.module.css';
 const byCode = (plans: PublicPlan[], code: string) => plans.find(p => p.code === code) ?? null;
 
 /** The three plans in a line each (home page). Prices come from the API. */
-export function PlanTeaser({ plans }: Readonly<{ plans: PublicPlan[] }>) {
+export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans: PublicPlan[]; custom?: CustomStart }>) {
   const basic = byCode(plans, 'BASIC');
   const pro = byCode(plans, 'PRO');
   return (
@@ -20,7 +21,7 @@ export function PlanTeaser({ plans }: Readonly<{ plans: PublicPlan[] }>) {
             {rupees(basic.monthly_price)}
             <small> a month</small>
           </p>
-          <p>Your store online, with payments, cash on delivery and your order dashboard. {rupees(basic.setup_fee)} one-time setup.</p>
+          <p>Your store online, with payments, cash on delivery and your order dashboard. {rupees(basic.setup_fee)} one-time setup, {rupees(startingPayment(basic))} to start.</p>
         </li>
       )}
       {pro && (
@@ -30,24 +31,24 @@ export function PlanTeaser({ plans }: Readonly<{ plans: PublicPlan[] }>) {
             {rupees(pro.monthly_price)}
             <small> a month</small>
           </p>
-          <p>Everything in Basic, plus your own domain, Instagram and Google selling, abandoned carts and coupons. {rupees(pro.setup_fee)} one-time setup.</p>
+          <p>Everything in Basic, plus your own domain, Instagram and Google selling, abandoned carts and coupons. {rupees(pro.setup_fee)} one-time setup, {rupees(startingPayment(pro))} to start.</p>
         </li>
       )}
       <li className={s.teaserCard}>
         <h3>Custom</h3>
         <p className={s.teaserPrice}>
-          from ₹1,999<small> a month</small>
+          from {rupees(custom.monthly_price)}<small> a month</small>
         </p>
-        <p>Your own design and concept, built to your brief. Build from ₹14,999.</p>
+        <p>Your own design and concept, built to your brief. Setup from {rupees(custom.setup_fee)}.</p>
       </li>
     </ul>
   );
 }
 
 /** The plan cards with the monthly/yearly switch: the shared Pricing component in the website's look. */
-export function PlanCards({ plans, signupUrl }: Readonly<{ plans: PublicPlan[]; signupUrl: string }>) {
+export function PlanCards({ plans, signupUrl, custom }: Readonly<{ plans: PublicPlan[]; signupUrl: string; custom?: CustomStart }>) {
   const look = { ...s, cta: s.planCta, ghostDark: s.ghostDark } as Record<string, string>;
-  return <Pricing plans={plans} signupUrl={signupUrl} styles={look} />;
+  return <Pricing plans={plans} signupUrl={signupUrl} custom={custom} styles={look} />;
 }
 
 /** SoftwareApplication with Basic and Pro as offers in INR (monthly price). */

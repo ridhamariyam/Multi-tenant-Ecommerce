@@ -8,13 +8,13 @@ import { pageMeta } from '@/components/ecommee/site/meta';
 import { Faq, FinalCta, MainActions, Phone, Tick } from '@/components/ecommee/site/Parts';
 import { PlanTeaser, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
-import { listPlans } from '@/lib/api/plans';
+import { customPlan, listPlans } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
 
 export const metadata = pageMeta({
   title: 'Ecommee: your own online store from ₹699 a month',
   description:
-    'An online store for Kerala businesses that sell on Instagram and WhatsApp. UPI, cards and cash on delivery, no commission. See your store before you pay.',
+    'An online store for Kerala businesses that sell on Instagram and WhatsApp. UPI, cards and cash on delivery, no commission. We build it for you.',
   path: '/',
   card: 'home',
 });
@@ -34,7 +34,7 @@ const STEPS = [
 ];
 
 export default async function EcommeeHomePage() {
-  const [{ demoUrl }, plans, referrals] = await Promise.all([siteLinks(), listPlans(), referralsOn()]);
+  const [{ demoUrl }, plans, referrals, custom] = await Promise.all([siteLinks(), listPlans(), referralsOn(), customPlan()]);
   const short = FAQ.slice(0, 4);
   return (
     <>
@@ -54,7 +54,7 @@ export default async function EcommeeHomePage() {
             <MainActions demoUrl={demoUrl} />
             <p className={s.proof}>
               <Tick />
-              See your complete store before you pay the first month.
+              Your first month starts the day your store goes live, not the day you pay.
             </p>
           </div>
           <div className={s.heroArt}>
@@ -211,7 +211,7 @@ export default async function EcommeeHomePage() {
               itself with one or two extra orders a month.
             </p>
           </div>
-          <PlanTeaser plans={plans} />
+          <PlanTeaser plans={plans} custom={custom} />
           <p style={{ marginTop: 24 }}>
             <Link href="/pricing" className={s.textLink}>
               Compare plans, setup fees and yearly prices
