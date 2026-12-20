@@ -332,6 +332,9 @@ class Settings(BaseSettings):
         default="Ecommee",
         validation_alias=AliasChoices("email_from_name", "smtp_from_name"),
     )
+    # Where replies go when an email sets no Reply-To of its own (the From address may
+    # have no inbox, e.g. hello@ecommee.online). Unset = replies go to the From address.
+    email_reply_to: str | None = None
     email_max_attempts: int = Field(default=6, ge=1, le=20)
     # "clients": only Ecommee -> client (merchant) emails are queued and sent;
     # shopper emails (order confirmations, cart reminders...) are held back

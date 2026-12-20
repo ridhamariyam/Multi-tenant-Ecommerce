@@ -377,3 +377,18 @@ def test_smtp_check_explains_a_login_failure(smtp_server, monkeypatch):
 
     assert report["error"].startswith("SMTPAuthenticationError") and report["classified_as"] == "provider"
     assert "wrong-password-x" not in str(report)
+
+
+async def test_replies_go_to_the_support_inbox_unless_the_email_names_its_own(session, smtp_server, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "email_reply_to", "support@ecommee.example")
+    await _queue(session, to="client@example.net", reply_to=None, from_name="Ecommee")
+    await _queue(session, reply_to="help@brand.example.net", from_name="Harbor Lane")
+
+    await email.send_due(session)
+
+    replies = sorted(
+        email_lib.message_from_string(m["data"], policy=policy.default)["Reply-To"] for m in smtp_server.messages
+    )
+    assert replies == ["help@brand.example.net", "support@ecommee.example"]

@@ -209,8 +209,9 @@ def _build(email: OutboxEmail) -> EmailMessage:
     message["Subject"] = email.subject
     message["Date"] = formatdate(localtime=False, usegmt=True)
     message["Message-ID"] = make_msgid(domain=settings.email_from_address.split("@")[-1])
-    if email.reply_to:
-        message["Reply-To"] = email.reply_to
+    reply_to = email.reply_to or (settings.email_reply_to or "").strip()
+    if reply_to:
+        message["Reply-To"] = reply_to
     # Lets the HTTPS provider drop a repeat of the same outbox email (Idempotency-Key).
     message["X-Ecommee-Outbox-Id"] = str(email.id)
     message.set_content(email.text_body)

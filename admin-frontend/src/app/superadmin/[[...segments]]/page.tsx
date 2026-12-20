@@ -4,7 +4,7 @@ import SuperAdminClientApp from "../SuperAdminClientApp";
 type Props = { params: Promise<{ segments?: string[] }> };
 
 /** The operator console's pages; anything else is a real 404. */
-const PAGES = new Set(["login", "clients", "inbox", "sales", "plans", "domains", "applications", "partners", "accounts", "system"]);
+const PAGES = new Set(["login", "clients", "emails", "inbox", "sales", "plans", "domains", "applications", "partners", "accounts", "system"]);
 const CLIENT_ID = /^[0-9a-f-]{36}$/i;
 
 export default async function SuperAdminPage({ params }: Props) {

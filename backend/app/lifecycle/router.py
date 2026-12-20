@@ -648,3 +648,53 @@ async def commissions(
         ),  # fmt: skip
         message="Commissions",
     )
+
+
+# --------------------------------------------------------------- emails
+
+
+class SentEmailRead(BaseModel):
+    """One email in the outbox, for the team: never its body (password links are secrets)."""
+
+    id: UUID
+    tenant_id: UUID | None
+    client: str | None
+    kind: str
+    subject: str
+    to_address: str
+    status: str
+    attempts: int
+    created_at: datetime
+    sent_at: datetime | None
+    last_error: str | None
+
+
+@router.get("/platform/admin/emails", response_model=ApiResponse[list[SentEmailRead]], summary="Emails sent (or waiting) to clients")
+async def list_emails(
+    admin: PlatformAdmin,
+    tenant_id: UUID | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    session: AsyncSession = Depends(get_db),
+):
+    from app.notifications.models import OutboxEmail
+
+    query = (
+        select(OutboxEmail, Tenant.name)
+        .outerjoin(Tenant, Tenant.id == OutboxEmail.tenant_id)
+        .order_by(OutboxEmail.created_at.desc())
+        .limit(limit)
+    )
+    if tenant_id is not None:
+        query = query.where(OutboxEmail.tenant_id == tenant_id)
+    rows = (await session.execute(query)).all()
+    return ok(
+        [
+            SentEmailRead(
+                id=e.id, tenant_id=e.tenant_id, client=name, kind=e.kind, subject=e.subject, to_address=e.to_address,
+                status=e.status, attempts=e.attempts, created_at=e.created_at, sent_at=e.sent_at,
+                last_error=(e.last_error or "")[:200] or None,
+            )  # fmt: skip
+            for e, name in rows
+        ],
+        message="Emails",
+    )

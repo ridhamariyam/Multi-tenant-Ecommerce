@@ -40,6 +40,7 @@ import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/pla
 import ApplicationsTab from "./ApplicationsTab";
 import ClientsTab, { clientStatus, daysToPay } from "./ClientsTab";
 import ClientPage from "./ClientPage";
+import EmailsList from "./EmailsList";
 import { listClients, listNotifications } from "../../api/clients";
 import NavIcon from "../../layouts/NavIcon";
 import logoWhite from "../ecommee-auth/logo-white.svg";
@@ -99,6 +100,7 @@ export default function PlatformConsole() {
         <Route path="/" element={<HomePage />} />
         <Route path="/clients" element={<ClientsTab />} />
         <Route path="/clients/:id" element={<ClientPage />} />
+        <Route path="/emails" element={<Page title="Emails" hint="Everything Ecommee emailed to clients, newest first. Delivery details are in Resend."><EmailsList /></Page>} />
         <Route path="/inbox" element={<Page title="Inbox" hint="Requests from clients: Razorpay help, domains, changes, missed payments."><InboxTab /></Page>} />
         <Route path="/sales" element={<Page title="Sales" hint="Salespeople and their commission."><SalesTab /></Page>} />
         <Route path="/plans" element={<Page title="Plans & prices" hint="Prices, limits and features of each plan, trial length and Custom quotes."><PlansTab /></Page>} />
@@ -127,6 +129,7 @@ const NAV: { to: string; label: string; icon: string }[][] = [
     { to: "/", label: "Home", icon: "/" },
     { to: "/clients", label: "Clients", icon: "/customers" },
     { to: "/inbox", label: "Inbox", icon: "/campaigns" },
+    { to: "/emails", label: "Emails", icon: "/activity" },
   ],
   [
     { to: "/applications", label: "Sign-ups", icon: "/setup" },

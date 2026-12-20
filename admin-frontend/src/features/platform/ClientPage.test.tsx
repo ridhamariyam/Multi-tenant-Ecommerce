@@ -39,6 +39,7 @@ describe("super admin clients", () => {
       route("GET", `/platform/admin/clients/${CLIENT.tenant_id}`, () => ok(CLIENT)),
       route("GET", "/platform/admin/clients", () => ok([CLIENT])),
       route("GET", "/platform/admin/salespeople", () => ok([])),
+      route("GET", "/platform/admin/emails", () => ok([{ id: "e1", tenant_id: CLIENT.tenant_id, client: "Camaleon Payyans", kind: "ready-for-review", subject: "Camaleon Payyans is ready: review it and go live", to_address: "owner@camaleon.example", status: "PENDING", attempts: 0, created_at: "2026-12-20T12:00:00Z", sent_at: null, last_error: null }])),
       route("PUT", `/platform/admin/clients/${CLIENT.tenant_id}/setup`, () => ok({ ...CLIENT, setup: { ...CLIENT.setup, stage: "REVIEW", stage_label: "Review" }, set_password_link: "https://app.ecommee.online/admin/reset-password?token=abc" })),
       route("GET", "/platform/admin/brands", () => ({ body: { success: true, message: "OK", data: [BRAND], meta } })),
     );
@@ -61,6 +62,11 @@ describe("super admin clients", () => {
     expect(within(invite).getByLabelText("Set-password link")).toHaveValue("https://app.ecommee.online/admin/reset-password?token=abc");
     expect(within(invite).getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/919446113511\?text=/);
     expect(await screen.findByText(/We emailed owner@camaleon.example/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Emails" }));
+    const mails = await screen.findByRole("list", { name: "Emails" });
+    expect(within(mails).getByText("Camaleon Payyans is ready: review it and go live")).toBeInTheDocument();
+    expect(within(mails).getByText("Waiting to send")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: "Plan & payments" }));
     expect(await screen.findByRole("button", { name: "Record a payment" })).toBeEnabled();

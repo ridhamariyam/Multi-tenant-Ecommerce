@@ -130,3 +130,19 @@ export type DuplicatePayment = {
 export const listDuplicatePayments = () => request<DuplicatePayment[]>("/platform/admin/billing/duplicate-payments", P);
 export const resolveDuplicatePayment = (id: string, body: { resolution: "refunded" | "kept"; reference: string | null; note: string | null }) =>
   request<DuplicatePayment>(`/platform/admin/billing/duplicate-payments/${id}/resolve`, { ...P, method: "POST", body });
+
+export interface SentEmail {
+  id: string;
+  tenant_id: string | null;
+  client: string | null;
+  kind: string;
+  subject: string;
+  to_address: string;
+  status: "PENDING" | "SENT" | "FAILED" | "SKIPPED" | string;
+  attempts: number;
+  created_at: string;
+  sent_at: string | null;
+  last_error: string | null;
+}
+export const listEmails = (tenantId?: string) =>
+  request<SentEmail[]>(`/platform/admin/emails${tenantId ? `?tenant_id=${tenantId}` : ""}`, P);

@@ -285,6 +285,14 @@ async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platf
     assert link and "/reset-password?token=" in link and link in mail.text_body and link in mail.html_body
     assert "change it later" in mail.text_body and again.json()["data"]["set_password_link"] is None
 
+    # The team sees it in the emails list (subject, status), never its body with the link.
+    listed = (await platform.get(f"{ADMIN}/emails", params={"tenant_id": str(brand.id)}, headers=ops.headers)).json()["data"]
+    review_mail = next(e for e in listed if e["kind"] == "ready-for-review")
+    assert review_mail["subject"].startswith("Review Co is ready") and review_mail["status"] == "PENDING"
+    assert "text_body" not in review_mail and link not in str(listed)
+    owner_only = await platform.get(f"{ADMIN}/emails", headers=(await make_merchant("not-ops@review-mail.example.com")).headers)
+    assert owner_only.status_code in (401, 403)
+
     # The link really sets the password, once.
     token = link.split("token=")[1]
     reset = await platform.post("/api/v1/platform/auth/password/reset", json={"token": token, "password": "a-new-password-1"})

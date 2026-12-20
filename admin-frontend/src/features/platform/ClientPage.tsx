@@ -21,6 +21,7 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { PlatformBrand } from "../../types/platform";
 import { clientStatus, day, daysToPay } from "./ClientsTab";
+import EmailsList from "./EmailsList";
 import { PlanPicker, RecordPaymentDialog, SuspendDialog, TemplatePicker } from "./PlatformConsole";
 
 const STAGES: { key: Stage; label: string }[] = [
@@ -35,13 +36,14 @@ const rupees = (paise: number | null) => (paise === null ? "" : `₹${(paise / 1
 const paise = (text: string) => Math.round(Number(text || "0") * 100);
 const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`;
 
-type Section = "setup" | "billing" | "store" | "razorpay" | "requests";
+type Section = "setup" | "billing" | "store" | "razorpay" | "requests" | "emails";
 const SECTIONS: { key: Section; label: string }[] = [
   { key: "setup", label: "Setup" },
   { key: "billing", label: "Plan & payments" },
   { key: "store", label: "Store" },
   { key: "razorpay", label: "Razorpay" },
   { key: "requests", label: "Requests" },
+  { key: "emails", label: "Emails" },
 ];
 
 /** One client on its own page: who they are, where they stand, and every action for them. */
@@ -143,6 +145,13 @@ export default function ClientPage() {
         )}
         {section === "razorpay" && <RazorpaySection client={c} onSaved={refresh} />}
         {section === "requests" && <RequestsSection client={c} />}
+        {section === "emails" && (
+          <div className="sa-stack">
+            <h2>Emails to {c.name}</h2>
+            <p className="muted">What we emailed this client, newest first. Delivery details are in Resend (Emails).</p>
+            <EmailsList tenantId={c.tenant_id} />
+          </div>
+        )}
       </div>
 
       {paying && b && (
