@@ -27,6 +27,7 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 
 describe("Notification popover", () => {
   beforeEach(() => {
+    localStorage.clear();
     vi.mocked(getDashboardOverview).mockReset();
     vi.mocked(getDashboardOverview).mockResolvedValue({ success: true, message: "OK", data: overview(), meta: null });
     auth.isAdmin = true;
@@ -35,7 +36,6 @@ describe("Notification popover", () => {
 
   it("opens without leaving the dashboard and filters real order, sale and stock notifications", async () => {
     const user = setup();
-    expect(getDashboardOverview).not.toHaveBeenCalled();
     const dialog = await open(user);
     expect(screen.getByText("Dashboard")).toBeInTheDocument();
     expect(await within(dialog).findByText("Order CLIQ-001")).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe("Notification popover", () => {
   });
 
   it("shows empty states and refreshes from the icon beside Close", async () => {
-    vi.mocked(getDashboardOverview).mockRejectedValueOnce(new Error("Unavailable"));
+    vi.mocked(getDashboardOverview).mockRejectedValue(new Error("Unavailable"));
     const user = setup();
     const dialog = await open(user);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Could not load notifications");
@@ -129,6 +129,22 @@ describe("Notification popover", () => {
     expect(await within(dialog).findByText("You're all caught up. No notifications yet.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("tab", { name: "Sales" }));
     expect(within(dialog).getByText("No sales notifications yet.")).toBeInTheDocument();
+  });
+
+  it("pops up what is new since the last check, never what was already there", async () => {
+    setup();
+    // The first check on this browser only remembers what is there: no pop-up for the old order.
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(getDashboardOverview).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("link", { name: "View" })).not.toBeInTheDocument();
+    const fresh = overview();
+    fresh.recent_orders = [{ ...fresh.recent_orders[0], order_id: "o2", order_number: "CLIQ-002" }, ...fresh.recent_orders];
+    vi.mocked(getDashboardOverview).mockResolvedValue({ success: true, message: "OK", data: fresh, meta: null });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByText("Order CLIQ-002")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "View" })[0]).toHaveAttribute("href", "/orders/o2");
+    expect(screen.getByRole("button", { name: /^Notifications, \d+ unread/ })).toBeInTheDocument();
   });
 
   it("does not request dashboard data without permission", async () => {

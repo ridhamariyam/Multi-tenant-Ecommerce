@@ -12,3 +12,6 @@
 .inventory-page .inventory-data-note { font-size: 12px; margin: 0 0 7px; }
 @media (max-width: 860px) { .inventory-page .inventory-table-panel { flex: none; height: min(60dvh, 490px); min-height: 280px; } }
 .inventory-page .inventory-record-id { display: block; max-width: 145px; overflow-wrap: anywhere; font-size: 11px; line-height: 1.25; color: var(--muted); }
+/* The list grows with its rows (no box with its own scroll); the page scrolls instead. */
+.inventory-page .inventory-table-panel,
+.inventory-page .inventory-table-panel .table-wrap { height: auto; max-height: none; overflow: visible; }

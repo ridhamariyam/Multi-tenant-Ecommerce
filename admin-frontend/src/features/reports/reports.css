@@ -69,3 +69,21 @@
 @media (max-width: 700px) { .reports-secondary, .reports-two-col, .reports-chart-grid { grid-template-columns: 1fr; } .reports-range .reports-compare { margin-left: 0; } }
 @media (max-width: 580px) { .cliq-reports .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .cliq-reports .tabs button { white-space: normal; } .reports-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reports-range > select { flex: 1 1 100%; width: 100%; } .reports-range label:not(.reports-compare) { flex: 1 1 140px; } .reports-range input[type="date"] { width: 100%; } .report-chart svg { height: 155px; } }
 @media (max-width: 380px) { .reports-kpis { grid-template-columns: 1fr; } }
+
+/* Basic's simple sales report: roomy on phones, nothing technical. */
+.simple-report { display: grid; gap: 16px; }
+.simple-report-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.simple-report-head h2 { margin: 0; font-size: 1.4rem; }
+.simple-report-periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel, #fff); border: 1px solid var(--line); max-width: 520px; }
+.simple-report-periods button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.simple-report-periods button[aria-pressed="true"] { background: var(--e-night, #001462); color: #fff; }
+.simple-report-numbers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.simple-report-numbers li { display: grid; gap: 6px; padding: 16px 18px; border-radius: 14px; background: var(--panel, #fff); border: 1px solid var(--line); }
+.simple-report-numbers span { font-size: 14px; color: var(--muted); }
+.simple-report-numbers strong { font-size: 1.4rem; color: var(--text); overflow-wrap: anywhere; }
+.simple-report-panel { margin: 0; padding: 18px; }
+@media (max-width: 640px) {
+  .simple-report-numbers { grid-template-columns: 1fr 1fr; }
+  .simple-report-numbers li:first-child { grid-column: 1 / -1; }
+  .simple-report-numbers strong { font-size: 1.25rem; }
+}

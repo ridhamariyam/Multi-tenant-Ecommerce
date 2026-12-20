@@ -58,6 +58,8 @@ function Editor({ loaded, start, onChanged }: { loaded: Loaded; start: DesignCon
   const [draftSaved, setDraftSaved] = useState(design.draft !== null);
   const [open, setOpen] = useState<string | null>(null);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  // Phones and tablets: the editor and the preview one at a time, switched at the top.
+  const [pane, setPane] = useState<"edit" | "preview">("edit");
   const [token, setToken] = useState<string | null>(null);
   const [frameKey, setFrameKey] = useState(0);
   const action = useAction();
@@ -112,7 +114,11 @@ function Editor({ loaded, start, onChanged }: { loaded: Loaded; start: DesignCon
       />
       <StatusMessage status={action.status} />
       {badAddress && <div className="status status-error" role="alert">{badAddress.label}: use a link starting with / or https://</div>}
-      <div className="design-layout">
+      <div className="design-pane-switch" role="group" aria-label="Show">
+        <button type="button" aria-pressed={pane === "edit"} onClick={() => setPane("edit")}>Edit</button>
+        <button type="button" aria-pressed={pane === "preview"} onClick={() => { setPane("preview"); refreshPreview(); }}>Preview your store</button>
+      </div>
+      <div className="design-layout" data-pane={pane}>
         <section className="design-editor" aria-label="Design editor">
           {groups.map((group) => (
             <GroupCard key={group.id} group={group} open={open === group.id} onToggle={() => setOpen(open === group.id ? null : group.id)}

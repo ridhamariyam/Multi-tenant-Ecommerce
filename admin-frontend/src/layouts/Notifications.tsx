@@ -83,11 +83,12 @@ function NotificationBell({ storageKey }: { storageKey: string }) {
         if (fresh.length) setToasts((current) => [...fresh.slice(0, 3), ...current].slice(0, 3));
       } catch { /* A failed check is retried at the next one. */ }
     };
-    void check();
+    // The first check waits a moment, so it never races the page's own first requests (e.g. a token renewal).
+    const first = window.setTimeout(check, 3_000);
     const timer = window.setInterval(check, 45_000);
     const onVisible = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { stopped = true; window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [storageKey, allowed]);
   useEffect(() => {
     if (!toasts.length) return;

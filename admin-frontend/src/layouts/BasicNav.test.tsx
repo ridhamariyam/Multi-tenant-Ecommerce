@@ -59,31 +59,39 @@ const OVERVIEW = {
   },
 };
 
-const BASIC_MENU = ["Home", "Setup checklist", "Orders", "Products", "Reviews", "My store", "Payments", "Delivery", "Plan & billing"];
-// Pro's screens are listed on Basic with a lock ("Available on Pro").
-const LOCKED = ["Abandoned carts", "Ads tracking", "Instagram & Google", "Coupons", "Customer accounts", "Staff logins", "Own domain"];
+// Settings and Profile in plain sight; the setup checklist is a tab under Settings (2026-12-20).
+const BASIC_MENU = ["Home", "Orders", "Products", "Reviews", "My store", "Payments", "Delivery", "Plan & billing", "Settings", "Profile"];
+// Pro's screens are one locked entry, so the menu fits the screen.
+const MORE_ON_PRO = "More on Pro";
 
 afterEach(() => clearAllSessions());
 
 describe("Basic console menu", () => {
-  it("shows the Basic entries, flat, then Pro's screens locked", async () => {
+  it("shows the Basic entries, flat, then one locked More on Pro entry", async () => {
     const nav = await setup("/orders");
     await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
-    expect(labels).toEqual([...BASIC_MENU, ...LOCKED]);
-    expect(within(nav).getByText("Available on Pro")).toBeInTheDocument();
-    for (const label of LOCKED) expect(within(nav).getByRole("link", { name: new RegExp(`^${label}`) })).toHaveClass("nav-locked");
+    expect(labels).toEqual([...BASIC_MENU, MORE_ON_PRO]);
+    expect(within(nav).getByRole("link", { name: /^More on Pro/ })).toHaveClass("nav-locked");
+    expect(within(nav).getByRole("link", { name: /^More on Pro/ })).toHaveAttribute("href", "/billing");
+    expect(within(nav).queryByRole("link", { name: "Setup checklist" })).not.toBeInTheDocument();
     expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
     expect(within(nav).queryByRole("button", { name: "Switch brand" })).not.toBeInTheDocument();
   });
 
-  it("lists a Pro screen the team switched on for the store (coupons) as a normal entry, the rest still locked", async () => {
+  it("puts the setup checklist on a tab strip with Settings", async () => {
+    const nav = await setup("/settings");
+    await waitFor(() => expect(within(nav).getByRole("link", { name: "Settings" })).toHaveClass("active"));
+    const tabs = await screen.findByRole("navigation", { name: "Settings pages" });
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Settings", "Setup checklist"]);
+  });
+
+  it("lists a Pro screen the team switched on for the store (coupons) as a normal entry, the rest under More on Pro", async () => {
     const nav = await setup("/orders", { billingExtra: { is_basic: true, enabled_features: ["coupons", "priority_support", "audit_log"] } });
     await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
-    expect(labels).toEqual([...BASIC_MENU, "Coupons", ...LOCKED.filter((l) => l !== "Coupons")]);
+    expect(labels).toEqual([...BASIC_MENU, "Coupons", MORE_ON_PRO]);
     expect(within(nav).getByRole("link", { name: /^Coupons/ })).not.toHaveClass("nav-locked");
-    for (const label of LOCKED.filter((l) => l !== "Coupons")) expect(within(nav).getByRole("link", { name: new RegExp(`^${label}`) })).toHaveClass("nav-locked");
     expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
   });
 

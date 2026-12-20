@@ -139,10 +139,11 @@ function SalesBars({ days, report }: { days: string[]; report: SalesReport }) {
           );
         })}
       </svg>
-      <table className="visually-hidden" aria-label="Sales, last 7 days">
+      {/* Hidden in a div: browsers don't clip a table itself, and its rows would add page height. */}
+      <div className="visually-hidden"><table aria-label="Sales, last 7 days">
         <thead><tr><th>Day</th><th>Sales</th><th>Orders</th></tr></thead>
         <tbody>{points.map((p) => <tr key={p.day}><td>{p.day}</td><td>{rupees(p.revenue)}</td><td>{p.orders}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

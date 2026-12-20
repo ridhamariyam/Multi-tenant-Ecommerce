@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { fetchAllPages } from "../../api/client";
 import { listCategories } from "../../api/categories";
 import { listProducts } from "../../api/products";
-import { getReport } from "../../api/reports";
+import { downloadReport, getReport } from "../../api/reports";
 import { useAuth } from "../../auth/AuthContext";
 import { P } from "../../auth/permissions";
 import Badge from "../../components/common/Badge";
@@ -13,7 +13,11 @@ import PageHeader from "../../components/common/PageHeader";
 import GuidedControl from "../../components/guidance/GuidedControl";
 import Pagination from "../../components/common/Pagination";
 import Tabs from "../../components/common/Tabs";
+import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import StatusMessage from "../../components/common/StatusMessage";
+import { isBasic } from "../billing/basic";
+import { usePlanState } from "../billing/PlanGate";
 import type { PageMeta } from "../../types/api";
 import { saveCsv } from "../../utils/csv";
 import { formatDate, formatMoney } from "../../utils/formatters";
@@ -67,6 +71,9 @@ function variantColumns<T extends VariantRow>(imageFor: (productId: string) => s
 
 function InventorySection() {
   const { can } = useAuth();
+  // Basic: a plain stock list (picture, product, size, how many, status); no IDs, SKUs or stock maths.
+  const { billing } = usePlanState();
+  const simple = isBasic(billing);
   const [params, setParams] = useSearchParams();
   const requested = params.get("stock_status") ?? "all";
   const view: View = requested in VIEW_STATUSES || requested === "unsold" ? requested as View : "all";
@@ -124,17 +131,21 @@ function InventorySection() {
 
   return (
     <div className="record-page inventory-page">
-      <PageHeader title="Inventory" subtitle="Sellable stock = available minus reserved. Update quantities and alert thresholds from a product's Variants & stock tab."
-        actions={can(P.reports) && (!localFilters
+      <PageHeader title={simple ? "Stock" : "Inventory"} subtitle={simple ? "How many of each size you have. Change the numbers on a product's page." : "Sellable stock = available minus reserved. Update quantities and alert thresholds from a product's Variants & stock tab."}
+        actions={can(P.reports) && (simple
+          ? <SimpleDownload name={exportName} query={exportQuery} />
+          : !localFilters
           ? <ExportButtons name={exportName} query={exportQuery} />
           : <div className="toolbar inventory-export"><button type="button" disabled={filtered.length === 0} onClick={() => saveCsv(`${exportName}-filtered.csv`, filtered.map((row) => ({ ...row })))}>CSV</button><button type="button" disabled title="The report API cannot apply product, SKU or category filters to Excel exports">Excel</button><button type="button" disabled title="The report API cannot apply product, SKU or category filters to PDF exports">PDF</button></div>)}
       />
       {!can(P.reports) && <p className="muted">Inventory reports require the reports.view permission.</p>}
-      <Tabs active={view} onChange={changeView} tabs={[
+      <Tabs active={view} onChange={changeView} tabs={simple ? [
+        { key: "all", label: "All" }, { key: "low", label: "Running low" }, { key: "out", label: "Sold out" }, { key: "in", label: "In stock" },
+      ] : [
         { key: "all", label: "All Inventory" }, { key: "low", label: "Low Stock" }, { key: "out", label: "Out of Stock" }, { key: "in", label: "In Stock" }, { key: "unsold", label: "Unsold Products" },
       ]} />
       <div className="filters inventory-filters">
-        <GuidedControl className="guided-control--wide" hint="Find a product or a specific variant SKU." dismissible><input type="search" aria-label="Search product or SKU" placeholder="Search product or SKU" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></GuidedControl>
+        <GuidedControl className="guided-control--wide" hint="Find a product or a specific variant SKU." dismissible><input type="search" aria-label="Search product or SKU" placeholder={simple ? "Search products" : "Search product or SKU"} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></GuidedControl>
         <GuidedControl hint="Narrow stock records to a category and its subcategories."><select aria-label="Category" value={categoryId} disabled={!products.data || !categories.data} onChange={(event) => { setCategoryId(event.target.value); setPage(1); }}>
           <option value="">All categories</option>
           {categoryOptions.map((id) => <option key={id} value={id}>{categoryNames.get(id) ?? "Category unavailable"}</option>)}
@@ -149,6 +160,12 @@ function InventorySection() {
           { key: "sellable_quantity", header: "Sellable", align: "right" },
           { key: "last_sold_at", header: "Last sold", render: (row) => formatDate(row.last_sold_at) },
           { key: "listed_since", header: "Listed since", render: (row) => formatDate(row.listed_since) },
+        ]} /> : simple ? <DataTable rows={inventory.data ? visible as InventoryRow[] : null} loading={inventory.loading} error={inventory.error} empty="Nothing here." rowKey={(row) => row.variant_id} columns={[
+          { key: "image", header: "", render: (row) => <ProductImage className="inventory-thumb" url={imageFor(row.product_id)} alt={`${row.product_name} thumbnail`} /> },
+          { key: "product_name", header: "Product", render: (row) => <Link to={`/products/${row.product_id}`}>{row.product_name}</Link> },
+          { key: "variant_name", header: "Size" },
+          { key: "sellable_quantity", header: "In stock", align: "right" },
+          { key: "stock_status", header: "Status", render: (row) => <Badge value={row.stock_status} /> },
         ]} /> : <DataTable rows={inventory.data ? visible as InventoryRow[] : null} loading={inventory.loading} error={inventory.error} empty={empty} rowKey={(row) => row.variant_id} columns={[
           ...variantColumns(imageFor),
           { key: "variant_name", header: "Variant" },
@@ -164,6 +181,15 @@ function InventorySection() {
       </div>
     </div>
   );
+}
+
+/** Basic: one button, the stock list as an Excel file. */
+function SimpleDownload({ name, query }: { name: "inventory" | "unsold"; query: object }) {
+  const action = useAction();
+  return <div className="toolbar">
+    <button type="button" disabled={action.busy} onClick={() => action.run(() => downloadReport(name, query, "xlsx"), null, "Download failed")}>{action.busy ? "Preparing…" : "Download Excel"}</button>
+    <StatusMessage status={action.status} />
+  </div>;
 }
 
 export default InventorySection;

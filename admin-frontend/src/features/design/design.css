@@ -1,13 +1,13 @@
 .design-page { display: flex; flex-direction: column; gap: 12px; }
 .design-state { margin-right: 8px; font-size: 13px; }
 .design-layout { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 16px; align-items: start; }
-.design-editor { display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 170px); overflow: auto; padding-right: 4px; }
+.design-editor { display: flex; flex-direction: column; gap: 8px; }
 .design-group { border: 1px solid var(--line, #e5e5e5); border-radius: 8px; background: #fff; }
 .design-group.is-hidden { opacity: 0.6; }
-.design-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+.design-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; min-height: 52px; }
 .design-group-title { background: none; border: 0; padding: 0; font-weight: 600; text-align: left; cursor: pointer; flex: 1; }
 .design-show { display: flex; gap: 6px; align-items: center; font-size: 13px; white-space: nowrap; }
-.design-fields { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.design-fields { display: flex; flex-direction: column; gap: 14px; padding: 0 16px 16px; }
 .design-picture { display: flex; flex-direction: column; gap: 6px; }
 .design-thumb { max-width: 100%; max-height: 120px; object-fit: contain; border-radius: 4px; background: #f4f4f4; align-self: flex-start; }
 .design-danger { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -21,4 +21,16 @@
   .design-layout { grid-template-columns: 1fr; }
   .design-editor { max-height: none; }
   .design-preview { position: static; }
+}
+
+/* Phones and tablets: Edit / Preview switch instead of a long page with the preview at the very bottom. */
+.design-pane-switch { display: none; }
+@media (max-width: 900px) {
+  .design-pane-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #fff; border: 1px solid var(--line, #e5e5e5); }
+  .design-pane-switch button { min-height: 42px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .design-pane-switch button[aria-pressed="true"] { background: var(--e-night, #001462); color: #fff; }
+  .design-layout[data-pane="edit"] .design-preview { display: none; }
+  .design-layout[data-pane="preview"] .design-editor { display: none; }
+  .design-frame { height: calc(100dvh - 260px); min-height: 420px; }
+  .design-preview-bar { flex-wrap: wrap; }
 }

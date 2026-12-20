@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { changePassword } from "../api/platform";
+import { downloadAllData } from "../api/dataExport";
 import StatusMessage from "../components/common/StatusMessage";
 import { useAction } from "../hooks/useAction";
 import { useAuth } from "../auth/AuthContext";
@@ -9,6 +10,8 @@ import { P } from "../auth/permissions";
 import PageHeader from "../components/common/PageHeader";
 import type { GuidanceControls } from "../components/guidance/guidanceConfig";
 import ContextualGuidance from "../components/guidance/ContextualGuidance";
+import { isBasic } from "../features/billing/basic";
+import { usePlanState } from "../features/billing/PlanGate";
 
 export function Profile() {
   const { user, merchant } = useAuth();
@@ -104,6 +107,7 @@ function ChangePassword() {
 
 export function Settings() {
   const { can, isAdmin } = useAuth();
+  const { billing } = usePlanState();
   const { preference, setEnabled, resetDismissed } = useOutletContext<GuidanceControls>();
   const destinations = [
     { label: "Website settings", to: "/cms", permission: P.cmsView },
@@ -118,7 +122,9 @@ export function Settings() {
       {destinations.map((item) => <Link key={item.to} to={item.to}>{item.label}<span aria-hidden="true">↗</span></Link>)}
       {isAdmin && <Link to="/staff">Staff & permissions <span aria-hidden="true">↗</span></Link>}
     </div></div>
-    <section className="panel account-panel guidance-settings" aria-labelledby="guidance-settings-title">
+    {isAdmin && <DownloadData />}
+    {/* Basic keeps Settings short: no page-hints panel. */}
+    {!isBasic(billing) && <section className="panel account-panel guidance-settings" aria-labelledby="guidance-settings-title">
       <h3 id="guidance-settings-title">Admin guidance</h3>
       <label className="guidance-toggle">
         <input type="checkbox" checked={preference.enabled} onChange={(event) => setEnabled(event.target.checked)} />
@@ -129,6 +135,21 @@ export function Settings() {
         <p>Restore hints you have dismissed on all pages.</p>
         <button type="button" onClick={resetDismissed}>Show guidance again</button>
       </div>
-    </section>
+    </section>}
   </>;
+}
+
+/** The owner downloads everything the store holds, as one Excel file with a sheet for each kind of record. */
+function DownloadData() {
+  const action = useAction();
+  return (
+    <section className="panel account-panel" aria-labelledby="download-data-title">
+      <h3 id="download-data-title">Download your data</h3>
+      <p className="muted">One Excel file with your orders, products, sizes and stock, categories, payments, customers and reviews.</p>
+      <StatusMessage status={action.status} />
+      <button type="button" className="primary" disabled={action.busy} onClick={() => action.run(downloadAllData, "Your download has started.", "Could not download your data")}>
+        {action.busy ? "Preparing…" : "Download all data"}
+      </button>
+    </section>
+  );
 }

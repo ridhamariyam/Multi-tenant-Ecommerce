@@ -24,7 +24,11 @@ function CmsSection() {
   // A store with a code template (the Ecommee team's design): its home and menu don't come from here.
   const managed = useDesignManaged();
   const { can } = useAuth();
-  const [tab, setTab] = useState<CmsTab>("overview");
+  // On those stores the overview table, Homepage and Menus only point elsewhere (Store design): left out,
+  // and the page opens on Logo & contact.
+  const tabs = managed ? TAB_ORDER.filter((key) => !["overview", "home", "navigation"].includes(key)) : TAB_ORDER;
+  const [chosen, setTab] = useState<CmsTab | null>(null);
+  const tab = chosen && tabs.includes(chosen) ? chosen : tabs[0];
   const [siteDirty, setSiteDirty] = useState(false);
   const { requestLeave, pendingLeave, cancelLeave, discardLeave } = useUnsavedChanges(siteDirty, () => setSiteDirty(false));
   return (
@@ -36,7 +40,7 @@ function CmsSection() {
       <Tabs
         active={tab}
         onChange={(next) => requestLeave(() => setTab(next))}
-        tabs={TAB_ORDER.map((key) => ({ key, label: TAB_LABELS[key] }))}
+        tabs={tabs.map((key) => ({ key, label: TAB_LABELS[key] }))}
       />
       {tab === "overview" && <OverviewTab onOpen={setTab} />}
       {tab === "home" && (managed ? <DesignManagedNote what="Home page" /> : <HomeSectionsTab />)}

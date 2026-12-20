@@ -20,6 +20,7 @@ from app.cod import router as cod
 from app.coupons import router as coupons
 from app.customers import router as customers
 from app.dashboard import router as dashboard
+from app.data_export import router as data_export
 from app.integrations import router as integrations
 from app.tenants import tls as tenant_tls
 from app.merchants import router as merchants
@@ -114,6 +115,7 @@ for router in (
     search_filter.router,
     dashboard.router,
     reports.router,
+    data_export.router,
     returns.router,
     integrations.router,
     cms.router,

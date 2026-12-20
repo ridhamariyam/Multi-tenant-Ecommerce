@@ -97,3 +97,20 @@
 
 /* Page tabs (Orders / Sales report, Products / Categories / Stock…) wrap instead of scrolling sideways. */
 .basic-tabs { flex-wrap: wrap; overflow: visible; }
+
+/* Phones (2026-12-20): more room between lines, bigger labels, so lists and forms don't feel cramped. */
+@media (max-width: 640px) {
+  .admin-content { padding-left: 14px; padding-right: 14px; }
+  table.data-table tr { padding: 16px; margin-bottom: 12px; gap: 6px 12px; }
+  .table-wrap table.data-table td,
+  .record-table-panel .table-wrap table.data-table td,
+  table.data-table tbody tr:nth-child(even) td,
+  table.data-table tbody tr:hover td { padding: 6px 0; font-size: 15px; }
+  table.data-table td[data-label]:not([data-label=""])::before { font-size: 13px; font-weight: 500; }
+  .page-header p, .page-header .muted { font-size: 14px; line-height: 1.5; }
+  .field-label { font-size: 14px; }
+  .form { gap: 16px; }
+  .panel { padding: 18px 16px; }
+  /* The setup notice on every page: one short line on phones. */
+  .plan-banner { padding: 10px 14px; font-size: 14px; }
+}

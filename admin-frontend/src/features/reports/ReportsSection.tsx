@@ -19,6 +19,9 @@ import { ReportExports } from "./ReportExports";
 import ReportTable from "./ReportTable";
 import type { ReportRow as Row } from "./ReportTable";
 import "./reports.css";
+import { isBasic } from "../billing/basic";
+import { usePlanState } from "../billing/PlanGate";
+import SimpleSalesReport from "./SimpleSalesReport";
 export { ExportButtons } from "./ReportExports";
 
 type Tab = "overview" | "sales" | "products" | "customers" | "payments" | "returns";
@@ -49,7 +52,13 @@ const rangeValid = (range: Range) => !!range.start_date && !!range.end_date && r
 const money = (value: Row[string] | undefined, currency?: string) => value == null ? "Unavailable" : formatMoney(value, currency);
 const number = (value: Row[string] | undefined) => value == null ? "Unavailable" : String(value);
 
+/** Basic gets the simple sales report; other plans the full analytics. */
 function ReportsSection() {
+  const { billing } = usePlanState();
+  return isBasic(billing) ? <SimpleSalesReport /> : <FullReports />;
+}
+
+function FullReports() {
   const [tab, setTab] = useState<Tab>("overview");
   const [period, setPeriod] = useState<Period>("month");
   const [range, setRange] = useState<Range>(() => periodRange("month"));
