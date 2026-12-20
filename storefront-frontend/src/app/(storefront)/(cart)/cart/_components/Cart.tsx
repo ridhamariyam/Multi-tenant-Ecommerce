@@ -10,13 +10,16 @@ import { BagIcon } from '@/components/luxe/Icons';
 // every luxe page opens with (see ShopWishList for the identical pattern).
 import listingStyles from '@/components/luxe/Listing.module.css';
 import MobileBottomNav from '@/components/luxe/MobileBottomNav';
+import { useBrand } from '@/context/BrandContext';
 import { useCart, useRefreshOnCartChange } from '@/context/CartContext';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { mediaUrl } from '@/lib/media';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
 import type { CartItem } from '@/types/cart';
 import type { CheckoutPreview } from '@/types/orders';
 
+import CartSuggestions from './CartSuggestions';
 import styles from './Cart.module.css';
 import { taxLabel } from '@/lib/money';
 
@@ -165,6 +168,8 @@ function CartRow({
 export default function Cart({ preview: serverPreview }: { preview: CheckoutPreview | null }) {
   const { cart, items, pending, error, updateQuantity, removeFromCart, clearCart } = useCart();
   const refreshing = useRefreshOnCartChange();
+  // Client stores suggest more products under the cart; the demo's cart stays as it is.
+  const { slug: storeSlug } = useBrand();
   // The server's preview (discount, shipping, tax, total) is priced for the
   // cart as it was when the page loaded. Only show it while it still matches
   // the cart on screen, so the total never disagrees with the line items.
@@ -294,6 +299,8 @@ export default function Cart({ preview: serverPreview }: { preview: CheckoutPrev
           )}
         </div>
       </section>
+
+      {storeSlug !== DEMO_STORE_SLUG && <CartSuggestions items={items} />}
 
       <MobileBottomNav />
     </div>

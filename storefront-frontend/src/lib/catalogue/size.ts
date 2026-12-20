@@ -32,7 +32,8 @@ export function orderSizes(values: readonly string[]): string[] {
     if (ai !== -1 && bi !== -1) return ai - bi;
     if (ai !== -1) return -1;
     if (bi !== -1) return 1;
-    return a.localeCompare(b);
+    // Numbers in their numeric order: kids' ages 4-5Y before 10-11Y, waists 28 before 100.
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
   });
 }
 

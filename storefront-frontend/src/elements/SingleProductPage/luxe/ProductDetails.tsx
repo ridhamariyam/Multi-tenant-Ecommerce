@@ -10,6 +10,7 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { orderSizes, sizeLabel } from '@/lib/catalogue/size';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import OrderOnWhatsApp from '@/components/OrderOnWhatsApp';
 import { formatDate, formatMoney, formatPriceRange } from '@/lib/format';
 import { whatsappOrderText } from '@/lib/storefront/whatsappOrder';
@@ -114,7 +115,9 @@ function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
 export default function ProductDetails({ product, initialVariantId, whatsapp = null }: Props) {
   const { addToCart, pending } = useCart();
   const { isVariantSaved, toggleVariant, pending: wishlistPending } = useWishlist();
-  const { customerAccounts } = useBrand();
+  const { customerAccounts, slug: storeSlug } = useBrand();
+  // Client stores show sizes as buttons (sold-out sizes can't be picked); the demo keeps its dropdown.
+  const sizeButtons = storeSlug !== DEMO_STORE_SLUG;
 
   const [selection, setSelection] = useState<Selection>(() => initialSelection(product, initialVariantId));
   const [quantity, setQuantity] = useState(1);
@@ -282,8 +285,9 @@ export default function ProductDetails({ product, initialVariantId, whatsapp = n
       {sizeOption && (
         <div className={styles.option}>
           <div className={styles.optionHead}>
-            <label htmlFor="pdp-size" className={styles.optionLabel}>
+            <label htmlFor={sizeButtons ? undefined : 'pdp-size'} className={styles.optionLabel}>
               {sizeOption.name}
+              {sizeButtons && <span>: {selection[sizeOption.name] ? sizeLabel(selection[sizeOption.name]) : 'Select a size'}</span>}
             </label>
             {product.size_chart && (
               <button type="button" className={styles.guideLink} onClick={() => setGuideOpen(true)}>
@@ -291,6 +295,31 @@ export default function ProductDetails({ product, initialVariantId, whatsapp = n
               </button>
             )}
           </div>
+          {sizeButtons ? (
+            <div
+              className={`${styles.sizeGrid} ${error && !selection[sizeOption.name] ? styles.sizeGridInvalid : ''}`}
+              role="group"
+              aria-label={`Select a ${sizeOption.name.toLowerCase()}`}
+            >
+              {orderedSizes.map(value => {
+                const active = selection[sizeOption.name] === value;
+                const soldOut = !sizeAvailable.includes(value);
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={soldOut}
+                    onClick={() => choose(sizeOption.name, value)}
+                    aria-pressed={active}
+                    aria-label={`${sizeLabel(value)}${soldOut ? ' (sold out)' : ''}`}
+                    className={`${styles.sizeChip} ${active ? styles.optionActive : ''}`}
+                  >
+                    {sizeLabel(value)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
           <div className={`${styles.selectWrap} ${error && !selection[sizeOption.name] ? styles.selectInvalid : ''}`}>
             <select
               id="pdp-size"
@@ -310,6 +339,7 @@ export default function ProductDetails({ product, initialVariantId, whatsapp = n
               ))}
             </select>
           </div>
+          )}
         </div>
       )}
 

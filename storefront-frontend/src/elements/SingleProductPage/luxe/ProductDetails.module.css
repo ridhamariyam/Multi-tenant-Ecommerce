@@ -770,3 +770,48 @@
     margin-left: 0;
   }
 }
+
+/* Size buttons (client stores): big enough to tap, the picked one filled, sold-out ones crossed out and not pickable. */
+.sizeGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-radius: 6px;
+}
+.sizeGridInvalid {
+  outline: 1px solid #c0392b;
+  outline-offset: 4px;
+}
+.sizeChip {
+  min-width: 52px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d6d6d6;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.sizeChip:hover:not(:disabled) {
+  border-color: var(--s-primary, var(--ink));
+}
+.sizeChip.optionActive {
+  border-color: var(--s-primary, var(--ink));
+  background: var(--s-primary, var(--ink));
+  color: #fff;
+}
+.sizeChip:disabled {
+  background: #f4f4f4;
+  color: #a3a3a3;
+  border-color: #e6e6e6;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.sizeChip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
