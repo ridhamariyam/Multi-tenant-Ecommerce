@@ -69,6 +69,7 @@ class ReviewRead(BaseModel):
     product_id: uuid.UUID | None = None
     user_id: uuid.UUID | None = None
     order_id: uuid.UUID | None = None
+    author_name: str | None = None
     rating: int
     title: str | None = None
     comment: str | None = None

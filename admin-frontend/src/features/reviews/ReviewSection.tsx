@@ -107,7 +107,7 @@ function Moderation() {
           { key: "rating", header: "Rating", render: (review) => <span aria-label={`${review.rating} out of 5 stars`}>{review.rating} ★{review.is_verified_purchase ? " · Verified" : ""}</span> },
           { key: "customer", header: "Customer", render: (review) => review.user_id && canViewCustomers
             ? <Link to={`/customers/${review.user_id}`}>{customers.get(review.user_id)?.name ?? "View customer"}</Link>
-            : review.user_id ? "Customer" : "Erased account" },
+            : review.user_id ? "Customer" : review.author_name ? `${review.author_name} (guest)` : "Erased account" },
           { key: "text", header: "Review", render: (review) => <div className="review-copy">{review.title && <strong>{review.title}</strong>}<div>{review.comment || "No written review"}</div></div> },
           { key: "images", header: "Photos", render: (review) => review.images.length ? <div className="review-photos">{review.images.map((image) => <a key={image.id} href={mediaUrl(image.image_url)} target="_blank" rel="noreferrer"><ProductImage className="review-photo" url={image.image_url} alt={image.alt_text ?? "Customer review photo"} /></a>)}</div> : "—" },
           { key: "created_at", header: "Date", render: (review) => formatDate(review.created_at) },

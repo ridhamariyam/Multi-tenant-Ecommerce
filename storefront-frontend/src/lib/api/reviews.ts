@@ -57,6 +57,11 @@ export const reviewApi = {
     });
   },
 
+  /** A review from a shopper without an account: name, stars, words and up to 3 photos in one request. */
+  createGuest(formData: FormData): Promise<Review> {
+    return apiRequest<Review>('/reviews/guest', { method: 'POST', formData, cache: 'no-store' });
+  },
+
   remove(token: string, reviewId: string): Promise<null> {
     return apiRequest<null>(`/reviews/${reviewId}`, {
       method: 'DELETE',

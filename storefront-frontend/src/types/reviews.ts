@@ -13,6 +13,8 @@ export interface Review {
   id: string;
   product_id: string | null;
   user_id: string | null;
+  /** The name a guest gave (reviews without an account); null on account reviews. */
+  author_name?: string | null;
   order_id: string | null;
   rating: number;
   title: string | null;
@@ -44,3 +46,6 @@ export interface ReviewUpdate {
   title?: string | null;
   comment?: string | null;
 }
+
+/** Photos a guest may send with a review (the backend's MAX_GUEST_REVIEW_IMAGES). */
+export const MAX_GUEST_REVIEW_IMAGES = 3;

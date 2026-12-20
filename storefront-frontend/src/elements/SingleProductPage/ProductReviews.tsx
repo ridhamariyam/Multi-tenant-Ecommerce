@@ -9,7 +9,15 @@ import { useSignInModal } from '@/context/SignInModalContext';
 import { formatDate } from '@/lib/format';
 import { mediaUrl } from '@/lib/media';
 import { createReview, deleteReview, refreshProductReviews } from '@/lib/reviews/actions';
-import { MAX_IMAGES_PER_REVIEW, MAX_RATING, type RatingSummary, type Review, type ReviewImage } from '@/types/reviews';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
+import {
+  MAX_GUEST_REVIEW_IMAGES,
+  MAX_IMAGES_PER_REVIEW,
+  MAX_RATING,
+  type RatingSummary,
+  type Review,
+  type ReviewImage,
+} from '@/types/reviews';
 
 import homeStyles from '@/components/luxe/Home.module.css';
 import styles from './luxe/Reviews.module.css';
@@ -402,6 +410,257 @@ function WriteReviewForm({ productId, productName }: { productId: string; produc
 
 /* --------------------------------- List ---------------------------------- */
 
+/**
+ * The review form for a shopper without an account (every client store): name, stars, words and up to
+ * MAX_GUEST_REVIEW_IMAGES photos, sent together in one request. It shows on the page straight away.
+ */
+function GuestReviewForm({ productId }: { productId: string }) {
+  const router = useRouter();
+  const baseId = useId();
+  const [name, setName] = useState('');
+  const [rating, setRating] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [title, setTitle] = useState('');
+  const [comment, setComment] = useState('');
+  const [photos, setPhotos] = useState<{ key: string; file: File; preview: string }[]>([]);
+  const [errors, setErrors] = useState<{ name?: string; rating?: string; photos?: string }>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const ratingRef = useRef<HTMLButtonElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const previewsRef = useRef<string[]>([]);
+
+  useEffect(() => () => previewsRef.current.forEach(url => URL.revokeObjectURL(url)), []);
+
+  function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    const room = MAX_GUEST_REVIEW_IMAGES - photos.length;
+    const problems: string[] = [];
+    const accepted: typeof photos = [];
+    for (const file of Array.from(files)) {
+      const problem = photoProblem(file);
+      if (problem) problems.push(problem);
+      else if (accepted.length >= room) problems.push(`You can add up to ${MAX_GUEST_REVIEW_IMAGES} photos.`);
+      else {
+        const preview = URL.createObjectURL(file);
+        previewsRef.current.push(preview);
+        accepted.push({ key: `${file.name}-${file.size}-${preview}`, file, preview });
+      }
+    }
+    setPhotos(current => [...current, ...accepted]);
+    setErrors(current => ({ ...current, photos: problems.length ? [...new Set(problems)].join(' ') : undefined }));
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
+  function removePhoto(key: string) {
+    setPhotos(current => {
+      const photo = current.find(p => p.key === key);
+      if (photo) URL.revokeObjectURL(photo.preview);
+      return current.filter(p => p.key !== key);
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const found: typeof errors = {};
+    if (!name.trim()) found.name = 'Enter your name';
+    if (rating < 1 || rating > MAX_RATING) found.rating = 'Please select a star rating';
+    setErrors(found);
+    setFormError(null);
+    if (found.name) return nameRef.current?.focus();
+    if (found.rating) return ratingRef.current?.focus();
+
+    const body = new FormData();
+    body.set('product_id', productId);
+    body.set('name', name.trim());
+    body.set('rating', String(rating));
+    if (title.trim()) body.set('title', title.trim());
+    if (comment.trim()) body.set('comment', comment.trim());
+    photos.forEach(photo => body.append('photos', photo.file, photo.file.name));
+
+    setBusy(true);
+    try {
+      const response = await fetch('/reviews/guest', { method: 'POST', body });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setFormError(payload.message ?? 'Your review could not be posted. Try again.');
+        return;
+      }
+      previewsRef.current.forEach(url => URL.revokeObjectURL(url));
+      previewsRef.current = [];
+      setDone(true);
+      router.refresh();
+    } catch {
+      setFormError('Could not reach the store. Check your connection.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <p className={styles.notice} role="status">
+        Thank you, your review has been posted.
+      </p>
+    );
+  }
+
+  const shown = hover || rating;
+  return (
+    <form className={styles.form} onSubmit={handleSubmit} noValidate aria-busy={busy}>
+      <div className={styles.field}>
+        <label htmlFor={`${baseId}-name`} className={styles.label}>
+          Your name
+        </label>
+        <input
+          ref={nameRef}
+          id={`${baseId}-name`}
+          type="text"
+          value={name}
+          maxLength={80}
+          autoComplete="name"
+          onChange={event => {
+            setName(event.target.value);
+            setErrors(current => ({ ...current, name: undefined }));
+          }}
+          aria-invalid={!!errors.name}
+          className={`${styles.input} ${errors.name ? styles.invalid : ''}`}
+        />
+        {errors.name && (
+          <p className={styles.error} role="alert">
+            {errors.name}
+          </p>
+        )}
+      </div>
+
+      <fieldset className={styles.field}>
+        <legend className={styles.label}>Your rating</legend>
+        <div className={styles.starPicker} role="radiogroup" aria-label="Rating" onMouseLeave={() => setHover(0)}>
+          {Array.from({ length: MAX_RATING }).map((_, index) => {
+            const star = index + 1;
+            return (
+              <button
+                key={star}
+                ref={star === 1 ? ratingRef : undefined}
+                type="button"
+                role="radio"
+                aria-checked={rating === star}
+                aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                className={styles.starButton}
+                onMouseEnter={() => setHover(star)}
+                onFocus={() => setHover(0)}
+                onClick={() => {
+                  setRating(star);
+                  setErrors(current => ({ ...current, rating: undefined }));
+                }}>
+                <StarIcon filled={star <= shown} />
+              </button>
+            );
+          })}
+        </div>
+        {errors.rating && (
+          <p className={styles.error} role="alert">
+            {errors.rating}
+          </p>
+        )}
+      </fieldset>
+
+      <div className={styles.field}>
+        <label htmlFor={`${baseId}-title`} className={styles.label}>
+          Title <span className={styles.hint}>(optional)</span>
+        </label>
+        <input
+          id={`${baseId}-title`}
+          type="text"
+          value={title}
+          maxLength={MAX_TITLE}
+          onChange={event => setTitle(event.target.value)}
+          className={styles.input}
+        />
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor={`${baseId}-comment`} className={styles.label}>
+          Your review <span className={styles.hint}>(optional)</span>
+        </label>
+        <textarea
+          id={`${baseId}-comment`}
+          value={comment}
+          maxLength={MAX_COMMENT}
+          rows={5}
+          placeholder="Tell others about the fit, fabric and finish"
+          onChange={event => setComment(event.target.value)}
+          className={styles.textarea}
+        />
+        <p className={styles.counter}>
+          {comment.length}/{MAX_COMMENT}
+        </p>
+      </div>
+
+      <div className={styles.field}>
+        <span className={styles.label} id={`${baseId}-photos`}>
+          Photos <span className={styles.hint}>(optional, up to {MAX_GUEST_REVIEW_IMAGES} · JPEG, PNG or WebP · 5 MB each)</span>
+        </span>
+        <ul className={styles.photoGrid} aria-labelledby={`${baseId}-photos`}>
+          {photos.map(photo => (
+            <li key={photo.key} className={styles.photoItem}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL preview */}
+              <img src={photo.preview} alt={`Selected photo ${photo.file.name}`} />
+              <button
+                type="button"
+                className={styles.removePhoto}
+                disabled={busy}
+                aria-label={`Remove ${photo.file.name}`}
+                onClick={() => removePhoto(photo.key)}>
+                <svg width="10" height="10" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </li>
+          ))}
+          {photos.length < MAX_GUEST_REVIEW_IMAGES && (
+            <li>
+              <label className={styles.addPhoto}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Add
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={PHOTO_TYPES.join(',')}
+                  multiple
+                  disabled={busy}
+                  className={styles.visuallyHidden}
+                  onChange={event => addPhotos(event.target.files)}
+                />
+              </label>
+            </li>
+          )}
+        </ul>
+        {errors.photos && (
+          <p className={styles.error} role="alert">
+            {errors.photos}
+          </p>
+        )}
+      </div>
+
+      {formError && (
+        <p className={`${styles.notice} ${styles.noticeError}`} role="alert">
+          {formError}
+        </p>
+      )}
+
+      <button type="submit" disabled={busy} className={styles.submit}>
+        {busy ? 'Posting…' : 'Post review'}
+      </button>
+    </form>
+  );
+}
+
 function DeleteReviewButton({ reviewId, productId }: { reviewId: string; productId: string }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(deleteReview, initialDeleteState);
@@ -463,7 +722,9 @@ export default function ProductReviews({
 }) {
   const total = summary?.total_reviews ?? 0;
   const { openSignIn } = useSignInModal();
-  const { customerAccounts } = useBrand();
+  const { customerAccounts, slug: storeSlug } = useBrand();
+  // Client stores take reviews without an account too; the demo stays as it is.
+  const guestReviews = storeSlug !== DEMO_STORE_SLUG;
   const ownReview = currentUserId ? reviews.find(review => review.user_id === currentUserId) : undefined;
 
   return (
@@ -484,9 +745,11 @@ export default function ProductReviews({
                 <li key={review.id} className={styles.review}>
                   <div className={styles.reviewHead}>
                     <Stars value={review.rating} />
-                    {/* The API exposes no reviewer name, only whether the purchase is verified. */}
+                    {/* A guest's own name; account reviews show only whether the purchase is verified. */}
                     <span className={styles.reviewer}>
-                      {review.user_id === currentUserId ? 'Your review' : review.is_verified_purchase ? 'Verified buyer' : 'Customer'}
+                      {currentUserId && review.user_id === currentUserId
+                        ? 'Your review'
+                        : review.author_name || (review.is_verified_purchase ? 'Verified buyer' : 'Customer')}
                     </span>
                     <time className={styles.date} dateTime={review.created_at}>
                       {formatDate(review.created_at)}
@@ -519,23 +782,38 @@ export default function ProductReviews({
           )}
         </div>
 
-        {/* Reviews come from signed-in buyers; Basic stores have no sign-in. */}
-        {customerAccounts && (
-        <div className={styles.formCard}>
-          <h3 className={styles.label}>Write a review</h3>
-          {!currentUserId ? (
-            <p className={styles.signIn}>
-              <button type="button" className={styles.linkButton} onClick={() => openSignIn()}>
-                Sign in
-              </button>{' '}
-              to review a product you have received.
-            </p>
-          ) : ownReview ? (
-            <p className={styles.signIn}>You have reviewed this product. Thank you.</p>
-          ) : (
-            <WriteReviewForm productId={productId} productName={productName} />
-          )}
-        </div>
+        {/* Signed-in buyers review what they received; on client stores anyone else can review as a guest. */}
+        {(customerAccounts || guestReviews) && (
+          <div className={styles.formCard}>
+            <h3 className={styles.label}>Write a review</h3>
+            {currentUserId ? (
+              ownReview ? (
+                <p className={styles.signIn}>You have reviewed this product. Thank you.</p>
+              ) : (
+                <WriteReviewForm productId={productId} productName={productName} />
+              )
+            ) : guestReviews ? (
+              <>
+                <GuestReviewForm productId={productId} />
+                {customerAccounts && (
+                  <p className={styles.signIn}>
+                    Bought it here?{' '}
+                    <button type="button" className={styles.linkButton} onClick={() => openSignIn()}>
+                      Sign in
+                    </button>{' '}
+                    to review it as a verified buyer.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className={styles.signIn}>
+                <button type="button" className={styles.linkButton} onClick={() => openSignIn()}>
+                  Sign in
+                </button>{' '}
+                to review a product you have received.
+              </p>
+            )}
+          </div>
         )}
       </div>
     </section>

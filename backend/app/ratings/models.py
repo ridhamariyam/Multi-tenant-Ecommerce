@@ -95,6 +95,8 @@ class Review(IdMixin, TimestampMixin, Base):
     )
 
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Set only on a guest review (no account): the name the shopper gave.
+    author_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     title: Mapped[str | None] = mapped_column(String(MAX_TITLE_LENGTH), nullable=True)
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_verified_purchase: Mapped[bool] = mapped_column(nullable=False, default=False)

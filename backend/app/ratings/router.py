@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,14 +11,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_customer, require_permission
 from app.auth.permissions import Permission
+from app.catalogue.constants import CatalogueStatus
+from app.catalogue.models import Product
 from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.exceptions import ValidationError
 from app.core.pagination import PageParams
+from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok, paginated
-from app.ratings.constants import MAX_ALT_TEXT_LENGTH
-from app.catalogue.constants import CatalogueStatus
-from app.catalogue.models import Product
+from app.ratings.constants import (
+    MAX_ALT_TEXT_LENGTH,
+    MAX_AUTHOR_NAME_LENGTH,
+    MAX_COMMENT_LENGTH,
+    MAX_GUEST_REVIEW_IMAGES,
+    MAX_RATING,
+    MAX_TITLE_LENGTH,
+    MIN_RATING,
+)
 from app.ratings.models import Review, ReviewRequestStatus
 from app.ratings.schemas import (
     PendingReviewRead,
@@ -65,6 +75,57 @@ async def create_review(
 
     review = await ReviewService(session, user.tenant_id).create(user.id, data)
     return ok(ReviewRead.model_validate(review), message="Review created")
+
+
+# A guest may post this many reviews per store from one address in an hour.
+GUEST_REVIEWS_PER_HOUR = 5
+
+
+@router.post(
+    "/guest",
+    response_model=ApiResponse[ReviewRead],
+    status_code=status.HTTP_201_CREATED,
+    summary="Review a product without an account (name, stars, words, up to 3 photos)",
+)
+async def create_guest_review(
+    request: Request,
+    tenant: CurrentTenant,
+    product_id: UUID = Form(),
+    rating: int = Form(ge=MIN_RATING, le=MAX_RATING),
+    name: str = Form(min_length=1, max_length=MAX_AUTHOR_NAME_LENGTH),
+    title: str | None = Form(default=None, max_length=MAX_TITLE_LENGTH),
+    comment: str | None = Form(default=None, max_length=MAX_COMMENT_LENGTH),
+    photos: list[UploadFile] = File(
+        default=[], description=f"Up to {MAX_GUEST_REVIEW_IMAGES} JPEG, PNG or WebP photos"
+    ),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[ReviewRead]:
+    await rate_limit.enforce(
+        "guest-review",
+        str(tenant.id),
+        client_ip(request),
+        limit=GUEST_REVIEWS_PER_HOUR,
+        window_seconds=3600,
+    )
+    author = " ".join(name.split())
+    if not author:
+        raise ValidationError("Enter your name")
+    limit = get_settings().max_upload_bytes
+    files = [f for f in photos if f.filename]
+    if len(files) > MAX_GUEST_REVIEW_IMAGES:
+        raise ValidationError(f"Add at most {MAX_GUEST_REVIEW_IMAGES} photos")
+    # At most one byte past the size limit is read, as the other uploads do;
+    # store_image rejects anything larger.
+    data = [(f.content_type or "", await f.read(limit + 1)) for f in files]
+    review = await ReviewService(session, tenant.id).create_guest(
+        product_id=product_id,
+        author_name=author,
+        rating=rating,
+        title=(title or "").strip() or None,
+        comment=(comment or "").strip() or None,
+        photos=data,
+    )
+    return ok(ReviewRead.model_validate(review), message="Thanks for your review")
 
 
 @router.get(

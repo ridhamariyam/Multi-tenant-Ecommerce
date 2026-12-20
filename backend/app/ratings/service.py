@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogue.constants import CatalogueStatus
+from app.catalogue.models import Product
 from app.catalogue.uploads import store_image
 from app.core.config import get_settings
 from app.core.database import conflict_on_integrity_error
@@ -22,6 +24,8 @@ from app.orders.constants import OrderStatus
 from app.orders.models import Order, OrderItem
 from app.ratings.constants import (
     ALREADY_REVIEWED,
+    GUEST_PRODUCT_NOT_FOUND,
+    MAX_GUEST_REVIEW_IMAGES,
     MAX_IMAGES_PER_REVIEW,
     NOT_DELIVERED,
     NOT_REVIEW_AUTHOR,
@@ -79,6 +83,51 @@ class ReviewService:
             await self.session.commit()
 
         return review
+
+    async def create_guest(
+        self,
+        *,
+        product_id: UUID,
+        author_name: str,
+        rating: int,
+        title: str | None,
+        comment: str | None,
+        photos: list[tuple[str, bytes]],
+    ) -> Review:
+        """A review from a shopper without an account: their name, stars, words and up to
+        MAX_GUEST_REVIEW_IMAGES photos (each `(content_type, bytes)`). Shown straight away, as
+        the store chose; not a verified purchase; the store can hide it from its Reviews screen.
+        """
+        product = await self.session.scalar(
+            select(Product.id).where(
+                Product.tenant_id == self.tenant_id,
+                Product.id == product_id,
+                Product.status == CatalogueStatus.ACTIVE.value,
+            )
+        )
+        if product is None:
+            raise NotFoundError(GUEST_PRODUCT_NOT_FOUND)
+        if len(photos) > MAX_GUEST_REVIEW_IMAGES:
+            raise ValidationError(f"Add at most {MAX_GUEST_REVIEW_IMAGES} photos")
+        # Every photo is checked and stored before the review is written: a bad file adds nothing.
+        urls = [await store_image(self.tenant_id, kind, data) for kind, data in photos]
+
+        review = Review(
+            tenant_id=self.tenant_id,
+            product_id=product_id,
+            user_id=None,
+            order_id=None,
+            author_name=author_name,
+            rating=rating,
+            title=title,
+            comment=comment,
+            is_verified_purchase=False,
+            is_approved=True,
+            images=[ReviewImage(tenant_id=self.tenant_id, image_url=url) for url in urls],
+        )
+        await self.reviews.add(review)
+        await self.session.commit()
+        return await self._get(review.id)
 
     async def list_for_product(
         self, product_id: UUID, params: PageParams, *, approved_only: bool = True
