@@ -150,3 +150,30 @@ async def test_the_same_outbox_email_always_carries_the_same_key(session, resend
 
     keys = {r.headers["Idempotency-Key"] for r in resend["requests"]}
     assert keys == {f"outbox-{row.id}"}
+
+
+async def test_reset_emails_whose_link_expired_are_skipped_not_sent(session, resend):
+    """After an outage, a password-reset link older than its 1 hour is dead: never sent."""
+    from datetime import datetime, timedelta, timezone
+
+    for kind, key, age in (
+        ("merchant-password-reset", "old-reset", timedelta(hours=2)),
+        ("merchant-password-reset", "new-reset", timedelta(minutes=5)),
+        ("customer-password-reset", "old-customer", timedelta(hours=3)),
+        ("account-created", "old-welcome", timedelta(days=2)),
+    ):
+        await email.enqueue(session, kind=kind, dedupe_key=key, to=f"{key}@example.net", subject=key, text="x")
+        await session.flush()
+        row = await session.scalar(select(OutboxEmail).where(OutboxEmail.dedupe_key == key))
+        row.created_at = datetime.now(timezone.utc) - age
+    await session.commit()
+
+    result = await email.send_due(session)
+
+    rows = {r.dedupe_key: r.status for r in await _rows(session)}
+    assert rows == {
+        "old-reset": EmailStatus.SKIPPED, "old-customer": EmailStatus.SKIPPED,
+        "new-reset": EmailStatus.SENT, "old-welcome": EmailStatus.SENT,
+    }
+    assert result["skipped_expired"] == 2 and result["sent"] == 2
+    assert {json.loads(r.content)["subject"] for r in resend["requests"]} == {"new-reset", "old-welcome"}

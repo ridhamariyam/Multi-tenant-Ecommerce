@@ -386,12 +386,40 @@ def _log(level: int, event: str, email: OutboxEmail | None = None, **fields: obj
     logger.log(level, event, extra=extra)
 
 
+# Emails that carry a link which stops working: never sent once it has (e.g. after a provider outage).
+# Matches app/notifications/password_reset.py and app/auth/email_password.py.
+LINK_LIFETIMES = {
+    "merchant-password-reset": timedelta(hours=1),
+    "customer-password-reset": timedelta(hours=1),
+    "merchant-invite": timedelta(days=7),
+}
+
+
+async def skip_expired(session: AsyncSession, now: datetime | None = None) -> int:
+    """Mark queued emails whose link has expired SKIPPED (the person asks again). Caller commits."""
+    from sqlalchemy import update
+
+    now = now or datetime.now(timezone.utc)
+    skipped = 0
+    for kind, lifetime in LINK_LIFETIMES.items():
+        result = await session.execute(
+            update(OutboxEmail)
+            .where(OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.kind == kind, OutboxEmail.created_at < now - lifetime)
+            .values(status=EmailStatus.SKIPPED, last_error="skipped: its link expired before it could be sent")
+        )
+        skipped += result.rowcount or 0
+    if skipped:
+        _log(logging.WARNING, "email.skipped_expired", count=skipped)
+    return skipped
+
+
 async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
     """Deliver due emails. Rows are locked (SKIP LOCKED) so two senders never double-send."""
     if not is_configured():
         return {"sent": 0, "failed": 0, "skipped_unconfigured": 1}
     settings = get_settings()
     now = datetime.now(timezone.utc)
+    expired = await skip_expired(session, now)
     due = [OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.send_after <= now]
     if clients_only():  # shopper emails queued earlier stay PENDING, unsent
         due.append(OutboxEmail.kind.in_(CLIENT_KINDS))
@@ -405,6 +433,9 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
         )
     ).all()
     if not rows:
+        if expired:
+            await session.commit()
+            return {"sent": 0, "failed": 0, "skipped_expired": expired}
         return {"sent": 0, "failed": 0}
     transport = open_transport()
     sent = failed = retrying = 0
@@ -448,4 +479,7 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
             + (f" {code}" if code else "")
             + f": {_detail(cause)[:200]}); {sent} sent, the rest stay queued"
         ) from provider_error
-    return {"sent": sent, "failed": failed, "retrying": retrying}
+    result = {"sent": sent, "failed": failed, "retrying": retrying}
+    if expired:
+        result["skipped_expired"] = expired
+    return result
