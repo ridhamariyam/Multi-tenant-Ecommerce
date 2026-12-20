@@ -366,3 +366,26 @@ async def test_a_self_registered_store_without_a_setup_fee_keeps_the_trial(platf
     assert before["in_setup"] is False and before["trial_days_left"] is not None
     assert after["in_setup"] is False and after["paused"] is True
     assert public.status_code == 404
+
+
+async def test_a_store_built_by_the_team_pays_its_first_month_now_at_its_review(
+    platform, session, make_merchant, make_brand, razorpay_billing
+):
+    """"Pay ₹699" at the review charges ₹699 now: no ₹5 card check with the month held to the trial's end."""
+    from app.lifecycle import service as lifecycle
+
+    brand = await make_brand(await make_merchant("built@brands.example.com"), "Built Brand", plan="TRIAL")
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
+    sub.billing_provider = "manual"
+    sub.setup_fee_paid_at = datetime.now(timezone.utc)
+    assert sub.current_period_end > datetime.now(timezone.utc)  # trial not over yet
+    await lifecycle.set_stage(session, brand.id, "REVIEW")
+    await session.commit()
+
+    started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
+    create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
+
+    assert "start_at" not in create[2] and started["trial_days"] == 0
+    assert started["setup_fee"] == 0 and started["first_charge"] == 69900
+    confirmed = await platform.post(f"{BILLING}/confirm", json=_signed("pay_rv", started["subscription_id"]), headers=brand.headers)
+    assert confirmed.json()["data"]["subscription"]["status"] == "ACTIVE"

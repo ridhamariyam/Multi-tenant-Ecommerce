@@ -275,10 +275,13 @@ async def start_checkout(
     from app.onboarding.rules import under_review
 
     # A brand signing up on ecommee.online pays now, with its setup fee: no trial delay.
+    # So does a store the team built (setup fee paid, now at its review): "Pay ₹699" charges ₹699
+    # straight away, not a ₹5 card check with the first month held until the trial's end.
     trial_end = (
         subscription.current_period_end
         if subscription.status == SubscriptionStatus.TRIALING.value
         and subscription.current_period_end > now
+        and not in_setup(subscription)
         and not await under_review(session, tenant.id)
         else None
     )
