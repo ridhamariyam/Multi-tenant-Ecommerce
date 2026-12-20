@@ -16,6 +16,19 @@ function hosts(): string[] {
   return process.env.NODE_ENV === 'production' ? list : [...list, 'localhost', '127.0.0.1'];
 }
 
+/**
+ * The platform's own account also has a store address (ecomme.ecommee.online), an empty
+ * leftover shop nobody should land on: it sends visitors to the website instead.
+ * RETIRED_STORE_HOSTS (comma-separated) overrides the list.
+ */
+export function retiredStoreRedirect(host: string | null | undefined): string | null {
+  if (!host) return null;
+  const name = host.split(',')[0].trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  const configured = (process.env.RETIRED_STORE_HOSTS ?? '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean);
+  const retired = configured.length ? configured : ['ecomme.ecommee.online'];
+  return retired.includes(name) ? `https://${hosts()[0]}` : null;
+}
+
 /** Whether a Host header value (port allowed) is the Ecommee website. */
 export function isMarketingHost(host: string | null | undefined): boolean {
   if (!host) return false;

@@ -414,7 +414,11 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
 
 @router.get("/platform/admin/clients", response_model=ApiResponse[list[ClientRead]], summary="Every client store")
 async def list_clients(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
-    tenants = (await session.scalars(select(Tenant).order_by(Tenant.created_at.desc()))).all()
+    # Ecommee's own account (it runs ecommee.online) is not a client.
+    platform_slug = get_settings().seed_tenant_slug.strip().lower()
+    tenants = (
+        await session.scalars(select(Tenant).where(Tenant.slug != platform_slug).order_by(Tenant.created_at.desc()))
+    ).all()
     items = [await client_read(session, t) for t in tenants]
     await session.commit()
     return ok(items, message="Clients")

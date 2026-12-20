@@ -11,7 +11,7 @@ import {
   sessionCookieOptions,
 } from '@/lib/auth/cookies';
 import { SIGN_IN_PARAM } from '@/lib/auth/sign-in-url';
-import { isMarketingHost, keepsStorePath, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
+import { isMarketingHost, keepsStorePath, retiredStoreRedirect, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
 import { DESIGN_PREVIEW_COOKIE, DESIGN_PREVIEW_HEADER, DESIGN_PREVIEW_PARAM } from '@/lib/storefront/design-preview';
 
 /**
@@ -45,6 +45,8 @@ export async function middleware(request: NextRequest) {
 
   /* ecommee.online is the Ecommee website (app/ecommee-site); a store's domain
      never takes this branch, and the root files below pass through untouched. */
+  const retired = retiredStoreRedirect(shopperHost(request.headers));
+  if (retired) return NextResponse.redirect(`${retired}${pathname === '/' ? '' : pathname}`, 301);
   const site = ecommeeSite(request);
   if (site) return site;
 
