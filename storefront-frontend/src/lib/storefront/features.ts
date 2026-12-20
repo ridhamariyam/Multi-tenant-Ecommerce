@@ -10,6 +10,8 @@ export interface StorefrontFeatures {
   coupons: boolean;
   /** Checkout saves the shopper's contact on the cart (Pro: abandoned carts). */
   abandonedCartList: boolean;
+  /** "Send order on WhatsApp" at checkout saves a WA- request the store confirms once paid. */
+  whatsappOrderRequests: boolean;
   /** The store sends offer emails, so checkout may ask shoppers to opt in. */
   marketingEmails: boolean;
   /** Photos shown per product; null = all. */
@@ -25,6 +27,7 @@ export const NO_FEATURES: StorefrontFeatures = {
   poweredByFooter: false,
   coupons: true,
   abandonedCartList: false,
+  whatsappOrderRequests: false,
   marketingEmails: false,
   photoLimit: null,
   ads: null,

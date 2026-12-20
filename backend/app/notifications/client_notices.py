@@ -237,7 +237,11 @@ async def queue_new_order_alerts(session: AsyncSession, *, limit: int = 200, now
         to, brand = await owner_address(session, order.tenant_id)
         if not to:
             continue
-        paid = "Cash on delivery" if order.payment_method == PaymentMethod.CASH_ON_DELIVERY.value else "Paid online"
+        paid = (
+            "Cash on delivery" if order.payment_method == PaymentMethod.CASH_ON_DELIVERY.value
+            else "Paid (WhatsApp order)" if order.payment_method == PaymentMethod.WHATSAPP.value
+            else "Paid online"
+        )
         if await _send(
             session, kind="new-order", key=f"new-order:{order.id}", to=to,
             headline=f"New order {order.order_number} for {brand}",

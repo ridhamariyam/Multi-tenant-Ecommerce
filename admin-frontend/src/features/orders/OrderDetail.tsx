@@ -32,6 +32,7 @@ import ShipmentPanel from "./ShipmentPanel";
 import type { DeliveryAddress, Order, OrderStatus } from "../../types/order";
 import { NEXT_STATUSES, SHIPPING_LABEL_STATUSES } from "../../types/order";
 import { emptyToNull, formatDate, formatMoney, label } from "../../utils/formatters";
+import { paymentMethodLabel } from "../../types/order";
 import "../detail-pages.css";
 import { useFlag } from "../../flags/FlagsContext";
 
@@ -84,7 +85,7 @@ function OrderDetail() {
           <h3>Status</h3>
           <dl className="kv">
             <dt>Order</dt><dd><Badge value={o.status} /></dd>
-            <dt>Payment</dt><dd><Badge value={o.payment_status} /> {o.payment_method}</dd>
+            <dt>Payment</dt><dd><Badge value={o.payment_status} /> {paymentMethodLabel(o.payment_method)}</dd>
             <dt>Estimated delivery</dt><dd>{o.estimated_delivery_date ?? "-"}</dd>
             {o.status === "RETURNED" && (
               <>

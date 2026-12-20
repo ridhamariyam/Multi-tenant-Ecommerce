@@ -20,7 +20,7 @@ describe("orders list", () => {
     const values = within(select).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
     await userEvent.selectOptions(select, "CASH_ON_DELIVERY");
 
-    expect(values).toEqual(["", "UPI", "CREDIT_CARD", "DEBIT_CARD", "NET_BANKING", "CASH_ON_DELIVERY"]);
+    expect(values).toEqual(["", "UPI", "CREDIT_CARD", "DEBIT_CARD", "NET_BANKING", "CASH_ON_DELIVERY", "WHATSAPP"]);
     await waitFor(() => expect(calls.some((c) => c.url.searchParams.get("payment_method") === "CASH_ON_DELIVERY")).toBe(true));
     expect(calls.some((c) => c.url.searchParams.get("payment_method") === "PREPAID")).toBe(false);
   });

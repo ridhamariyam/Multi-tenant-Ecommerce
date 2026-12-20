@@ -62,6 +62,7 @@ class Feature(str, Enum):
     CUSTOMER_TAGS = "customer_tags"
     GST_COD_REPORTS = "gst_cod_reports"
     SHEETS_EXPORT = "sheets_export"
+    WHATSAPP_ORDER_REQUESTS = "whatsapp_order_requests"  # WhatsApp checkout saved; store confirms the payment
     # Not included right now (paid per use): off for every plan, parked behind
     # platform flags (app.core.flags). Code kept for later.
     SHIPROCKET = "shiprocket"
@@ -98,6 +99,7 @@ FEATURE_LABELS = {
     Feature.CUSTOMER_TAGS.value: "Customer tags",
     Feature.GST_COD_REPORTS.value: "GST and COD reports",
     Feature.SHEETS_EXPORT.value: "Google Sheets order export",
+    Feature.WHATSAPP_ORDER_REQUESTS.value: "WhatsApp order requests with payment confirmation",
     Feature.SHIPROCKET.value: "Shiprocket shipping",
     Feature.PHONE_OTP.value: "Phone OTP sign-in",
     Feature.AI_STUDIO.value: "AI studio",
@@ -129,6 +131,7 @@ FEATURE_DESCRIPTIONS = {
     Feature.CUSTOMER_TAGS.value: "Label customers (VIP, wholesale...) and filter by label.",
     Feature.GST_COD_REPORTS.value: "GST summaries for filing and cash-on-delivery collection reports.",
     Feature.SHEETS_EXPORT.value: "Copy every new order into a Google Sheet automatically.",
+    Feature.WHATSAPP_ORDER_REQUESTS.value: "Orders sent on WhatsApp are saved with an ID; confirm the payment in your dashboard and the order is made.",
     Feature.SHIPROCKET.value: "Book couriers, print labels and track parcels with your Shiprocket account.",
     Feature.PHONE_OTP.value: "Let shoppers sign in with a one-time code sent to their phone.",
     Feature.AI_STUDIO.value: "Put your products on virtual models with AI try-on.",
@@ -155,7 +158,7 @@ PRO_FEATURES: frozenset[Feature] = (BASIC_FEATURES - {Feature.POWERED_BY_FOOTER}
 EXTRA_FEATURES: frozenset[Feature] = frozenset({
     Feature.LOOKBOOKS, Feature.THEME_EDITOR, Feature.THEME_CUSTOM_CSS, Feature.THEME_ADVANCED_SECTIONS,
     Feature.EMAIL_CAMPAIGNS, Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS,
-    Feature.CUSTOMER_TAGS, Feature.GST_COD_REPORTS, Feature.SHEETS_EXPORT,
+    Feature.CUSTOMER_TAGS, Feature.GST_COD_REPORTS, Feature.SHEETS_EXPORT, Feature.WHATSAPP_ORDER_REQUESTS,
 })  # fmt: skip
 # "Not included right now": no plan has them (platform flags keep them off too).
 NOT_INCLUDED_FEATURES: frozenset[Feature] = frozenset({

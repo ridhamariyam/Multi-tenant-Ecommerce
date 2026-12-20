@@ -26,8 +26,8 @@ from app.cod.schemas import CodAvailability
 from app.cod.service import CodService
 from app.core.config import get_settings
 from app.core.error_codes import (
-    CouponErrorCode,
     CartErrorCode,
+    CouponErrorCode,
     InventoryErrorCode,
     OrderErrorCode,
     PaymentErrorCode,
@@ -48,6 +48,7 @@ from app.orders.constants import (
     ALLOWED_TRANSITIONS,
     CUSTOMER_CANCELLABLE_STATUSES,
     NEEDS_ADVANCE_PAID,
+    ONLINE_PAYMENT_METHODS,
     ORDER_NUMBER_PREFIX,
     OrderStatus,
     PaymentMethod,
@@ -419,54 +420,13 @@ class CheckoutService:
             self._require_orderable(quote, destination)
             summary = quote.preview
 
-            order = Order(
-                tenant_id=self.tenant_id,
-                customer_id=self.customer_id,
+            order = self.build_order(
+                quote,
+                destination,
                 order_number=order_number,
-                status=OrderStatus.PENDING.value,
-                payment_status=PaymentStatus.PENDING.value,
-                payment_method=payment_method.value,
-                subtotal=summary.subtotal,
-                coupon_id=quote.coupon.coupon.id if quote.coupon else None,
-                coupon_code=quote.coupon.coupon.code if quote.coupon else None,
-                discount_amount=summary.discount_amount,
-                shipping_amount=summary.shipping_amount,
-                cod_fee=summary.cod_fee,
-                tax_amount=summary.tax_amount,
-                tax_included_amount=quote.tax.included_tax,
-                cgst_amount=quote.tax.cgst,
-                sgst_amount=quote.tax.sgst,
-                igst_amount=quote.tax.igst,
-                gst_type=quote.tax.gst_type.value if quote.tax.gst_type else None,
-                place_of_supply=quote.place_of_supply,
-                seller_gstin=quote.seller_gstin,
-                seller_legal_name=quote.gst_settings.legal_name if quote.gst_settings else None,
-                seller_address=quote.gst_settings.address if quote.gst_settings else None,
-                seller_state=quote.gst_settings.state if quote.gst_settings else None,
-                seller_state_code=quote.gst_settings.state_code if quote.gst_settings else None,
-                invoice_prefix=quote.gst_settings.invoice_prefix if quote.gst_settings else None,
-                shipping_sac_code=quote.profile.shipping_sac_code,
-                charges_gst_rate=quote.tax.charges_rate,
-                tax_review_required=quote.calculation.review_required,
-                prices_include_gst=bool(
-                    quote.gst_settings and quote.gst_settings.prices_include_gst
-                ),
-                gst_registration_status=quote.gst_settings.registration_status
-                if quote.gst_settings
-                else None,
-                total_amount=summary.total_amount,
-                advance_amount=summary.advance_amount,
-                delivery_name=destination.full_name,
-                delivery_phone=destination.phone,
-                delivery_address_line_1=destination.address_line_1,
-                delivery_address_line_2=destination.address_line_2,
-                delivery_city=destination.city,
-                delivery_state=destination.state,
-                delivery_postal_code=destination.postal_code,
-                delivery_country=destination.country,
+                payment_method=payment_method,
                 contact_email=contact_email,
                 is_guest=is_guest,
-                estimated_delivery_date=quote.delivery.latest if quote.delivery else None,
                 idempotency_key=idempotency_key,
             )
             self.session.add(order)
@@ -474,34 +434,8 @@ class CheckoutService:
             # Soft limit: never refuses the order; may queue the owner's monthly email.
             await order_limit.after_order_placed(self.session, self.tenant_id)
 
-            for item in summary.items:
-                self.session.add(
-                    OrderItem(
-                        tenant_id=self.tenant_id,
-                        order_id=order.id,
-                        variant_id=item.variant_id,
-                        product_id=item.product_id,
-                        product_name=item.product_name,
-                        variant_name=item.variant_name,
-                        sku=item.sku,
-                        unit_price=item.unit_price,
-                        quantity=item.quantity,
-                        subtotal=item.subtotal,
-                        hsn_code=item.hsn_code,
-                        tax_configuration_id=item.tax_configuration_id,
-                        gst_rate=item.gst_rate,
-                        discount_amount=item.discount_amount,
-                        taxable_amount=item.taxable_amount,
-                        tax_amount=item.tax_amount,
-                        cgst_amount=item.cgst_amount,
-                        sgst_amount=item.sgst_amount,
-                        igst_amount=item.igst_amount,
-                        tax_rule_id=item.tax_rule_id,
-                        tax_rule_code=item.tax_rule_code,
-                        tax_source=item.tax_source,
-                        tax_verification=item.tax_verification,
-                    )
-                )
+            for item in self.build_items(order.id, summary.items):
+                self.session.add(item)
 
             if quote.coupon is not None:
                 # Shares this transaction: any failure rolls the redemption back too.
@@ -539,6 +473,84 @@ class CheckoutService:
             raise
 
         return await OrderService(self.session, self.tenant_id).get(order.id)
+
+    def build_order(
+        self,
+        quote: Quote,
+        destination: Destination,
+        *,
+        order_number: str,
+        payment_method: PaymentMethod,
+        contact_email: str | None,
+        is_guest: bool,
+        idempotency_key: str | None,
+    ) -> Order:
+        """The order row for a priced checkout (not yet added to the session)."""
+        return Order(
+            tenant_id=self.tenant_id,
+            customer_id=self.customer_id,
+            order_number=order_number,
+            status=OrderStatus.PENDING.value,
+            payment_status=PaymentStatus.PENDING.value,
+            payment_method=payment_method.value,
+            subtotal=quote.preview.subtotal,
+            coupon_id=quote.coupon.coupon.id if quote.coupon else None,
+            coupon_code=quote.coupon.coupon.code if quote.coupon else None,
+            discount_amount=quote.preview.discount_amount,
+            shipping_amount=quote.preview.shipping_amount,
+            cod_fee=quote.preview.cod_fee,
+            tax_amount=quote.preview.tax_amount,
+            tax_included_amount=quote.tax.included_tax,
+            cgst_amount=quote.tax.cgst,
+            sgst_amount=quote.tax.sgst,
+            igst_amount=quote.tax.igst,
+            gst_type=quote.tax.gst_type.value if quote.tax.gst_type else None,
+            place_of_supply=quote.place_of_supply,
+            seller_gstin=quote.seller_gstin,
+            seller_legal_name=quote.gst_settings.legal_name if quote.gst_settings else None,
+            seller_address=quote.gst_settings.address if quote.gst_settings else None,
+            seller_state=quote.gst_settings.state if quote.gst_settings else None,
+            seller_state_code=quote.gst_settings.state_code if quote.gst_settings else None,
+            invoice_prefix=quote.gst_settings.invoice_prefix if quote.gst_settings else None,
+            shipping_sac_code=quote.profile.shipping_sac_code,
+            charges_gst_rate=quote.tax.charges_rate,
+            tax_review_required=quote.calculation.review_required,
+            prices_include_gst=bool(
+                quote.gst_settings and quote.gst_settings.prices_include_gst
+            ),
+            gst_registration_status=quote.gst_settings.registration_status
+            if quote.gst_settings
+            else None,
+            total_amount=quote.preview.total_amount,
+            advance_amount=quote.preview.advance_amount,
+            delivery_name=destination.full_name,
+            delivery_phone=destination.phone,
+            delivery_address_line_1=destination.address_line_1,
+            delivery_address_line_2=destination.address_line_2,
+            delivery_city=destination.city,
+            delivery_state=destination.state,
+            delivery_postal_code=destination.postal_code,
+            delivery_country=destination.country,
+            contact_email=contact_email,
+            is_guest=is_guest,
+            estimated_delivery_date=quote.delivery.latest if quote.delivery else None,
+            idempotency_key=idempotency_key,
+        )
+
+    def build_items(self, order_id: UUID, items: list[CheckoutItem]) -> list[OrderItem]:
+        """The order's lines, copied from the priced checkout."""
+        return [
+            OrderItem(
+                tenant_id=self.tenant_id, order_id=order_id, variant_id=item.variant_id, product_id=item.product_id,
+                product_name=item.product_name, variant_name=item.variant_name, sku=item.sku, unit_price=item.unit_price,
+                quantity=item.quantity, subtotal=item.subtotal, hsn_code=item.hsn_code,
+                tax_configuration_id=item.tax_configuration_id, gst_rate=item.gst_rate, discount_amount=item.discount_amount,
+                taxable_amount=item.taxable_amount, tax_amount=item.tax_amount, cgst_amount=item.cgst_amount,
+                sgst_amount=item.sgst_amount, igst_amount=item.igst_amount, tax_rule_id=item.tax_rule_id,
+                tax_rule_code=item.tax_rule_code, tax_source=item.tax_source, tax_verification=item.tax_verification,
+            )  # fmt: skip
+            for item in items
+        ]
 
     def _add_payments(
         self, order: Order, total: Decimal, advance: Decimal, method: PaymentMethod
@@ -1035,7 +1047,7 @@ class OrderService:
             await self._require_no_courier_booking(order_id)
 
         if (
-            order.payment_method != PaymentMethod.CASH_ON_DELIVERY.value
+            order.payment_method in ONLINE_PAYMENT_METHODS
             and new_status in {
                 OrderStatus.SHIPPED,
                 OrderStatus.OUT_FOR_DELIVERY,
@@ -1067,7 +1079,7 @@ class OrderService:
                     "Please contact the store.",
                     error_code=OrderErrorCode.INVALID_STATUS,
                 )
-            is_online = order.payment_method != PaymentMethod.CASH_ON_DELIVERY.value
+            is_online = order.payment_method in ONLINE_PAYMENT_METHODS
             if customer_id is not None and is_online:
                 raise ConflictError(
                     "A Razorpay order cannot be cancelled automatically because its "
@@ -1304,7 +1316,7 @@ class OrderService:
                     Order.tenant_id == self.tenant_id,
                     Order.status == OrderStatus.PENDING.value,
                     Order.payment_status == PaymentStatus.PENDING.value,
-                    Order.payment_method != PaymentMethod.CASH_ON_DELIVERY.value,
+                    Order.payment_method.in_(ONLINE_PAYMENT_METHODS),
                     Order.created_at < cutoff,
                 )
             )

@@ -9,7 +9,7 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
   "signin", "login", "register", "start", "forgot-password", "reset-password", "brands", "sales", "platform" /* redirects to /superadmin */,
   // workspace
   "profile", "settings", "notifications", "dashboard", "setup", "reports", "analytics",
-  "orders", "customers", "campaigns", "payments", "cod", "coupons", "discounts",
+  "orders", "whatsapp-orders", "customers", "campaigns", "payments", "cod", "coupons", "discounts",
   "products", "categories", "inventory", "reviews", "ai-studio", "lookbooks",
   "cms", "banners", "content", "delivery", "gst", "return-reasons", "integrations", "online-payments",
   "store", "customise", "design", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
@@ -24,7 +24,7 @@ export const PARTNER_PAGES = new Set([
   "register", "login", "terms", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help",
 ]);
 
-const DETAIL_PARENTS = new Set(["orders", "customers", "products"]);
+const DETAIL_PARENTS = new Set(["orders", "whatsapp-orders", "customers", "products"]);
 
 export function isExistingAdminRoute(segments: string[]): boolean {
   if (segments.length === 0) return true;

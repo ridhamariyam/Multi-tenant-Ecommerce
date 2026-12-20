@@ -73,6 +73,7 @@ class StorefrontFeaturesRead(BaseModel):
     powered_by_footer: bool = False  # small "Powered by Ecommee" in the footer
     coupons: bool = False  # coupon field at checkout (Pro)
     abandoned_cart_list: bool = False  # the checkout saves the contact the shopper types (Pro)
+    whatsapp_order_requests: bool = False  # "Send order on WhatsApp" saves a WA- request the store confirms
     marketing_emails: bool = False  # the store sends offer emails (Custom extra): checkout may ask to opt in
     photo_limit: int | None = None  # photos per product shown (None = all)
     # Pro and filled in: the storefront adds Meta Pixel / Google Analytics. None otherwise.
@@ -133,6 +134,7 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
         powered_by_footer=ent.has(Feature.POWERED_BY_FOOTER),
         coupons=ent.has(Feature.COUPONS),
         abandoned_cart_list=ent.has(Feature.ABANDONED_CART_LIST),
+        whatsapp_order_requests=ent.has(Feature.WHATSAPP_ORDER_REQUESTS),
         marketing_emails=ent.has(Feature.EMAIL_CAMPAIGNS),
         photo_limit=ent.limit(Limit.PHOTOS),
         ads=ads,

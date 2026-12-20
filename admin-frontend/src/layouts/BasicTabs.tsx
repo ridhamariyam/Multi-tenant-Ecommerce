@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { isBasic } from "../features/billing/basic";
+import { hasFeature, isBasic } from "../features/billing/basic";
 import { usePlanState } from "../features/billing/PlanGate";
 import { BASIC_NAV, onPath } from "../routes";
 import type { BasicEntry, BasicTab } from "../routes";
@@ -8,7 +8,11 @@ import type { BasicEntry, BasicTab } from "../routes";
 /** The tabs a signed-in account may open: the same rules as the sidebar. */
 export function useVisible() {
   const { can, isAdmin, brandId } = useAuth();
-  return (item: BasicTab) => (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
+  const { billing } = usePlanState();
+  return (item: BasicTab) =>
+    (!item.brandOnly || !!brandId) &&
+    (item.adminOnly ? isAdmin : !item.permission || can(item.permission)) &&
+    (!item.feature || (!!billing && hasFeature(billing, item.feature)));
 }
 
 /** Where a menu entry opens for this account: its own page, else its first page they may open; null = hidden. */

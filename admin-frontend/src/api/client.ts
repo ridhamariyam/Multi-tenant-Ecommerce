@@ -313,6 +313,13 @@ export async function download(
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+/** Fetch a private file (e.g. a payment screenshot) with the session; returns a local object URL to show it. */
+export async function blobUrl(path: string): Promise<string> {
+  const response = await send(path, {}, true);
+  if (!response.ok) throw errorFromBody(response.status, await parse(response));
+  return URL.createObjectURL(await response.blob());
+}
+
 // Uploaded images come back as "/media/..." -- make them loadable from this app.
 export function mediaUrl(url: string): string {
   return url.startsWith("/") ? `${BACKEND_ORIGIN}${url}` : url;

@@ -281,6 +281,7 @@ export function PaymentSection({
   codFee,
   onlineUnavailableReason = null,
   whatsappContact,
+  whatsappAction,
 }: {
   selected: PaymentMethod;
   onSelect: (method: PaymentMethod) => void;
@@ -292,6 +293,8 @@ export function PaymentSection({
   codFee: string | null;
   /** What the shopper has typed so far, added to the WhatsApp order while the store takes no payment here. */
   whatsappContact?: WhatsAppOrderContact;
+  /** Stores with WhatsApp order requests: a button that saves the order (WA- number) before opening WhatsApp. */
+  whatsappAction?: React.ReactNode;
 }) {
   const brand = useBrand();
   const { items: cartItems } = useCart();
@@ -321,7 +324,8 @@ export function PaymentSection({
                     : ` Message us on WhatsApp at ${brand.site.whatsapp} to order.`
                   : ''}
               </p>
-              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && (
+              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && whatsappAction}
+              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && !whatsappAction && (
                 <OrderOnWhatsApp
                   solid
                   label="Send order on WhatsApp"

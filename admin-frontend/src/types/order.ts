@@ -44,7 +44,15 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 };
 
 // Payment methods accepted by the order API; online methods use Razorpay.
-export const PAYMENT_METHODS = ["UPI", "CREDIT_CARD", "DEBIT_CARD", "NET_BANKING", "CASH_ON_DELIVERY"] as const;
+/** How a payment method reads in the dashboard. */
+export function paymentMethodLabel(method: string): string {
+  if (method === "CASH_ON_DELIVERY") return "COD";
+  if (method === "WHATSAPP") return "WhatsApp (paid to you)";
+  if (method === "UPI") return "UPI";
+  return method.toLowerCase().split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+}
+
+export const PAYMENT_METHODS = ["UPI", "CREDIT_CARD", "DEBIT_CARD", "NET_BANKING", "CASH_ON_DELIVERY", "WHATSAPP"] as const;
 
 export type PaymentStatus = "PENDING" | "PARTIALLY_PAID" | "PAID" | "FAILED" | "REFUNDED";
 export const PAYMENT_STATUSES: PaymentStatus[] = ["PENDING", "PARTIALLY_PAID", "PAID", "FAILED", "REFUNDED"];

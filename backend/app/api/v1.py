@@ -26,6 +26,7 @@ from app.tenants import tls as tenant_tls
 from app.merchants import router as merchants
 from app.merchants import two_step as merchants_two_step
 from app.orders import router as orders
+from app.whatsapp_orders import router as whatsapp_orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
 from app.lifecycle import router as lifecycle
@@ -86,6 +87,8 @@ for router in (
     orders.router,
     orders.admin_router,
     orders.tracking_router,
+    whatsapp_orders.checkout_router,
+    whatsapp_orders.admin_router,
     shipments.router,
     shipments.settings_router,
     shipments.webhook_router,

@@ -27,6 +27,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Sales",
     items: [
       { path: "/orders", label: "Orders", permission: P.ordersView },
+      { path: "/whatsapp-orders", label: "WhatsApp orders", permission: P.ordersView, feature: "whatsapp_order_requests" },
       { path: "/customers", label: "Customers", permission: P.customersView, feature: "customer_accounts" },
       { path: "/campaigns", label: "Email campaigns", permission: P.customersView, feature: "email_campaigns" },
       { path: "/payments", label: "Payments", permission: P.paymentsView },
@@ -89,6 +90,8 @@ export interface BasicTab {
   permission?: string;
   adminOnly?: boolean;
   brandOnly?: boolean;
+  /** Shown only when the store has this feature (extras switched on per store). */
+  feature?: string;
 }
 
 /** One entry of the Basic menu; `tabs` are sibling pages shown as a strip on each of them. */
@@ -104,6 +107,7 @@ export const BASIC_NAV: BasicEntry[] = [
     path: "/orders", label: "Orders", permission: P.ordersView,
     tabs: [
       { path: "/orders", label: "Orders", permission: P.ordersView },
+      { path: "/whatsapp-orders", label: "WhatsApp orders", permission: P.ordersView, feature: "whatsapp_order_requests" },
       { path: "/reports", label: "Sales report", permission: P.reports },
     ],
   },
@@ -177,6 +181,7 @@ export const FEATURE_SCREENS: LockedScreen[] = [
   { paths: ["/domain"], feature: "custom_domains", title: "Your own domain", description: "Use your own web address (like yourshop.in). We set it up for you, and the \"Powered by\" line goes away." },
   { paths: ["/lookbooks"], feature: "lookbooks", title: "Lookbooks", description: "Shoppable looks for your home page.", extra: true },
   { paths: ["/campaigns"], feature: "email_campaigns", title: "Email campaigns", description: "Emails to your customers.", extra: true },
+  { paths: ["/whatsapp-orders"], feature: "whatsapp_order_requests", title: "WhatsApp orders", description: "Orders sent on WhatsApp, confirmed once paid.", extra: true },
 ];
 
 export const screenFor = (pathname: string) => FEATURE_SCREENS.find((s) => s.paths.some((p) => onPath(pathname, p)));

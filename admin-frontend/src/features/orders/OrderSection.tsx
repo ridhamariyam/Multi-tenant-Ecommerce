@@ -13,7 +13,7 @@ import { useAdminRefresh } from "../../hooks/AdminRefreshContext";
 import { useApi } from "../../hooks/useApi";
 import { useUrlFilters } from "../../hooks/useUrlFilters";
 import type { OrderSummary, PaymentStatus } from "../../types/order";
-import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES, SHIPPING_LABEL_STATUSES } from "../../types/order";
+import { ORDER_STATUSES, PAYMENT_METHODS, paymentMethodLabel, PAYMENT_STATUSES, SHIPPING_LABEL_STATUSES } from "../../types/order";
 import { formatDate, formatMoney, label } from "../../utils/formatters";
 
 const FILTERS = ["search", "status", "payment_status", "payment_method", "start_date", "end_date"] as const;
@@ -21,11 +21,6 @@ type SelectedOrders = Record<string, OrderSummary>;
 type PaymentOptionsResult = { key: string; statuses: PaymentStatus[] | null; error: boolean };
 const canPrintLabel = (order: OrderSummary) => SHIPPING_LABEL_STATUSES.includes(order.status);
 
-function paymentMethodLabel(method: string) {
-  if (method === "CASH_ON_DELIVERY") return "COD";
-  if (method === "UPI") return "UPI";
-  return label(method);
-}
 
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

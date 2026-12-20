@@ -142,6 +142,45 @@ export async function placeGuestOrder(input: GuestCheckoutInput): Promise<GuestP
   }
 }
 
+export type WhatsAppRequestResult =
+  | { status: 'saved'; requestNumber: string; message: string; whatsappUrl: string; total: string }
+  | { status: 'error'; message: string; fieldErrors: Record<string, string> };
+
+/**
+ * "Send order on WhatsApp" (stores with WhatsApp order requests): the backend prices the bag,
+ * saves it with a WA- number and writes the message. The same key returns the same request,
+ * so a double click never makes two. The bag is kept: nothing is ordered until the store
+ * has the money.
+ */
+export async function sendWhatsAppOrderRequest(input: {
+  contact: GuestContactInput;
+  address: GuestAddressInput;
+  idempotencyKey: string;
+}): Promise<WhatsAppRequestResult> {
+  try {
+    const token = await syncedCartToken();
+    const saved = await apiRequest<{ request_number: string; message: string; whatsapp_url: string; total_amount: string }>(
+      '/checkout/whatsapp-request',
+      {
+        method: 'POST',
+        body: { contact: input.contact, address: input.address },
+        headers: { 'X-Cart-Token': token, 'Idempotency-Key': input.idempotencyKey },
+        cache: 'no-store',
+      },
+    );
+    return {
+      status: 'saved',
+      requestNumber: saved.request_number,
+      message: saved.message,
+      whatsappUrl: saved.whatsapp_url,
+      total: saved.total_amount,
+    };
+  } catch (error) {
+    const fieldErrors = error instanceof ApiError ? error.fieldErrors() : {};
+    return { status: 'error', message: message(error), fieldErrors };
+  }
+}
+
 export type TrackResult = { tracking: OrderTracking | null; error: string | null };
 
 /** Public order tracking: the order number plus the phone it was placed with. */

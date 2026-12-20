@@ -9,7 +9,14 @@ import { useCart } from '@/context/CartContext';
 import { signInUrl } from '@/lib/auth/sign-in-url';
 import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import { formatMoney } from '@/lib/format';
-import { confirmGuestPayment, placeGuestOrder, previewGuestCheckout, saveCartContact } from '@/lib/orders/guest-actions';
+import {
+  confirmGuestPayment,
+  placeGuestOrder,
+  previewGuestCheckout,
+  saveCartContact,
+  sendWhatsAppOrderRequest,
+  type WhatsAppRequestResult,
+} from '@/lib/orders/guest-actions';
 import { pendingOnlinePayment } from '@/lib/payments/online';
 import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { payWithRazorpay } from '@/lib/payments/razorpay';
@@ -103,6 +110,9 @@ export default function GuestCheckout({ availableOffers, promises }: { available
   const [placeError, setPlaceError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Order | null>(null);
   const [idempotencyKey] = useState(newIdempotencyKey);
+  const [waSending, setWaSending] = useState(false);
+  const [waSaved, setWaSaved] = useState<Extract<WhatsAppRequestResult, { status: 'saved' }> | null>(null);
+  const [waError, setWaError] = useState<string | null>(null);
 
   const pincode = PINCODE.test(fields.postal_code) ? fields.postal_code : null;
   const latest = useRef(0);
@@ -202,6 +212,94 @@ export default function GuestCheckout({ availableOffers, promises }: { available
     setFieldErrors(mapped);
     setPlaceError(Object.keys(mapped).length ? 'Please check the highlighted fields.' : result.message);
   }
+
+  /** "Send order on WhatsApp" with order requests on: save the order (WA- number), then open WhatsApp with it. */
+  async function sendOnWhatsApp() {
+    if (waSending) return;
+    const missing: Partial<Record<keyof Fields, string>> = {};
+    for (const [name, label] of [['name', 'your name'], ['phone', 'your phone number'], ['address_line_1', 'your address'], ['city', 'your city'], ['state', 'your state']] as const) {
+      if (!fields[name].trim()) missing[name] = `Please enter ${label}.`;
+    }
+    if (!PINCODE.test(fields.postal_code.trim())) missing.postal_code = 'Please enter a 6-digit PIN code.';
+    if (Object.keys(missing).length) {
+      setFieldErrors(missing);
+      setWaError('Please fill in your details above first.');
+      document.getElementById(`guest-${Object.keys(missing)[0]}`)?.focus();
+      return;
+    }
+    setWaSending(true);
+    setWaError(null);
+    // Opened now, while the tap still counts, so the phone does not block it; pointed at WhatsApp once saved.
+    const tab = typeof window !== 'undefined' ? window.open('', '_blank') : null;
+    const details = JSON.stringify([fields, cartItems.map(i => [i.variant_id, i.quantity])]);
+    let hash = 0;
+    for (let i = 0; i < details.length; i++) hash = (hash * 31 + details.charCodeAt(i)) | 0;
+    const result = await sendWhatsAppOrderRequest({
+      contact: {
+        name: fields.name.trim(),
+        phone: fields.phone.trim(),
+        email: fields.email.trim() || null,
+        marketing_opt_in: askOptIn && optIn && !!fields.email.trim(),
+      },
+      address: {
+        full_name: fields.name.trim(),
+        phone: fields.phone.trim(),
+        address_line_1: fields.address_line_1.trim(),
+        address_line_2: fields.address_line_2.trim() || null,
+        city: fields.city.trim(),
+        state: fields.state.trim(),
+        postal_code: fields.postal_code.trim(),
+        country: 'India',
+      },
+      // Same bag and details = same key = the same request, however often it is tapped.
+      idempotencyKey: `${idempotencyKey}-${(hash >>> 0).toString(36)}`,
+    });
+    setWaSending(false);
+    if (result.status === 'saved') {
+      setWaSaved(result);
+      if (tab) tab.location.href = result.whatsappUrl;
+      else window.location.href = result.whatsappUrl;
+      return;
+    }
+    tab?.close();
+    const mapped: Partial<Record<keyof Fields, string>> = {};
+    for (const [path, text] of Object.entries(result.fieldErrors)) {
+      const field = fieldFor(path);
+      if (field && !mapped[field]) mapped[field] = text;
+    }
+    setFieldErrors(mapped);
+    setWaError(Object.keys(mapped).length ? 'Please check the highlighted fields.' : result.message);
+  }
+
+  const whatsappAction = brand.features.whatsappOrderRequests ? (
+    <div className={styles.waRequest}>
+      <button type="button" className={styles.waRequestButton} onClick={sendOnWhatsApp} disabled={waSending || placing} aria-busy={waSending}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Z" />
+        </svg>
+        {waSending ? 'Saving your order…' : 'Send order on WhatsApp'}
+      </button>
+      {waError && (
+        <p className={styles.couponError} role="alert">
+          {waError}
+        </p>
+      )}
+      {waSaved && (
+        <div className={styles.waRequestSaved} role="status">
+          <p>
+            <strong>Order request {waSaved.requestNumber}</strong> saved · Total {formatMoney(waSaved.total, STOREFRONT_CURRENCY)}
+          </p>
+          <p>
+            Send the message in WhatsApp, then pay as {brand.name} tells you there. Your order is confirmed once the store
+            receives your payment.
+          </p>
+          <a href={waSaved.whatsappUrl} target="_blank" rel="noopener noreferrer" className={styles.waRequestLink}>
+            WhatsApp didn&apos;t open? Tap here
+          </a>
+        </div>
+      )}
+    </div>
+  ) : undefined;
 
   if (placed) return <GuestOrderPlaced order={placed} paid={paid} onPaid={() => setPaid(true)} />;
 
@@ -342,6 +440,7 @@ export default function GuestCheckout({ availableOffers, promises }: { available
               codUnavailableReason={codUnavailable}
               codFee={codFee}
               onlineUnavailableReason={brand.onlinePayments ? null : 'Not offered by this store yet'}
+              whatsappAction={whatsappAction}
               whatsappContact={{
                 name: fields.name.trim(),
                 phone: fields.phone.trim(),

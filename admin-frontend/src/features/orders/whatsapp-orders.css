@@ -1,0 +1,48 @@
+.wa-page { display: grid; gap: 14px; max-width: 980px; }
+.wa-head h1, .wa-detail-head h1 { margin: 0; }
+.wa-head p { margin: 6px 0 0; }
+.wa-find { padding: 14px; border-radius: 14px; display: grid; gap: 8px; }
+.wa-find label { font-weight: 600; font-size: 14px; }
+.wa-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wa-row input { flex: 1 1 180px; min-width: 0; text-transform: uppercase; }
+.wa-filters { display: grid; gap: 10px; }
+.wa-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.wa-chips .chip { white-space: nowrap; }
+.wa-search { width: 100%; }
+.wa-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wa-card { display: grid; gap: 4px; padding: 14px; border-radius: 14px; text-decoration: none; color: inherit; font-size: 14px; }
+.wa-card-top, .wa-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wa-empty { padding: 16px; border-radius: 14px; }
+.wa-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.wa-pill-warn { background: #fff4dc; color: #8a5a00; }
+.wa-pill-ok { background: #e3f6ec; color: #13693c; }
+.wa-pill-bad { background: #fde8e7; color: #a4251c; }
+.wa-pill-muted { background: #eef0f4; color: #4b5163; }
+.wa-back { font-weight: 600; text-decoration: none; justify-self: start; }
+.wa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.wa-block { padding: 16px; border-radius: 14px; display: grid; gap: 8px; align-content: start; }
+.wa-block h2 { margin: 6px 0 0; font-size: 16px; }
+.wa-block p { margin: 0; }
+.wa-chat { justify-self: start; }
+.wa-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wa-items li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.wa-totals { margin: 6px 0 0; display: grid; gap: 4px; font-size: 14px; }
+.wa-totals div { display: flex; justify-content: space-between; gap: 10px; }
+.wa-totals dt, .wa-totals dd { margin: 0; }
+.wa-total { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; font-size: 16px; }
+.wa-proof { max-width: 260px; width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+.wa-upload { justify-self: start; cursor: pointer; }
+.wa-confirm label { display: grid; gap: 4px; font-size: 14px; }
+.wa-check { display: flex !important; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.wa-check input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
+.wa-confirm-button { min-height: 46px; }
+.wa-cancel-open { justify-self: start; }
+.wa-done { padding: 12px 14px; border-radius: 12px; background: #e9f7ef; }
+.wa-done-bad { background: #fdf0ef; }
+.wa-message summary { cursor: pointer; font-weight: 600; }
+.wa-message { padding: 12px 14px; border-radius: 14px; }
+.wa-message pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 10px 0 0; }
+@media (max-width: 560px) {
+  .wa-confirm-button, .wa-row .btn { width: 100%; }
+  .wa-items li { flex-direction: column; gap: 2px; }
+}

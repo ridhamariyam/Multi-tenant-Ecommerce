@@ -1564,3 +1564,14 @@
   padding-right: 32px;
   text-decoration: none;
 }
+
+/* "Send order on WhatsApp" that saves an order request first (stores with order requests). */
+.waRequest { display: grid; gap: 10px; margin-top: 12px; }
+.waRequestButton {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px;
+  border-radius: 6px; border: 1px solid #25d366; background: #1faa59; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer;
+}
+.waRequestButton:disabled { opacity: .7; cursor: progress; }
+.waRequestSaved { border: 1px solid #b9e8cb; background: #effaf3; border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.waRequestSaved p { margin: 0; }
+.waRequestLink { color: #128c4a; font-weight: 700; }

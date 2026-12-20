@@ -63,6 +63,7 @@ from app.pricing.models import (
     TaxSettings,
 )
 from app.ratings.models import Review, ReviewImage, ReviewRequest
+from app.whatsapp_orders.models import WhatsAppOrderRequest, WhatsAppPaymentProof
 from app.returns.models import ReturnReason
 from app.search_filter.models import SearchHistory
 from app.shipments.accounts import CourierAccount
@@ -194,4 +195,6 @@ __all__ = [
     "Payout",
     "PayoutAccount",
     "PayoutItem",
+    "WhatsAppOrderRequest",
+    "WhatsAppPaymentProof",
 ]

@@ -71,6 +71,7 @@ PAYMENT_METHOD_LABELS = {
     PaymentMethod.DEBIT_CARD.value: "Debit card",
     PaymentMethod.NET_BANKING.value: "Net banking",
     PaymentMethod.CASH_ON_DELIVERY.value: "Cash on delivery",
+    PaymentMethod.WHATSAPP.value: "WhatsApp (paid to store)",
 }
 
 

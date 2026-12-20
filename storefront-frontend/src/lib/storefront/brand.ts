@@ -95,6 +95,8 @@ interface ResolveResponse {
     powered_by_footer: boolean;
     coupons: boolean;
     abandoned_cart_list: boolean;
+    /** Absent from an API older than WhatsApp order requests. */
+    whatsapp_order_requests?: boolean;
     /** Absent from an API older than the marketing-email switch. */
     marketing_emails?: boolean;
     photo_limit: number | null;
@@ -148,6 +150,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
               poweredByFooter: features.powered_by_footer,
               coupons: features.coupons,
               abandonedCartList: features.abandoned_cart_list,
+              whatsappOrderRequests: features.whatsapp_order_requests ?? false,
               marketingEmails: features.marketing_emails ?? false,
               photoLimit: features.photo_limit,
               ads: features.ads ? { metaPixelId: features.ads.meta_pixel_id, gaMeasurementId: features.ads.ga_measurement_id } : null,

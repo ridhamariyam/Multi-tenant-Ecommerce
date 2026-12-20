@@ -45,7 +45,8 @@ def confirmation(order: Order, tenant: Tenant, store: Store | None, currency: st
     ]
     cod = order.payment_method == PaymentMethod.CASH_ON_DELIVERY.value
     total = _money(order.total_amount, currency)
-    payment = f"Pay {total} on delivery." if cod else f"Paid {total} online."
+    manual = order.payment_method == PaymentMethod.WHATSAPP.value
+    payment = f"Pay {total} on delivery." if cod else (f"Paid {total}." if manual else f"Paid {total} online.")
     track = f"{store_url(store)}/track-order?order={order.order_number}" if store else None
     paragraphs = [
         f"Hi {order.delivery_name}, thank you for shopping with {brand}.",

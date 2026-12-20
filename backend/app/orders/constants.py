@@ -36,6 +36,15 @@ class PaymentMethod(str, Enum):
     DEBIT_CARD = "DEBIT_CARD"
     NET_BANKING = "NET_BANKING"
     CASH_ON_DELIVERY = "CASH_ON_DELIVERY"
+    # Ordered on WhatsApp and paid to the store directly (UPI or bank); the store
+    # checked the money arrived before the order was made. Never Razorpay.
+    WHATSAPP = "WHATSAPP"
+
+
+# Paid through Razorpay at checkout (the ones a gateway payment must back).
+ONLINE_PAYMENT_METHODS: frozenset[str] = frozenset(
+    m.value for m in (PaymentMethod.UPI, PaymentMethod.CREDIT_CARD, PaymentMethod.DEBIT_CARD, PaymentMethod.NET_BANKING)
+)
 
 
 class GstType(str, Enum):

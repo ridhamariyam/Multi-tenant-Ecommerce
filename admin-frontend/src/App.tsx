@@ -47,6 +47,7 @@ import ReportsSection from "./features/reports/ReportsSection";
 import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
 import PartnerGate from "./features/partner/PartnerGate";
 import SalesDashboard from "./features/sales/SalesDashboard";
+import WhatsAppOrders from "./features/orders/WhatsAppOrders";
 import { PartnerLogin, PartnerRegister } from "./features/partner/PartnerAuth";
 import PartnerPortal, { PartnerTerms } from "./features/partner/PartnerPortal";
 
@@ -95,6 +96,8 @@ export function AppRoutes() {
         <Route path="analytics" element={guard(P.reports, <ReportsSection />)} />
         <Route path="orders" element={guard(P.ordersView, <OrderSection />)} />
         <Route path="orders/:orderId" element={guard(P.ordersView, <OrderDetail />)} />
+        <Route path="whatsapp-orders" element={guard(P.ordersView, <WhatsAppOrders />)} />
+        <Route path="whatsapp-orders/:ref" element={guard(P.ordersView, <WhatsAppOrders />)} />
         <Route path="customers" element={guard(P.customersView, <CustomerSection />)} />
         <Route path="customers/:customerId" element={guard(P.customersView, <CustomerDetail />)} />
         <Route path="payments" element={guard(P.paymentsView, <PaymentSection />)} />
