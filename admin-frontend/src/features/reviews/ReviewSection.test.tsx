@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { mockFetch, ok, profile, route } from "../../test/fetchMock";
@@ -14,32 +14,26 @@ const product = { id: "p1", name: "Cotton Kurta", images: [{ id: "pi1", url: "/m
 const customer = { id: "c1", name: "Maya" };
 
 describe("Reviews page", () => {
-  it("shows supported approval views, details and confirms hiding an approved review", async () => {
-    let approved = true;
+  it("lists every review read-only: no hide, approve or delete, guests' contact shown", async () => {
+    const guest = { ...review("r2", true), user_id: null, order_id: null, is_verified_purchase: false, author_name: "Anu", author_email: "anu@example.com", author_phone: "+919446113511", images: [] };
     const { calls } = mockFetch(me,
-      route("GET", "/admin/reviews", (url) => ok(
-        url.searchParams.get("is_approved") === "false" ? [] : [review("r1", approved)],
-        { page: 1, page_size: 20, total_items: 1, total_pages: 1 },
-      )),
+      route("GET", "/admin/reviews", () => ok([review("r1", true), guest], { page: 1, page_size: 20, total_items: 2, total_pages: 1 })),
       route("GET", "/catalogue/products/p1", () => ok(product)),
       route("GET", "/admin/customers/c1", () => ok(customer)),
-      route("PATCH", "/admin/reviews/r1", () => { approved = false; return ok(review("r1", false)); }),
     );
     renderApp("/reviews");
-    expect(await screen.findByText(/No unpublished reviews/)).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Waiting for Approval / Hidden" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Hidden" })).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Review status" }), "true");
-    expect(await screen.findByText("Cotton Kurta")).toBeInTheDocument();
     expect(await screen.findByText("Maya")).toBeInTheDocument();
-    expect(screen.getByText("Comfortable fabric")).toBeInTheDocument();
+    expect((await screen.findAllByText("Cotton Kurta")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Comfortable fabric")).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Customer photo" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
-    expect(calls.some((call) => call.init.method === "PATCH" && call.url.pathname.endsWith("/admin/reviews/r1"))).toBe(false);
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Hide" }));
-    await waitFor(() => expect(calls.some((call) => call.init.method === "PATCH" && call.url.pathname.endsWith("/admin/reviews/r1"))).toBe(true));
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Review status" }), "");
-    expect(await screen.findByText("Cotton Kurta")).toBeInTheDocument();
+    expect(screen.getByText("Anu")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "anu@example.com" })).toHaveAttribute("href", "mailto:anu@example.com");
+    expect(screen.getByRole("link", { name: "+919446113511" })).toHaveAttribute("href", "tel:+919446113511");
+    expect(screen.getByText(/can't be hidden or deleted/)).toBeInTheDocument();
+    for (const name of [/^Hide$/, /^Approve$/, /^Delete$/]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Review status" })).not.toBeInTheDocument();
+    expect(calls.every((call) => call.init.method !== "PATCH" && call.init.method !== "DELETE")).toBe(true);
+    expect(calls.find((call) => call.url.pathname.endsWith("/admin/reviews"))?.url.searchParams.has("is_approved")).toBe(false);
   });
 
   it("keeps request states, dates and linked order/customer details", async () => {

@@ -3,64 +3,24 @@ from __future__ import annotations
 from tests.ratings.conftest import ADMIN_REVIEWS, REVIEWS
 
 
-async def test_admin_can_hide_a_review_from_the_storefront(
-    client, admin_headers, reviewable_product, review
-):
-    response = await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["data"]["is_approved"] is False
+async def test_the_store_cannot_hide_a_review(client, admin_headers, reviewable_product, review):
+    for approved in (False, True):
+        response = await client.patch(
+            f"{ADMIN_REVIEWS}/{review['id']}",
+            json={"is_approved": approved},
+            headers=admin_headers,
+        )
+        assert response.status_code == 403, response.text
 
     product_id = reviewable_product["product"]["id"]
     listed = await client.get(f"{REVIEWS}/product/{product_id}")
-    assert listed.json()["data"] == []
-
-    summary = await client.get(f"{REVIEWS}/product/{product_id}/summary")
-    assert summary.json()["data"]["total_reviews"] == 0
+    assert [item["id"] for item in listed.json()["data"]] == [review["id"]]
 
 
-async def test_admin_can_restore_a_hidden_review(
-    client, admin_headers, reviewable_product, review
-):
-    await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-    restored = await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": True},
-        headers=admin_headers,
-    )
+async def test_the_store_has_no_way_to_delete_a_review(client, admin_headers, review):
+    response = await client.delete(f"{ADMIN_REVIEWS}/{review['id']}", headers=admin_headers)
 
-    assert restored.status_code == 200, restored.text
-
-    product_id = reviewable_product["product"]["id"]
-    listed = await client.get(f"{REVIEWS}/product/{product_id}")
-    assert len(listed.json()["data"]) == 1
-
-
-async def test_moderation_list_can_filter_by_approval(client, admin_headers, review):
-    await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-
-    hidden = await client.get(
-        ADMIN_REVIEWS, params={"is_approved": False}, headers=admin_headers
-    )
-    assert hidden.status_code == 200, hidden.text
-    assert [item["id"] for item in hidden.json()["data"]] == [review["id"]]
-
-    approved = await client.get(
-        ADMIN_REVIEWS, params={"is_approved": True}, headers=admin_headers
-    )
-    assert approved.json()["data"] == []
+    assert response.status_code in (404, 405)
 
 
 async def test_moderation_list_carries_page_meta(client, admin_headers, review):
@@ -79,47 +39,17 @@ async def test_moderation_list_is_scoped_to_the_tenant(
     assert response.json()["data"] == []
 
 
-async def test_moderators_still_see_a_hidden_review_on_the_product(
+async def test_the_store_sees_every_review_on_the_product(
     client, admin_headers, reviewable_product, review
 ):
     product_id = reviewable_product["product"]["id"]
-    await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-
-    storefront = await client.get(f"{REVIEWS}/product/{product_id}")
-    assert storefront.json()["data"] == []
-
-    moderation = await client.get(
-        f"{ADMIN_REVIEWS}/product/{product_id}", headers=admin_headers
-    )
+    moderation = await client.get(f"{ADMIN_REVIEWS}/product/{product_id}", headers=admin_headers)
     assert moderation.status_code == 200, moderation.text
     assert [item["id"] for item in moderation.json()["data"]] == [review["id"]]
-    assert moderation.json()["meta"]["total_items"] == 1
 
-
-async def test_moderation_summary_counts_hidden_reviews(
-    client, admin_headers, reviewable_product, review
-):
-    product_id = reviewable_product["product"]["id"]
-    await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-
-    storefront = await client.get(f"{REVIEWS}/product/{product_id}/summary")
-    assert storefront.json()["data"]["total_reviews"] == 0
-
-    moderation = await client.get(
-        f"{ADMIN_REVIEWS}/product/{product_id}/summary", headers=admin_headers
-    )
-    assert moderation.status_code == 200, moderation.text
-    body = moderation.json()["data"]
-    assert body["total_reviews"] == 1
-    assert body["average_rating"] == 4.0
+    summary = await client.get(f"{ADMIN_REVIEWS}/product/{product_id}/summary", headers=admin_headers)
+    assert summary.json()["data"]["total_reviews"] == 1
+    assert summary.json()["data"]["average_rating"] == 4.0
 
 
 async def test_per_product_moderation_views_need_staff(

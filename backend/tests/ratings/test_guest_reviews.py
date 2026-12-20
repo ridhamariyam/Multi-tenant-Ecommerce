@@ -1,4 +1,4 @@
-"""Shoppers reviewing a product without an account: name, stars, words and up to 3 photos."""
+"""Shoppers reviewing a product without an account: name, email, phone, stars, words and 1-3 photos."""
 
 from __future__ import annotations
 
@@ -31,7 +31,14 @@ def _clean_uploads():
 
 
 def _form(product_id, **overrides) -> dict:
-    return {"product_id": str(product_id), "rating": "5", "name": "Anu K", "comment": "Lovely shirt.", **overrides}
+    return {
+        "product_id": str(product_id), "rating": "5", "name": "Anu K", "email": "Anu@Example.com",
+        "phone": "94461 13511", "comment": "Lovely shirt.", **overrides,
+    }
+
+
+def _photo():
+    return [("photos", ("a.png", _png(), "image/png"))]
 
 
 async def test_a_guest_review_with_photos_shows_straight_away(client, reviewable_product):
@@ -54,15 +61,47 @@ async def test_a_guest_review_with_photos_shows_straight_away(client, reviewable
     assert any(r["id"] == review["id"] and r["author_name"] == "Anu K" for r in listed.json()["data"])
 
 
-async def test_a_guest_review_needs_only_name_and_stars(client, reviewable_product):
-    response = await client.post(GUEST, data={"product_id": reviewable_product["product"]["id"], "rating": "4", "name": "Ravi"})
+async def test_a_guest_review_needs_a_photo(client, reviewable_product):
+    response = await client.post(GUEST, data=_form(reviewable_product["product"]["id"]))
 
-    assert response.status_code == 201, response.text
-    assert response.json()["data"]["images"] == []
+    assert response.status_code == 400
+    assert "photo" in response.text
+
+
+@pytest.mark.parametrize("field", ["email", "phone"])
+async def test_email_and_phone_are_required(client, reviewable_product, field):
+    data = _form(reviewable_product["product"]["id"])
+    del data[field]
+    response = await client.post(GUEST, data=data, files=_photo())
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(("field", "value"), [("email", "not-an-email"), ("phone", "12ab")])
+async def test_a_bad_email_or_phone_is_refused(client, reviewable_product, field, value):
+    response = await client.post(GUEST, data=_form(reviewable_product["product"]["id"], **{field: value}), files=_photo())
+
+    assert response.status_code in (400, 422)
+
+
+async def test_contact_details_reach_the_store_but_never_the_shop(client, admin_headers, reviewable_product):
+    product_id = reviewable_product["product"]["id"]
+    created = await client.post(GUEST, data=_form(product_id), files=_photo())
+    assert created.status_code == 201, created.text
+    assert "author_email" not in created.json()["data"]
+    assert "author_phone" not in created.json()["data"]
+
+    public = await client.get(f"{REVIEWS}/product/{product_id}")
+    assert "anu@example.com" not in public.text and "94461" not in public.text
+
+    store = await client.get(f"/api/v1/admin/reviews/product/{product_id}", headers=admin_headers)
+    mine = next(r for r in store.json()["data"] if r["id"] == created.json()["data"]["id"])
+    assert mine["author_email"] == "anu@example.com"
+    assert mine["author_phone"] == "+919446113511"
 
 
 async def test_a_blank_name_is_refused(client, reviewable_product):
-    response = await client.post(GUEST, data=_form(reviewable_product["product"]["id"], name="   "))
+    response = await client.post(GUEST, data=_form(reviewable_product["product"]["id"], name="   "), files=_photo())
 
     assert response.status_code == 400
 
@@ -85,12 +124,12 @@ async def test_a_file_that_is_not_an_image_is_refused(client, reviewable_product
 
 
 async def test_an_unknown_product_is_refused(client):
-    response = await client.post(GUEST, data=_form(uuid4()))
+    response = await client.post(GUEST, data=_form(uuid4()), files=_photo())
 
     assert response.status_code == 404
 
 
 async def test_another_stores_product_cannot_be_reviewed(client, other_tenant_listing):
-    response = await client.post(GUEST, data=_form(other_tenant_listing["product"]["id"]))
+    response = await client.post(GUEST, data=_form(other_tenant_listing["product"]["id"]), files=_photo())
 
     assert response.status_code == 404

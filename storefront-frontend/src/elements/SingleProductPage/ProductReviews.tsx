@@ -411,23 +411,30 @@ function WriteReviewForm({ productId, productName }: { productId: string; produc
 /* --------------------------------- List ---------------------------------- */
 
 /**
- * The review form for a shopper without an account (every client store): name, stars, words and up to
- * MAX_GUEST_REVIEW_IMAGES photos, sent together in one request. It shows on the page straight away.
+ * The review form for a shopper without an account (every client store): name, email, phone, stars,
+ * words and 1 to MAX_GUEST_REVIEW_IMAGES photos, sent together in one request. It shows on the page
+ * straight away. The email and phone go to the store only; they are never shown on the page.
  */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function GuestReviewForm({ productId }: { productId: string }) {
   const router = useRouter();
   const baseId = useId();
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
   const [photos, setPhotos] = useState<{ key: string; file: File; preview: string }[]>([]);
-  const [errors, setErrors] = useState<{ name?: string; rating?: string; photos?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string; rating?: string; photos?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
   const ratingRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewsRef = useRef<string[]>([]);
@@ -467,15 +474,23 @@ function GuestReviewForm({ productId }: { productId: string }) {
     if (busy) return;
     const found: typeof errors = {};
     if (!name.trim()) found.name = 'Enter your name';
+    if (!EMAIL_PATTERN.test(email.trim())) found.email = 'Enter a valid email address';
+    if (phone.replace(/\D/g, '').length < 10) found.phone = 'Enter a valid phone number';
     if (rating < 1 || rating > MAX_RATING) found.rating = 'Please select a star rating';
+    if (!photos.length) found.photos = 'Add at least one photo';
     setErrors(found);
     setFormError(null);
     if (found.name) return nameRef.current?.focus();
+    if (found.email) return emailRef.current?.focus();
+    if (found.phone) return phoneRef.current?.focus();
     if (found.rating) return ratingRef.current?.focus();
+    if (found.photos) return fileRef.current?.focus();
 
     const body = new FormData();
     body.set('product_id', productId);
     body.set('name', name.trim());
+    body.set('email', email.trim());
+    body.set('phone', phone.trim());
     body.set('rating', String(rating));
     if (title.trim()) body.set('title', title.trim());
     if (comment.trim()) body.set('comment', comment.trim());
@@ -532,6 +547,62 @@ function GuestReviewForm({ productId }: { productId: string }) {
         {errors.name && (
           <p className={styles.error} role="alert">
             {errors.name}
+          </p>
+        )}
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor={`${baseId}-email`} className={styles.label}>
+          Email <span className={styles.hint}>(only the store sees it)</span>
+        </label>
+        <input
+          ref={emailRef}
+          id={`${baseId}-email`}
+          type="email"
+          inputMode="email"
+          value={email}
+          maxLength={255}
+          autoComplete="email"
+          required
+          onChange={event => {
+            setEmail(event.target.value);
+            setErrors(current => ({ ...current, email: undefined }));
+          }}
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? `${baseId}-email-error` : undefined}
+          className={`${styles.input} ${errors.email ? styles.invalid : ''}`}
+        />
+        {errors.email && (
+          <p id={`${baseId}-email-error`} className={styles.error} role="alert">
+            {errors.email}
+          </p>
+        )}
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor={`${baseId}-phone`} className={styles.label}>
+          Phone number <span className={styles.hint}>(only the store sees it)</span>
+        </label>
+        <input
+          ref={phoneRef}
+          id={`${baseId}-phone`}
+          type="tel"
+          inputMode="tel"
+          value={phone}
+          maxLength={20}
+          autoComplete="tel"
+          required
+          onChange={event => {
+            setPhone(event.target.value);
+            setErrors(current => ({ ...current, phone: undefined }));
+          }}
+          aria-invalid={!!errors.phone}
+          aria-describedby={errors.phone ? `${baseId}-phone-error` : undefined}
+          className={`${styles.input} ${errors.phone ? styles.invalid : ''}`}
+        />
+        {errors.phone && (
+          <p id={`${baseId}-phone-error`} className={styles.error} role="alert">
+            {errors.phone}
           </p>
         )}
       </div>
@@ -602,7 +673,7 @@ function GuestReviewForm({ productId }: { productId: string }) {
 
       <div className={styles.field}>
         <span className={styles.label} id={`${baseId}-photos`}>
-          Photos <span className={styles.hint}>(optional, up to {MAX_GUEST_REVIEW_IMAGES} · JPEG, PNG or WebP · 5 MB each)</span>
+          Photos <span className={styles.hint}>(at least 1, up to {MAX_GUEST_REVIEW_IMAGES} · JPEG, PNG or WebP · 5 MB each)</span>
         </span>
         <ul className={styles.photoGrid} aria-labelledby={`${baseId}-photos`}>
           {photos.map(photo => (
@@ -659,6 +730,19 @@ function GuestReviewForm({ productId }: { productId: string }) {
       </button>
     </form>
   );
+}
+
+/** The guest form stays out of the way until the shopper taps "Write a review". */
+function GuestReviewToggle({ productId }: { productId: string }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className={styles.submit} aria-expanded={false} onClick={() => setOpen(true)}>
+        Write a review
+      </button>
+    );
+  }
+  return <GuestReviewForm productId={productId} />;
 }
 
 function DeleteReviewButton({ reviewId, productId }: { reviewId: string; productId: string }) {
@@ -785,7 +869,7 @@ export default function ProductReviews({
         {/* Signed-in buyers review what they received; on client stores anyone else can review as a guest. */}
         {(customerAccounts || guestReviews) && (
           <div className={styles.formCard}>
-            <h3 className={styles.label}>Write a review</h3>
+            {(currentUserId || !guestReviews) && <h3 className={styles.label}>Write a review</h3>}
             {currentUserId ? (
               ownReview ? (
                 <p className={styles.signIn}>You have reviewed this product. Thank you.</p>
@@ -794,7 +878,7 @@ export default function ProductReviews({
               )
             ) : guestReviews ? (
               <>
-                <GuestReviewForm productId={productId} />
+                <GuestReviewToggle productId={productId} />
                 {customerAccounts && (
                   <p className={styles.signIn}>
                     Bought it here?{' '}

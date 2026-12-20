@@ -79,6 +79,16 @@ class ReviewRead(BaseModel):
     images: list[ReviewImageRead] = Field(default_factory=list)
 
 
+class ReviewAdminRead(ReviewRead):
+    """A review as the store sees it: a guest's email and phone included.
+
+    Never used in public responses.
+    """
+
+    author_email: str | None = None
+    author_phone: str | None = None
+
+
 class RatingSummaryRead(BaseModel):
     product_id: uuid.UUID
     average_rating: float

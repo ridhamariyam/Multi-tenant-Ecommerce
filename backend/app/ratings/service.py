@@ -25,6 +25,7 @@ from app.orders.models import Order, OrderItem
 from app.ratings.constants import (
     ALREADY_REVIEWED,
     GUEST_PRODUCT_NOT_FOUND,
+    GUEST_REVIEW_NEEDS_PHOTO,
     MAX_GUEST_REVIEW_IMAGES,
     MAX_IMAGES_PER_REVIEW,
     NOT_DELIVERED,
@@ -89,13 +90,15 @@ class ReviewService:
         *,
         product_id: UUID,
         author_name: str,
+        author_email: str,
+        author_phone: str,
         rating: int,
         title: str | None,
         comment: str | None,
         photos: list[tuple[str, bytes]],
     ) -> Review:
-        """A review from a shopper without an account: their name, stars, words and up to
-        MAX_GUEST_REVIEW_IMAGES photos (each `(content_type, bytes)`). Shown straight away, as
+        """A review from a shopper without an account: their name, email, phone, stars, words and
+        1 to MAX_GUEST_REVIEW_IMAGES photos (each `(content_type, bytes)`). Shown straight away, as
         the store chose; not a verified purchase; the store can hide it from its Reviews screen.
         """
         product = await self.session.scalar(
@@ -107,6 +110,8 @@ class ReviewService:
         )
         if product is None:
             raise NotFoundError(GUEST_PRODUCT_NOT_FOUND)
+        if not photos:
+            raise ValidationError(GUEST_REVIEW_NEEDS_PHOTO)
         if len(photos) > MAX_GUEST_REVIEW_IMAGES:
             raise ValidationError(f"Add at most {MAX_GUEST_REVIEW_IMAGES} photos")
         # Every photo is checked and stored before the review is written: a bad file adds nothing.
@@ -118,6 +123,8 @@ class ReviewService:
             user_id=None,
             order_id=None,
             author_name=author_name,
+            author_email=author_email,
+            author_phone=author_phone,
             rating=rating,
             title=title,
             comment=comment,

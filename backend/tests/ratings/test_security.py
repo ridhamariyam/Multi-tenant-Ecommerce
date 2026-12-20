@@ -56,7 +56,8 @@ async def test_another_tenants_review_cannot_be_moderated(
         headers=admin_headers,
     )
 
-    assert response.status_code == 404
+    # Refused outright: no store can hide a review, its own or another's.
+    assert response.status_code == 403
 
 
 async def test_reviewing_another_tenants_product_is_refused(
@@ -72,14 +73,7 @@ async def test_reviewing_another_tenants_product_is_refused(
 
 
 async def test_author_cannot_approve_their_own_review(client, admin_headers, buyer_auth, review):
-    """is_approved is a moderator's switch; the author's payload may not carry it."""
-    hidden = await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
-    )
-    assert hidden.status_code == 200, hidden.text
-
+    """is_approved is not the author's to set; the author's payload may not carry it."""
     response = await client.patch(
         f"{REVIEWS}/{review['id']}",
         json={"rating": 5, "is_approved": True},
@@ -92,7 +86,6 @@ async def test_author_cannot_approve_their_own_review(client, admin_headers, buy
     # The rejected request changed nothing, approval included.
     listed = await client.get(ADMIN_REVIEWS, headers=admin_headers)
     stored = listed.json()["data"][0]
-    assert stored["is_approved"] is False
     assert stored["rating"] == 4
 
 

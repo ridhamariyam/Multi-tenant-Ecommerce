@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from sqlalchemy import update
 
 from app.orders.constants import OrderStatus
+from app.ratings.models import Review
 from tests.ratings.conftest import (
-    ADMIN_REVIEWS,
     REVIEWS,
     make_sellable_product,
     place_order,
@@ -75,14 +77,13 @@ async def test_reviewing_the_same_product_twice_conflicts(
 
 
 async def test_a_hidden_review_still_blocks_a_second_one(
-    client, admin_headers, buyer_auth, reviewable_product, review
+    client, session, buyer_auth, reviewable_product, review
 ):
-    hidden = await client.patch(
-        f"{ADMIN_REVIEWS}/{review['id']}",
-        json={"is_approved": False},
-        headers=admin_headers,
+    # Stores can't hide reviews; the Ecommee team can, straight in the database.
+    await session.execute(
+        update(Review).where(Review.id == UUID(review["id"])).values(is_approved=False)
     )
-    assert hidden.status_code == 200, hidden.text
+    await session.commit()
 
     response = await client.post(
         REVIEWS,

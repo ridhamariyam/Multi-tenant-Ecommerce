@@ -4,35 +4,43 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, TypeAdapter
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.dependencies import AUDITED
 from app.auth.dependencies import require_customer, require_permission
 from app.auth.permissions import Permission
+from app.auth.phone import normalize_phone
 from app.catalogue.constants import CatalogueStatus
 from app.catalogue.models import Product
 from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.exceptions import ValidationError
+from app.core.exceptions import PermissionDeniedError, ValidationError
 from app.core.pagination import PageParams
 from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok, paginated
 from app.ratings.constants import (
+    GUEST_REVIEW_BAD_EMAIL,
+    GUEST_REVIEW_BAD_PHONE,
+    GUEST_REVIEW_NEEDS_PHOTO,
     MAX_ALT_TEXT_LENGTH,
+    MAX_AUTHOR_EMAIL_LENGTH,
     MAX_AUTHOR_NAME_LENGTH,
     MAX_COMMENT_LENGTH,
     MAX_GUEST_REVIEW_IMAGES,
     MAX_RATING,
     MAX_TITLE_LENGTH,
     MIN_RATING,
+    REVIEWS_CANNOT_BE_HIDDEN,
 )
 from app.ratings.models import Review, ReviewRequestStatus
 from app.ratings.schemas import (
     PendingReviewRead,
     RatingSummaryRead,
+    ReviewAdminRead,
     ReviewCreate,
     ReviewModerate,
     ReviewModerationQuery,
@@ -77,6 +85,8 @@ async def create_review(
     return ok(ReviewRead.model_validate(review), message="Review created")
 
 
+_EMAIL = TypeAdapter(EmailStr)
+
 # A guest may post this many reviews per store from one address in an hour.
 GUEST_REVIEWS_PER_HOUR = 5
 
@@ -85,7 +95,7 @@ GUEST_REVIEWS_PER_HOUR = 5
     "/guest",
     response_model=ApiResponse[ReviewRead],
     status_code=status.HTTP_201_CREATED,
-    summary="Review a product without an account (name, stars, words, up to 3 photos)",
+    summary="Review a product without an account (name, email, phone, stars, words, 1-3 photos)",
 )
 async def create_guest_review(
     request: Request,
@@ -93,10 +103,12 @@ async def create_guest_review(
     product_id: UUID = Form(),
     rating: int = Form(ge=MIN_RATING, le=MAX_RATING),
     name: str = Form(min_length=1, max_length=MAX_AUTHOR_NAME_LENGTH),
+    email: str = Form(min_length=3, max_length=MAX_AUTHOR_EMAIL_LENGTH),
+    phone: str = Form(min_length=6, max_length=20),
     title: str | None = Form(default=None, max_length=MAX_TITLE_LENGTH),
     comment: str | None = Form(default=None, max_length=MAX_COMMENT_LENGTH),
     photos: list[UploadFile] = File(
-        default=[], description=f"Up to {MAX_GUEST_REVIEW_IMAGES} JPEG, PNG or WebP photos"
+        default=[], description=f"1 to {MAX_GUEST_REVIEW_IMAGES} JPEG, PNG or WebP photos"
     ),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[ReviewRead]:
@@ -110,8 +122,18 @@ async def create_guest_review(
     author = " ".join(name.split())
     if not author:
         raise ValidationError("Enter your name")
+    try:
+        author_email = _EMAIL.validate_python(email.strip()).lower()
+    except PydanticValidationError:
+        raise ValidationError(GUEST_REVIEW_BAD_EMAIL) from None
+    try:
+        author_phone = normalize_phone(phone)
+    except ValueError:
+        raise ValidationError(GUEST_REVIEW_BAD_PHONE) from None
     limit = get_settings().max_upload_bytes
     files = [f for f in photos if f.filename]
+    if not files:
+        raise ValidationError(GUEST_REVIEW_NEEDS_PHOTO)
     if len(files) > MAX_GUEST_REVIEW_IMAGES:
         raise ValidationError(f"Add at most {MAX_GUEST_REVIEW_IMAGES} photos")
     # At most one byte past the size limit is read, as the other uploads do;
@@ -120,6 +142,8 @@ async def create_guest_review(
     review = await ReviewService(session, tenant.id).create_guest(
         product_id=product_id,
         author_name=author,
+        author_email=author_email,
+        author_phone=author_phone,
         rating=rating,
         title=(title or "").strip() or None,
         comment=(comment or "").strip() or None,
@@ -317,19 +341,19 @@ async def delete_review(
 
 @admin_router.get(
     "",
-    response_model=ApiResponse[list[ReviewRead]],
+    response_model=ApiResponse[list[ReviewAdminRead]],
     summary="List reviews for moderation",
 )
 async def list_reviews_for_moderation(
     params: Annotated[ReviewModerationQuery, Query()],
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.REVIEWS_VIEW)),
-) -> ApiResponse[list[ReviewRead]]:
+) -> ApiResponse[list[ReviewAdminRead]]:
     reviews, total = await ReviewService(session, user.tenant_id).list_for_moderation(
         params, is_approved=params.is_approved
     )
     return paginated(
-        [ReviewRead.model_validate(review) for review in reviews],
+        [ReviewAdminRead.model_validate(review) for review in reviews],
         total_items=total,
         params=params,
         message="Reviews retrieved",
@@ -372,7 +396,7 @@ async def dispatch_review_requests(
 
 @admin_router.get(
     "/product/{product_id}",
-    response_model=ApiResponse[list[ReviewRead]],
+    response_model=ApiResponse[list[ReviewAdminRead]],
     summary="List every review on a product, hidden ones included",
 )
 async def list_product_reviews_for_moderation(
@@ -380,12 +404,12 @@ async def list_product_reviews_for_moderation(
     params: Annotated[PageParams, Query()],
     session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.REVIEWS_VIEW, legacy_staff=True)),
-) -> ApiResponse[list[ReviewRead]]:
+) -> ApiResponse[list[ReviewAdminRead]]:
     reviews, total = await ReviewService(session, user.tenant_id).list_for_product(
         product_id, params, approved_only=False
     )
     return paginated(
-        [ReviewRead.model_validate(review) for review in reviews],
+        [ReviewAdminRead.model_validate(review) for review in reviews],
         total_items=total,
         params=params,
         message="Reviews retrieved",
@@ -410,14 +434,14 @@ async def get_product_rating_summary_for_moderation(
 
 @admin_router.patch(
     "/{review_id}",
-    response_model=ApiResponse[ReviewRead],
-    summary="Approve or hide a review",
+    response_model=ApiResponse[ReviewAdminRead],
+    summary="Refused: a store cannot hide or delete its customers' reviews",
 )
 async def moderate_review(
     review_id: UUID,
     data: ReviewModerate,
-    session: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(Permission.REVIEWS_MANAGE)),
-) -> ApiResponse[ReviewRead]:
-    review = await ReviewService(session, user.tenant_id).moderate(review_id, data)
-    return ok(ReviewRead.model_validate(review), message="Review moderated")
+) -> ApiResponse[ReviewAdminRead]:
+    # Platform rule (20 Dec 2026): stores see every review but cannot hide or remove one, so
+    # shoppers can trust the reviews. An abusive review is reported to the Ecommee team.
+    raise PermissionDeniedError(REVIEWS_CANNOT_BE_HIDDEN)

@@ -4,11 +4,10 @@ import { mediaUrl } from "../../api/client";
 import { getCustomer } from "../../api/customers";
 import { getOrder, getTracking } from "../../api/orders";
 import { getProduct } from "../../api/products";
-import { dispatchReviewRequests, listModeration, listReviewRequests, moderateReview } from "../../api/reviews";
+import { dispatchReviewRequests, listModeration, listReviewRequests } from "../../api/reviews";
 import { useAuth } from "../../auth/AuthContext";
 import { P } from "../../auth/permissions";
 import Badge from "../../components/common/Badge";
-import ConfirmButton from "../../components/common/ConfirmButton";
 import DataTable from "../../components/common/DataTable";
 import PageHeader from "../../components/common/PageHeader";
 import GuidedControl from "../../components/guidance/GuidedControl";
@@ -57,46 +56,34 @@ function ReviewSection() {
   const [tab, setTab] = useState<"reviews" | "requests">("reviews");
   return (
     <div className="reviews-page record-page">
-      <PageHeader title="Reviews" subtitle="Moderate customer reviews and manage requests after delivery" />
-      <Tabs active={tab} onChange={setTab} tabs={[{ key: "reviews", label: "Moderation" }, { key: "requests", label: "Review requests" }]} />
+      <PageHeader title="Reviews" subtitle="What your customers say about your products" />
+      <Tabs active={tab} onChange={setTab} tabs={[{ key: "reviews", label: "Reviews" }, { key: "requests", label: "Review requests" }]} />
       {tab === "reviews" ? <Moderation /> : <Requests />}
     </div>
   );
 }
 
+/** Every review on the store, read-only: stores can't hide or delete their customers' reviews. */
 function Moderation() {
   const { can, user } = useAuth();
-  const canManage = can(P.reviewsManage);
   const canViewProducts = can(P.catalogueView);
   const canViewCustomers = can(P.customersView);
-  const [filter, setFilter] = useState<"" | "true" | "false">("false");
   const [page, setPage] = useState(1);
-  const list = useApi(() => listModeration({ is_approved: filter || undefined, page, page_size: 20 }), [filter, page]);
+  const list = useApi(() => listModeration({ page, page_size: 20 }), [page]);
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const productIds = useMemo(() => [...new Set(rows.map((row) => row.product_id).filter((id): id is string => !!id))], [rows]);
   const customerIds = useMemo(() => [...new Set(rows.map((row) => row.user_id).filter((id): id is string => !!id))], [rows]);
   const products = useLookups<Product>(productIds, getProduct, user?.tenant_id ?? "", canViewProducts);
   const customers = useLookups<CustomerDetail>(customerIds, getCustomer, user?.tenant_id ?? "", canViewCustomers);
-  const action = useAction();
-  const moderate = (id: string, approve: boolean) =>
-    action.run(async () => { await moderateReview(id, approve); list.reload(); }, approve ? "Review approved" : "Review hidden", "Could not update review");
 
   return (
     <div className="panel reviews-table-panel">
-      <StatusMessage status={action.status} />
-      <div className="filters reviews-filters">
-        <GuidedControl hint="Show unpublished, approved or all customer reviews." dismissible><select aria-label="Review status" value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); }}>
-          <option value="false">Waiting for Approval / Hidden</option>
-          <option value="true">Approved</option>
-          <option value="">All reviews</option>
-        </select></GuidedControl>
-        <span className="muted">Waiting and hidden share one status in the current review API.</span>
-      </div>
+      <p className="muted reviews-note">Every review shows on your store straight away. Reviews can&apos;t be hidden or deleted, so shoppers can trust them. To report an abusive review, message Ecommee support on WhatsApp.</p>
       <DataTable
         rows={list.data}
         loading={list.loading}
         error={list.error}
-        empty={filter === "false" ? "No unpublished reviews. Check Approved or All reviews for other records." : "No reviews match this view."}
+        empty="No reviews yet."
         rowKey={(review) => review.id}
         columns={[
           { key: "product", header: "Product", render: (review) => {
@@ -107,14 +94,12 @@ function Moderation() {
           { key: "rating", header: "Rating", render: (review) => <span aria-label={`${review.rating} out of 5 stars`}>{review.rating} ★{review.is_verified_purchase ? " · Verified" : ""}</span> },
           { key: "customer", header: "Customer", render: (review) => review.user_id && canViewCustomers
             ? <Link to={`/customers/${review.user_id}`}>{customers.get(review.user_id)?.name ?? "View customer"}</Link>
-            : review.user_id ? "Customer" : review.author_name ? `${review.author_name} (guest)` : "Erased account" },
+            : review.user_id ? "Customer" : review.author_name
+              ? <div className="review-guest"><span>{review.author_name}</span>{review.author_email && <a href={`mailto:${review.author_email}`}>{review.author_email}</a>}{review.author_phone && <a href={`tel:${review.author_phone}`}>{review.author_phone}</a>}</div>
+              : "Erased account" },
           { key: "text", header: "Review", render: (review) => <div className="review-copy">{review.title && <strong>{review.title}</strong>}<div>{review.comment || "No written review"}</div></div> },
           { key: "images", header: "Photos", render: (review) => review.images.length ? <div className="review-photos">{review.images.map((image) => <a key={image.id} href={mediaUrl(image.image_url)} target="_blank" rel="noreferrer"><ProductImage className="review-photo" url={image.image_url} alt={image.alt_text ?? "Customer review photo"} /></a>)}</div> : "—" },
           { key: "created_at", header: "Date", render: (review) => formatDate(review.created_at) },
-          { key: "status", header: "Status", render: (review) => <Badge value={review.is_approved ? "APPROVED" : "UNPUBLISHED"} /> },
-          { key: "actions", header: "Actions", render: (review) => canManage && (review.is_approved
-            ? <ConfirmButton message="Hide this review from shoppers? It can be approved again later." className="" disabled={action.busy} onConfirm={() => moderate(review.id, false)}>Hide</ConfirmButton>
-            : <button type="button" className="primary" onClick={() => moderate(review.id, true)} disabled={action.busy}>Approve</button>) },
         ]}
       />
       <Pagination meta={list.meta} onPageChange={setPage} />

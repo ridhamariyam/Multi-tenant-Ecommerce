@@ -16,3 +16,12 @@ NOT_DELIVERED = "You can only review a product that has been delivered to you"
 ALREADY_REVIEWED = "You have already reviewed this product"
 NOT_REVIEW_AUTHOR = "You can only change your own review"
 GUEST_PRODUCT_NOT_FOUND = "That product is not available to review"
+
+MAX_AUTHOR_EMAIL_LENGTH = 255
+GUEST_REVIEW_NEEDS_PHOTO = "Add at least one photo"
+GUEST_REVIEW_BAD_EMAIL = "Enter a valid email address"
+GUEST_REVIEW_BAD_PHONE = "Enter a valid phone number"
+REVIEWS_CANNOT_BE_HIDDEN = (
+    "Customer reviews can't be hidden or deleted by the store. "
+    "To report an abusive review, contact Ecommee support."
+)

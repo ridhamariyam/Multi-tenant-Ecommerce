@@ -3,6 +3,8 @@ export interface Review {
   product_id: string | null;
   user_id: string | null;
   /** The name a shopper gave when reviewing without an account. */
+  author_email?: string | null;
+  author_phone?: string | null;
   author_name?: string | null;
   order_id: string | null;
   rating: number;

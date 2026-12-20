@@ -13,3 +13,6 @@
 .reviews-page .review-photo { display: block; width: 42px; height: 48px; object-fit: contain; background: var(--surface-strong); }
 .reviews-page .reviews-table-panel .pagination { margin-top: 8px; }
 @media (max-width: 800px) { .reviews-page .reviews-table-panel .table-wrap { max-height: min(58dvh, 480px); } }
+.reviews-note { margin: 0 0 12px; font-size: 14px; }
+.review-guest { display: flex; flex-direction: column; gap: 2px; }
+.review-guest a { font-size: 13px; color: var(--muted); }
