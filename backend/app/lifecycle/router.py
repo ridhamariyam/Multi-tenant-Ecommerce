@@ -450,6 +450,12 @@ async def update_setup(
         new_amount = None if data.clear_commission else data.commission_amount
         changes["commission_amount"] = {"from": setup.commission_amount, "to": new_amount}
         setup.commission_amount = new_amount
+    if changes.get("stage", {}).get("to") == m.REVIEW:
+        # Tell the client: their store is ready to look over, and the first month is paid from the dashboard.
+        from app.notifications.client_notices import ready_for_review
+
+        if await ready_for_review(session, tenant_id, datetime.now(timezone.utc)):
+            changes["email"] = "ready-for-review sent to the owner"
     if changes:
         await record_platform_event(
             session, admin.email, "client.setup_updated", "brand", str(tenant_id), f"{tenant.name}: setup updated",

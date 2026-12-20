@@ -261,3 +261,18 @@ async def test_a_self_registered_trial_without_a_setup_fee_still_gets_trial_emai
     assert len(await _emails(session, "trial-ending", "owner@selfreg.example.com")) == 1
     (ended,) = await _emails(session, "payment-overdue", "owner@selfreg.example.com")
     assert "free trial has ended" in ended.subject and "paused" in ended.text_body
+
+
+async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platform, session, make_merchant, make_brand):
+    ops = await make_merchant("ops@review-mail.example.com", platform_admin=True)
+    brand = await make_brand(await make_merchant("owner@review-mail.example.com"), "Review Co", plan="TRIAL")
+    await _in_setup(session, brand, ends_in_days=5)
+
+    moved = await platform.put(f"{ADMIN}/clients/{brand.id}/setup", json={"stage": "REVIEW"}, headers=ops.headers)
+    again = await platform.put(f"{ADMIN}/clients/{brand.id}/setup", json={"free_revisions": 2}, headers=ops.headers)
+
+    assert moved.status_code == 200 and again.status_code == 200, moved.text
+    (mail,) = await _emails(session, "ready-for-review", "owner@review-mail.example.com")  # once: only the move sends it
+    assert "Review Co is ready" in mail.subject
+    assert "ready for you to review" in mail.text_body and "Plan & billing, then Pay" in mail.text_body
+    assert "₹699" in mail.text_body and "/billing" in mail.html_body

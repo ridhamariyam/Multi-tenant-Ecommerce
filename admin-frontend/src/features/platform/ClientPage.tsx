@@ -180,7 +180,11 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
       ...(form.salesperson ? { salesperson_id: form.salesperson } : { clear_salesperson: true }),
       ...(form.commission ? { commission_amount: paise(form.commission) } : { clear_commission: true }),
     };
-    if (await action.run(() => updateSetup(client.tenant_id, body), "Saved.", "Could not save")) onSaved();
+    const toReview = form.stage === "REVIEW" && client.setup.stage !== "REVIEW";
+    const done = toReview && client.owner_email
+      ? `Saved. We emailed ${client.owner_email}: their store is ready to review, and they can pay from Plan & billing.`
+      : "Saved.";
+    if (await action.run(() => updateSetup(client.tenant_id, body), done, "Could not save")) onSaved();
   };
   return (
     <div className="sa-stack">
@@ -192,7 +196,7 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
           </li>
         ))}
       </ol>
-      <p className="muted">Moving to <strong>Review</strong> lets the client pay their first month from their dashboard.</p>
+      <p className="muted">Moving to <strong>Review</strong> emails the client that their store is ready, and lets them pay their first month from their dashboard.</p>
       <StatusMessage status={action.status} />
       <div className="platform-plan-grid">
         <label>Stage

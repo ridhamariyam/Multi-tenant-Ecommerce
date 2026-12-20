@@ -3,6 +3,7 @@
 Event emails are queued inside the caller's transaction:
   account_created   a merchant signs up
   payment_received  a plan payment is recorded (Razorpay or by the team)
+  ready_for_review  the team moves a store to Review: check it, then pay the first month
 
 The sweeps run from the scheduler and are safe to repeat (every email has a
 dedupe key, so each goes out once):
@@ -128,6 +129,48 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
             f"Receipt number: {payment.receipt_number}. You can download the receipt from Plan & billing.",
         ],
         button=("Open Plan & billing", _console("/billing")), tenant_id=payment.tenant_id,
+    )  # fmt: skip
+
+
+async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: datetime) -> bool:
+    """The team moved the store to Review: look it over, then pay the first month from the dashboard. Caller commits."""
+    from app.stores.models import Store
+    from app.subscriptions.models import BrandSubscription, SubscriptionPlan
+    from app.subscriptions.payments import quote
+
+    to, brand = await owner_address(session, tenant_id)
+    if not to:
+        return False
+    row = (
+        await session.execute(
+            select(BrandSubscription, SubscriptionPlan)
+            .join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id)
+            .where(BrandSubscription.tenant_id == tenant_id)
+        )
+    ).first()
+    if row is None or row[0].billing_exempt:
+        return False
+    sub, plan = row
+    period = sub.billing_period or "monthly"
+    due = await quote(session, tenant_id, plan.code, period)
+    amount = due.subscription_amount + due.setup_fee + due.tax
+    store = await session.scalar(select(Store).where(Store.tenant_id == tenant_id))
+    first = "first year" if period == "yearly" else "first month"
+    paragraphs = [
+        f"Good news: {brand} is ready for you to review.",
+        "Have a look at your store and check your products, prices and photos. "
+        "If anything needs changing, ask us from your dashboard (Settings, then Setup checklist).",
+        f"When you're happy, start your journey by paying your {first} ({rupees(amount)}) from your dashboard: "
+        "Plan & billing, then Pay. You can pay by UPI, card or net banking.",
+    ]
+    if store is not None:
+        from app.stores.service import store_url
+
+        paragraphs.insert(1, f"Your store: {store_url(store)}")
+    return await _send(
+        session, kind="ready-for-review", key=f"ready-for-review:{tenant_id}:{at:%Y%m%d%H%M%S}", to=to,
+        headline=f"{brand} is ready: review it and go live",
+        paragraphs=paragraphs, button=("Pay and go live", _console("/billing")), tenant_id=tenant_id,
     )  # fmt: skip
 
 
