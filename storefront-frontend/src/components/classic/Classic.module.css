@@ -364,6 +364,15 @@
   font-weight: 700;
 }
 
+.drawerLogo {
+  display: block;
+  height: 40px;
+  width: auto;
+  max-width: 70%;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .drawerLinks,
 .drawerMinor {
   list-style: none;
@@ -1040,4 +1049,20 @@
 .footerCredit a {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Client stores (never the demo) on phones: the search text is 16px so iPhones don't zoom the page in when it is
+   tapped (that threw the header out of line), and a tapped icon doesn't keep its grey hover square, so the search
+   toggle sits level with the bag like the other icons. */
+@media (max-width: 639px) {
+  :global([data-store-pages='retail']) .search input {
+    font-size: 16px;
+  }
+}
+
+@media (hover: none) {
+  :global([data-store-pages='retail']) .iconButton:hover {
+    background: transparent;
+    color: var(--s-text);
+  }
 }

@@ -26,10 +26,6 @@ import type { ClientRefine } from '../shared/types';
 // Their banners, men with boys (hero.jpg, 2172x724: three 724px panels side by side) for the wide hero;
 // on phones the first panel alone (hero-mobile.jpg, cropped from hero.jpg to the earlier phone shape).
 // originals/banner-*.png are their earlier men-with-women banners, no longer used.
-// Their "Every Occasion" strip (originals/Every Occasion.webp): cropped, white margins off, the same on every
-// device; at 2x (high-quality resize, light sharpening) so the text stays crisp on sharp screens. Cropped top and
-// bottom to the "Delivered across Kerala" banner's shape (1571:218), so the two bands are the same size.
-import everyOccasion from './every-occasion.webp';
 import hero from './hero.jpg';
 import heroMobile from './hero-mobile.jpg';
 // An earlier banner of theirs (a check shirt), its phone crop on the Casual Shirts card.
@@ -172,15 +168,14 @@ export const camaleonPayyans: ClientRefine = base => ({
         { id: 'cp-launch-2', image: product2.src, name: "Boys' Navy Printed Shirt", href: cat('Kids') },
       ].map(p => ({ ...p, brand: 'Camaleon Payyans', price: '', hover: p.image, badge: 'New In', swatches: [] })),
     },
+    // Their "Men's & Kids Fashion" strip, as real text in the same banner as "Delivered across Kerala" (the
+    // picture's small writing could not be read on phones).
     {
-      kind: 'image_banner',
-      picture: {
-        src: everyOccasion.src,
-        mobile: null, // the same strip on every device
-        alt: "Men's & Kids Fashion: bringing you the latest trends in men's and kids' fashion, where quality, style and trust come together. Men's and kids' collections, style for everyday, every season, every occasion. Trusted since 2013: quality you can count on.",
-      },
+      kind: 'grain_banner',
+      background: '#3A2E52',
+      title: "Men's & Kids Fashion",
+      text: 'Style for everyday, every season, every occasion. Trusted since 2013.',
       href: SHOP,
-      band: '#28193E', // the strip's own violet: on phones it sits in a band as tall as the Kerala banner
     },
     {
       kind: 'banner_grid',

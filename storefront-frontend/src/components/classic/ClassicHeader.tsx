@@ -10,6 +10,7 @@ import { useCart } from '@/context/CartContext';
 import { useSignInModal } from '@/context/SignInModalContext';
 import { mediaUrl } from '@/lib/media';
 import type { ClassicHeaderDemo } from '@/lib/storefront/sizeDemo';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 
 import { BagGlyph, CloseGlyph, HeartGlyph, MenuGlyph, PersonGlyph, SearchGlyph } from '../theme/icons';
 import styles from './Classic.module.css';
@@ -235,7 +236,13 @@ export default function ClassicHeader({ demo = null }: { demo?: ClassicHeaderDem
       <div className={styles.drawerBackdrop} data-open={menuOpen} onClick={() => setMenuOpen(false)} aria-hidden="true" />
       <aside className={styles.drawer} data-open={menuOpen} aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
         <div className={styles.drawerTop}>
-          <span>{brand.name}</span>
+          {/* Client stores show their own logo at the top of the menu; the demo keeps its name. */}
+          {brand.slug !== DEMO_STORE_SLUG && logo && !logoFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt={logoAlt} className={styles.drawerLogo} onError={() => setLogoFailed(true)} />
+          ) : (
+            <span>{brand.name}</span>
+          )}
           <button type="button" className={styles.iconButton} aria-label="Close menu" onClick={() => setMenuOpen(false)}>
             <CloseGlyph />
           </button>
