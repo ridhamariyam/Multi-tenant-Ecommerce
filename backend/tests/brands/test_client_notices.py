@@ -276,6 +276,9 @@ async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platf
     assert "Review Co is ready" in mail.subject
     assert "ready for you to review" in mail.text_body and "Plan & billing, then Pay" in mail.text_body
     assert "₹699" in mail.text_body
+    # Ecommee's own look: its logo on navy, the WhatsApp line in the footer.
+    assert "/ecommee/brand/email-logo.png" in mail.html_body and 'alt="Ecommee"' in mail.html_body
+    assert "wa.me/" in mail.html_body
     # How to get in: the dashboard, the login email and a one-time set-password link (never a password).
     assert "/signin" in mail.text_body and "owner@review-mail.example.com" in mail.text_body
     link = moved.json()["data"]["set_password_link"]

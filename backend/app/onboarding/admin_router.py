@@ -73,7 +73,7 @@ async def _tell_owner(session: AsyncSession, row: ApplicationRow, kind: str, sub
     console = get_settings().console_base_url
     await email.enqueue(
         session, kind=kind, dedupe_key=f"{kind}:{row.brand_id}:{key}", to=row.owner_email, subject=subject,
-        text="\n\n".join(paragraphs), html_body=email.simple_html(subject, paragraphs, ("Open your console", f"{console}/")),
+        text="\n\n".join(paragraphs), html_body=email.ecommee_html(subject, paragraphs, ("Open your console", f"{console}/")),
         tenant_id=row.brand_id,
     )  # fmt: skip
 

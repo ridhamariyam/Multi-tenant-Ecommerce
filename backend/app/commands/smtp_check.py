@@ -47,7 +47,7 @@ def test_message(to: str) -> OutboxEmail:
         from_name=settings.email_from_name,
         subject=f"Ecommee email test {stamp}",
         text_body="\n\n".join(paragraphs),
-        html_body=email.simple_html("SMTP test", paragraphs, ("Open Ecommee", settings.console_base_url)),
+        html_body=email.ecommee_html("Email test", paragraphs, ("Open Ecommee", settings.console_base_url)),
         status="PENDING",
         attempts=0,
     )

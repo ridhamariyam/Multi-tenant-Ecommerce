@@ -47,7 +47,7 @@ async def pack_receipt(session: AsyncSession, order, pack: dict, payment_id: str
     await email.enqueue(
         session, kind="pack-receipt", dedupe_key=f"pack-receipt:{payment_id}", to=to,
         subject=f"Receipt: {pack['label']} for {brand}", text="\n\n".join(paragraphs),
-        html_body=email.simple_html("Pack receipt", paragraphs, ("Open Plan & billing", f"{get_settings().console_base_url}/billing")),
+        html_body=email.ecommee_html("Pack receipt", paragraphs, ("Open Plan & billing", f"{get_settings().console_base_url}/billing")),
         tenant_id=order.tenant_id,
     )  # fmt: skip
 
@@ -80,7 +80,7 @@ async def quota_warnings(session: AsyncSession, tenant_id: uuid.UUID, kind: str)
         await email.enqueue(
             session, kind=f"quota-{threshold}", dedupe_key=f"quota:{tenant_id}:{kind}:{period}:{threshold}", to=to,
             subject=headline, text="\n\n".join([headline, *paragraphs]),
-            html_body=email.simple_html(headline, paragraphs, ("See usage", f"{get_settings().console_base_url}/billing")),
+            html_body=email.ecommee_html(headline, paragraphs, ("See usage", f"{get_settings().console_base_url}/billing")),
             tenant_id=tenant_id,
         )  # fmt: skip
     await session.commit()

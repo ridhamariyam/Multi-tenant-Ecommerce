@@ -147,6 +147,60 @@ def simple_html(
     )
 
 
+def ecommee_html(title: str, paragraphs: list[str], button: tuple[str, str] | None = None) -> str:
+    """Emails from Ecommee to its clients: navy header with the Ecommee logo, gold rule, white card.
+
+    Built from tables and inline styles only, which every mail client (Gmail, Outlook,
+    Apple Mail) draws the same. Text is escaped; links are attributes. Store emails to
+    shoppers keep `simple_html` with the store's own logo.
+    """
+    from app.subscriptions.constants import SUPPORT_WHATSAPP
+
+    settings = get_settings()
+    root = settings.platform_root_domain.strip(".") or "ecommee.online"
+    site = f"https://{root}" if root not in {"localhost", "127.0.0.1"} else "https://ecommee.online"
+    logo = f"{site}/ecommee/brand/email-logo.png"
+    navy, ink, gold, mist, text_colour = "#001462", "#000c4e", "#c9a043", "#f3f5fb", "#1d2547"
+    font = "Arial,Helvetica,sans-serif"
+    body = "".join(
+        f'<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:{text_colour}">{html.escape(p)}</p>'
+        for p in paragraphs
+    )
+    if button:
+        label, url = button
+        body += (
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px"><tr>'
+            f'<td style="background:{navy};border-radius:10px">'
+            f'<a href="{html.escape(url, quote=True)}" style="display:inline-block;padding:14px 26px;font-family:{font};'
+            f'font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px">{html.escape(label)}</a>'
+            "</td></tr></table>"
+        )
+    wa = f"https://wa.me/{SUPPORT_WHATSAPP}"
+    return (
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+        f"<title>{html.escape(title)}</title></head>"
+        f'<body style="margin:0;padding:0;background:{mist}">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{mist}"><tr>'
+        '<td align="center" style="padding:24px 12px">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px">'
+        # Header: logo on navy, then a thin gold rule.
+        f'<tr><td style="background:{ink};border-radius:16px 16px 0 0;padding:22px 28px">'
+        f'<a href="{site}" style="text-decoration:none"><img src="{logo}" alt="Ecommee" width="156" height="32" '
+        'style="display:block;border:0;height:32px;width:156px"></a></td></tr>'
+        f'<tr><td style="background:{gold};height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>'
+        # Card.
+        f'<tr><td style="background:#ffffff;padding:30px 28px 24px;font-family:{font}">'
+        f'<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;color:{navy};font-family:{font}">{html.escape(title)}</h1>'
+        f"{body}</td></tr>"
+        # Footer.
+        f'<tr><td style="background:#ffffff;border-top:1px solid #e3e7f3;border-radius:0 0 16px 16px;padding:18px 28px;'
+        f'font-family:{font};font-size:13px;line-height:1.6;color:#5a6286">'
+        f'Questions? Message us on <a href="{wa}" style="color:{navy};font-weight:bold">WhatsApp</a>.<br>'
+        f'<a href="{site}" style="color:#5a6286">Ecommee</a> · your own online store'
+        "</td></tr></table></td></tr></table></body></html>"
+    )
+
+
 def _build(email: OutboxEmail) -> EmailMessage:
     settings = get_settings()
     message = EmailMessage()

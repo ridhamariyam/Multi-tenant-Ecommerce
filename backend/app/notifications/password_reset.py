@@ -50,7 +50,7 @@ async def request_reset(session: AsyncSession, address: str) -> None:
         to=account.email,
         subject="Reset your password",
         text="\n\n".join(paragraphs + [link]),
-        html_body=email.simple_html("Reset your password", paragraphs, ("Choose a new password", link)),
+        html_body=email.ecommee_html("Reset your password", paragraphs, ("Choose a new password", link)),
     )
     await session.commit()
 
@@ -88,7 +88,7 @@ async def invite(session: AsyncSession, account: MerchantAccount, store_name: st
         to=account.email,
         subject=f"Your store {store_name} is ready: choose your password",
         text="\n\n".join(paragraphs + [link]),
-        html_body=email.simple_html("Your store is ready", paragraphs, ("Choose your password", link)),
+        html_body=email.ecommee_html("Your store is ready", paragraphs, ("Choose your password", link)),
     )
     return link
 

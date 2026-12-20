@@ -51,7 +51,7 @@ async def _send(
 ) -> bool:  # fmt: skip
     return await email.enqueue(
         session, kind=kind, dedupe_key=key, to=to, subject=headline, text="\n\n".join([headline, *paragraphs]),
-        html_body=email.simple_html(headline, paragraphs, button), tenant_id=tenant_id,
+        html_body=email.ecommee_html(headline, paragraphs, button), tenant_id=tenant_id,
     )  # fmt: skip
 
 

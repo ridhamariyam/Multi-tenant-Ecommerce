@@ -142,6 +142,6 @@ async def _email_owner(session: AsyncSession, tenant_id: uuid.UUID, info: dict) 
     await email.enqueue(
         session, kind="order-limit", dedupe_key=f"order-limit:{tenant_id}:{current_period_key()}", to=to,
         subject=headline, text="\n\n".join([headline, *paragraphs]),
-        html_body=email.simple_html(headline, paragraphs, ("See plans", f"{get_settings().console_base_url}/billing")),
+        html_body=email.ecommee_html(headline, paragraphs, ("See plans", f"{get_settings().console_base_url}/billing")),
         tenant_id=tenant_id,
     )  # fmt: skip
