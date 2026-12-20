@@ -137,6 +137,35 @@ async def change_status(partner_id: UUID, data: StatusChange, request: Request, 
     return ok({"id": partner.id, "status": partner.status}, message="Partner updated")
 
 
+class PartnerEdit(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=255)
+    phone: str | None = Field(default=None, max_length=20)
+    city: str | None = Field(default=None, max_length=80)
+
+
+@router.put("/{partner_id}", response_model=ApiResponse[dict], summary="Correct a partner's name, email, phone or city")
+async def edit_partner(partner_id: UUID, data: PartnerEdit, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    partner = await session.scalar(select(Partner).where(Partner.id == partner_id).with_for_update())
+    if partner is None:
+        raise NotFoundError("Partner not found")
+    email = data.email.strip().lower()
+    if "@" not in email or "." not in email.rpartition("@")[2]:
+        raise ValidationError("Enter a valid email address.", details=[{"field": "email", "message": "Invalid"}])
+    taken = await session.scalar(select(Partner.id).where(Partner.email == email, Partner.id != partner.id))
+    if taken is not None:
+        raise ConflictError("Another partner already uses this email.")
+    before = {"name": partner.name, "email": partner.email, "phone": partner.phone, "city": partner.city}
+    if email != partner.email:
+        partner.token_version += 1  # a new sign-in address signs the old sessions out
+    partner.name, partner.email = data.name.strip(), email
+    partner.phone, partner.city = (data.phone or "").strip() or None, (data.city or "").strip() or None
+    after = {"name": partner.name, "email": partner.email, "phone": partner.phone, "city": partner.city}
+    await _audit(session, admin, "edit", "partner", partner.id, f"Partner {partner.name}: details corrected", {"before": before, "after": after}, request)  # fmt: skip
+    await session.commit()
+    return ok({"id": partner.id, **after}, message="Partner saved")
+
+
 @router.get("/tree", response_model=ApiResponse[list[dict]], summary="The whole referral network as a tree")
 async def tree(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     partners = (await session.scalars(select(Partner).order_by(Partner.created_at))).all()

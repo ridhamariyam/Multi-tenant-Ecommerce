@@ -18,13 +18,13 @@ from app.brands.dependencies import BrandManager
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.lifecycle import models as m
 from app.lifecycle import service
 from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNotification
 from app.lifecycle.preview import make_token
-from app.merchants.dependencies import PlatformAdmin
+from app.merchants.dependencies import CurrentAccount, PlatformAdmin
 from app.subscriptions.audit import record_platform_event
 from app.tenants.models import Tenant
 from app.tenants.resolver import CurrentTenant
@@ -172,12 +172,59 @@ class OverridesUpdate(BaseModel):
 class SalespersonWrite(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=255)
     is_active: bool = True
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, value: str | None) -> str | None:
+        value = (value or "").strip().lower()
+        if not value:
+            return None
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+            raise ValueError("Enter a valid email address")
+        return value
 
 
 class SalespersonRead(SalespersonWrite):
     id: UUID
     clients: int
+    has_login: bool = False
+
+
+class SalesClientRead(BaseModel):
+    tenant_id: UUID
+    name: str
+    store_url: str | None
+    stage: str
+    first_paid_at: datetime | None
+    commission_until: datetime | None
+    commission: int
+
+
+class SalesMonthRead(BaseModel):
+    month: str
+    payments: int
+    total: int
+
+
+class SalesOverview(BaseModel):
+    """What a salesperson sees: their clients and what they've earned (or the team sees for them)."""
+
+    id: UUID
+    name: str
+    email: str | None
+    phone: str | None
+    is_active: bool
+    clients: list[SalesClientRead]
+    months: list[SalesMonthRead]
+    this_month: list[CommissionLineRead]
+    total_this_month: int
+
+
+class SalesLoginRead(BaseModel):
+    email: str
+    set_password_link: str
 
 
 class NotificationRead(BaseModel):
@@ -217,6 +264,9 @@ class CommissionLineRead(BaseModel):
     paid_at: datetime
     payment_amount: int
     commission: int
+
+
+SalesOverview.model_rebuild()
 
 
 class CommissionReport(BaseModel):
@@ -593,26 +643,38 @@ async def notification_done(note_id: UUID, admin: PlatformAdmin, session: AsyncS
     return ok({"id": str(note.id), "status": note.status}, message="Done")
 
 
+def _person_read(p: Salesperson, clients: int) -> SalespersonRead:
+    return SalespersonRead(
+        id=p.id, name=p.name, phone=p.phone, email=p.email, is_active=p.is_active, clients=clients, has_login=p.account_id is not None
+    )
+
+
+async def _email_free(session: AsyncSession, email: str | None, person_id: UUID | None = None) -> None:
+    if email is None:
+        return
+    taken = await session.scalar(select(Salesperson.id).where(Salesperson.email == email))
+    if taken is not None and taken != person_id:
+        raise ConflictError("Another salesperson already has this email.")
+
+
 @router.get("/platform/admin/salespeople", response_model=ApiResponse[list[SalespersonRead]], summary="Salespeople")
 async def list_salespeople(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     counts = dict(
         (await session.execute(select(StoreSetup.salesperson_id, func.count()).group_by(StoreSetup.salesperson_id))).all()
     )
     people = (await session.scalars(select(Salesperson).order_by(Salesperson.name))).all()
-    return ok(
-        [SalespersonRead(id=p.id, name=p.name, phone=p.phone, is_active=p.is_active, clients=counts.get(p.id, 0)) for p in people],
-        message="Salespeople",
-    )
+    return ok([_person_read(p, counts.get(p.id, 0)) for p in people], message="Salespeople")
 
 
 @router.post("/platform/admin/salespeople", response_model=ApiResponse[SalespersonRead], status_code=201, summary="Add a salesperson")
 async def add_salesperson(data: SalespersonWrite, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
-    person = Salesperson(name=data.name.strip(), phone=data.phone, is_active=data.is_active)
+    await _email_free(session, data.email)
+    person = Salesperson(name=data.name.strip(), phone=data.phone, email=data.email, is_active=data.is_active)
     session.add(person)
     await session.flush()
     await record_platform_event(session, admin.email, "salesperson.added", "salesperson", str(person.id), f"Salesperson {person.name} added", data.model_dump())  # fmt: skip
     await session.commit()
-    return ok(SalespersonRead(id=person.id, clients=0, **data.model_dump()), message="Salesperson added")
+    return ok(_person_read(person, 0), message="Salesperson added")
 
 
 @router.put("/platform/admin/salespeople/{person_id}", response_model=ApiResponse[SalespersonRead], summary="Edit a salesperson")
@@ -620,11 +682,130 @@ async def edit_salesperson(person_id: UUID, data: SalespersonWrite, admin: Platf
     person = await session.get(Salesperson, person_id)
     if person is None:
         raise NotFoundError("Salesperson not found")
-    person.name, person.phone, person.is_active = data.name.strip(), data.phone, data.is_active
+    await _email_free(session, data.email, person.id)
+    if person.account_id is not None and data.email != person.email:
+        # The login belongs to the old address: a new email needs a new login link.
+        person.account_id = None
+    person.name, person.phone, person.email, person.is_active = data.name.strip(), data.phone, data.email, data.is_active
     clients = await session.scalar(select(func.count()).where(StoreSetup.salesperson_id == person_id))
     await record_platform_event(session, admin.email, "salesperson.edited", "salesperson", str(person.id), f"Salesperson {person.name} edited", data.model_dump())  # fmt: skip
     await session.commit()
-    return ok(SalespersonRead(id=person.id, clients=clients or 0, **data.model_dump()), message="Saved")
+    return ok(_person_read(person, clients or 0), message="Saved")
+
+
+@router.get("/platform/admin/salespeople/{person_id}", response_model=ApiResponse[SalesOverview], summary="A salesperson's clients and commission")
+async def salesperson_detail(person_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    person = await session.get(Salesperson, person_id)
+    if person is None:
+        raise NotFoundError("Salesperson not found")
+    overview = await _sales_overview(session, person)
+    await session.commit()
+    return ok(overview, message="Salesperson")
+
+
+@router.post("/platform/admin/salespeople/{person_id}/login", response_model=ApiResponse[SalesLoginRead], summary="Give a salesperson a dashboard login")
+async def salesperson_login(person_id: UUID, admin: PlatformAdmin, request: Request, session: AsyncSession = Depends(get_db)):
+    """Links (or makes) the dashboard account for the salesperson's email, and emails a one-time set-password link."""
+    import secrets
+
+    from app.auth.security import hash_password
+    from app.merchants.models import MerchantAccount
+    from app.notifications import email as mail
+    from app.notifications.password_reset import set_password_link
+
+    person = await session.get(Salesperson, person_id)
+    if person is None:
+        raise NotFoundError("Salesperson not found")
+    if not person.email:
+        raise ValidationError("Add the salesperson's email first.", details=[{"field": "email", "message": "Required"}])
+    if not person.is_active:
+        raise ValidationError("Turn the salesperson on first.")
+    account = await session.scalar(select(MerchantAccount).where(MerchantAccount.email == person.email))
+    if account is not None and account.is_platform_admin:
+        raise ValidationError("That email belongs to a super admin. Use another email for the salesperson.")
+    if account is None:
+        # A random password nobody is told: they choose their own from the link.
+        account = MerchantAccount(
+            email=person.email, name=person.name, phone=person.phone, password_hash=await hash_password(secrets.token_urlsafe(32))
+        )
+        session.add(account)
+        await session.flush()
+    person.account_id = account.id
+    link = set_password_link(session, account)
+    console = get_settings().console_base_url
+    paragraphs = [
+        f"Hi {person.name},",
+        "You now have your own Ecommee sales dashboard: your clients, where each store is, and the commission you have earned.",
+        f"Your dashboard: {console}/sales",
+        f"Sign in with this email address: {person.email}. Choose your password with the button below (the link works once, for 7 days). "
+        "You can change it later from your dashboard, under Profile.",
+    ]
+    await mail.enqueue(
+        session, kind="salesperson-invite", dedupe_key=f"salesperson-invite:{person.id}:{datetime.now(timezone.utc):%Y%m%d%H%M%S}",
+        to=person.email, subject="Your Ecommee sales dashboard", text="\n\n".join(paragraphs + [link]),
+        html_body=mail.ecommee_html("Your sales dashboard", paragraphs, ("Choose your password", link)),
+    )  # fmt: skip
+    await record_platform_event(
+        session, admin.email, "salesperson.login", "salesperson", str(person.id), f"Dashboard login sent to {person.name}", {"email": person.email}
+    )  # fmt: skip
+    await session.commit()
+    return ok(SalesLoginRead(email=person.email, set_password_link=link), message="Login sent")
+
+
+@router.get("/sales/me", response_model=ApiResponse[SalesOverview], summary="The signed-in salesperson's clients and commission")
+async def my_sales(account: CurrentAccount, session: AsyncSession = Depends(get_db)):
+    person = await session.scalar(select(Salesperson).where(Salesperson.account_id == account.id))
+    if person is None or not person.is_active:
+        raise NotFoundError("You are not set up as a salesperson.")
+    overview = await _sales_overview(session, person)
+    await session.commit()
+    return ok(overview, message="Your sales")
+
+
+async def _sales_overview(session: AsyncSession, person: Salesperson) -> SalesOverview:
+    from app.stores.models import Store
+    from app.stores.service import store_url
+    from app.subscriptions.entitlements import platform_settings
+
+    from app.subscriptions.models import PlanPayment
+
+    default = (await platform_settings(session)).default_commission
+    first = select(PlanPayment.tenant_id, func.min(PlanPayment.paid_at).label("first_paid")).group_by(PlanPayment.tenant_id).subquery()
+    rows = (
+        await session.execute(
+            select(StoreSetup, Tenant.name, Store, first.c.first_paid)
+            .join(Tenant, Tenant.id == StoreSetup.tenant_id)
+            .outerjoin(Store, Store.tenant_id == StoreSetup.tenant_id)
+            .outerjoin(first, first.c.tenant_id == StoreSetup.tenant_id)
+            .where(StoreSetup.salesperson_id == person.id)
+            .order_by(Tenant.name)
+        )
+    ).all()
+    clients = [
+        SalesClientRead(
+            tenant_id=setup.tenant_id, name=name, store_url=store_url(store) if store is not None else None, stage=setup.stage,
+            first_paid_at=first_paid,
+            commission_until=service._add_months(first_paid, service.COMMISSION_MONTHS) if first_paid else None,
+            commission=setup.commission_amount if setup.commission_amount is not None else default,
+        )  # fmt: skip
+        for setup, name, store, first_paid in rows
+    ]
+    today = datetime.now(service.IST)
+    months: list[SalesMonthRead] = []
+    this_month: list[CommissionLineRead] = []
+    for back in range(6):
+        y, mo = today.year, today.month - back
+        while mo < 1:
+            y, mo = y - 1, mo + 12
+        key = f"{y:04d}-{mo:02d}"
+        mine = [line for line in await service.commission_report(session, key) if line.salesperson_id == person.id]
+        months.append(SalesMonthRead(month=key, payments=len(mine), total=sum(line.commission for line in mine)))
+        if back == 0:
+            this_month = [CommissionLineRead(**line.__dict__) for line in mine]
+    return SalesOverview(
+        id=person.id, name=person.name, email=person.email, phone=person.phone, is_active=person.is_active, clients=clients,
+        months=months, this_month=this_month, total_this_month=months[0].total,
+    )  # fmt: skip
 
 
 @router.get("/platform/admin/commissions", response_model=ApiResponse[CommissionReport], summary="Salesperson commissions for a month")

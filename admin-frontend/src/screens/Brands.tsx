@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
+import { mySales } from "../api/clients";
 import { listMyBrands, registerBrand } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
 import { useApi } from "../hooks/useApi";
@@ -28,6 +29,8 @@ function Brands() {
   const navigate = useNavigate();
   const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome;
   const brands = useApi(() => listMyBrands(), [merchant?.id]);
+  // A salesperson's login: a link to their sales dashboard (their only page when they have no store).
+  const sales = useApi(() => (merchant ? mySales() : Promise.resolve(null as never)), [merchant?.id]);
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +50,7 @@ function Brands() {
   }
 
   const list = brands.data ?? [];
+  if (sales.data && brands.data !== null && list.length === 0) return <Navigate to="/sales" replace />;
   const firstRun = brands.data !== null && list.length === 0;
   // Basic includes one store: its owner can't add another brand.
   const ownsBasic = list.some((m) => m.basic && m.role === "OWNER");
@@ -57,6 +61,7 @@ function Brands() {
         <div className="login-wordmark"><EcommeeLogo /></div>
         <div className="brands-account">
           {merchant.is_platform_admin && <a href="/superadmin">Platform admin</a>}
+          {sales.data && <Link to="/sales">Sales dashboard</Link>}
           <span className="muted">{merchant.name ?? merchant.email}</span>
           <button type="button" onClick={() => logout()}>Sign out</button>
         </div>

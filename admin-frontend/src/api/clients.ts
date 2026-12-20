@@ -66,8 +66,36 @@ export interface Salesperson {
   id: string;
   name: string;
   phone: string | null;
+  email: string | null;
   is_active: boolean;
   clients: number;
+  has_login: boolean;
+}
+export interface SalespersonInput {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  is_active: boolean;
+}
+export interface SalesClient {
+  tenant_id: string;
+  name: string;
+  store_url: string | null;
+  stage: string;
+  first_paid_at: string | null;
+  commission_until: string | null;
+  commission: number;
+}
+export interface SalesOverview {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  is_active: boolean;
+  clients: SalesClient[];
+  months: { month: string; payments: number; total: number }[];
+  this_month: CommissionLine[];
+  total_this_month: number;
 }
 
 export interface CommissionLine {
@@ -105,9 +133,9 @@ export const updateChangeRequest = (id: string, body: { status?: string; charged
 export const listNotifications = (status: "OPEN" | "DONE" | "ALL") => request<TeamNotification[]>(`/platform/admin/notifications?status=${status}`, P);
 export const notificationDone = (id: string) => request<{ id: string }>(`/platform/admin/notifications/${id}/done`, { ...P, method: "POST" });
 export const listSalespeople = () => request<Salesperson[]>("/platform/admin/salespeople", P);
-export const addSalesperson = (body: { name: string; phone: string | null; is_active: boolean }) =>
+export const addSalesperson = (body: SalespersonInput) =>
   request<Salesperson>("/platform/admin/salespeople", { ...P, method: "POST", body });
-export const editSalesperson = (id: string, body: { name: string; phone: string | null; is_active: boolean }) =>
+export const editSalesperson = (id: string, body: SalespersonInput) =>
   request<Salesperson>(`/platform/admin/salespeople/${id}`, { ...P, method: "PUT", body });
 export const commissionReport = (month: string) => request<CommissionReport>(`/platform/admin/commissions?month=${month}`, P);
 
@@ -146,3 +174,9 @@ export interface SentEmail {
 }
 export const listEmails = (tenantId?: string) =>
   request<SentEmail[]>(`/platform/admin/emails${tenantId ? `?tenant_id=${tenantId}` : ""}`, P);
+
+export const getSalesperson = (id: string) => request<SalesOverview>(`/platform/admin/salespeople/${id}`, P);
+export const salespersonLogin = (id: string) =>
+  request<{ email: string; set_password_link: string }>(`/platform/admin/salespeople/${id}/login`, { ...P, method: "POST" });
+/** The signed-in salesperson's own clients and commission (404 when the account is not a salesperson). */
+export const mySales = () => request<SalesOverview>("/sales/me", P);

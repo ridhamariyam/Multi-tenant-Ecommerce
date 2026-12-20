@@ -46,6 +46,7 @@ import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
 import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
 import PartnerGate from "./features/partner/PartnerGate";
+import SalesDashboard from "./features/sales/SalesDashboard";
 import { PartnerLogin, PartnerRegister } from "./features/partner/PartnerAuth";
 import PartnerPortal, { PartnerTerms } from "./features/partner/PartnerPortal";
 
@@ -72,6 +73,7 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/brands" element={<Brands />} />
+      <Route path="/sales" element={<SalesDashboard />} />
       {/* The Referral Partner portal: its own accounts, off until FEATURE_PARTNERS. */}
       <Route path="/partner/register" element={<PartnerGate><PartnerRegister /></PartnerGate>} />
       <Route path="/partner/login" element={<PartnerGate><PartnerLogin /></PartnerGate>} />

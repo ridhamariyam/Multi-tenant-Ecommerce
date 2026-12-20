@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import {
   acquisitionCost, addKit, addRule, assignCustomer, decidePayout, deleteKit, ledgerCsv, listAlerts, listAttributions, listKit, listLedger,
   listPartners, listPayouts, listRules, partnerSummary, partnerTree, performance, rejectEntry, releaseEntries, resolveAlert, reverseEntry,
-  setPartnerStatus, settleNow, verifyPayoutAccount,
+  editPartner, setPartnerStatus, settleNow, verifyPayoutAccount,
 } from "../../api/partnersAdmin";
 import type { AdminLedgerRow, AdminPartner, AdminPayout, KitInput, LedgerFilters, Rule, TreeNode } from "../../api/partnersAdmin";
 import StatusMessage from "../../components/common/StatusMessage";
@@ -58,6 +58,7 @@ function PartnerList({ onChange }: { onChange: () => void }) {
   const [q, setQ] = useState("");
   const list = useApi(() => listPartners({ status, q }), [status, q]);
   const action = useAction();
+  const [editing, setEditing] = useState<string | null>(null);
   async function act(p: AdminPartner, what: "approve" | "suspend" | "reactivate") {
     const reason = what === "suspend" ? window.prompt(`Why suspend ${p.name}? (shown in the audit log)`) ?? "" : undefined;
     if (what === "suspend" && !reason?.trim()) return;
@@ -65,6 +66,7 @@ function PartnerList({ onChange }: { onChange: () => void }) {
   }
   return (
     <>
+      <InvitePartner />
       <div className="filters">
         <label>Status <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option><option value="pending">To approve</option><option value="active">Active</option><option value="suspended">Suspended</option>
@@ -94,16 +96,60 @@ function PartnerList({ onChange }: { onChange: () => void }) {
                   )}</> : "—"}
               </td>
               <td className="actions">
+                <button type="button" disabled={action.busy} onClick={() => setEditing(editing === p.id ? null : p.id)} aria-expanded={editing === p.id}>Edit</button>
                 {p.status === "pending" && <button type="button" disabled={action.busy} onClick={() => void act(p, "approve")}>Approve</button>}
                 {p.status === "active" && <button type="button" disabled={action.busy} onClick={() => void act(p, "suspend")}>Suspend</button>}
                 {p.status === "suspended" && <button type="button" disabled={action.busy} onClick={() => void act(p, "reactivate")}>Reactivate</button>}
               </td>
             </tr>
-          ))}
+          )).flatMap((row, i) => {
+            const p = list.data![i];
+            return editing === p.id
+              ? [row, <tr key={`${p.id}-edit`}><td colSpan={9}><EditPartner partner={p} onDone={(saved) => { setEditing(null); if (saved) list.reload(); }} /></td></tr>]
+              : [row];
+          })}
           {list.data?.length === 0 && <tr><td colSpan={9} className="muted">No partners.</td></tr>}
         </tbody>
       </table></div>
     </>
+  );
+}
+
+/** Correct a partner's name, email, phone or city (logged; a new email signs them out). */
+function EditPartner({ partner, onDone }: { partner: AdminPartner; onDone: (saved: boolean) => void }) {
+  const [form, setForm] = useState({ name: partner.name, email: partner.email, phone: partner.phone ?? "", city: partner.city ?? "" });
+  const action = useAction();
+  return (
+    <form className="sa-person-fields" aria-label={`Edit ${partner.name}`} onSubmit={async (e) => {
+      e.preventDefault();
+      const body = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() || null, city: form.city.trim() || null };
+      if (await action.run(() => editPartner(partner.id, body), "Partner saved", "Could not save")) onDone(true);
+    }}>
+      <StatusMessage status={action.status} />
+      <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} /></label>
+      <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={255} /></label>
+      <label>Phone<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" maxLength={20} /></label>
+      <label>City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} maxLength={80} /></label>
+      {form.email.trim().toLowerCase() !== partner.email && <p className="muted">A new email signs the partner out; they sign in again with the new email and their password.</p>}
+      <div className="sa-row"><button className="btn btn-primary" disabled={action.busy}>Save</button><button type="button" className="btn" onClick={() => onDone(false)}>Cancel</button></div>
+    </form>
+  );
+}
+
+/** The sign-up link to send someone who wants to become a partner (they accept the terms themselves; then approve them here). */
+function InvitePartner() {
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/admin/partner/register`;
+  const text = `Join the Ecommee partner programme: sign up here, accept the partner terms, and we'll approve you. ${link}`;
+  return (
+    <div className="panel sa-invite" role="region" aria-label="Invite a partner">
+      <p><strong>Invite a partner</strong> <span className="muted">Send this link. They sign up and accept the partner terms; you approve them below. Their dashboard is at {window.location.origin}/admin/partner.</span></p>
+      <input readOnly value={link} aria-label="Partner sign-up link" onFocus={(e) => e.target.select()} />
+      <div className="sa-row">
+        <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy message"}</button>
+        <a className="btn sa-wa" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+      </div>
+    </div>
   );
 }
 

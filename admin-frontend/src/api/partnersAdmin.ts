@@ -43,6 +43,8 @@ export const partnerSummary = () => request<PartnerSummary>(`${base}/summary`, P
 export const listPartners = (query: { status?: string; q?: string }) => request<AdminPartner[]>(base, { ...P, query });
 export const setPartnerStatus = (id: string, action: "approve" | "suspend" | "reactivate", reason?: string) =>
   request<{ status: string }>(`${base}/${id}/status`, { ...P, method: "POST", body: { action, reason } });
+export const editPartner = (id: string, body: { name: string; email: string; phone: string | null; city: string | null }) =>
+  request<{ id: string }>(`${base}/${id}`, { ...P, method: "PUT", body });
 export const verifyPayoutAccount = (id: string) => request(`${base}/${id}/payout-account/verify`, { ...P, method: "POST" });
 export const partnerTree = () => request<TreeNode[]>(`${base}/tree`, P);
 export const listAttributions = () => request<Attribution[]>(`${base}/attributions`, P);

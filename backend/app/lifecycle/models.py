@@ -144,10 +144,18 @@ class TeamNotification(IdMixin, Base):
 
 
 class Salesperson(IdMixin, TimestampMixin, Base):
-    """Someone who brings clients. A name on a list, no login."""
+    """Someone who brings clients. With an email they can sign in (a merchant account) to see their clients and commission."""
 
     __tablename__ = "salespeople"
+    __table_args__ = (
+        UniqueConstraint("email", name="uq_salespeople_email"),
+        UniqueConstraint("account_id", name="uq_salespeople_account_id"),
+    )
 
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("merchant_accounts.id", ondelete="SET NULL", name="fk_salespeople_account_id"), nullable=True
+    )

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { getPlatformSettings, savePlatformSettings } from "../../api/billing";
-import { addSalesperson, commissionReport, editSalesperson, listSalespeople } from "../../api/clients";
-import type { Salesperson } from "../../api/clients";
+import { addSalesperson, commissionReport, editSalesperson, getSalesperson, listSalespeople, salespersonLogin } from "../../api/clients";
+import type { Salesperson, SalespersonInput } from "../../api/clients";
+import SalesOverviewView from "../sales/SalesOverviewView";
+import "../sales/sales.css";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
@@ -9,7 +11,7 @@ import { useApi } from "../../hooks/useApi";
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
 
-/** Salespeople (a name on each client, no login) and the commission they're owed each month. */
+/** Salespeople (each can have a dashboard login) and the commission they're owed each month. */
 export default function SalesTab() {
   const people = useApi(() => listSalespeople(), []);
   const [month, setMonth] = useState(thisMonth());
@@ -18,15 +20,15 @@ export default function SalesTab() {
     <section aria-label="Sales" className="platform-sales">
       <DefaultCommission />
       <h3>Salespeople</h3>
-      <AddPerson onAdded={people.reload} />
-      {people.data && (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th scope="col">Name</th><th scope="col">Phone</th><th scope="col">Clients</th><th scope="col">Active</th></tr></thead>
-            <tbody>{people.data.map((p) => <PersonRow key={p.id} person={p} onChanged={people.reload} />)}</tbody>
-          </table>
-        </div>
+      <p className="muted">Give a salesperson a dashboard login and they can see their own clients and commission at app.ecommee.online. Pick a client's salesperson on the client's Setup tab.</p>
+      {people.error && <div className="status status-error" role="alert">{people.error}</div>}
+      {people.data && people.data.length === 0 && <p className="muted">No salespeople yet.</p>}
+      {people.data && people.data.length > 0 && (
+        <ul className="sa-people" aria-label="Salespeople">
+          {people.data.map((p) => <PersonCard key={`${p.id}-${p.email}-${p.name}-${p.phone}`} person={p} onChanged={people.reload} />)}
+        </ul>
       )}
+      <AddPerson onAdded={people.reload} />
       <h3>Commission report</h3>
       <label>Month <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
       <p className="muted">Every payment from a client in its first 12 months (from its first payment) earns its salesperson a fixed amount.</p>
@@ -87,43 +89,133 @@ function DefaultCommission() {
   );
 }
 
+const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`;
+
 function AddPerson({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const action = useAction();
   return (
-    <form className="form platform-inline-form" onSubmit={async (e) => {
+    <form className="panel sa-person-form" aria-label="Add a salesperson" onSubmit={async (e) => {
       e.preventDefault();
-      const done = await action.run(() => addSalesperson({ name: name.trim(), phone: phone.trim() || null, is_active: true }), "Added.", "Could not add");
+      const done = await action.run(
+        () => addSalesperson({ name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, is_active: true }),
+        "Added. Use 'Send dashboard login' to let them sign in.",
+        "Could not add",
+      );
       if (done) {
         setName("");
         setPhone("");
+        setEmail("");
         onAdded();
       }
     }}>
+      <h3>Add a salesperson</h3>
       <StatusMessage status={action.status} />
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" aria-label="Name" required maxLength={120} />
-      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone (optional)" aria-label="Phone" maxLength={20} />
-      <button className="btn" disabled={action.busy}>Add salesperson</button>
+      <div className="sa-person-fields">
+        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} /></label>
+        <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} /></label>
+        <label>Email (for their dashboard login)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} /></label>
+      </div>
+      <button className="btn btn-primary" disabled={action.busy}>Add salesperson</button>
     </form>
   );
 }
 
-function PersonRow({ person, onChanged }: { person: Salesperson; onChanged: () => void }) {
+/** One salesperson: details, on/off, a dashboard login, and what they see. */
+function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(person.name);
+  const [phone, setPhone] = useState(person.phone ?? "");
+  const [email, setEmail] = useState(person.email ?? "");
+  const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const action = useAction();
+  const detail = useApi(() => (open ? getSalesperson(person.id) : Promise.resolve(null as never)), [open, person.id]);
+  const save = (body: Partial<SalespersonInput>) =>
+    action.run(
+      () => editSalesperson(person.id, { name: person.name, phone: person.phone, email: person.email, is_active: person.is_active, ...body }),
+      "Saved.",
+      "Could not save",
+    );
+  const message = link
+    ? [
+        `Hi ${person.name}, here is your Ecommee sales dashboard: your clients and your commission.`,
+        `Sign in with ${person.email}. Choose your password here (works once, for 7 days): ${link}`,
+        `After that, sign in at ${link.split("/reset-password")[0]}/signin and open Sales dashboard.`,
+      ].join("\n")
+    : "";
   return (
-    <tr>
-      <td>{person.name}</td>
-      <td>{person.phone ?? "—"}</td>
-      <td>{person.clients}</td>
-      <td>
-        <label className="checkbox">
-          <input type="checkbox" checked={person.is_active} disabled={action.busy} onChange={async (e) => {
-            await action.run(() => editSalesperson(person.id, { name: person.name, phone: person.phone, is_active: e.target.checked }), null, "Could not save");
+    <li className="panel sa-person">
+      <div className="sa-person-top">
+        <span className="sa-avatar" aria-hidden="true">{person.name.slice(0, 1).toUpperCase()}</span>
+        <div className="sa-client-main">
+          <strong>{person.name}</strong>
+          <span className="muted">{[person.phone, person.email].filter(Boolean).join(" · ") || "No phone or email yet"}</span>
+          <span className="sa-client-facts">
+            <span className={`sa-pill ${person.is_active ? "sa-pill-ok" : "sa-pill-bad"}`}>{person.is_active ? "Active" : "Off"}</span>
+            <span className={`sa-pill ${person.has_login ? "sa-pill-info" : "sa-pill-warn"}`}>{person.has_login ? "Has dashboard login" : "No login yet"}</span>
+            <span className="muted">{person.clients} {person.clients === 1 ? "client" : "clients"}</span>
+          </span>
+        </div>
+      </div>
+      <StatusMessage status={action.status} />
+      <div className="sa-row">
+        <button type="button" className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide clients & commission" : "Clients & commission"}</button>
+        <button type="button" className="btn" onClick={() => setEditing(!editing)} aria-expanded={editing}>Edit</button>
+        <button type="button" className="btn" disabled={action.busy || !person.email || !person.is_active} title={!person.email ? "Add their email first" : undefined}
+          onClick={async () => {
+            const result = await action.run(() => salespersonLogin(person.id), `Login emailed to ${person.email}.`, "Could not send the login");
+            if (result) {
+              setLink(result.data.set_password_link);
+              onChanged();
+            }
+          }}>
+          {person.has_login ? "Send a new login link" : "Send dashboard login"}
+        </button>
+        <button type="button" className="btn" disabled={action.busy}
+          onClick={async () => { if (await save({ is_active: !person.is_active })) onChanged(); }}>
+          {person.is_active ? "Turn off" : "Turn on"}
+        </button>
+        {person.phone && <a className="btn" href={`tel:${person.phone}`}>Call</a>}
+      </div>
+      {!person.email && <p className="muted">Add their email (Edit) to give them a dashboard login.</p>}
+      {link && (
+        <div className="sa-invite" role="region" aria-label="Login link">
+          <p><strong>Login link for {person.name}</strong> <span className="muted">(also emailed; works once, for 7 days)</span></p>
+          <input readOnly value={link} aria-label="Set-password link" onFocus={(e) => e.target.select()} />
+          <div className="sa-row">
+            <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(message); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy message"}</button>
+            {person.phone && <a className="btn sa-wa" href={`${waLink(person.phone)}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>}
+          </div>
+        </div>
+      )}
+      {editing && (
+        <form className="sa-person-fields" aria-label={`Edit ${person.name}`} onSubmit={async (e) => {
+          e.preventDefault();
+          if (await save({ name: name.trim(), phone: phone.trim() || null, email: email.trim() || null })) {
+            setEditing(false);
             onChanged();
-          }} /> Active
-        </label>
-      </td>
-    </tr>
+          }
+        }}>
+          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} /></label>
+          <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} /></label>
+          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} /></label>
+          {person.has_login && email.trim().toLowerCase() !== (person.email ?? "") && (
+            <p className="muted">A new email removes their current login. Send a new login link after saving.</p>
+          )}
+          <div className="sa-row"><button className="btn btn-primary" disabled={action.busy}>Save</button><button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button></div>
+        </form>
+      )}
+      {open && (
+        <div className="sa-person-detail">
+          {detail.error && <div className="status status-error" role="alert">{detail.error}</div>}
+          {!detail.data && !detail.error && <p className="muted">Loading…</p>}
+          {detail.data && <SalesOverviewView data={detail.data} teamView />}
+        </div>
+      )}
+    </li>
   );
 }

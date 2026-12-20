@@ -576,3 +576,18 @@ async def test_everything_is_off_while_the_flag_is_off(platform, session, monkey
     await _sign_up_payment(session, brand.id, "pay_flag")
     assert await session.scalar(select(func.count()).where(CustomerAttribution.tenant_id == brand.id)) == 0
     assert await session.scalar(select(func.count()).select_from(LedgerEntry)) == 0
+
+
+async def test_the_team_corrects_a_partners_details_and_the_change_is_logged(platform, session, make_merchant_admin, network):
+    a, b, _ = network
+    old_version = a.token_version
+    saved = await platform.put(f"{ADMIN}/{a.id}", json={"name": "Anu Abraham", "email": "Anu.New@Partners.example.com", "phone": "9876543210", "city": "Kochi"}, headers=make_merchant_admin.headers)
+    clash = await platform.put(f"{ADMIN}/{b.id}", json={"name": b.name, "email": "anu.new@partners.example.com"}, headers=make_merchant_admin.headers)
+    refused = await platform.put(f"{ADMIN}/{a.id}", json={"name": "X", "email": "x@partners.example.com"}, headers=_h(b))
+
+    assert saved.status_code == 200, saved.text
+    await session.refresh(a)
+    assert (a.name, a.email, a.phone, a.city) == ("Anu Abraham", "anu.new@partners.example.com", "9876543210", "Kochi")
+    assert a.token_version == old_version + 1
+    assert clash.status_code == 409
+    assert refused.status_code in (401, 403)

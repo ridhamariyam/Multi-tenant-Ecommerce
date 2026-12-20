@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.lifecycle.models import ChangeRequest, StoreSetup, TeamNotification
+from app.notifications.models import OutboxEmail
 from app.subscriptions.models import BrandSubscription
 from tests.brands.conftest import create_sellable_product
 
@@ -388,3 +389,54 @@ async def test_change_requests_stay_with_their_store(platform, session, make_mer
 
     assert seen_by_b == []
     assert len((await session.scalars(select(ChangeRequest).where(ChangeRequest.tenant_id == a.id))).all()) == 1
+
+
+async def test_a_salesperson_gets_a_login_and_sees_only_their_own_clients_and_commission(platform, session, make_merchant, make_brand):
+    admin = await _ops(make_merchant)
+    mine = await make_brand(await make_merchant("sales-mine@lifecycle.example.com"), "Mine Co", plan="TRIAL")
+    other = await make_brand(await make_merchant("sales-other@lifecycle.example.com"), "Other Co", plan="TRIAL")
+    anu = (await platform.post(f"{ADMIN}/salespeople", json={"name": "Anu", "email": " Anu@Sales.example.com "}, headers=admin.headers)).json()["data"]
+    ravi = (await platform.post(f"{ADMIN}/salespeople", json={"name": "Ravi"}, headers=admin.headers)).json()["data"]
+    clash = await platform.post(f"{ADMIN}/salespeople", json={"name": "Copy", "email": "anu@sales.example.com"}, headers=admin.headers)
+    await platform.put(f"{ADMIN}/clients/{mine.id}/setup", json={"salesperson_id": anu["id"]}, headers=admin.headers)
+    await platform.put(f"{ADMIN}/clients/{other.id}/setup", json={"salesperson_id": ravi["id"]}, headers=admin.headers)
+    now = datetime.now(timezone.utc)
+    await _pay(platform, admin, mine, amount=69900, ref="MINE-1", paid_at=now)
+    await _pay(platform, admin, other, amount=69900, ref="OTHER-1", paid_at=now)
+
+    no_email = await platform.post(f"{ADMIN}/salespeople/{ravi['id']}/login", headers=admin.headers)
+    sent = await platform.post(f"{ADMIN}/salespeople/{anu['id']}/login", headers=admin.headers)
+    outsider = await make_merchant("not-ops@sales.example.com")
+    refused = await platform.post(f"{ADMIN}/salespeople/{anu['id']}/login", headers=outsider.headers)
+
+    assert anu["email"] == "anu@sales.example.com" and anu["has_login"] is False
+    assert clash.status_code == 409
+    assert no_email.status_code == 400
+    assert refused.status_code in (401, 403)
+    assert sent.status_code == 200, sent.text
+    link = sent.json()["data"]["set_password_link"]
+    mail = await session.scalar(select(OutboxEmail).where(OutboxEmail.kind == "salesperson-invite"))
+    assert mail is not None and mail.to_address == "anu@sales.example.com" and "/sales" in mail.text_body
+    listed = {p["name"]: p for p in (await platform.get(f"{ADMIN}/salespeople", headers=admin.headers)).json()["data"]}
+    assert listed["Anu"]["has_login"] is True and listed["Ravi"]["has_login"] is False
+
+    # Anu chooses a password from the link and signs in to see their own clients only.
+    token = link.split("token=")[1]
+    from urllib.parse import unquote
+
+    reset = await platform.post("/api/v1/platform/auth/password/reset", json={"token": unquote(token), "password": "Sales-Pass-2027"})
+    assert reset.status_code == 200, reset.text
+    login = await platform.post("/api/v1/platform/auth/login", json={"email": "anu@sales.example.com", "password": "Sales-Pass-2027"})
+    headers = {"Authorization": f"Bearer {login.json()['data']['access_token']}"}
+    me = (await platform.get("/api/v1/sales/me", headers=headers)).json()["data"]
+    assert [c["name"] for c in me["clients"]] == ["Mine Co"]
+    assert me["total_this_month"] == 15000 and [line["client"] for line in me["this_month"]] == ["Mine Co"]
+    assert me["clients"][0]["commission_until"] is not None
+    # A store owner who is not a salesperson gets nothing; the team sees the same as Anu.
+    assert (await platform.get("/api/v1/sales/me", headers=outsider.headers)).status_code == 404
+    team_view = (await platform.get(f"{ADMIN}/salespeople/{anu['id']}", headers=admin.headers)).json()["data"]
+    assert team_view["total_this_month"] == 15000
+
+    # Turned off: the dashboard closes.
+    await platform.put(f"{ADMIN}/salespeople/{anu['id']}", json={"name": "Anu", "email": "anu@sales.example.com", "is_active": False}, headers=admin.headers)
+    assert (await platform.get("/api/v1/sales/me", headers=headers)).status_code == 404
