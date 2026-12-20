@@ -59,6 +59,8 @@ CLIENT_KINDS = frozenset({
     "new-order", "monthly-summary", "order-limit", "order-limit-80", "usage-products-80", "usage-products-100",
     "quota-80", "quota-100", "smtp-check", "plan-cancelled", "plan-cancelled-team",
     "site-enquiry",  # ecommee.online enquiry form, to the Ecommee team itself
+    "ready-for-review",  # the team moved the store to Review: sign-in link and first payment
+    "salesperson-invite",  # a salesperson's dashboard login
 })  # fmt: skip
 
 

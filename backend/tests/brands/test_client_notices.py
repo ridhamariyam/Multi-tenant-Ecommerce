@@ -299,3 +299,16 @@ async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platf
     login = await platform.post("/api/v1/platform/auth/login", json={"email": "owner@review-mail.example.com", "password": "a-new-password-1"})
     assert reset.status_code == 200, reset.text
     assert login.status_code == 200, login.text
+
+
+def test_every_email_ecommee_sends_its_clients_is_allowed_when_only_client_emails_go_out():
+    """With EMAIL_AUDIENCE=clients only listed kinds are queued: a new Ecommee email left off the list is dropped silently."""
+    import pathlib
+    import re
+
+    from app.notifications.email import CLIENT_KINDS
+
+    sources = [pathlib.Path("app/notifications/client_notices.py"), pathlib.Path("app/lifecycle/router.py")]
+    kinds = {k for p in sources for k in re.findall(r'kind="([a-z0-9-]+)"', p.read_text())}
+    assert {"ready-for-review", "salesperson-invite"} <= kinds
+    assert kinds - CLIENT_KINDS == set()
