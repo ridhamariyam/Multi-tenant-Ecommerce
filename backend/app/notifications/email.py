@@ -1,4 +1,4 @@
-"""Queue emails in the outbox and send them over SMTP.
+"""Queue emails in the outbox and send them through Resend (HTTPS) or SMTP.
 
 Callers only ever `enqueue()` (inside their own transaction), so a mail
 provider outage can never fail the API request that caused the email. The
@@ -40,8 +40,16 @@ from app.notifications.models import EmailStatus, OutboxEmail
 logger = logging.getLogger(__name__)
 
 
+def provider() -> str | None:
+    """"resend" when RESEND_API_KEY is set, else "smtp" when SMTP_HOST is, else None (emails wait)."""
+    settings = get_settings()
+    if settings.resend_api_key:
+        return "resend"
+    return "smtp" if settings.smtp_host else None
+
+
 def is_configured() -> bool:
-    return bool(get_settings().smtp_host)
+    return provider() is not None
 
 
 # Emails from Ecommee to a brand's owner or team (never to shoppers).
@@ -149,6 +157,8 @@ def _build(email: OutboxEmail) -> EmailMessage:
     message["Message-ID"] = make_msgid(domain=settings.email_from_address.split("@")[-1])
     if email.reply_to:
         message["Reply-To"] = email.reply_to
+    # Lets the HTTPS provider drop a repeat of the same outbox email (Idempotency-Key).
+    message["X-Ecommee-Outbox-Id"] = str(email.id)
     message.set_content(email.text_body)
     if email.html_body:
         message.add_alternative(email.html_body, subtype="html")
@@ -230,11 +240,101 @@ def _quietly_close(client: smtplib.SMTP) -> None:
         pass
 
 
+class ResendError(Exception):
+    """Resend answered with an error (status and Resend's error name kept for classifying)."""
+
+    def __init__(self, status: int, name: str, message: str) -> None:
+        super().__init__(f"Resend {status} {name}: {message}"[:400])
+        self.status, self.name = status, name
+
+
+class ResendConnectError(ResendError):
+    """Resend could not be reached at all (DNS, connect, TLS, timeout)."""
+
+
+class ResendTransport:
+    """Sends over Resend's HTTPS API; same interface as SmtpTransport.
+
+    Each request carries the outbox id as Idempotency-Key, so a repeat of the
+    same email (a retry after a timeout, two senders) is delivered once.
+    Requests are spaced to stay under Resend's rate limit.
+    """
+
+    def __init__(self, client=None) -> None:
+        import httpx
+
+        settings = get_settings()
+        self.client = client or httpx.Client(
+            base_url=settings.resend_api_url.rstrip("/"),
+            timeout=settings.smtp_timeout_seconds,
+            headers={"Authorization": f"Bearer {settings.resend_api_key}", "User-Agent": "ecommee-outbox/1"},
+        )
+        self.interval = settings.resend_min_interval_seconds
+        self.last = 0.0
+        self.last_id = ""
+        self.tls: dict[str, str | None] = {"version": "HTTPS", "cipher": None}
+
+    @staticmethod
+    def payload(message: EmailMessage) -> tuple[dict[str, object], str | None]:
+        body: dict[str, object] = {"from": str(message["From"]), "to": [str(message["To"])], "subject": str(message["Subject"])}
+        if message["Reply-To"]:
+            body["reply_to"] = str(message["Reply-To"])
+        for part in message.walk():
+            if part.is_multipart():
+                continue
+            kind = part.get_content_type()
+            if kind == "text/plain" and "text" not in body:
+                body["text"] = part.get_content()
+            elif kind == "text/html" and "html" not in body:
+                body["html"] = part.get_content()
+        return body, message["X-Ecommee-Outbox-Id"]
+
+    def send(self, message: EmailMessage) -> None:
+        import time
+
+        import httpx
+
+        wait = self.last + self.interval - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        body, key = self.payload(message)
+        headers = {"Idempotency-Key": f"outbox-{key}"} if key else {}
+        try:
+            response = self.client.post("/emails", json=body, headers=headers)
+        except httpx.HTTPError as exc:
+            raise ResendConnectError(0, type(exc).__name__, str(exc)[:200]) from exc
+        finally:
+            self.last = time.monotonic()
+        if response.status_code < 300:
+            try:
+                self.last_id = str(response.json().get("id") or "")
+            except ValueError:
+                self.last_id = ""
+            return
+        try:
+            data = response.json()
+        except ValueError:
+            data = {}
+        raise ResendError(response.status_code, str(data.get("name") or "error"), str(data.get("message") or response.text)[:200])
+
+    def reset(self) -> None:
+        pass  # each request stands alone
+
+    def close(self) -> None:
+        self.client.close()
+
+
+def _default_transport():
+    return ResendTransport() if provider() == "resend" else SmtpTransport()
+
+
 # Swappable in tests (a fake transport, or a fake smtplib.SMTP underneath).
-open_transport = SmtpTransport
+open_transport = _default_transport
 
 
 def _smtp_code(exc: BaseException) -> int | None:
+    if isinstance(exc, ResendError):
+        return exc.status or None
     if isinstance(exc, smtplib.SMTPRecipientsRefused):
         codes = [code for code, _ in exc.recipients.values()]
         return max(codes) if codes else None
@@ -251,6 +351,12 @@ def _detail(exc: BaseException) -> str:
 
 def classify(exc: BaseException) -> str:
     """'provider' (stop the batch, keep emails), 'permanent' (this email failed) or 'retry'."""
+    if isinstance(exc, ResendError):
+        if isinstance(exc, ResendConnectError) or exc.status in (401, 403, 429) or exc.status >= 500:
+            return "provider"  # key, unverified domain, rate limit or daily quota, outage: all emails wait
+        if exc.status == 409:
+            return "retry"  # the same email is being sent right now (idempotency): look again later
+        return "permanent"  # 400/422: this message (recipient, content) is refused
     code = _smtp_code(exc)
     detail = _detail(exc)
     if isinstance(exc, (smtplib.SMTPAuthenticationError, smtplib.SMTPNotSupportedError, smtplib.SMTPHeloError)):
@@ -280,12 +386,40 @@ def _log(level: int, event: str, email: OutboxEmail | None = None, **fields: obj
     logger.log(level, event, extra=extra)
 
 
+# Emails that carry a link which stops working: never sent once it has (e.g. after a provider outage).
+# Matches app/notifications/password_reset.py and app/auth/email_password.py.
+LINK_LIFETIMES = {
+    "merchant-password-reset": timedelta(hours=1),
+    "customer-password-reset": timedelta(hours=1),
+    "merchant-invite": timedelta(days=7),
+}
+
+
+async def skip_expired(session: AsyncSession, now: datetime | None = None) -> int:
+    """Mark queued emails whose link has expired SKIPPED (the person asks again). Caller commits."""
+    from sqlalchemy import update
+
+    now = now or datetime.now(timezone.utc)
+    skipped = 0
+    for kind, lifetime in LINK_LIFETIMES.items():
+        result = await session.execute(
+            update(OutboxEmail)
+            .where(OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.kind == kind, OutboxEmail.created_at < now - lifetime)
+            .values(status=EmailStatus.SKIPPED, last_error="skipped: its link expired before it could be sent")
+        )
+        skipped += result.rowcount or 0
+    if skipped:
+        _log(logging.WARNING, "email.skipped_expired", count=skipped)
+    return skipped
+
+
 async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
     """Deliver due emails. Rows are locked (SKIP LOCKED) so two senders never double-send."""
     if not is_configured():
         return {"sent": 0, "failed": 0, "skipped_unconfigured": 1}
     settings = get_settings()
     now = datetime.now(timezone.utc)
+    expired = await skip_expired(session, now)
     due = [OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.send_after <= now]
     if clients_only():  # shopper emails queued earlier stay PENDING, unsent
         due.append(OutboxEmail.kind.in_(CLIENT_KINDS))
@@ -299,6 +433,9 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
         )
     ).all()
     if not rows:
+        if expired:
+            await session.commit()
+            return {"sent": 0, "failed": 0, "skipped_expired": expired}
         return {"sent": 0, "failed": 0}
     transport = open_transport()
     sent = failed = retrying = 0
@@ -307,7 +444,7 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
         for email in rows:
             try:
                 await asyncio.to_thread(transport.send, _build(email))
-            except (smtplib.SMTPException, OSError, ValueError) as exc:
+            except (smtplib.SMTPException, OSError, ValueError, ResendError) as exc:
                 kind = classify(exc)
                 if kind == "provider":
                     provider_error = exc
@@ -338,8 +475,11 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
         cause = provider_error.cause if isinstance(provider_error, SmtpConnectError) else provider_error
         code = _smtp_code(provider_error)
         raise EmailProviderError(
-            f"SMTP provider unavailable ({_error_name(provider_error)}"
+            f"{'Resend' if provider() == 'resend' else 'SMTP'} provider unavailable ({_error_name(provider_error)}"
             + (f" {code}" if code else "")
             + f": {_detail(cause)[:200]}); {sent} sent, the rest stay queued"
         ) from provider_error
-    return {"sent": sent, "failed": failed, "retrying": retrying}
+    result = {"sent": sent, "failed": failed, "retrying": retrying}
+    if expired:
+        result["skipped_expired"] = expired
+    return result

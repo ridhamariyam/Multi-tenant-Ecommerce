@@ -307,6 +307,12 @@ class Settings(BaseSettings):
     # Email (any SMTP provider: Google Workspace, Zoho, Brevo, Amazon SES SMTP,
     # Mailgun...). Unset SMTP_HOST = emails wait in the outbox, nothing is sent.
     smtp_host: str | None = None
+    # Resend (HTTPS API, https://resend.com): used instead of SMTP when the key is set.
+    # Railway blocks outbound SMTP on its Hobby plan, so production sends through this.
+    resend_api_key: str | None = Field(default=None, repr=False)
+    resend_api_url: str = "https://api.resend.com"
+    # Resend allows 2 requests a second by default (free plan: 100 emails a day, 3,000 a month).
+    resend_min_interval_seconds: float = Field(default=0.6, ge=0, le=10)
     smtp_port: int = 587
     smtp_username: str | None = None
     smtp_password: str | None = Field(default=None, repr=False)

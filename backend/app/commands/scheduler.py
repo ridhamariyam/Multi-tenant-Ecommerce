@@ -70,7 +70,7 @@ def _jobs() -> list[Job]:
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
-        *([Job("referrals", every("referrals", 3600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
+        *([Job("referrals", every("referrals", 600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
         # Parked behind FEATURE_PARTNERS: partner earnings stay pending while it is off.
         *([Job("partner-earnings", every("partner-earnings", 3600), 300, settle_partner_earnings)] if flags.enabled(flags.PlatformFlag.PARTNERS) else []),
     ]

@@ -48,28 +48,45 @@ async def test_a_brand_that_signs_up_with_a_link_is_recorded_once(session, make_
     assert await _reward(session, same_owner) is None  # no rewards for referring yourself
 
 
-async def test_a_paid_referral_gives_the_referrer_a_month_after_the_refund_window(session, make_merchant, make_brand):
+async def test_each_referral_that_pays_its_setup_fee_gives_a_month_at_once(session, make_merchant, make_brand):
+    """Agreed rule (Dec 2026): one free month per referred business, as soon as its setup fee is paid;
+    several referrals add up; the setup fee is not refundable, so a later refund of the month keeps the reward."""
     referrer = await make_brand(await make_merchant("ref-a@referrals.example.com"), "Ref A")
-    early = await make_brand(await make_merchant("ref-b@referrals.example.com"), "Ref B", plan="TRIAL", referral_code=referrer.subdomain)
+    today = await make_brand(await make_merchant("ref-b@referrals.example.com"), "Ref B", plan="TRIAL", referral_code=referrer.subdomain)
     paid = await make_brand(await make_merchant("ref-c@referrals.example.com"), "Ref C", plan="TRIAL", referral_code=referrer.subdomain)
     refunded = await make_brand(await make_merchant("ref-d@referrals.example.com"), "Ref D", plan="TRIAL", referral_code=referrer.subdomain)
-    await _pay(session, early, days_ago=3)
+    unpaid = await make_brand(await make_merchant("ref-e@referrals.example.com"), "Ref E", plan="TRIAL", referral_code=referrer.subdomain)
+    await _pay(session, today, days_ago=0)
     await _pay(session, paid, days_ago=8)
-    pro = await _pay(session, refunded, plan="PRO", amount=149900 + 150000, days_ago=8)
-    await record_refund(session, pro.id, amount=149900, reason="money-back", recorded_by="ops", refunded_at=NOW - timedelta(days=6), outside_window=True)
+    pro = await _pay(session, refunded, plan="PRO", amount=149900 + 150000, days_ago=2)
+    await record_refund(session, pro.id, amount=149900, reason="money-back", recorded_by="ops", refunded_at=NOW - timedelta(days=1), outside_window=True)
     await session.commit()
     end_before = (await _sub(session, referrer)).current_period_end
 
     await settle(session)
 
-    assert (await _reward(session, early)).status == "signed_up"  # still inside its 7 days
-    assert (await _reward(session, refunded)).status == "signed_up"  # refunded: no reward
-    given = await _reward(session, paid)
-    assert (given.status, given.given_how) == ("given", "extended")
+    for brand in (today, paid, refunded):
+        reward = await _reward(session, brand)
+        assert (reward.status, reward.given_how) == ("given", "extended")
+    assert (await _reward(session, unpaid)).status == "signed_up"  # no setup fee yet: nothing
     end_after = (await _sub(session, referrer)).current_period_end
-    assert 28 <= (end_after - end_before).days <= 31
+    assert 3 * 28 <= (end_after - end_before).days <= 3 * 31  # three referrals, three months
     await settle(session)
     assert (await _sub(session, referrer)).current_period_end == end_after  # nothing twice
+
+
+async def test_a_setup_fee_paid_on_its_own_earns_the_reward(session, make_merchant, make_brand):
+    from app.subscriptions.models import PaymentKind
+    from app.subscriptions.payments import record_charge
+
+    referrer = await make_brand(await make_merchant("ref-fee@referrals.example.com"), "Ref Fee")
+    referred = await make_brand(await make_merchant("ref-fee-new@referrals.example.com"), "Ref Fee New", plan="TRIAL", referral_code=referrer.subdomain)
+    await record_charge(session, referred.id, kind=PaymentKind.SETUP_FEE, amount=50000, paid_at=NOW, reference="UPI-FEE", provider="manual")
+    await session.commit()
+
+    await settle(session)
+
+    assert (await _reward(session, referred)).status == "given"
 
 
 async def test_a_referrer_on_its_trial_gets_the_month_once_it_pays(session, make_merchant, make_brand):

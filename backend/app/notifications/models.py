@@ -17,6 +17,7 @@ class EmailStatus:
     PENDING = "PENDING"
     SENT = "SENT"
     FAILED = "FAILED"  # gave up after EMAIL_MAX_ATTEMPTS
+    SKIPPED = "SKIPPED"  # held back by the team (outdated: a late reset link, an old reminder); never sent
 
 
 class OutboxEmail(IdMixin, TimestampMixin, Base):

@@ -36,7 +36,7 @@ def test_message(to: str) -> OutboxEmail:
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     paragraphs = [
         "This is a test email from Ecommee to confirm outgoing mail works.",
-        f"Sent {stamp} via {settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security}).",
+        f"Sent {stamp} via " + ("Resend" if email.provider() == "resend" else f"{settings.smtp_host}:{settings.smtp_port} ({settings.smtp_security})") + ".",
         "If this text is in a styled white card with a dark button, HTML rendering works.",
     ]
     return OutboxEmail(
@@ -45,7 +45,7 @@ def test_message(to: str) -> OutboxEmail:
         dedupe_key=f"smtp-check:{uuid.uuid4()}",
         to_address=to,
         from_name=settings.email_from_name,
-        subject=f"Ecommee SMTP test {stamp}",
+        subject=f"Ecommee email test {stamp}",
         text_body="\n\n".join(paragraphs),
         html_body=email.simple_html("SMTP test", paragraphs, ("Open Ecommee", settings.console_base_url)),
         status="PENDING",
@@ -53,8 +53,31 @@ def test_message(to: str) -> OutboxEmail:
     )
 
 
+def run_resend(to: str | None) -> dict:
+    """Resend: sends nothing without --to (the API has no login step to test on its own)."""
+    settings = get_settings()
+    report: dict = {"provider": "resend", "api": settings.resend_api_url, "from": f"{settings.email_from_name} <{settings.email_from_address}>"}
+    if not to:
+        report["note"] = "Resend is checked by sending: pass --to"
+        return report
+    transport = email.ResendTransport()
+    try:
+        message = email._build(test_message(to))
+        transport.send(message)
+        report["sent_to"] = mask(to)
+        report["message_id"] = transport.last_id or message["Message-ID"]
+    except email.ResendError as exc:
+        report["error"] = str(exc)[:300]
+        report["classified_as"] = email.classify(exc)
+    finally:
+        transport.close()
+    return report
+
+
 def run(to: str | None) -> dict:
     settings = get_settings()
+    if email.provider() == "resend":
+        return run_resend(to)
     report: dict = {
         "host": settings.smtp_host,
         "port": settings.smtp_port,
