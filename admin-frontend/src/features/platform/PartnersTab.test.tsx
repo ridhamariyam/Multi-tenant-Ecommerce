@@ -31,7 +31,7 @@ describe("super admin partners tab", () => {
     savePlatformTokens("platform-access", "platform-refresh");
     render(<AuthProvider><MemoryRouter initialEntries={["/"]}><SuperAdminRoutes /></MemoryRouter></AuthProvider>);
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Partners" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Partners" }));
     expect(await screen.findByText(/The programme is/)).toBeInTheDocument();
     const row = (await screen.findByText("Anu A")).closest("tr")!;
     await userEvent.click(within(row).getByRole("button", { name: "Approve" }));

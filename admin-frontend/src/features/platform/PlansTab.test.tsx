@@ -66,7 +66,7 @@ describe("operator Plans tab", () => {
   it("edits every price, limit and feature of a plan, in paise", async () => {
     const { calls } = routes();
     renderPlans();
-    await userEvent.click(await screen.findByRole("tab", { name: "Plans" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Plans & prices" }));
     const basic = await screen.findByRole("form", { name: "Plan BASIC" });
 
     expect(within(basic).getByLabelText("Monthly price ₹ (BASIC)")).toHaveValue("699");
@@ -93,7 +93,7 @@ describe("operator Plans tab", () => {
   it("never lets Custom onto the public price list", async () => {
     routes();
     renderPlans();
-    await userEvent.click(await screen.findByRole("tab", { name: "Plans" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Plans & prices" }));
     const custom = await screen.findByRole("form", { name: "Plan CUSTOM" });
 
     expect(within(custom).getByLabelText("On the public price list")).toBeDisabled();
@@ -102,7 +102,7 @@ describe("operator Plans tab", () => {
   it("saves the trial length and plan tax", async () => {
     const { calls } = routes();
     renderPlans();
-    await userEvent.click(await screen.findByRole("tab", { name: "Plans" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Plans & prices" }));
     const settings = await screen.findByRole("form", { name: "Platform settings" });
     const trial = within(settings).getByLabelText("Free trial (days)");
     await userEvent.clear(trial);
@@ -117,7 +117,7 @@ describe("operator Plans tab", () => {
   it("sets a Custom brand's own quote", async () => {
     const { calls } = routes();
     renderPlans();
-    await userEvent.click(await screen.findByRole("tab", { name: "Plans" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Plans & prices" }));
     const quotes = await screen.findByRole("region", { name: "Custom quotes" });
     await userEvent.type(within(quotes).getByLabelText("Find a brand"), "Big");
     await userEvent.click(await within(quotes).findByRole("button", { name: "Big Chain" }));
@@ -140,7 +140,7 @@ describe("operator Usage tab", () => {
   it("is not shown: messages and AI images are not offered right now", async () => {
     routes();
     renderPlans();
-    expect(await screen.findByRole("tab", { name: "Plans" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Usage" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Plans & prices" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Usage" })).not.toBeInTheDocument();
   });
 });

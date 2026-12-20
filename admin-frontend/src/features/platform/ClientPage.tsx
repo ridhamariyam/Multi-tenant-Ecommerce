@@ -1,0 +1,366 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { listPlanFeatures } from "../../api/billing";
+import {
+  clientChangeRequests,
+  getClient,
+  listSalespeople,
+  pauseClient,
+  saveClientRazorpay,
+  saveOverrides,
+  unpauseClient,
+  updateChangeRequest,
+  updateSetup,
+} from "../../api/clients";
+import type { Client, SetupUpdate } from "../../api/clients";
+import type { Stage } from "../../api/lifecycle";
+import { platformBrands, reinstateBrand } from "../../api/platform";
+import ConfirmButton from "../../components/common/ConfirmButton";
+import StatusMessage from "../../components/common/StatusMessage";
+import { useAction } from "../../hooks/useAction";
+import { useApi } from "../../hooks/useApi";
+import type { PlatformBrand } from "../../types/platform";
+import { clientStatus, day, daysToPay } from "./ClientsTab";
+import { PlanPicker, RecordPaymentDialog, SuspendDialog, TemplatePicker } from "./PlatformConsole";
+
+const STAGES: { key: Stage; label: string }[] = [
+  { key: "REGISTERED", label: "Registered" },
+  { key: "SETUP_FEE_PAID", label: "Setup fee paid" },
+  { key: "IN_SETUP", label: "In setup" },
+  { key: "REVIEW", label: "Review" },
+  { key: "FIRST_PAYMENT", label: "First payment" },
+  { key: "LIVE", label: "Live" },
+];
+const rupees = (paise: number | null) => (paise === null ? "" : `₹${(paise / 100).toLocaleString("en-IN")}`);
+const paise = (text: string) => Math.round(Number(text || "0") * 100);
+const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`;
+
+type Section = "setup" | "billing" | "store" | "razorpay" | "requests";
+const SECTIONS: { key: Section; label: string }[] = [
+  { key: "setup", label: "Setup" },
+  { key: "billing", label: "Plan & payments" },
+  { key: "store", label: "Store" },
+  { key: "razorpay", label: "Razorpay" },
+  { key: "requests", label: "Requests" },
+];
+
+/** One client on its own page: who they are, where they stand, and every action for them. */
+export default function ClientPage() {
+  const { id = "" } = useParams();
+  const client = useApi(() => getClient(id), [id]);
+  // Plan, template, suspend and payments work on the brand record (same id as the client).
+  const brand = useApi(async () => {
+    const c = client.data;
+    if (!c) return { success: true, message: "", meta: null, data: null as PlatformBrand | null };
+    const res = await platformBrands({ search: c.slug, page_size: 50 });
+    return { ...res, data: res.data.find((b) => b.brand.id === c.tenant_id) ?? null };
+  }, [client.data?.tenant_id]);
+  const [section, setSection] = useState<Section>("setup");
+  const [paying, setPaying] = useState(false);
+  const [suspending, setSuspending] = useState(false);
+  const action = useAction();
+
+  if (client.error) return <div className="sa-page"><BackLink /><div className="status status-error" role="alert">{client.error}</div></div>;
+  if (!client.data) return <div className="state">Loading client…</div>;
+  const c = client.data;
+  const b = brand.data ?? null;
+  const status = clientStatus(c);
+  const due = daysToPay(c);
+  const suspended = !!b && b.brand.status !== "ACTIVE";
+  const refresh = () => { client.reload(); brand.reload(); };
+
+  return (
+    <section className="sa-page" aria-label={c.name}>
+      <BackLink />
+      <header className="sa-client-head panel">
+        <span className="sa-avatar sa-avatar-lg" aria-hidden="true">{c.name.trim().charAt(0).toUpperCase()}</span>
+        <div className="sa-client-head-main">
+          <h1>{c.name}</h1>
+          <div className="sa-client-head-pills">
+            <span className={`sa-pill sa-pill-${suspended ? "bad" : status.tone}`}>{suspended ? "Suspended" : status.label}</span>
+            <span className="sa-pill sa-pill-info">{c.plan_name ?? "No plan"}{c.billing_period ? ` · ${c.billing_period}` : ""}</span>
+          </div>
+          {b?.store && <a href={b.store.url} target="_blank" rel="noreferrer" className="sa-store-link">{b.store.url.replace(/^https?:\/\//, "")} ↗</a>}
+        </div>
+        <div className="sa-contact">
+          {c.owner_phone && <a className="btn sa-wa" href={waLink(c.owner_phone)} target="_blank" rel="noreferrer">WhatsApp</a>}
+          {c.owner_phone && <a className="btn" href={`tel:${c.owner_phone}`}>Call</a>}
+          {c.owner_email && <a className="btn" href={`mailto:${c.owner_email}`}>Email</a>}
+        </div>
+      </header>
+
+      <dl className="sa-facts">
+        <div className="panel"><dt>Owner</dt><dd>{c.owner_name || "—"}<small>{c.owner_email}{c.owner_phone ? ` · ${c.owner_phone}` : ""}</small></dd></div>
+        <div className="panel"><dt>Next payment</dt><dd>{c.billing_exempt ? "Never (demo)" : c.in_setup ? "After review" : day(c.next_payment_at)}{due !== null && !c.billing_exempt && <small className={due <= 3 ? "sa-due-soon" : undefined}>{due < 0 ? `${-due} days overdue` : `in ${due} days`}</small>}</dd></div>
+        <div className="panel"><dt>Shoppers pay by</dt><dd>{c.razorpay_connected ? "Razorpay connected" : "No Razorpay yet"}</dd></div>
+        <div className="panel"><dt>To do</dt><dd>{c.open_notifications > 0 ? `${c.open_notifications} open` : "Nothing"}<small>{c.created_at ? `Client since ${day(c.created_at)}` : ""}</small></dd></div>
+      </dl>
+
+      <StatusMessage status={action.status} />
+
+      <div className="tabs sa-tabs" role="tablist" aria-label="Manage">
+        {SECTIONS.map((s) => (
+          <button key={s.key} type="button" role="tab" aria-selected={section === s.key} className={section === s.key ? "active" : ""} onClick={() => setSection(s.key)}>{s.label}</button>
+        ))}
+      </div>
+
+      <div className="panel sa-section">
+        {section === "setup" && <SetupSection client={c} onSaved={refresh} />}
+        {section === "billing" && (
+          <div className="sa-stack">
+            <h2>Plan</h2>
+            {b ? <PlanPicker brandId={b.brand.id} brandName={c.name} current={b.plan_code ?? null} onChanged={refresh} /> : <p className="muted">Loading…</p>}
+            <p className="muted">Status: {c.subscription_status ?? "—"} · billed {c.billing_provider === "manual" || c.billing_provider === "offline" ? "by hand (UPI / bank)" : c.billing_provider ?? "—"}.</p>
+            <h2>Money received outside checkout</h2>
+            <p className="muted">Got a UPI or bank payment from this client? Record it here: it extends their plan and sends a receipt.</p>
+            <div><button type="button" className="primary" disabled={!b?.plan_code} onClick={() => setPaying(true)}>Record a payment</button></div>
+            <SwitchesSection client={c} onSaved={refresh} />
+          </div>
+        )}
+        {section === "store" && (
+          <div className="sa-stack">
+            <h2>Look</h2>
+            {b?.store ? <TemplatePicker brandId={b.brand.id} brandName={c.name} current={b.store.theme} onChanged={refresh} /> : <p className="muted">No store yet.</p>}
+            <PauseSection client={c} onSaved={refresh} />
+            <h2>Suspend the whole account</h2>
+            {suspended ? (
+              <>
+                <p>Suspended{b?.suspension_reason ? `: ${b.suspension_reason}` : ""}. The store and dashboard are closed.</p>
+                <div>
+                  <ConfirmButton className="primary" message={`Reinstate ${c.name}? Its store and team regain access immediately.`} confirmLabel="Reinstate" disabled={action.busy}
+                    onConfirm={async () => { if (await action.run(() => reinstateBrand(c.tenant_id), `${c.name} reinstated.`, "Could not reinstate")) refresh(); }}>
+                    Reinstate
+                  </ConfirmButton>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="muted">For fraud or abuse only: closes the store <em>and</em> the client&apos;s dashboard. For a missed payment, use Pause above.</p>
+                <div><button type="button" className="danger" disabled={!b} onClick={() => setSuspending(true)}>Suspend account</button></div>
+              </>
+            )}
+          </div>
+        )}
+        {section === "razorpay" && <RazorpaySection client={c} onSaved={refresh} />}
+        {section === "requests" && <RequestsSection client={c} />}
+      </div>
+
+      {paying && b && (
+        <RecordPaymentDialog brand={b} onClose={() => setPaying(false)} onDone={(text) => { setPaying(false); action.setStatus({ type: "success", text }); refresh(); }} />
+      )}
+      {suspending && b && <SuspendDialog brand={b} onClose={() => setSuspending(false)} onDone={() => { setSuspending(false); refresh(); }} />}
+    </section>
+  );
+}
+
+function BackLink() {
+  return <Link to="/clients" className="sa-back">‹ All clients</Link>;
+}
+
+function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const people = useApi(() => listSalespeople(), []);
+  const [form, setForm] = useState({
+    stage: client.setup.stage,
+    deadline: client.setup.setup_deadline ?? "",
+    free: String(client.setup.free_revisions),
+    used: String(client.setup.revisions_used),
+    build: client.setup.build_price === null ? "" : String(client.setup.build_price / 100),
+    salesperson: client.salesperson_id ?? "",
+    commission: client.commission_amount === null ? "" : String(client.commission_amount / 100),
+  });
+  const at = STAGES.findIndex((s) => s.key === client.setup.stage);
+  const save = async () => {
+    const body: SetupUpdate = {
+      stage: form.stage,
+      free_revisions: Number(form.free),
+      revisions_used: Number(form.used),
+      ...(form.deadline ? { setup_deadline: form.deadline } : {}),
+      ...(form.build ? { build_price: paise(form.build) } : {}),
+      ...(form.salesperson ? { salesperson_id: form.salesperson } : { clear_salesperson: true }),
+      ...(form.commission ? { commission_amount: paise(form.commission) } : { clear_commission: true }),
+    };
+    if (await action.run(() => updateSetup(client.tenant_id, body), "Saved.", "Could not save")) onSaved();
+  };
+  return (
+    <div className="sa-stack">
+      <h2>Where they are</h2>
+      <ol className="sa-steps" aria-label="Setup progress">
+        {STAGES.map((s, i) => (
+          <li key={s.key} className={i < at ? "done" : i === at ? "current" : undefined}>
+            <span className="sa-step-dot" aria-hidden="true">{i < at ? "✓" : i + 1}</span>{s.label}
+          </li>
+        ))}
+      </ol>
+      <p className="muted">Moving to <strong>Review</strong> lets the client pay their first month from their dashboard.</p>
+      <StatusMessage status={action.status} />
+      <div className="platform-plan-grid">
+        <label>Stage
+          <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value as Stage })}>
+            {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+        </label>
+        <label>Setup deadline<input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} /></label>
+        <label>Free revisions<input inputMode="numeric" value={form.free} onChange={(e) => setForm({ ...form, free: e.target.value })} /></label>
+        <label>Revisions used<input inputMode="numeric" value={form.used} onChange={(e) => setForm({ ...form, used: e.target.value })} /></label>
+        <label>Build price (₹, Custom only)<input inputMode="decimal" value={form.build} onChange={(e) => setForm({ ...form, build: e.target.value })} /></label>
+        <label>Brought by
+          <select value={form.salesperson} onChange={(e) => setForm({ ...form, salesperson: e.target.value })}>
+            <option value="">Nobody</option>
+            {(people.data ?? []).filter((p) => p.is_active || p.id === form.salesperson).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label>Commission per payment (₹, blank = default)<input inputMode="decimal" value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} /></label>
+      </div>
+      <div><button className="primary" disabled={action.busy} onClick={save}>Save setup</button></div>
+    </div>
+  );
+}
+
+function PauseSection({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const [reason, setReason] = useState("");
+  return (
+    <>
+      <h2>Pause the store</h2>
+      <StatusMessage status={action.status} />
+      {client.billing_exempt ? (
+        <p className="muted">Demo store: never paused.</p>
+      ) : client.paused_by_team ? (
+        <p>
+          Paused{client.paused_reason ? `: ${client.paused_reason}` : ""}.{" "}
+          <button className="btn" disabled={action.busy} onClick={async () => {
+            if (await action.run(() => unpauseClient(client.tenant_id), "Store unpaused.", "Could not unpause")) onSaved();
+          }}>Unpause</button>
+        </p>
+      ) : (
+        <form className="form" onSubmit={async (e) => {
+          e.preventDefault();
+          if (await action.run(() => pauseClient(client.tenant_id, reason.trim()), "Store paused. Shoppers see 'temporarily unavailable'.", "Could not pause")) onSaved();
+        }}>
+          <label>Reason (only the team sees it)<input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={300} placeholder="December payment missed" /></label>
+          <p className="muted">Only the storefront closes. The client&apos;s dashboard keeps working and shows how to pay.</p>
+          <div><button className="btn" disabled={action.busy}>Pause storefront</button></div>
+        </form>
+      )}
+    </>
+  );
+}
+
+function SwitchesSection({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const features = useApi(() => listPlanFeatures(), []);
+  const [overrides, setOverrides] = useState<Record<string, boolean>>(client.feature_overrides);
+  const [exempt, setExempt] = useState(client.billing_exempt);
+  const extras = (features.data ?? []).filter((f) => f.group === "extra");
+  const switches = [
+    ...extras.map((f) => ({ key: f.key, label: f.label })),
+    { key: "whatsapp_order_button", label: "Order on WhatsApp button" },
+    { key: "powered_by_footer", label: "“Powered by Ecommee” footer" },
+  ];
+  return (
+    <details className="sa-advanced">
+      <summary>Extra features and exemptions</summary>
+      <StatusMessage status={action.status} />
+      <label className="checkbox"><input type="checkbox" checked={exempt} onChange={(e) => setExempt(e.target.checked)} /> Never bill or pause this store (demo store)</label>
+      <p className="muted">“Plan” follows the client&apos;s plan. Turn a feature On or Off only for this client.</p>
+      <div className="sa-switches">
+        {switches.map((f) => (
+          <label key={f.key}>
+            <span>{f.label}</span>
+            <select value={f.key in overrides ? (overrides[f.key] ? "on" : "off") : "plan"} aria-label={f.label}
+              onChange={(e) => {
+                const next = { ...overrides };
+                if (e.target.value === "plan") delete next[f.key];
+                else next[f.key] = e.target.value === "on";
+                setOverrides(next);
+              }}>
+              <option value="plan">Plan</option><option value="on">On</option><option value="off">Off</option>
+            </select>
+          </label>
+        ))}
+      </div>
+      <div><button className="btn" disabled={action.busy} onClick={async () => {
+        if (await action.run(() => saveOverrides(client.tenant_id, { billing_exempt: exempt, feature_overrides: overrides }), "Saved.", "Could not save")) onSaved();
+      }}>Save</button></div>
+    </details>
+  );
+}
+
+function RazorpaySection({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const [keys, setKeys] = useState({ key_id: "", key_secret: "", webhook_secret: "" });
+  return (
+    <form className="form sa-stack" onSubmit={async (e) => {
+      e.preventDefault();
+      const done = await action.run(
+        () => saveClientRazorpay(client.tenant_id, { key_id: keys.key_id.trim(), key_secret: keys.key_secret || null, webhook_secret: keys.webhook_secret || null, is_enabled: true }),
+        null,
+        "Could not connect Razorpay",
+      );
+      if (done?.data) {
+        setKeys({ key_id: "", key_secret: "", webhook_secret: "" });
+        action.setStatus({ type: "success", text: `Razorpay connected. Webhook URL for the client's Razorpay dashboard: ${done.data.webhook_url}` });
+        onSaved();
+      }
+    }}>
+      <h2>Razorpay {client.razorpay_connected ? <span className="sa-pill sa-pill-ok">Connected</span> : <span className="sa-pill sa-pill-warn">Not connected</span>}</h2>
+      <p className="muted">Shoppers&apos; money goes straight to the client&apos;s own Razorpay account. The client can also do this themselves under Payments → Online payments.</p>
+      <StatusMessage status={action.status} />
+      <div className="platform-plan-grid">
+        <label>Key Id<input value={keys.key_id} onChange={(e) => setKeys({ ...keys, key_id: e.target.value })} required placeholder="rzp_live_…" autoComplete="off" /></label>
+        <label>Key Secret<input type="password" value={keys.key_secret} onChange={(e) => setKeys({ ...keys, key_secret: e.target.value })} autoComplete="new-password" /></label>
+        <label>Webhook secret<input type="password" value={keys.webhook_secret} onChange={(e) => setKeys({ ...keys, webhook_secret: e.target.value })} autoComplete="new-password" /></label>
+      </div>
+      <div><button className="primary" disabled={action.busy}>{client.razorpay_connected ? "Replace keys" : "Connect Razorpay"}</button></div>
+      <p className="muted">Keys are checked with Razorpay, stored encrypted and never shown again.</p>
+    </form>
+  );
+}
+
+function RequestsSection({ client }: { client: Client }) {
+  const action = useAction();
+  const changes = useApi(() => clientChangeRequests(client.tenant_id), [client.tenant_id]);
+  return (
+    <div className="sa-stack">
+      <h2>Change requests</h2>
+      <p className="muted">Changes the client asked for. Free revisions used: {client.setup.revisions_used} of {client.setup.free_revisions}.</p>
+      <StatusMessage status={action.status} />
+      {changes.data && changes.data.length === 0 && <p className="muted">None yet.</p>}
+      {changes.data && changes.data.length > 0 && (
+        <ul className="sa-requests">
+          {changes.data.map((r) => (
+            <li key={r.id} className="panel">
+              <p>{r.description}</p>
+              <p className="muted">{r.charged ? `Charged${r.quote_amount !== null ? ` ${rupees(r.quote_amount)}` : ", needs a quote"}` : "Free revision"} · {r.status === "OPEN" ? "Open" : r.status === "DONE" ? "Done" : r.status}</p>
+              {r.status === "OPEN" && (
+                <div className="sa-row">
+                  {r.charged && (
+                    <QuoteInput onSave={async (amount) => {
+                      await action.run(() => updateChangeRequest(r.id, { quote_amount: paise(amount) }), "Quote saved.", "Could not save");
+                      changes.reload();
+                    }} />
+                  )}
+                  <button type="button" className="btn" onClick={async () => {
+                    await action.run(() => updateChangeRequest(r.id, { status: "DONE" }), "Marked done.", "Could not save");
+                    changes.reload();
+                  }}>Mark done</button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function QuoteInput({ onSave }: { onSave: (rupeeText: string) => void }) {
+  const [amount, setAmount] = useState("");
+  return (
+    <span className="sa-row">
+      <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Quote ₹" aria-label="Quote in rupees" size={8} />
+      <button type="button" className="btn" disabled={!amount} onClick={() => onSave(amount)}>Set quote</button>
+    </span>
+  );
+}

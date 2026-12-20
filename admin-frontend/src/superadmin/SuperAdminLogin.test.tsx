@@ -37,7 +37,7 @@ describe("super admin login", () => {
     await userEvent.type(screen.getByLabelText("Password"), "secret-pass");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Platform" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Hello/ })).toBeInTheDocument();
     const login = calls.find((c) => c.url.pathname.endsWith("/platform/auth/login"))!;
     expect(JSON.parse(String(login.init.body))).toEqual({ email: "ops@platform.example", password: "secret-pass" });
   });
@@ -64,7 +64,7 @@ describe("super admin login", () => {
     await userEvent.type(box, "12a3456");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Platform" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Hello/ })).toBeInTheDocument();
     const logins = calls.filter((c) => c.url.pathname.endsWith("/platform/auth/login"));
     expect(JSON.parse(String(logins[1].init.body))).toEqual({ email: "ops@platform.example", password: "secret-pass", code: "123456" });
   });

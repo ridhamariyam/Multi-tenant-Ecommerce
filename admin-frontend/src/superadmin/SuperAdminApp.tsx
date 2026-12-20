@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth/AuthContext";
 import PlatformConsole from "../features/platform/PlatformConsole";
 import SuperAdminLogin from "./SuperAdminLogin";
@@ -7,9 +7,8 @@ import SuperAdminLogin from "./SuperAdminLogin";
 export function SuperAdminRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<PlatformConsole />} />
       <Route path="/login" element={<SuperAdminLogin />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/*" element={<PlatformConsole />} />
     </Routes>
   );
 }

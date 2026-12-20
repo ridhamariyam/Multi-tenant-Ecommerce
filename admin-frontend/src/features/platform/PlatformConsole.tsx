@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import { Navigate } from "react-router-dom";
+import type { FormEvent, ReactNode } from "react";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   assignTemplate,
   createClientStore,
@@ -38,7 +38,12 @@ import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import type { DomainCheck, PlatformBrand, PlatformDomain } from "../../types/platform";
 import ApplicationsTab from "./ApplicationsTab";
-import ClientsTab from "./ClientsTab";
+import ClientsTab, { clientStatus, daysToPay } from "./ClientsTab";
+import ClientPage from "./ClientPage";
+import { listClients, listNotifications } from "../../api/clients";
+import NavIcon from "../../layouts/NavIcon";
+import logoWhite from "../ecommee-auth/logo-white.svg";
+import logoDark from "../ecommee-auth/logo.svg";
 import InboxTab from "./InboxTab";
 import DuplicatePayments from "./DuplicatePayments";
 import PartnersTab from "./PartnersTab";
@@ -46,13 +51,10 @@ import SalesTab from "./SalesTab";
 import { TwoStepCard } from "./TwoStep";
 import "./platform.css";
 
-type Tab = "clients" | "inbox" | "sales" | "partners" | "applications" | "brands" | "domains" | "plans" | "usage" | "system";
-const TAB_LABELS: Record<Tab, string> = {
-  clients: "Clients", inbox: "Inbox", sales: "Sales", partners: "Partners", applications: "Applications", brands: "Brands", domains: "Domains",
-  plans: "Plans", usage: "Usage", system: "System",
-};
-// "usage" (messages and AI images) stays in the code but is not shown: neither is offered right now.
-const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "partners", "applications", "brands", "domains", "plans", "system"];
+const srcOf = (img: unknown) => (typeof img === "string" ? img : (img as { src: string }).src);
+const logoSrc = srcOf(logoWhite);
+const logoDarkSrc = srcOf(logoDark);
+
 
 /**
  * The Ecommee operator console: platform totals, brands (suspend / reinstate)
@@ -62,7 +64,6 @@ const SHOWN_TABS: Tab[] = ["clients", "inbox", "sales", "partners", "application
  */
 export default function PlatformConsole() {
   const { merchant, checking, logout } = useAuth();
-  const [tab, setTab] = useState<Tab>("clients");
   // Two-step login is required for super admins: until it is on, only its setup is shown (the API refuses the rest).
   const [twoStep, setTwoStep] = useState<TwoStepStatus | null | "error">(null);
   const isAdmin = !!merchant?.is_platform_admin;
@@ -79,49 +80,168 @@ export default function PlatformConsole() {
   if (twoStep === null) return <div className="state">Checking your session…</div>;
   if (twoStep !== "error" && twoStep.required && !twoStep.enabled) {
     return (
-      <div className="brands-page platform-page">
-        <header className="brands-header">
-          <div className="brands-account">
-            <span className="muted">{merchant.email}</span>
+      <div className="sa-gate">
+        <div className="panel sa-gate-card">
+          <div className="sa-gate-top">
+            <img src={logoDarkSrc} alt="Ecommee" width={130} height={27} className="sa-gate-logo" />
             <button type="button" className="link" onClick={() => logout()}>Sign out</button>
           </div>
-        </header>
-        <main className="platform-main">
           <h1>Turn on two-step login</h1>
+          <p className="muted">One time only. Signed in as {merchant.email}.</p>
           <TwoStepCard onEnabled={() => setTwoStep({ ...twoStep, enabled: true })} />
-        </main>
+        </div>
       </div>
     );
   }
-
   return (
-    <div className="brands-page platform-page">
-      <header className="brands-header">
-        <div className="login-wordmark"><span className="brand-name">Ecommee</span><span className="brand-caption">PLATFORM</span></div>
-        <div className="brands-account">
-          <a href="/admin/brands">My brands</a>
-          <span className="muted">{merchant.email}</span>
-          <button type="button" className="link" onClick={() => logout()}>Sign out</button>
-        </div>
-      </header>
-      <main className="platform-main">
-        <h1>Platform</h1>
-        <Overview />
-        <DuplicatePayments />
-        <div className="tabs" role="tablist" aria-label="Platform sections">
-          {SHOWN_TABS.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
-              {TAB_LABELS[t]}
-            </button>
+    <SuperAdminShell>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/clients" element={<ClientsTab />} />
+        <Route path="/clients/:id" element={<ClientPage />} />
+        <Route path="/inbox" element={<Page title="Inbox" hint="Requests from clients: Razorpay help, domains, changes, missed payments."><InboxTab /></Page>} />
+        <Route path="/sales" element={<Page title="Sales" hint="Salespeople and their commission."><SalesTab /></Page>} />
+        <Route path="/plans" element={<Page title="Plans & prices" hint="Prices, limits and features of each plan, trial length and Custom quotes."><PlansTab /></Page>} />
+        <Route path="/domains" element={<Page title="Custom domains" hint="Clients' own web addresses waiting to be checked."><DomainsTab /></Page>} />
+        <Route path="/applications" element={<Page title="Sign-ups" hint="Shops that signed up on ecommee.online."><ApplicationsTab /></Page>} />
+        <Route path="/partners" element={<Page title="Partners"><PartnersTab /></Page>} />
+        <Route path="/accounts" element={<Page title="All accounts" hint="Every brand: change plan or look, record a payment, suspend."><BrandsTab /></Page>} />
+        <Route path="/system" element={<Page title="System" hint="Background jobs, providers and your two-step login."><SystemTab /></Page>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </SuperAdminShell>
+  );
+}
+
+function Page({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="sa-page">
+      <div className="sa-page-head"><div><h1>{title}</h1>{hint && <p className="muted">{hint}</p>}</div></div>
+      {children}
+    </section>
+  );
+}
+
+const NAV: { to: string; label: string; icon: string }[][] = [
+  [
+    { to: "/", label: "Home", icon: "/" },
+    { to: "/clients", label: "Clients", icon: "/customers" },
+    { to: "/inbox", label: "Inbox", icon: "/campaigns" },
+  ],
+  [
+    { to: "/applications", label: "Sign-ups", icon: "/setup" },
+    { to: "/sales", label: "Sales", icon: "/reports" },
+    { to: "/plans", label: "Plans & prices", icon: "/billing" },
+    { to: "/domains", label: "Domains", icon: "/domain" },
+  ],
+  [
+    { to: "/partners", label: "Partners", icon: "/team" },
+    { to: "/accounts", label: "All accounts", icon: "/store" },
+    { to: "/system", label: "System", icon: "/settings" },
+  ],
+];
+const GROUP_TITLES = ["", "Business", "More"];
+
+/** The same frame as the client dashboard: menu on the left (a drawer on phones), a title bar, the page. */
+function SuperAdminShell({ children }: { children: ReactNode }) {
+  const { merchant, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const inbox = useApi(() => listNotifications("OPEN"), [pathname]);
+  const openCount = inbox.data?.length ?? 0;
+  const title = pathname.startsWith("/clients/") ? "Client" : NAV.flat().find((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)))?.label ?? "Home";
+  const close = () => setOpen(false);
+  return (
+    <div className="admin-layout sa-layout">
+      <nav id="sa-navigation" className={`admin-sidebar${open ? " open" : ""}`} aria-label="Super admin sections">
+        <div className="brand"><img className="brand-logo" src={logoSrc} alt="Ecommee" width={163} height={34} /><span className="brand-workspace">Super admin</span></div>
+        <button type="button" className="sidebar-close" onClick={close} aria-label="Close menu">×</button>
+        <div className="sidebar-navigation">
+          {NAV.map((group, i) => (
+            <div key={i}>
+              {GROUP_TITLES[i] && <div className="nav-group">{GROUP_TITLES[i]}</div>}
+              {group.map((n) => (
+                <NavLink key={n.to} to={n.to} end={n.to === "/"} onClick={close}>
+                  <NavIcon path={n.icon} /><span>{n.label}</span>
+                  {n.to === "/inbox" && openCount > 0 && <span className="sa-nav-count">{openCount}</span>}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </div>
-        {tab === "clients" ? <ClientsTab /> : tab === "inbox" ? <InboxTab /> : tab === "sales" ? <SalesTab /> : tab === "partners" ? <PartnersTab /> : tab === "applications" ? <ApplicationsTab /> : tab === "brands" ? <BrandsTab /> : tab === "domains" ? <DomainsTab /> : tab === "plans" ? <PlansTab /> : tab === "usage" ? <UsageTab /> : <SystemTab />}
-      </main>
+        <div className="sa-sidebar-foot">
+          <span className="muted">{merchant?.email}</span>
+          <a href="/admin/brands">My own stores</a>
+          <button type="button" className="link" onClick={() => logout()}>Sign out</button>
+        </div>
+      </nav>
+      {open && <button type="button" className="sidebar-backdrop" aria-label="Dismiss menu" onClick={close} />}
+      <div className="admin-main">
+        <header className="admin-header">
+          <button className="menu-toggle" onClick={() => setOpen((v) => !v)} aria-label="Toggle menu" aria-expanded={open} aria-controls="sa-navigation">☰</button>
+          <div className="header-location"><strong>{title}</strong></div>
+          <Link to="/inbox" className="header-icon-button sa-bell" aria-label={`Inbox, ${openCount} open`}>
+            <NavIcon path="/campaigns" />{openCount > 0 && <span className="sa-bell-count">{openCount}</span>}
+          </Link>
+        </header>
+        <main className="admin-content">{children}</main>
+      </div>
     </div>
   );
 }
 
-function Overview() {
+/** First screen: the numbers, then a short list of what needs doing today. */
+function HomePage() {
+  const clients = useApi(() => listClients(), []);
+  const inbox = useApi(() => listNotifications("OPEN"), []);
+  const [settingUp, setSettingUp] = useState(false);
+  const todo: { key: string; to: string; text: string; tone: "bad" | "warn" | "info" }[] = [];
+  for (const c of clients.data ?? []) {
+    const due = daysToPay(c);
+    if (c.paused) todo.push({ key: `p${c.tenant_id}`, to: `/clients/${c.tenant_id}`, text: `${c.name} is paused${c.paused_reason ? `: ${c.paused_reason}` : ""}`, tone: "bad" });
+    else if (due !== null && due < 0) todo.push({ key: `o${c.tenant_id}`, to: `/clients/${c.tenant_id}`, text: `${c.name}: payment ${-due} day${due === -1 ? "" : "s"} overdue`, tone: "bad" });
+    else if (due !== null && due <= 3) todo.push({ key: `d${c.tenant_id}`, to: `/clients/${c.tenant_id}`, text: `${c.name}: payment due ${due === 0 ? "today" : `in ${due} day${due === 1 ? "" : "s"}`}`, tone: "warn" });
+    const left = c.setup.deadline_days_left;
+    if (c.in_setup && !c.billing_exempt && left !== null && left <= 2) todo.push({ key: `s${c.tenant_id}`, to: `/clients/${c.tenant_id}`, text: `${c.name}: setup deadline ${left < 0 ? "passed" : left === 0 ? "is today" : `in ${left} day${left === 1 ? "" : "s"}`}`, tone: left < 0 ? "bad" : "warn" });
+  }
+  const openNotes = inbox.data ?? [];
+  return (
+    <section className="sa-page" aria-label="Home">
+      <div className="sa-page-head">
+        <div><h1>Hello{" "}👋</h1><p className="muted">Here&apos;s what needs you today.</p></div>
+        <button type="button" className="primary" onClick={() => setSettingUp(true)}>+ Set up a client store</button>
+      </div>
+      <Overview />
+      <DuplicatePayments />
+      <div className="sa-home-grid">
+        <div className="panel sa-card">
+          <div className="sa-card-head"><h2>To do</h2><span className="muted">{todo.length + openNotes.length}</span></div>
+          {clients.loading && !clients.data && <p className="muted">Loading…</p>}
+          {clients.data && todo.length + openNotes.length === 0 && <p className="muted">All clear. Nothing needs you right now.</p>}
+          <ul className="sa-todo">
+            {todo.map((t) => <li key={t.key}><Link to={t.to}><span className={`sa-dot sa-dot-${t.tone}`} aria-hidden="true" />{t.text}<span className="sa-chevron" aria-hidden="true">›</span></Link></li>)}
+            {openNotes.slice(0, 6).map((n) => (
+              <li key={n.id}><Link to={n.tenant_id ? `/clients/${n.tenant_id}` : "/inbox"}><span className="sa-dot sa-dot-info" aria-hidden="true" />{n.title}<span className="sa-chevron" aria-hidden="true">›</span></Link></li>
+            ))}
+          </ul>
+          {openNotes.length > 6 && <Link to="/inbox" className="sa-more">See all {openNotes.length} in Inbox ›</Link>}
+        </div>
+        <div className="panel sa-card">
+          <div className="sa-card-head"><h2>Clients</h2><Link to="/clients" className="sa-more">See all ›</Link></div>
+          <ul className="sa-todo">
+            {(clients.data ?? []).slice(0, 6).map((c) => {
+              const st = clientStatus(c);
+              return <li key={c.tenant_id}><Link to={`/clients/${c.tenant_id}`}><span className="sa-avatar sa-avatar-sm" aria-hidden="true">{c.name.trim().charAt(0).toUpperCase()}</span>{c.name}<span className={`sa-pill sa-pill-${st.tone}`}>{st.label}</span><span className="sa-chevron" aria-hidden="true">›</span></Link></li>;
+            })}
+          </ul>
+        </div>
+      </div>
+      {settingUp && <ClientStoreDialog onClose={() => { setSettingUp(false); clients.reload(); }} />}
+    </section>
+  );
+}
+
+export function Overview() {
   const totals = useApi(() => platformOverview(), []);
   if (totals.error) return <div className="status status-error" role="alert">{totals.error}</div>;
   const d = totals.data;
@@ -145,7 +265,7 @@ function Overview() {
   );
 }
 
-function BrandsTab() {
+export function BrandsTab() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState({ page: 1, search: "", status: "" });
   const brands = useApi(() => platformBrands({ page: query.page, page_size: 20, search: query.search || undefined, status: query.status || undefined }), [query]);
@@ -239,7 +359,7 @@ const EMPTY_CLIENT: ClientStoreInput = {
 };
 
 /** A store for a client who paid us directly: their account gets no password; they choose one from the emailed link. */
-function ClientStoreDialog({ onClose }: { onClose: () => void }) {
+export function ClientStoreDialog({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState<ClientStoreInput>(EMPTY_CLIENT);
   const [made, setMade] = useState<ClientStoreCreated | null>(null);
   const [copied, setCopied] = useState(false);
@@ -333,7 +453,7 @@ function todayInIndia(): string {
  * one billing period, which keeps the store open; a setup fee is recorded on
  * its own. Receipts are numbered by the server.
  */
-function RecordPaymentDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClose: () => void; onDone: (text: string) => void }) {
+export function RecordPaymentDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClose: () => void; onDone: (text: string) => void }) {
   const planCode = brand.plan_code ?? "";
   const [kind, setKind] = useState<"plan" | "setup_fee">("plan");
   const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
@@ -413,7 +533,7 @@ function RecordPaymentDialog({ brand, onClose, onDone }: { brand: PlatformBrand;
   );
 }
 
-function SuspendDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClose: () => void; onDone: () => void }) {
+export function SuspendDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const action = useAction();
   async function submit(e: FormEvent) {
@@ -442,7 +562,7 @@ function SuspendDialog({ brand, onClose, onDone }: { brand: PlatformBrand; onClo
   );
 }
 
-function DomainsTab() {
+export function DomainsTab() {
   const [query, setQuery] = useState({ page: 1, status: "pending" });
   const domains = useApi(() => platformDomains({ page: query.page, page_size: 20, status: query.status || undefined }), [query]);
 
@@ -527,7 +647,7 @@ function when(value: string | null): string {
 }
 
 /** Dependencies, background jobs and which providers still need credentials. */
-function SystemTab() {
+export function SystemTab() {
   const health = useApi(() => platformSystem(), []);
   if (health.loading && !health.data) return <div className="state">Loading…</div>;
   if (health.error) return <div className="status status-error" role="alert">{health.error}</div>;
@@ -587,7 +707,7 @@ let plansCache: ReturnType<typeof listPlans> | null = null;
 const allPlans = () => (plansCache ??= listPlans().catch((e) => { plansCache = null; throw e; }));
 
 /** Put a brand on a plan by hand (e.g. a deal paid by bank transfer). Audited. */
-function PlanPicker({ brandId, brandName, current, onChanged }: { brandId: string; brandName: string; current: string | null; onChanged: () => void }) {
+export function PlanPicker({ brandId, brandName, current, onChanged }: { brandId: string; brandName: string; current: string | null; onChanged: () => void }) {
   const plans = useApi(allPlans, []);
   const action = useAction();
   return (
@@ -613,7 +733,7 @@ function PlanPicker({ brandId, brandName, current, onChanged }: { brandId: strin
  * including templates not yet in the merchant gallery. Publishes the
  * template's preset as a new theme version (the brand can restore older ones).
  */
-function TemplatePicker({ brandId, brandName, current, onChanged }: { brandId: string; brandName: string; current: string; onChanged: () => void }) {
+export function TemplatePicker({ brandId, brandName, current, onChanged }: { brandId: string; brandName: string; current: string; onChanged: () => void }) {
   const templates = useApi(platformTemplates, []);
   const action = useAction();
   const [picked, setPicked] = useState<string | null>(null);
@@ -744,7 +864,7 @@ function TermsFields({ id, form, setForm, features }: { id: string; form: TermsF
 }
 
 /** Plans, platform settings (trial length, plan tax) and per-brand Custom quotes. Every change is audited. */
-function PlansTab() {
+export function PlansTab() {
   const plans = useApi(() => listPlans(), []);
   const features = useApi(() => listPlanFeatures(), []);
   if (plans.error || features.error) return <div className="status status-error" role="alert">{plans.error ?? features.error}</div>;
@@ -903,7 +1023,7 @@ const ofAllowance = (used: number, allowance: number | null) =>
   `${used.toLocaleString("en-IN")} / ${allowance === null ? "∞" : allowance.toLocaleString("en-IN")}`;
 
 /** Messages and AI images each brand used this month, against its allowance, plus unused pack credits. */
-function UsageTab() {
+export function UsageTab() {
   const usage = useApi(() => platformUsage(), []);
   if (usage.error) return <div className="status status-error" role="alert">{usage.error}</div>;
   if (!usage.data) return <div className="state">Loading…</div>;

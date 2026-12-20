@@ -118,6 +118,11 @@ class ClientRead(BaseModel):
     commission_amount: int | None
     open_notifications: int
     setup: StageRead
+    # Who to contact: the brand owner's account (empty for a store with no owner).
+    owner_name: str | None = None
+    owner_email: str | None = None
+    owner_phone: str | None = None
+    created_at: datetime | None = None
 
 
 class SetupUpdate(BaseModel):
@@ -378,6 +383,14 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
     notes = await session.scalar(
         select(func.count()).where(TeamNotification.tenant_id == tenant.id, TeamNotification.status == "OPEN")
     )
+    from app.brands.models import BrandMember
+    from app.merchants.models import MerchantAccount
+
+    owner = await session.scalar(
+        select(MerchantAccount)
+        .join(BrandMember, BrandMember.account_id == MerchantAccount.id)
+        .where(BrandMember.tenant_id == tenant.id, BrandMember.role == "OWNER", BrandMember.status == "ACTIVE")
+    )
     next_payment = None
     if sub is not None and not sub.billing_exempt and plan.code != "PLATFORM" and not in_setup(sub):
         next_payment = sub.current_period_end
@@ -392,6 +405,8 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         next_payment_at=next_payment, razorpay_connected=await gateway.public_key_id(session, tenant.id) is not None,
         salesperson_id=setup.salesperson_id, salesperson=person.name if person else None,
         commission_amount=setup.commission_amount, open_notifications=notes or 0, setup=StageRead(**_stage_read(setup)),
+        owner_name=owner.name if owner else None, owner_email=owner.email if owner else None,
+        owner_phone=owner.phone if owner else None, created_at=tenant.created_at,
     )  # fmt: skip
 
 

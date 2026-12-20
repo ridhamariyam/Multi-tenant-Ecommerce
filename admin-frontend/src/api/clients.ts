@@ -27,6 +27,10 @@ export interface Client {
   commission_amount: number | null;
   open_notifications: number;
   setup: StageInfo;
+  owner_name?: string | null;
+  owner_email?: string | null;
+  owner_phone?: string | null;
+  created_at?: string | null;
 }
 
 export interface SetupUpdate {
@@ -84,6 +88,7 @@ export interface CommissionReport {
   total: number;
 }
 
+export const getClient = (id: string) => request<Client>(`/platform/admin/clients/${id}`, P);
 export const listClients = () => request<Client[]>("/platform/admin/clients", P);
 export const updateSetup = (id: string, body: SetupUpdate) => request<Client>(`/platform/admin/clients/${id}/setup`, { ...P, method: "PUT", body });
 export const pauseClient = (id: string, reason: string) => request<Client>(`/platform/admin/clients/${id}/pause`, { ...P, method: "POST", body: { reason } });

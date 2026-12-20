@@ -138,7 +138,7 @@ describe("Plan & billing on Basic", () => {
   });
 
   it("shows a store in setup as being built, never as a free trial, with the first month due after the review", () => {
-    const data = billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2027-01-31T14:49:30Z", setupPaid: true }, true, { in_setup: true, trial_days_left: null } as Extra);
+    const data = billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2027-01-31T14:49:30Z", setupPaid: true }, true, { in_setup: true, checkout_open: false, trial_days_left: null } as Extra);
     const { container } = show(data);
     expect(screen.getByText("In setup: we're building your store")).toBeInTheDocument();
     expect(screen.getByText("First month due after your review")).toBeInTheDocument();
@@ -154,6 +154,13 @@ describe("Plan & billing on Basic", () => {
     expect(screen.getByText("First month due after your review")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ask about Pro on WhatsApp" })).toBeInTheDocument();
+  });
+
+  it("lets a store in Review pay its first month here, to Ecommee", async () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2026-12-21T14:49:30Z", setupPaid: true }, true,
+      { in_setup: true, checkout_open: true, trial_days_left: null }));
+    expect(screen.getByText(/Pay your first month here to go live/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay ₹699" })).toBeInTheDocument();
   });
 
   it("hides Pay whenever the server says checkout is closed", () => {

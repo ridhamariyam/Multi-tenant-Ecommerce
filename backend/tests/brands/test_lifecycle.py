@@ -59,6 +59,8 @@ async def test_a_basic_client_moves_from_registered_to_live(platform, session, m
     started = datetime.fromisoformat(in_setup["setup_started_at"])
     assert in_setup["setup_deadline"] == str((started + timedelta(hours=5, minutes=30)).date() + timedelta(days=7))
     assert review.status_code == 200 and review.json()["data"]["setup"]["stage"] == "REVIEW"
+    # The team sees who to contact without asking.
+    assert review.json()["data"]["owner_email"] == "journey@lifecycle.example.com"
     # Paid by hand before go-live: received, but the month waits for the store to go live.
     assert paid["stage"] == "REVIEW" and paid["first_paid_at"] is None
     assert live.json()["data"]["setup"]["stage"] == "LIVE" and live.json()["data"]["setup"]["live_at"]

@@ -44,21 +44,20 @@ function show(...more: Parameters<typeof mockFetch>) {
   return mocked;
 }
 
-/** The console opens on Clients; the sign-ups are one tab along. */
+/** The console opens on Home; the sign-ups are in the menu. */
 async function showApplications(...more: Parameters<typeof mockFetch>) {
   const mocked = show(...more);
-  await userEvent.click(await screen.findByRole("tab", { name: "Applications" }));
+  await userEvent.click(await screen.findByRole("link", { name: "Sign-ups" }));
   return mocked;
 }
 
 afterEach(() => clearAllSessions());
 
 describe("Applications (sign-ups) in the Platform console", () => {
-  it("is a tab after Clients, with the numbers and the sign-ups waiting", async () => {
+  it("is a menu entry, with the numbers and the sign-ups waiting", async () => {
     show();
-    expect(await screen.findByRole("tab", { name: "Clients", selected: true })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Applications" }));
-    expect(await screen.findByRole("tab", { name: "Applications", selected: true })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("link", { name: "Sign-ups" }));
+    expect(await screen.findByRole("heading", { name: "Sign-ups" })).toBeInTheDocument();
     const numbers = await screen.findByRole("list", { name: "Sign-ups at a glance" });
     await waitFor(() => expect(within(numbers).getByText("Waiting for review").closest("li")).toHaveTextContent("1"));
     expect(within(numbers).getByText("Live in the last 7 days").closest("li")).toHaveTextContent("2");

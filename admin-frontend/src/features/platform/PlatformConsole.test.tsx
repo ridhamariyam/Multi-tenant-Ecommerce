@@ -50,7 +50,7 @@ describe("platform console", () => {
     renderAt("/");
 
     expect(await screen.findByText(/ops@cliq.example is not a super admin/)).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Brands" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "All accounts" })).not.toBeInTheDocument();
   });
 
   it("shows only two-step setup to a super admin who has not turned it on", async () => {
@@ -62,7 +62,7 @@ describe("platform console", () => {
 
     expect(await screen.findByRole("heading", { name: "Turn on two-step login" })).toBeInTheDocument();
     expect(await screen.findByText(/Super admins must turn on two-step login/)).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Brands" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "All accounts" })).not.toBeInTheDocument();
   });
 
   it("shows totals and suspends a brand with a reason", async () => {
@@ -78,9 +78,9 @@ describe("platform console", () => {
       }),
     );
     renderAt("/");
-    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
-
     expect(await screen.findByText("Domains to verify")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("link", { name: "All accounts" }));
+
     const card = (await screen.findByText("Northwind")).closest("li")!;
     await userEvent.click(within(card).getByRole("button", { name: "Suspend" }));
     const dialog = await screen.findByRole("dialog");
@@ -111,7 +111,7 @@ describe("platform console", () => {
       })),
     );
     renderAt("/");
-    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
+    await userEvent.click(await screen.findByRole("link", { name: "All accounts" }));
 
     const card = (await screen.findByText("Northwind")).closest("li")!;
     await userEvent.click(within(card).getByRole("button", { name: "Record payment" }));
@@ -150,7 +150,7 @@ describe("platform console", () => {
       }),
     );
     renderAt("/");
-    await userEvent.click(await screen.findByRole("tab", { name: "Brands" }));
+    await userEvent.click(await screen.findByRole("link", { name: "All accounts" }));
 
     const select = await screen.findByLabelText("Template for Northwind");
     expect(await within(select).findByRole("option", { name: "Pulse (not in gallery)" })).toBeInTheDocument();
@@ -185,7 +185,7 @@ describe("platform console", () => {
     );
     renderAt("/");
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Domains" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Domains" }));
     const row = (await screen.findByText("shop.northwind.example")).closest("li")!;
     await userEvent.click(within(row).getByRole("button", { name: "Check DNS" }));
 
@@ -213,7 +213,7 @@ describe("platform console", () => {
     );
     renderAt("/");
 
-    await userEvent.click(await screen.findByRole("tab", { name: "System" }));
+    await userEvent.click(await screen.findByRole("link", { name: "System" }));
 
     const failed = (await screen.findByText("shipment-sync")).closest("tr")!;
     expect(within(failed).getByText("Failed")).toBeInTheDocument();

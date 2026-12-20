@@ -97,8 +97,14 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         </>
       ) : data.in_setup && data.first_month_prepaid ? (
         <p className="muted">Nothing to pay now. Your next payment is due a month after your store goes live.</p>
+      ) : data.in_setup && canPayOnline ? (
+        // Review stage: the first month is paid here, to Ecommee through Razorpay.
+        <>
+          <p className="muted">Your store is ready for your review. Pay your first month here to go live.</p>
+          <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>
+        </>
       ) : data.in_setup ? (
-        <p className="muted">Once you've reviewed your store, we'll send you the payment link on WhatsApp.</p>
+        <p className="muted">You can pay your first month right here once your store is ready for your review.</p>
       ) : notDueYet && !byRazorpay ? (
         <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
       ) : canPayOnline ? (
