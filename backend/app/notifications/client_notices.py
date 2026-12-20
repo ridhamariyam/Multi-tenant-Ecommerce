@@ -132,15 +132,27 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
     )  # fmt: skip
 
 
-async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: datetime) -> bool:
-    """The team moved the store to Review: look it over, then pay the first month from the dashboard. Caller commits."""
+async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: datetime) -> str | None:
+    """The team moved the store to Review: how to sign in, then look it over and pay the first month.
+
+    Carries the dashboard address, the login email and a one-time set-your-password
+    link (7 days), never a password. Returns that link, so the team can also send it
+    on WhatsApp, or None when no email is due. Caller commits.
+    """
+    from app.brands.models import BrandMember
+    from app.merchants.models import MerchantAccount
+    from app.notifications.password_reset import set_password_link
     from app.stores.models import Store
+    from app.stores.service import store_url
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
     from app.subscriptions.payments import quote
 
     to, brand = await owner_address(session, tenant_id)
-    if not to:
-        return False
+    owner = await session.scalar(
+        select(MerchantAccount)
+        .join(BrandMember, BrandMember.account_id == MerchantAccount.id)
+        .where(BrandMember.tenant_id == tenant_id, BrandMember.role == "OWNER", BrandMember.status == "ACTIVE")
+    )
     row = (
         await session.execute(
             select(BrandSubscription, SubscriptionPlan)
@@ -148,30 +160,35 @@ async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: date
             .where(BrandSubscription.tenant_id == tenant_id)
         )
     ).first()
-    if row is None or row[0].billing_exempt:
-        return False
+    if not to or owner is None or row is None or row[0].billing_exempt:
+        return None
     sub, plan = row
     period = sub.billing_period or "monthly"
     due = await quote(session, tenant_id, plan.code, period)
     amount = due.subscription_amount + due.setup_fee + due.tax
     store = await session.scalar(select(Store).where(Store.tenant_id == tenant_id))
+    link = set_password_link(session, owner)
     first = "first year" if period == "yearly" else "first month"
     paragraphs = [
+        f"Hi {owner.name or 'there'},",
         f"Good news: {brand} is ready for you to review.",
+        *([f"Your store: {store_url(store)}"] if store is not None else []),
+        f"Your dashboard: {_console('/signin')}",
+        f"Sign in with this email address: {owner.email}. Choose your password with the button below "
+        "(the link works once, for 7 days). Please change it later from your dashboard, under Profile, "
+        "whenever you like. If you already know your password, just sign in.",
         "Have a look at your store and check your products, prices and photos. "
         "If anything needs changing, ask us from your dashboard (Settings, then Setup checklist).",
         f"When you're happy, start your journey by paying your {first} ({rupees(amount)}) from your dashboard: "
         "Plan & billing, then Pay. You can pay by UPI, card or net banking.",
     ]
-    if store is not None:
-        from app.stores.service import store_url
-
-        paragraphs.insert(1, f"Your store: {store_url(store)}")
-    return await _send(
-        session, kind="ready-for-review", key=f"ready-for-review:{tenant_id}:{at:%Y%m%d%H%M%S}", to=to,
+    await _send(
+        session, kind="ready-for-review", key=f"ready-for-review:{tenant_id}:{at:%Y%m%d%H%M%S}", to=owner.email,
         headline=f"{brand} is ready: review it and go live",
-        paragraphs=paragraphs, button=("Pay and go live", _console("/billing")), tenant_id=tenant_id,
+        paragraphs=[*paragraphs, f"Choose your password: {link}"],
+        button=("Choose your password", link), tenant_id=tenant_id,
     )  # fmt: skip
+    return link
 
 
 async def orders_nearly_at_limit(session: AsyncSession, tenant_id: uuid.UUID, used: int, cap: int, plan_name: str) -> None:

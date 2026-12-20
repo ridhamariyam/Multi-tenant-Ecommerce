@@ -31,6 +31,8 @@ export interface Client {
   owner_email?: string | null;
   owner_phone?: string | null;
   created_at?: string | null;
+  /** Only right after a move to Review: the emailed one-time set-password link, to send on WhatsApp too. */
+  set_password_link?: string | null;
 }
 
 export interface SetupUpdate {

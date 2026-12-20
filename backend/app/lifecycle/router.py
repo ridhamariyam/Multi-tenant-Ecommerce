@@ -123,6 +123,8 @@ class ClientRead(BaseModel):
     owner_email: str | None = None
     owner_phone: str | None = None
     created_at: datetime | None = None
+    # Only right after a move to Review: the one-time set-password link that was emailed, to send on WhatsApp too.
+    set_password_link: str | None = None
 
 
 class SetupUpdate(BaseModel):
@@ -432,6 +434,7 @@ async def update_setup(
     tenant = await _tenant(session, tenant_id)
     setup = await service.get_setup(session, tenant_id, lock=True)
     changes: dict[str, Any] = {}
+    invite_link: str | None = None
     if data.stage is not None and data.stage != setup.stage:
         changes["stage"] = {"from": setup.stage, "to": data.stage}
         setup = await service.set_stage(session, tenant_id, data.stage)
@@ -454,15 +457,18 @@ async def update_setup(
         # Tell the client: their store is ready to look over, and the first month is paid from the dashboard.
         from app.notifications.client_notices import ready_for_review
 
-        if await ready_for_review(session, tenant_id, datetime.now(timezone.utc)):
-            changes["email"] = "ready-for-review sent to the owner"
+        invite_link = await ready_for_review(session, tenant_id, datetime.now(timezone.utc))
+        if invite_link:
+            changes["email"] = "ready-for-review sent to the owner, with a set-password link"
     if changes:
         await record_platform_event(
             session, admin.email, "client.setup_updated", "brand", str(tenant_id), f"{tenant.name}: setup updated",
             changes, tenant_id=tenant_id, request=request,
         )  # fmt: skip
     await session.commit()
-    return ok(await client_read(session, tenant), message="Saved")
+    data = await client_read(session, tenant)
+    data.set_password_link = invite_link
+    return ok(data, message="Saved")
 
 
 @router.post("/platform/admin/clients/{tenant_id}/pause", response_model=ApiResponse[ClientRead], summary="Pause a store (storefront only)")

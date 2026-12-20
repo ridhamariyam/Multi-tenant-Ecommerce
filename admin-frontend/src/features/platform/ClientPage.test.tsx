@@ -39,6 +39,7 @@ describe("super admin clients", () => {
       route("GET", `/platform/admin/clients/${CLIENT.tenant_id}`, () => ok(CLIENT)),
       route("GET", "/platform/admin/clients", () => ok([CLIENT])),
       route("GET", "/platform/admin/salespeople", () => ok([])),
+      route("PUT", `/platform/admin/clients/${CLIENT.tenant_id}/setup`, () => ok({ ...CLIENT, setup: { ...CLIENT.setup, stage: "REVIEW", stage_label: "Review" }, set_password_link: "https://app.ecommee.online/admin/reset-password?token=abc" })),
       route("GET", "/platform/admin/brands", () => ({ body: { success: true, message: "OK", data: [BRAND], meta } })),
     );
     savePlatformTokens("platform-access", "platform-refresh");
@@ -53,6 +54,14 @@ describe("super admin clients", () => {
     expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/919446113511");
     expect(screen.getByRole("link", { name: "Email" })).toHaveAttribute("href", "mailto:owner@camaleon.example");
     expect(within(screen.getByRole("list", { name: "Setup progress" })).getByText("In setup").closest("li")).toHaveClass("current");
+    // Moving to Review emails the owner; the sign-in link also shows here, to send on WhatsApp.
+    await userEvent.selectOptions(screen.getByLabelText("Stage"), "REVIEW");
+    await userEvent.click(screen.getByRole("button", { name: "Save setup" }));
+    const invite = await screen.findByRole("region", { name: "Sign-in link" });
+    expect(within(invite).getByLabelText("Set-password link")).toHaveValue("https://app.ecommee.online/admin/reset-password?token=abc");
+    expect(within(invite).getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/919446113511\?text=/);
+    expect(await screen.findByText(/We emailed owner@camaleon.example/)).toBeInTheDocument();
+
     await userEvent.click(screen.getByRole("tab", { name: "Plan & payments" }));
     expect(await screen.findByRole("button", { name: "Record a payment" })).toBeEnabled();
   });

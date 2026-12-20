@@ -275,4 +275,16 @@ async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platf
     (mail,) = await _emails(session, "ready-for-review", "owner@review-mail.example.com")  # once: only the move sends it
     assert "Review Co is ready" in mail.subject
     assert "ready for you to review" in mail.text_body and "Plan & billing, then Pay" in mail.text_body
-    assert "₹699" in mail.text_body and "/billing" in mail.html_body
+    assert "₹699" in mail.text_body
+    # How to get in: the dashboard, the login email and a one-time set-password link (never a password).
+    assert "/signin" in mail.text_body and "owner@review-mail.example.com" in mail.text_body
+    link = moved.json()["data"]["set_password_link"]
+    assert link and "/reset-password?token=" in link and link in mail.text_body and link in mail.html_body
+    assert "change it later" in mail.text_body and again.json()["data"]["set_password_link"] is None
+
+    # The link really sets the password, once.
+    token = link.split("token=")[1]
+    reset = await platform.post("/api/v1/platform/auth/password/reset", json={"token": token, "password": "a-new-password-1"})
+    login = await platform.post("/api/v1/platform/auth/login", json={"email": "owner@review-mail.example.com", "password": "a-new-password-1"})
+    assert reset.status_code == 200, reset.text
+    assert login.status_code == 200, login.text

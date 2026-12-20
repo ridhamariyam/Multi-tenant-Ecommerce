@@ -55,16 +55,26 @@ async def request_reset(session: AsyncSession, address: str) -> None:
     await session.commit()
 
 
+def _invite_link(session: AsyncSession, account: MerchantAccount) -> tuple[str, str]:
+    """A one-time set-your-password link, valid for 7 days. Adds to the caller's transaction."""
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    session.add(MerchantPasswordReset(account_id=account.id, token_hash=_hash(token), expires_at=now + INVITE_LIFETIME))
+    return token, f"{get_settings().console_base_url}/reset-password?token={quote(token)}"
+
+
+def set_password_link(session: AsyncSession, account: MerchantAccount) -> str:
+    """The link alone, for an email that carries it itself (the team's ready-for-review email)."""
+    return _invite_link(session, account)[1]
+
+
 async def invite(session: AsyncSession, account: MerchantAccount, store_name: str) -> str:
     """Email a set-your-password link to an account the platform team made. Returns the link.
 
     Adds to the caller's transaction (the caller commits). Nobody knows the
     account's first password, so this link is how its owner gets in.
     """
-    token = secrets.token_urlsafe(32)
-    now = datetime.now(timezone.utc)
-    session.add(MerchantPasswordReset(account_id=account.id, token_hash=_hash(token), expires_at=now + INVITE_LIFETIME))
-    link = f"{get_settings().console_base_url}/reset-password?token={quote(token)}"
+    token, link = _invite_link(session, account)
     paragraphs = [
         f"Hi {account.name or 'there'},",
         f"Your online store {store_name} is ready on Ecommee.",

@@ -170,6 +170,7 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
     commission: client.commission_amount === null ? "" : String(client.commission_amount / 100),
   });
   const at = STAGES.findIndex((s) => s.key === client.setup.stage);
+  const [invite, setInvite] = useState<string | null>(null);
   const save = async () => {
     const body: SetupUpdate = {
       stage: form.stage,
@@ -182,9 +183,13 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
     };
     const toReview = form.stage === "REVIEW" && client.setup.stage !== "REVIEW";
     const done = toReview && client.owner_email
-      ? `Saved. We emailed ${client.owner_email}: their store is ready to review, and they can pay from Plan & billing.`
+      ? `Saved. We emailed ${client.owner_email}: their store is ready to review, how to sign in, and how to pay.`
       : "Saved.";
-    if (await action.run(() => updateSetup(client.tenant_id, body), done, "Could not save")) onSaved();
+    const saved = await action.run(() => updateSetup(client.tenant_id, body), done, "Could not save");
+    if (saved) {
+      setInvite(saved.data?.set_password_link ?? null);
+      onSaved();
+    }
   };
   return (
     <div className="sa-stack">
@@ -198,6 +203,7 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
       </ol>
       <p className="muted">Moving to <strong>Review</strong> emails the client that their store is ready, and lets them pay their first month from their dashboard.</p>
       <StatusMessage status={action.status} />
+      {invite && <InviteLink link={invite} client={client} />}
       <div className="platform-plan-grid">
         <label>Stage
           <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value as Stage })}>
@@ -217,6 +223,27 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
         <label>Commission per payment (₹, blank = default)<input inputMode="decimal" value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} /></label>
       </div>
       <div><button className="primary" disabled={action.busy} onClick={save}>Save setup</button></div>
+    </div>
+  );
+}
+
+/** The emailed sign-in link, for WhatsApp too (emails may be slow, or not set up yet). */
+function InviteLink({ link, client }: { link: string; client: Client }) {
+  const [copied, setCopied] = useState(false);
+  const text = [
+    `Hi ${client.owner_name || ""}, your store ${client.name} is ready for your review.`,
+    `Dashboard: ${link.split("/reset-password")[0]}/signin`,
+    `Sign in with ${client.owner_email}. Choose your password here (works once, for 7 days): ${link}`,
+    "You can change it later under Profile. Then pay your first month from Plan & billing to go live.",
+  ].join("\n");
+  return (
+    <div className="panel sa-invite" role="region" aria-label="Sign-in link">
+      <p><strong>Sign-in link for {client.owner_name || client.owner_email}</strong> <span className="muted">(also in the email; works once, for 7 days)</span></p>
+      <input readOnly value={link} aria-label="Set-password link" onFocus={(e) => e.target.select()} />
+      <div className="sa-row">
+        <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy message"}</button>
+        {client.owner_phone && <a className="btn sa-wa" href={`${waLink(client.owner_phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>}
+      </div>
     </div>
   );
 }

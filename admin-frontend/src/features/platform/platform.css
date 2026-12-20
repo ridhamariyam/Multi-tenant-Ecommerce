@@ -177,3 +177,6 @@ fieldset.platform-plan-flags legend { font-weight: 600; margin-bottom: 4px; widt
   .sa-layout .platform-totals dd { font-size: 20px; }
   .sa-client-head { padding: 14px; gap: 12px; }
 }
+.sa-invite { padding: 14px; border-radius: 14px; display: grid; gap: 8px; background: #f3fbf6; }
+.sa-invite p { margin: 0; }
+.sa-invite input { width: 100%; }
