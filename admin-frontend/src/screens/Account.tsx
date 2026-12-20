@@ -115,6 +115,7 @@ export function Settings() {
     { label: "GST & invoicing", to: "/gst", permission: P.settingsView },
     { label: "Integrations", to: "/integrations", permission: P.settingsView },
   ].filter((item) => can(item.permission));
+  if (isBasic(billing)) return <BasicSettings isAdmin={isAdmin} canManage={can(P.settingsView)} />;
   return <>
     <PageHeader title="Settings" subtitle="Manage your Ecommee workspace" />
     <div className="panel account-panel"><div className="account-settings-links">
@@ -136,6 +137,31 @@ export function Settings() {
         <button type="button" onClick={resetDismissed}>Show guidance again</button>
       </div>
     </section>}
+  </>;
+}
+
+/**
+ * Basic: only what a Basic store uses, each with one line saying what it is. No GST (it is a
+ * per-store switch the team sets, never on Basic), integrations, staff or page-hint settings.
+ */
+function BasicSettings({ isAdmin, canManage }: { isAdmin: boolean; canManage: boolean }) {
+  const items = [
+    { to: "/store", title: "Store name, address and logo", text: "What your store is called and where shoppers find it.", show: canManage },
+    { to: "/online-payments", title: "Get paid online (Razorpay)", text: "Connect your Razorpay account so shoppers can pay by UPI or card.", show: canManage },
+    { to: "/delivery", title: "Delivery charges", text: "What shoppers pay for delivery.", show: canManage },
+    { to: "/profile", title: "Your password and profile", text: "Your name, WhatsApp number and password.", show: true },
+  ].filter((item) => item.show);
+  return <>
+    <PageHeader title="Settings" subtitle="Your store's settings" />
+    <nav className="panel account-panel basic-settings" aria-label="Settings">
+      {items.map((item) => (
+        <Link key={item.to} to={item.to} className="basic-settings-item">
+          <span><strong>{item.title}</strong><small>{item.text}</small></span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      ))}
+    </nav>
+    {isAdmin && <DownloadData />}
   </>;
 }
 

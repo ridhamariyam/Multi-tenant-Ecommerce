@@ -101,17 +101,22 @@ describe("Razorpay connection", () => {
     );
     renderApp("/integrations");
 
+    // Not connected: two plain choices first; "Connect Razorpay" opens the steps and the key boxes.
+    expect(await screen.findByRole("button", { name: "Help me set it up" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Connect Razorpay" }));
     expect(await screen.findByText("https://api.cliq.example/api/v1/payments/razorpay/webhook/t-1")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Key Id"), "rzp_live_Brand1234");
     await userEvent.type(screen.getByLabelText("Key Secret"), "s3cret-value");
-    await userEvent.type(screen.getByLabelText("Webhook secret"), "hook-secret");
+    await userEvent.type(screen.getByLabelText("Webhook secret word"), "hook-secret");
     await userEvent.click(screen.getByRole("button", { name: "Connect Razorpay" }));
 
     expect(await screen.findByText("Razorpay connected. Customers can now pay online.")).toBeInTheDocument();
     const put = calls.find((c) => c.init.method === "PUT" && String(c.url).includes("payment-gateway"))!;
     expect(JSON.parse(String(put.init.body))).toEqual({ key_id: "rzp_live_Brand1234", key_secret: "s3cret-value", webhook_secret: "hook-secret", is_enabled: true });
-    expect(screen.getByLabelText("Key Secret")).toHaveValue("");
     expect(screen.getByText(/live — real payments/)).toBeInTheDocument();
+    // Connected: the key boxes fold away; changing them shows an empty secret, never the saved one.
+    await userEvent.click(screen.getByRole("button", { name: "Change Razorpay keys" }));
+    expect(screen.getByLabelText("Key Secret")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
   });
 

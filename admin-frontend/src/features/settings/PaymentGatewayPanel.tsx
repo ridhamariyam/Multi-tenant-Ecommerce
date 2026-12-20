@@ -7,6 +7,7 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import RazorpayHelp from "../lifecycle/RazorpayHelp";
+import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 
 /**
  * Online payments go straight to the brand's own Razorpay account. The key
@@ -20,7 +21,33 @@ export default function PaymentGatewayPanel({ canEdit }: { canEdit: boolean }) {
   // Until Razorpay approves "Connect with Razorpay", merchants don't type API keys:
   // the Ecommee team connects the account. Keys already saved keep working.
   if (gw.data.source !== "platform" && gw.data.merchant_keys === false) return <TeamConnected gateway={gw.data} canEdit={canEdit} />;
+  if (gw.data.source === "none") return <SelfConnect initial={gw.data} canEdit={canEdit} />;
   return <GatewayForm initial={gw.data} canEdit={canEdit} />;
+}
+
+const RAZORPAY_SIGNUP = "https://dashboard.razorpay.com/signup";
+const RAZORPAY_API_KEYS = "https://dashboard.razorpay.com/app/website-app-settings/api-keys";
+const RAZORPAY_WEBHOOKS = "https://dashboard.razorpay.com/app/webhooks";
+
+/**
+ * Not connected yet: two plain choices. "Connect Razorpay" opens the steps and the key boxes;
+ * "Help me set it up" asks the Ecommee team (request + WhatsApp).
+ */
+function SelfConnect({ initial, canEdit }: { initial: PaymentGateway; canEdit: boolean }) {
+  const [open, setOpen] = useState<"connect" | "help" | null>(null);
+  if (open === "connect") return <GatewayForm initial={initial} canEdit={canEdit} onBack={() => setOpen(null)} />;
+  return (
+    <section className="panel order-sheet-panel razorpay-connect" aria-labelledby="payment-gateway-title">
+      <h3 id="payment-gateway-title">Get paid online with Razorpay</h3>
+      <p>Shoppers pay by UPI, card or net banking, and the money goes straight to your own Razorpay account. Until you connect, shoppers can pay cash on delivery.</p>
+      <div className="razorpay-connect-actions">
+        {canEdit && <button type="button" className="primary" onClick={() => setOpen("connect")}>Connect Razorpay</button>}
+        <button type="button" aria-expanded={open === "help"} onClick={() => setOpen(open === "help" ? null : "help")}>Help me set it up</button>
+      </div>
+      <p className="muted razorpay-connect-note">No Razorpay account yet? <a href={RAZORPAY_SIGNUP} target="_blank" rel="noreferrer">Sign up free on Razorpay ↗</a>. It takes a day or two for Razorpay to approve it.</p>
+      {open === "help" && <RazorpayHelp connected={false} selfConnect />}
+    </section>
+  );
 }
 
 function TeamConnected({ gateway, canEdit }: { gateway: PaymentGateway; canEdit: boolean }) {
@@ -54,13 +81,15 @@ function TeamConnected({ gateway, canEdit }: { gateway: PaymentGateway; canEdit:
   );
 }
 
-function GatewayForm({ initial, canEdit }: { initial: PaymentGateway; canEdit: boolean }) {
+function GatewayForm({ initial, canEdit, onBack }: { initial: PaymentGateway; canEdit: boolean; onBack?: () => void }) {
   const [current, setCurrent] = useState(initial);
   const [keyId, setKeyId] = useState(initial.source === "own" ? initial.key_id ?? "" : "");
   const [keySecret, setKeySecret] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
   const action = useAction();
   const own = current.source === "own";
+  // Connected: just the status, with the steps and key boxes behind "Change Razorpay keys".
+  const [editing, setEditing] = useState(!(initial.source === "own" && initial.connected));
 
   return (
     <section className="panel order-sheet-panel" aria-labelledby="payment-gateway-title">
@@ -77,18 +106,26 @@ function GatewayForm({ initial, canEdit }: { initial: PaymentGateway; canEdit: b
         </p>
       )}
 
-      {current.source !== "platform" && (
+      <StatusMessage status={action.status} />
+      {current.source !== "platform" && !editing && canEdit && (
+        <div className="razorpay-connect-actions">
+          <button type="button" onClick={() => setEditing(true)}>Change Razorpay keys</button>
+          <SupportWhatsApp message="Hi Ecommee, I need help with Razorpay for my store." label="Help on WhatsApp" />
+        </div>
+      )}
+      {current.source !== "platform" && editing && (
         <>
           <ol className="order-sheet-steps">
-            <li>In Razorpay Dashboard open <strong>Account &amp; Settings → API Keys</strong> and generate a key. Copy the Key Id and Key Secret.</li>
+            <li>Open <a href={RAZORPAY_API_KEYS} target="_blank" rel="noreferrer">API Keys in your Razorpay dashboard ↗</a> and tap <strong>Generate key</strong>. Copy the Key Id and Key Secret.</li>
             <li>
-              Open <strong>Account &amp; Settings → Webhooks → Add New Webhook</strong>, set the URL to{" "}
-              <code className="order-sheet-email">{current.webhook_url}</code>, choose a secret, and tick <em>payment.captured</em>, <em>order.paid</em>, <em>refund.processed</em> and <em>refund.failed</em>.
+              Open <a href={RAZORPAY_WEBHOOKS} target="_blank" rel="noreferrer">Webhooks ↗</a> → <strong>Add new webhook</strong>. Paste this address:{" "}
+              <code className="order-sheet-email">{current.webhook_url}</code>{" "}
+              <button type="button" className="link" onClick={() => void navigator.clipboard?.writeText(current.webhook_url)}>Copy</button>,
+              type any secret word, and tick <em>payment.captured</em>, <em>order.paid</em>, <em>refund.processed</em> and <em>refund.failed</em>.
             </li>
-            <li>Paste the keys and the webhook secret below and save. We check them with Razorpay first.</li>
+            <li>Paste the two keys and your secret word below and tap <strong>Connect Razorpay</strong>. We check them with Razorpay first.</li>
           </ol>
 
-          <StatusMessage status={action.status} />
           <form
             className="form"
             onSubmit={async (e) => {
@@ -100,6 +137,7 @@ function GatewayForm({ initial, canEdit }: { initial: PaymentGateway; canEdit: b
               );
               if (saved?.data) {
                 setCurrent(saved.data);
+                setEditing(false);
                 setKeySecret("");
                 setWebhookSecret("");
               }
@@ -113,13 +151,14 @@ function GatewayForm({ initial, canEdit }: { initial: PaymentGateway; canEdit: b
                 <Field label="Key Secret" hint={own ? "Leave empty to keep the saved secret." : undefined}>
                   <input type="password" value={keySecret} onChange={(e) => setKeySecret(e.target.value)} maxLength={200} required={!own} autoComplete="new-password" />
                 </Field>
-                <Field label="Webhook secret" hint={current.has_webhook_secret ? "Saved. Leave empty to keep it." : "Confirms payments even if the customer closes the page."}>
+                <Field label="Webhook secret word" hint={current.has_webhook_secret ? "Saved. Leave empty to keep it." : "The secret word from step 2. It confirms payments even if the shopper closes the page."}>
                   <input type="password" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} maxLength={200} autoComplete="new-password" />
                 </Field>
               </div>
               {canEdit && (
                 <div className="order-sheet-actions">
                   <button className="primary" disabled={action.busy}>{own ? "Update" : "Connect Razorpay"}</button>
+                  {!own && onBack && <button type="button" onClick={onBack} disabled={action.busy}>Back</button>}
                   {own && (
                     <ConfirmButton
                       message="Customers will only be able to pay cash on delivery until you connect Razorpay again."

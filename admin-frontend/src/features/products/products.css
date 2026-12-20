@@ -32,7 +32,7 @@
 .product-editor .attribute-picker .field-error, .product-editor .attribute-picker-success { display: block; margin-top: 4px; font-size: 11px; line-height: 1.3; }
 .product-editor .attribute-picker-success { color: var(--ok); }
 .product-editor .product-form > .status { grid-column: 1 / -1; }
-.product-editor .product-form-actions { grid-column: 1 / -1; position: sticky; bottom: 8px; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px var(--shadow); padding: 8px 12px; }
+.product-editor .product-form-actions { grid-column: 1 / -1; position: static; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px var(--shadow); padding: 8px 12px; }
 .product-editor .product-new-previews { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; padding-block: 3px; }
 .product-editor .product-new-preview { flex: 0 0 126px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
 .product-editor .product-new-preview:first-child span { color: var(--accent); font-weight: 600; }

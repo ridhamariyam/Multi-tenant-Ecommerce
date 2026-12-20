@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import SupportWhatsApp from "./SupportWhatsApp";
 
 /** Ecommee's support WhatsApp (the same number as Billing's "Questions? Call …"). */
 export const ECOMMEE_SUPPORT_WHATSAPP = "https://wa.me/919037206737";
@@ -18,9 +19,7 @@ export default function DesignManagedNote({ what }: { what?: string }) {
       </p>
       <div className="design-managed-actions">
         <Link className="btn primary" to="/design">Open Store design</Link>
-        <a className="btn whatsapp-button" href={ECOMMEE_SUPPORT_WHATSAPP} target="_blank" rel="noreferrer">
-          Message us on WhatsApp
-        </a>
+        <SupportWhatsApp className="btn whatsapp-button" label="Message us on WhatsApp" message="Hi Ecommee, I'd like a change to my store's design." />
       </div>
     </div>
   );

@@ -1,3 +1,9 @@
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { getStore } from "../../api/platform";
+import { useOptionalAuth } from "../../auth/AuthContext";
+import type { Store } from "../../types/platform";
+
 /** Ecommee's support line (priority support on every plan). */
 export const SUPPORT_WHATSAPP = "919037206737";
 
@@ -5,9 +11,67 @@ export function supportLink(message = "Hi Ecommee, I need help with my store.", 
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-/** "WhatsApp support": opens a chat with the Ecommee team, with a message ready to send. */
+export interface SupportDetails {
+  store?: string | null;
+  storeAddress?: string | null;
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  page?: string | null;
+}
+
+/** The message plus who is asking: store, its address, the client's name, email and phone, and the page. */
+export function withSupportDetails(message: string, details: SupportDetails): string {
+  const lines = [
+    ["Store", details.store],
+    ["Store address", details.storeAddress],
+    ["Name", details.name],
+    ["Email", details.email],
+    ["Phone", details.phone],
+    ["Page", details.page],
+  ].filter(([, value]) => !!value).map(([label, value]) => `${label}: ${value}`);
+  return lines.length ? `${message}\n\n${lines.join("\n")}` : message;
+}
+
+// One store lookup per open store, shared by every support button on the screen.
+const storeLookups = new Map<string, Promise<Store | null>>();
+function lookupStore(tenantId: string): Promise<Store | null> {
+  if (!storeLookups.has(tenantId)) {
+    storeLookups.set(tenantId, getStore().then((response) => response.data ?? null).catch(() => {
+      storeLookups.delete(tenantId);
+      return null;
+    }));
+  }
+  return storeLookups.get(tenantId)!;
+}
+
+/** Who is asking for help, for the support message: the open store and the signed-in client. */
+function useSupportDetails(): SupportDetails {
+  const auth = useOptionalAuth();
+  const location = useLocation();
+  const tenantId = auth?.user?.tenant_id ?? null;
+  const [store, setStore] = useState<Store | null>(null);
+  useEffect(() => {
+    if (!tenantId) return;
+    let live = true;
+    void lookupStore(tenantId).then((found) => { if (live) setStore(found); });
+    return () => { live = false; };
+  }, [tenantId]);
+  const person = auth?.merchant ?? auth?.user ?? null;
+  return {
+    store: store?.name,
+    storeAddress: store?.url,
+    name: person?.name ?? auth?.user?.name,
+    email: person?.email ?? auth?.user?.email,
+    phone: person?.phone ?? auth?.user?.phone,
+    // The full link to the screen they are on (the router path is part of it).
+    page: auth && typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}` : location.pathname,
+  };
+}
+
+/** "WhatsApp support": opens a chat with the Ecommee team, with a message ready to send that says who is asking. */
 export default function SupportWhatsApp({
-  message,
+  message = "Hi Ecommee, I need help with my store.",
   label = "WhatsApp support",
   className = "btn",
   number,
@@ -20,10 +84,11 @@ export default function SupportWhatsApp({
   /** Only the WhatsApp icon (the header); the label becomes its name and tooltip. */
   iconOnly?: boolean;
 }) {
+  const details = useSupportDetails();
   return (
     <a
       className={`${className} support-whatsapp`}
-      href={supportLink(message, number || SUPPORT_WHATSAPP)}
+      href={supportLink(withSupportDetails(message, details), number || SUPPORT_WHATSAPP)}
       target="_blank"
       rel="noopener noreferrer"
       {...(iconOnly && { "aria-label": label, title: label })}

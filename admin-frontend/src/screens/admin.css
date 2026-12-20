@@ -605,3 +605,16 @@ input, select, textarea { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .notification-toast { animation: none; } }
 /* Phones: only the newest pop-up, so it never covers the page. */
 @media (max-width: 640px) { .notification-toasts .notification-toast:nth-child(n+2) { display: none; } }
+
+/* Forms stay still (20 Dec 2026): a pop-up form sits at a fixed spot near the top and only grows
+   downwards (centred, it jumped each time a field or message appeared); the coupon form keeps one
+   height with its buttons fixed at the bottom; scrollbars never push the layout sideways. */
+html { scrollbar-gutter: stable; }
+.modal-backdrop:has(form) { align-items: flex-start; padding-top: max(5vh, 16px); }
+.modal:has(form) .modal-body, .coupon-form-content { scrollbar-gutter: stable; }
+.modal-backdrop:has(.coupon-form) { align-items: flex-start; padding-top: max(4vh, 16px); }
+.modal:has(.coupon-form) { height: min(760px, calc(100dvh - 8vh)); }
+@media (max-width: 540px) {
+  .modal-backdrop:has(form), .modal-backdrop:has(.coupon-form) { padding-top: 8px; }
+  .modal:has(.coupon-form) { height: calc(100dvh - 16px); }
+}
