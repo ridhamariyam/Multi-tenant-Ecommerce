@@ -7,17 +7,18 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.auth.constants import UserRole
 from app.core.config import get_settings
 from app.payments import gateway as gateway_module
 from app.payments import razorpay
 from app.payments.gateway import PaymentGatewayAccount
+from tests.conftest import headers_for
 from tests.orders.conftest import address_payload
 from tests.payments.conftest import (
     CART,
     CHECKOUT,
     GATEWAY_ORDER_ID,
     GATEWAY_PAYMENT_ID,
-    KEY_SECRET,
     PAYMENTS,
     WEBHOOK,
     checkout,
@@ -97,6 +98,47 @@ async def test_a_wrong_key_id_or_missing_secret_is_refused(client, own_brand, ad
 async def test_staff_cannot_change_the_payment_account(client, own_brand, staff_headers):
     response = await _connect(client, staff_headers)
     assert response.status_code == 403
+
+
+async def test_staff_with_settings_rights_still_cannot_touch_payment_keys(
+    client, session, own_brand, admin_headers, tenant, make_user
+):
+    """Payment keys decide where shoppers' money goes: only the store owner (admin)."""
+    assert (await _connect(client, admin_headers)).status_code == 200
+    staff = await make_user(tenant=tenant, email="manager@zeen.com", role=UserRole.STAFF.value)
+    staff.permissions = ["settings.view", "settings.manage"]
+    await session.commit()
+    manager = headers_for(staff)
+
+    changed = await _connect(client, manager, key_id="rzp_live_Somebody9999")
+    removed = await client.delete(SETTINGS, headers=manager)
+    started = await client.post(f"{SETTINGS}/oauth/start", headers=manager)
+
+    assert (changed.status_code, removed.status_code, started.status_code) == (403, 403, 403)
+    account = await session.scalar(select(PaymentGatewayAccount))
+    await session.refresh(account)
+    assert account.key_id == BRAND_KEY and account.is_enabled
+
+
+async def test_another_store_never_sees_or_changes_this_stores_keys(
+    client, other_client, session, own_brand, admin_headers, other_admin_headers
+):
+    assert (await _connect(client, admin_headers)).status_code == 200
+
+    seen = await other_client.get(SETTINGS, headers=other_admin_headers)
+    assert seen.status_code == 200
+    assert seen.json()["data"]["key_id"] != BRAND_KEY
+    assert BRAND_SECRET not in seen.text and BRAND_WEBHOOK_SECRET not in seen.text
+
+    # Its own connect writes its own row; this store's stays as it was.
+    await _connect(other_client, other_admin_headers, key_id="rzp_live_OtherStore777")
+    mine = await client.get(SETTINGS, headers=admin_headers)
+    assert mine.json()["data"]["key_id"] == BRAND_KEY
+    # And an admin token for one store can't be used on the other store's address.
+    crossed = await other_client.put(
+        SETTINGS, json={"key_id": "rzp_live_Crossed0001", "key_secret": "x"}, headers=admin_headers
+    )
+    assert crossed.status_code in (401, 403, 404)
 
 
 async def test_the_brands_own_keys_are_used_for_its_payments(

@@ -42,12 +42,13 @@ function nextStep(integration: Integration) {
 // Read-only: credentials live in the backend's environment, never in this app.
 function IntegrationsSection() {
   const list = useApi(() => listIntegrations(), []);
-  const { can } = useAuth();
+  const { can, isAdmin } = useAuth();
   return (
     <div className="integrations-page">
       <PageHeader title="Integrations" subtitle="External services and their setup progress" />
       <p className="muted integrations-intro">Shared services are configured by the Ecommee platform; connect your own accounts (Razorpay, Shiprocket) from their settings screens. Status shows setup progress, not a verified live connection.</p>
-      <PaymentGatewayPanel canEdit={can(P.settingsManage)} />
+      {/* Payment keys decide where shoppers' money goes: the store owner only. */}
+      <PaymentGatewayPanel canEdit={isAdmin} />
       <OrderSheetPanel canEdit={can(P.settingsManage)} />
       <div className="panel integrations-table-panel">
         <DataTable

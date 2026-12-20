@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.dependencies import AUDITED
-from app.auth.dependencies import require_permission
+from app.auth.dependencies import require_admin, require_permission
 from app.auth.permissions import Permission
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -100,7 +100,8 @@ async def put_gateway(
     data: GatewayUpdate,
     tenant: CurrentTenant,
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
+    # Where shoppers' money goes: the store owner (admin) only, never staff.
+    user: User = Depends(require_admin),
 ) -> ApiResponse[GatewayRead]:
     # Until Razorpay approves Ecommee as a Technology Partner ("Connect with
     # Razorpay"), merchants don't enter API keys: the team does, from the super
@@ -127,7 +128,8 @@ async def put_gateway(
 async def delete_gateway(
     tenant: CurrentTenant,
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
+    # Where shoppers' money goes: the store owner (admin) only, never staff.
+    user: User = Depends(require_admin),
 ) -> ApiResponse[GatewayRead]:
     if not get_settings().merchant_razorpay_keys:
         raise PermissionDeniedError(
@@ -155,7 +157,8 @@ class OAuthStart(BaseModel):
 @router.post("/oauth/start", response_model=ApiResponse[OAuthStart], summary="Start Connect with Razorpay (switched off until partner approval)")
 async def oauth_start(
     tenant: CurrentTenant,
-    user: User = Depends(require_permission(Permission.SETTINGS_MANAGE)),
+    # Where shoppers' money goes: the store owner (admin) only, never staff.
+    user: User = Depends(require_admin),
 ) -> ApiResponse[OAuthStart]:
     from urllib.parse import urlencode
 
