@@ -5,9 +5,10 @@ address as the code (…/register?ref=yourbrand). A brand that registers with
 it is recorded against the referrer (never the referrer itself, nor another
 brand of the same owner).
 
-The reward is settled by a scheduler job (settle):
-- earned once the referred brand has a plan payment older than the 7-day
-  refund window that was not refunded;
+The reward is settled by a scheduler job (settle, every 10 minutes):
+- earned as soon as the referred brand has paid its setup fee (at sign-up,
+  or recorded by the team). Setup fees are not refundable, so a later refund
+  of the referred brand's month does not take the reward back;
 - given when the referrer is on a paid, active plan: a brand paying by
   recorded (manual) payments has its paid period extended by one month; a
   brand on Razorpay Subscriptions gets one month of its plan price refunded
@@ -30,7 +31,6 @@ from app.subscriptions.service import add_period
 
 logger = logging.getLogger(__name__)
 
-HOLD = timedelta(days=7)  # the referred payment must outlive the refund window
 RAZORPAY_LOOKBACK = timedelta(days=40)  # a free month comes out of a charge this recent
 REASON = "Referral reward: one month free"
 
@@ -64,22 +64,24 @@ async def _refunded(session: AsyncSession, payment: PlanPayment) -> int:
 
 
 async def _earn(session: AsyncSession, reward: ReferralReward, now: datetime) -> bool:
-    payments = (
-        await session.scalars(
-            select(PlanPayment)
+    """Earned once the referred brand has paid its setup fee (not refundable), at sign-up or by hand."""
+    paid = await session.scalar(
+        select(BrandSubscription.setup_fee_paid_at).where(BrandSubscription.tenant_id == reward.referred_tenant_id)
+    )
+    if paid is None:
+        paid = await session.scalar(
+            select(PlanPayment.paid_at)
             .where(
                 PlanPayment.tenant_id == reward.referred_tenant_id,
-                PlanPayment.kind == PaymentKind.PLAN.value,
-                PlanPayment.paid_at <= now - HOLD,
+                (PlanPayment.setup_fee_amount > 0) | (PlanPayment.kind == PaymentKind.SETUP_FEE.value),
             )
             .order_by(PlanPayment.paid_at)
+            .limit(1)
         )
-    ).all()
-    for payment in payments:
-        if await _refunded(session, payment) == 0:
-            reward.status, reward.earned_at = "earned", now
-            return True
-    return False
+    if paid is None or paid > now:
+        return False
+    reward.status, reward.earned_at = "earned", now
+    return True
 
 
 async def _give(session: AsyncSession, reward: ReferralReward, now: datetime) -> bool:

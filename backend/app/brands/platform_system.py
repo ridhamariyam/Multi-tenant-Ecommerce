@@ -32,7 +32,7 @@ EXPECTED_JOBS = {
     "shipment-sync": 900,
     "expire-carts": 3600,
     "review-requests": 3600,
-    "referrals": 3600,
+    "referrals": 600,
     "partner-earnings": 3600,
     "missed-payments": 3600,
     "billing-reconcile": 600,

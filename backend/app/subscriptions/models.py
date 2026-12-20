@@ -460,7 +460,7 @@ class ReferralReward(IdMixin, TimestampMixin, Base):
     """One brand that signed up with another brand's referral link.
 
     signed_up: the referred brand registered with the link.
-    earned: it paid for a plan and kept the payment for the 7-day refund window.
+    earned: it paid its setup fee (not refundable).
     given: the referrer got its free month (its paid period extended by a
     month, or, on Razorpay, one month of its latest charge refunded).
     Spans two brands, so it is not tenant-scoped.
