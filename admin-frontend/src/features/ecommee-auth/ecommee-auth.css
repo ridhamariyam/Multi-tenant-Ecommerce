@@ -72,6 +72,15 @@
 }
 .eauth input:focus, .eauth select:focus, .eauth textarea:focus { outline: none; border-color: var(--e-ink); box-shadow: 0 0 0 3px rgb(201 160 67 / 0.35); }
 .eauth input[aria-invalid="true"] { border-color: #b3261e; }
+.eauth .pw-wrap { position: relative; }
+.eauth .pw-wrap input { padding-right: 68px; }
+.eauth .pw-reveal {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+  min-height: 0; padding: 6px 10px; border: none; border-radius: 8px;
+  background: transparent; color: var(--e-ink); font: 700 14px/1 var(--e-font-body), system-ui, sans-serif;
+  cursor: pointer;
+}
+.eauth .pw-reveal:hover { background: rgb(201 160 67 / 0.14); }
 
 /* Buttons: ink navy, as on the website. */
 .eauth button.primary, .eauth .eauth-primary {

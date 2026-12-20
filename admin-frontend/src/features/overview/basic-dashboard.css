@@ -54,3 +54,58 @@
 .basic-best-fill { height: 100%; border-radius: 5px; background: #00b894; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* --- One screen, every device (2026-12-20): Home never scrolls. --- */
+.basic-dashboard { gap: 14px; }
+.basic-dashboard-head h2 { font-size: 1.5rem; }
+.basic-razorpay { padding: 12px 16px; }
+.basic-razorpay h3 { margin: 0; font-size: 1rem; }
+.basic-tiles { gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.basic-tile a { gap: 4px; padding: 14px 16px; }
+.basic-tile a::before { display: none; }
+.basic-tile-label { font-size: 13px; }
+.basic-tile-value { font-size: 1.6rem; }
+.basic-charts { gap: 12px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.basic-charts .panel { margin: 0; padding: 16px 18px; }
+.basic-chart h3 { font-size: 15px; margin: 0 0 6px; }
+.basic-chart-total { font-size: 1.05rem; margin: 0 0 8px; }
+.basic-chart-empty { font-size: 13px; }
+
+.basic-status-bar { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--line); margin-bottom: 12px; }
+.basic-status-bar span { display: block; min-width: 4px; }
+.basic-status .basic-legend { grid-template-columns: 1fr; gap: 6px; min-width: 0; }
+.basic-status .basic-legend li { grid-template-columns: 12px 1fr auto; font-size: 14px; }
+.basic-status .basic-swatch { width: 12px; height: 12px; }
+.basic-best { gap: 10px; }
+.basic-best li { font-size: 14px; }
+
+/* Tablets and phones: two numbers a row, charts stacked; the status list in two columns to save height. */
+@media (max-width: 900px) {
+  .basic-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .basic-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .basic-chart-sales { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .basic-dashboard { gap: 12px; }
+  .basic-dashboard-head h2 { font-size: 1.3rem; }
+  .basic-dashboard-head p { font-size: 14px; }
+  .basic-tile a { padding: 12px 14px; }
+  .basic-tile-value { font-size: 1.35rem; }
+  .basic-charts { grid-template-columns: 1fr; gap: 12px; }
+  .basic-charts .panel { padding: 14px 16px; }
+  .basic-status .basic-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+}
+
+/* Phones: one chart at a time behind three tabs, so Home stays on one screen. */
+.basic-chart-tabs { display: none; }
+@media (max-width: 640px) {
+  .basic-dashboard-head p { display: none; }
+  .basic-chart-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel, #fff); border: 1px solid var(--line); }
+  .basic-chart-tabs button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .basic-chart-tabs button[aria-pressed="true"] { background: var(--e-night, #001462); color: #fff; }
+  .basic-charts > [data-chart] { display: none; }
+  .basic-charts[data-view="sales"] > [data-chart="sales"],
+  .basic-charts[data-view="status"] > [data-chart="status"],
+  .basic-charts[data-view="best"] > [data-chart="best"] { display: block; }
+  .basic-charts .panel { min-height: 236px; }
+}

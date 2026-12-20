@@ -3,14 +3,18 @@ import { getSetup } from "../../api/setup";
 import type { Setup, SetupItem } from "../../api/setup";
 import PageHeader from "../../components/common/PageHeader";
 import { useApi } from "../../hooks/useApi";
+import { usePlanState } from "../billing/PlanGate";
+import StoreProgress from "../lifecycle/StoreProgress";
 import "./setup.css";
 
 /** Everything the store needs to take real orders, each with the screen that completes it. */
 export default function SetupSection() {
   const setup = useApi(getSetup, []);
+  const { billing } = usePlanState();
   return (
     <div className="setup-page">
       <PageHeader title="Setup checklist" subtitle="Everything your store needs to take real orders" />
+      {billing && !billing.exempt && <StoreProgress />}
       {setup.error && <div className="status status-error" role="alert">{setup.error}</div>}
       {!setup.data && !setup.error && <div className="state">Loading…</div>}
       {setup.data && <Checklist data={setup.data} />}

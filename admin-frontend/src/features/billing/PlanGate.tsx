@@ -67,7 +67,8 @@ export default function PlanGate({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {billing && !billing.paused && inSetup && (
+      {/* Home shows the store's stage in its own line; the banner would say it twice there. */}
+      {billing && !billing.paused && inSetup && pathname !== "/" && (
         <div className="plan-banner" role="status">
           <span>Your store is being set up. You&apos;ll review it before paying the first month.</span>
         </div>

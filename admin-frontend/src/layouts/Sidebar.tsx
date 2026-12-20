@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { useFlags } from "../flags/FlagsContext";
 import { hasFeature, isBasic } from "../features/billing/basic";
@@ -44,15 +44,11 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
           <NavIcon path={item.path} /><span>{item.label}</span>
         </NavLink>
       ))}
-      {ready && basic && locked.length > 0 && (
-        <div>
-          <div className="nav-group">Available on Pro</div>
-          {locked.map((item) => (
-            <NavLink key={item.path} to={item.path} onClick={onNavigate} className={({ isActive }) => `nav-locked${isActive ? " active" : ""}`}>
-              <NavIcon path={item.path} /><span>{item.label}</span><LockIcon />
-            </NavLink>
-          ))}
-        </div>
+      {/* Pro's screens as one entry (the plan page lists them), so the menu fits the screen without scrolling. */}
+      {ready && basic && locked.length > 0 && isAdmin && !!brandId && (
+        <Link to="/billing" onClick={onNavigate} className="nav-locked nav-pro">
+          <NavIcon path="pro" /><span>More on Pro</span><LockIcon />
+        </Link>
       )}
       {ready && !basic && NAV_GROUPS.map((group) => {
         // An extra the store doesn't have is hidden; a Pro screen it doesn't have shows locked.

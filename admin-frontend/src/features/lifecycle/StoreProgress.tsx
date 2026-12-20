@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { getLifecycle, requestChange } from "../../api/lifecycle";
 import type { MerchantLifecycle } from "../../api/lifecycle";
 import StatusMessage from "../../components/common/StatusMessage";
@@ -14,6 +15,18 @@ export default function StoreProgress() {
   const life = useApi(getLifecycle, []);
   if (!life.data || life.data.stage === "LIVE") return null;
   return <Progress data={life.data} reload={life.reload} />;
+}
+
+/** Home: where the store is, in one line, linking to the full progress under Settings › Setup checklist. */
+export function StoreStatusLine() {
+  const life = useApi(getLifecycle, []);
+  if (!life.data || life.data.stage === "LIVE") return null;
+  return (
+    <p className="store-status-line" role="status">
+      <span>Your store: <strong>{life.data.stage_label}</strong></span>
+      <Link to="/setup">See progress</Link>
+    </p>
+  );
 }
 
 const SIMPLE: Record<string, string> = {

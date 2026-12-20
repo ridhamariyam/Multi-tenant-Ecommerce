@@ -100,8 +100,6 @@ export interface BasicEntry extends NavItem {
 // Each entry and tab keeps the permission of the matching NAV_GROUPS item.
 export const BASIC_NAV: BasicEntry[] = [
   { path: "/", label: "Home", permission: P.dashboard },
-  // Its own menu entry, not a card or tab on Home (2026-12-19: keep the dashboard simple).
-  { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
   {
     path: "/orders", label: "Orders", permission: P.ordersView,
     tabs: [
@@ -137,6 +135,15 @@ export const BASIC_NAV: BasicEntry[] = [
   },
   { path: "/delivery", label: "Delivery", permission: P.settingsView },
   { path: "/billing", label: "Plan & billing", adminOnly: true, brandOnly: true },
+  // Settings and Profile in plain sight (2026-12-20); the setup checklist lives under Settings, not as its own entry.
+  {
+    path: "/settings", label: "Settings",
+    tabs: [
+      { path: "/settings", label: "Settings" },
+      { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
+    ],
+  },
+  { path: "/profile", label: "Profile" },
 ];
 
 /** Pro's screens, listed on Basic with a lock: they open "Available on Pro". */

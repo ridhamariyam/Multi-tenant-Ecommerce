@@ -1,6 +1,6 @@
 import { isBasic } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
-import StoreProgress from "../lifecycle/StoreProgress";
+import { StoreStatusLine } from "../lifecycle/StoreProgress";
 import BasicDashboard from "./BasicDashboard";
 import DashboardOverview from "./DashboardOverview";
 
@@ -10,7 +10,8 @@ export default function Home() {
   if (!ready) return <p className="state" role="status">Loading…</p>;
   return (
     <>
-      {billing && !billing.exempt && <StoreProgress />}
+      {/* The full progress card is under Settings › Setup checklist; Home keeps one line. */}
+      {billing && !billing.exempt && <StoreStatusLine />}
       {isBasic(billing) ? <BasicDashboard /> : <DashboardOverview />}
     </>
   );

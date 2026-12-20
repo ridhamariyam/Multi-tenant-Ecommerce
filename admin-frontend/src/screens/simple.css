@@ -22,9 +22,9 @@
 .admin-header { flex-wrap: nowrap; gap: 10px; min-height: 56px; }
 .admin-header .header-location { order: 0; flex: 1 1 auto; min-width: 0; margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; }
 .admin-header .header-location strong { font-weight: 700; }
-.admin-header .header-support { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #25d366; color: #fff; }
+.admin-header .header-support { display: inline-flex; align-items: center; justify-content: center; gap: 0; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 0; background: #25d366; color: #fff; flex: 0 0 40px; }
 .admin-header .header-support:hover { background: #1faa59; color: #fff; }
-.admin-header .header-support svg { width: 20px; height: 20px; }
+.admin-header .header-support svg { display: block; width: 20px; height: 20px; margin: 0; }
 
 /* ---------------------------------------------------------------- filters */
 .simple-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getDashboardOverview } from "../../api/dashboard";
 import { getPaymentGateway } from "../../api/payments";
@@ -29,7 +30,7 @@ const STATUSES = [
   { key: "cancelled", label: "Cancelled", color: "#8c3341" },
 ] as const;
 
-/** Home on Basic: a few big numbers and three simple charts. */
+/** Home on Basic: four big numbers and three small charts, all on one screen. */
 export default function BasicDashboard() {
   const { can, merchant, user } = useAuth();
   const days = lastSevenDays();
@@ -39,6 +40,8 @@ export default function BasicDashboard() {
   const best = useApi(() => getReport<ProductSale[]>("sales-by-product", range), [range.start_date, range.end_date]);
   const canPayments = can(P.settingsView);
   const gateway = useApi(() => (canPayments ? getPaymentGateway() : Promise.reject(new Error("no access"))), [canPayments]);
+  // Phones show one chart at a time (tabs), so Home fits the screen; wider screens show all three.
+  const [view, setView] = useState<"sales" | "status" | "best">("sales");
   const first = (merchant?.name ?? user?.name ?? "").trim().split(/\s+/)[0];
   const d = overview.data;
   const attention = d?.insights?.attention;
@@ -59,10 +62,7 @@ export default function BasicDashboard() {
 
       {gateway.data && !gateway.data.connected && (
         <section className="basic-razorpay" aria-labelledby="basic-razorpay-title">
-          <div>
-            <h3 id="basic-razorpay-title">Accept UPI and card payments</h3>
-            <p>Connect your Razorpay account so shoppers can pay online. The money goes straight to your bank.</p>
-          </div>
+          <h3 id="basic-razorpay-title">Accept UPI and card payments</h3>
           <Link className="btn primary" to="/online-payments">Connect Razorpay</Link>
         </section>
       )}
@@ -82,16 +82,22 @@ export default function BasicDashboard() {
         </ul>
       )}
 
-      <div className="basic-charts">
-        <section className="panel basic-chart basic-chart-wide" aria-labelledby="basic-sales-title">
+      {/* Sized to fit one screen on every device: no page scroll on Home. */}
+      <div className="basic-chart-tabs" role="group" aria-label="Chart">
+        {([["sales", "Sales"], ["status", "Orders"], ["best", "Best sellers"]] as const).map(([key, text]) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{text}</button>
+        ))}
+      </div>
+      <div className="basic-charts" data-view={view}>
+        <section className="panel basic-chart basic-chart-sales" data-chart="sales" aria-labelledby="basic-sales-title">
           <h3 id="basic-sales-title">Sales, last 7 days</h3>
           {sales.data ? <SalesBars days={days} report={sales.data} /> : <p className="state">{sales.error ? "Sales couldn't load." : "Loading…"}</p>}
         </section>
-        <section className="panel basic-chart" aria-labelledby="basic-status-title">
+        <section className="panel basic-chart" data-chart="status" aria-labelledby="basic-status-title">
           <h3 id="basic-status-title">Orders by status</h3>
-          {d ? <StatusDonut counts={d.orders} /> : <p className="state">Loading…</p>}
+          {d ? <StatusBar counts={d.orders} /> : <p className="state">Loading…</p>}
         </section>
-        <section className="panel basic-chart" aria-labelledby="basic-best-title">
+        <section className="panel basic-chart basic-chart-best" data-chart="best" aria-labelledby="basic-best-title">
           <h3 id="basic-best-title">Best sellers, last 7 days</h3>
           {best.data ? <BestSellers rows={best.data} /> : <p className="state">{best.error ? "Best sellers couldn't load." : "Loading…"}</p>}
         </section>
@@ -106,7 +112,7 @@ function SalesBars({ days, report }: { days: string[]; report: SalesReport }) {
   const [ref, measured] = useElementWidth<HTMLDivElement>(700);
   const max = Math.max(1, ...points.map((p) => p.revenue));
   // Drawn at the real width and a fixed height, so text stays its normal size on any screen.
-  const W = Math.max(280, measured), H = 200, top = 24, bottom = 28, gap = Math.min(18, W / 30);
+  const W = Math.max(260, measured), H = 150, top = 22, bottom = 26, gap = Math.min(18, W / 30);
   const slot = W / points.length;
   const bar = slot - gap;
   const total = points.reduce((sum, p) => sum + p.revenue, 0);
@@ -141,25 +147,18 @@ function SalesBars({ days, report }: { days: string[]; report: SalesReport }) {
   );
 }
 
-function StatusDonut({ counts }: { counts: Record<string, number> }) {
+/** Orders by status as one bar split by colour, with each count beside its colour. */
+function StatusBar({ counts }: { counts: Record<string, number> }) {
   const rows = STATUSES.map((s) => ({ ...s, count: counts[s.key] ?? 0 }));
   const total = rows.reduce((sum, r) => sum + r.count, 0);
-  const R = 70, stroke = 26, C = 2 * Math.PI * R;
-  let offset = 0;
   return (
-    <div className="basic-donut">
-      <svg viewBox="0 0 180 180" role="img" aria-label={`${total} orders by status`}>
-        <circle cx="90" cy="90" r={R} className="basic-donut-track" strokeWidth={stroke} fill="none" />
-        {total > 0 && rows.filter((r) => r.count > 0).map((r) => {
-          const length = (C * r.count) / total;
-          const seg = <circle key={r.key} cx="90" cy="90" r={R} fill="none" stroke={r.color} strokeWidth={stroke}
-            strokeDasharray={`${Math.max(0, length - 2)} ${C}`} strokeDashoffset={-offset} transform="rotate(-90 90 90)"><title>{`${r.label}: ${r.count}`}</title></circle>;
-          offset += length;
-          return seg;
-        })}
-        <text x="90" y="88" textAnchor="middle" className="basic-donut-total">{total}</text>
-        <text x="90" y="108" textAnchor="middle" className="basic-donut-caption">orders</text>
-      </svg>
+    <div className="basic-status">
+      <p className="basic-chart-total"><strong>{total}</strong> <span className="muted">{total === 1 ? "order" : "orders"}</span></p>
+      <div className="basic-status-bar" role="img" aria-label={`${total} orders by status`}>
+        {total > 0 && rows.filter((r) => r.count > 0).map((r) => (
+          <span key={r.key} style={{ flexGrow: r.count, background: r.color }} title={`${r.label}: ${r.count}`} />
+        ))}
+      </div>
       <ul className="basic-legend" aria-label="Orders by status">
         {rows.map((r) => (
           <li key={r.key}><span className="basic-swatch" style={{ background: r.color }} aria-hidden="true" /><span>{r.label}</span><strong>{r.count}</strong></li>
@@ -170,7 +169,7 @@ function StatusDonut({ counts }: { counts: Record<string, number> }) {
 }
 
 function BestSellers({ rows }: { rows: ProductSale[] }) {
-  const top = rows.slice(0, 5);
+  const top = rows.slice(0, 3);
   if (!top.length) return <p className="muted">No sales yet in the last 7 days.</p>;
   const max = Math.max(1, ...top.map((r) => Number(r.net_sales)));
   return (

@@ -10,13 +10,14 @@ import { formatDate, formatMoney, label } from "../utils/formatters";
 type Category = "Orders" | "Sales" | "Alerts";
 type Tab = "All" | Category;
 interface Notice { id: string; category: Category; title: string; detail: string; to: string; timestamp: string; observed?: boolean }
-interface Saved { read: string[]; observed: Record<string, string> }
+interface Saved { read: string[]; observed: Record<string, string>; seen?: string[] }
 const tabs: Tab[] = ["All", "Orders", "Sales", "Alerts"];
 
 function loadSaved(key: string): Saved {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "null");
-    return { read: Array.isArray(value?.read) ? value.read.filter((id: unknown) => typeof id === "string") : [], observed: value?.observed && typeof value.observed === "object" ? value.observed : {} };
+    const ids = (list: unknown) => (Array.isArray(list) ? list.filter((id: unknown): id is string => typeof id === "string") : []);
+    return { read: ids(value?.read), observed: value?.observed && typeof value.observed === "object" ? value.observed : {}, seen: Array.isArray(value?.seen) ? ids(value.seen) : undefined };
   } catch { return { read: [], observed: {} }; }
 }
 function save(key: string, value: Saved) {
@@ -60,7 +61,48 @@ function NotificationBell({ storageKey }: { storageKey: string }) {
       return next;
     });
   };
+  const [toasts, setToasts] = useState<Notice[]>([]);
+  const allowed = useCallback((permission: string) => isAdmin || can(permission), [isAdmin, can]);
+  // Live alerts: while the dashboard is open it checks every 45 seconds (and when the tab comes back into view).
+  // Anything new since the last check pops up for a few seconds and lights the bell; the first check on this
+  // browser only remembers what is already there, so old orders never pop up.
+  useEffect(() => {
+    if (!allowed(P.dashboard)) return;
+    let stopped = false;
+    const check = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const response = await getDashboardOverview();
+        if (stopped) return;
+        const stored = loadSaved(storageKey);
+        const notices = noticesFrom(response.data, allowed, stored.observed);
+        const ids = notices.map((notice) => notice.id);
+        const fresh = stored.seen ? notices.filter((notice) => !stored.seen!.includes(notice.id)) : [];
+        save(storageKey, { ...stored, seen: [...new Set([...(stored.seen ?? []), ...ids])].slice(-1000) });
+        setUnread(notices.filter((notice) => !stored.read.includes(notice.id)).length);
+        if (fresh.length) setToasts((current) => [...fresh.slice(0, 3), ...current].slice(0, 3));
+      } catch { /* A failed check is retried at the next one. */ }
+    };
+    void check();
+    const timer = window.setInterval(check, 45_000);
+    const onVisible = () => { if (document.visibilityState === "visible") void check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [storageKey, allowed]);
+  useEffect(() => {
+    if (!toasts.length) return;
+    const timer = window.setTimeout(() => setToasts((current) => current.slice(0, -1)), 9000);
+    return () => window.clearTimeout(timer);
+  }, [toasts]);
   return <div className="header-notification-anchor">
+    {toasts.length > 0 && <div className="notification-toasts" role="status" aria-live="polite">
+      {toasts.map((notice) => <div key={notice.id} className={`notification-toast notification-toast-${notice.category.toLowerCase()}`}>
+        <span className={`notification-category notification-category-${notice.category.toLowerCase()}`} aria-hidden="true">{notice.category === "Orders" ? "▤" : notice.category === "Sales" ? "₹" : "!"}</span>
+        <span className="notification-toast-copy"><strong>{notice.title}</strong><span>{notice.detail}</span></span>
+        <Link className="notification-toast-view" to={notice.to} onClick={() => { markRead([notice.id]); setToasts((current) => current.filter((item) => item.id !== notice.id)); }}>View</Link>
+        <button type="button" className="notification-toast-close" aria-label="Dismiss" onClick={() => setToasts((current) => current.filter((item) => item.id !== notice.id))}>×</button>
+      </div>)}
+    </div>}
     <button type="button" ref={trigger} className="header-notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} title="Notifications" aria-haspopup="dialog" aria-expanded={open} onClick={() => open ? close() : setOpen(true)}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4 M12 2V1" /></svg>
       {unread > 0 && <span className="notification-bell-dot" aria-hidden="true" />}
@@ -126,7 +168,7 @@ function NotificationDialog({ onClose, trigger, children }: { onClose: () => voi
 
 function NotificationHeading({ titleId, onClose, onRefresh, loading = false }: { titleId: string; onClose: () => void; onRefresh?: () => void; loading?: boolean }) {
   return <div className="notification-heading">
-    <div><span className="notification-eyebrow">ECOMME WORKSPACE</span><h2 id={titleId}>Notifications</h2></div>
+    <div><span className="notification-eyebrow">ECOMMEE</span><h2 id={titleId}>Notifications</h2></div>
     <div className="notification-heading-actions">
       {onRefresh && <button type="button" className="notification-refresh" aria-label="Refresh notifications" title={loading ? "Refreshing notifications…" : "Refresh notifications"} aria-busy={loading} disabled={loading} onClick={onRefresh}>
         <svg className={loading ? "refresh-spinning" : undefined} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 7v5h-5 M4 17v-5h5 M6 7a7 7 0 0 1 12-1l2 6 M18 17a7 7 0 0 1-12 1l-2-6" /></svg>
