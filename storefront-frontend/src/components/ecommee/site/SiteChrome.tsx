@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Icon, WhatsAppIcon } from './icons';
+import MobileMenu from './MobileMenu';
 import NavLinks from './NavLinks';
 import { LEGAL, NAV, TEAM_EMAIL, WHATSAPP_LABEL, whatsappLink } from './site';
 import s from './site.module.css';
@@ -44,16 +45,20 @@ export default function SiteChrome({
             <a href={signupUrl} className={`${s.btn} ${s.btnPrimary} ${s.btnSmall} ${s.signUp}`}>
               Sign up
             </a>
-            <a href={whatsappLink()} className={`${s.btn} ${s.btnWaSolid} ${s.btnSmall}`} target="_blank" rel="noopener">
+            <a href={whatsappLink()} className={`${s.btn} ${s.btnWaSolid} ${s.btnSmall}`} target="_blank" rel="noopener" aria-label="WhatsApp us">
               <WhatsAppIcon />
-              <span>
+              <span className={s.waLabel}>
                 WhatsApp<span className={s.wideOnly}> us</span>
               </span>
             </a>
-            <details className={s.menu}>
-              <summary aria-label="Menu">
-                <Icon name="menu" />
-              </summary>
+            <MobileMenu
+              className={s.menu}
+              summary={
+                <summary aria-label="Menu">
+                  <Icon name="menu" />
+                </summary>
+              }
+            >
               <div className={s.menuPanel}>
                 {nav.map(link => (
                   <Link key={link.href} href={link.href}>
@@ -65,7 +70,7 @@ export default function SiteChrome({
                   Sign up: create your store
                 </a>
               </div>
-            </details>
+            </MobileMenu>
           </div>
         </div>
       </header>

@@ -49,7 +49,7 @@ export default function StartWizard() {
   const tenant = user?.tenant_id ?? null;
   const navigate = useNavigate();
 
-  useEffect(() => { rememberReferral(params.toString()); rememberPartnerCode(params.toString()); }, [params]);
+  useEffect(() => { rememberReferral(params.toString()); rememberPartnerCode(params.toString()); rememberPlan(params.toString()); }, [params]);
 
   // Where to start: no account → step 1; account but no brand open → open theirs, or step 2; brand → its sign-up.
   useEffect(() => {
@@ -397,6 +397,19 @@ function DeliveryStep({ answers, save, onDone, onBack }: { answers: Answers; sav
   );
 }
 
+const PLAN_KEY = "ecommee.signupPlan";
+
+/** The website's "Start with Basic" button opens sign-up with ?plan=basic: keep it through account creation. */
+function rememberPlan(search: string): void {
+  const code = new URLSearchParams(search).get("plan")?.trim().toUpperCase();
+  if (code !== "BASIC" && code !== "PRO") return;
+  try { sessionStorage.setItem(PLAN_KEY, code); } catch { /* storage off: nothing preselected */ }
+}
+
+function rememberedPlan(): string {
+  try { return sessionStorage.getItem(PLAN_KEY) ?? ""; } catch { return ""; }
+}
+
 function PlanStep({ app, save, onBack, onSubmitted }: {
   app: Application | null; save: (part: Partial<Answers>, extra?: { plan_code?: string; billing_period?: string }) => Promise<Application>;
   onBack?: () => void; onSubmitted: (a: Application) => void;
@@ -405,7 +418,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [online, setOnline] = useState(false);
   const [setupPaid, setSetupPaid] = useState(false);
-  const [plan, setPlan] = useState<string>(app?.plan_code ?? "");
+  const [plan, setPlan] = useState<string>(app?.plan_code ?? rememberedPlan());
   const [period, setPeriod] = useState<"monthly" | "yearly">(app?.billing_period ?? "monthly");
   const [missing, setMissing] = useState<string[]>([]);
   const { busy, error, errors, run } = useRunner();
