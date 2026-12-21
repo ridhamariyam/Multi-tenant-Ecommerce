@@ -74,6 +74,8 @@ class StorefrontFeaturesRead(BaseModel):
     coupons: bool = False  # coupon field at checkout (Pro)
     abandoned_cart_list: bool = False  # the checkout saves the contact the shopper types (Pro)
     whatsapp_order_requests: bool = False  # "Send order on WhatsApp" saves a WA- request the store confirms
+    # Any ordering on WhatsApp at all (platform flag): off hides the no-payment WhatsApp fallbacks too.
+    whatsapp_ordering: bool = False
     marketing_emails: bool = False  # the store sends offer emails (Custom extra): checkout may ask to opt in
     photo_limit: int | None = None  # photos per product shown (None = all)
     # Pro and filled in: the storefront adds Meta Pixel / Google Analytics. None otherwise.
@@ -118,10 +120,13 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
     from app.subscriptions.constants import Limit
     from app.subscriptions.entitlements import get_entitlements
 
+    from app.core import flags
+
+    ordering = flags.enabled(flags.PlatformFlag.WHATSAPP_ORDERS)
     ent = await get_entitlements(session, tenant_id)
     if ent.unrestricted:
         # Stores without a plan row (internal/legacy): nothing new switched on.
-        return StorefrontFeaturesRead()
+        return StorefrontFeaturesRead(whatsapp_ordering=ordering)
     whatsapp = None
     if ent.has(Feature.WHATSAPP_ORDER_BUTTON):
         whatsapp = await session.scalar(select(SiteSettings.whatsapp_number).where(SiteSettings.tenant_id == tenant_id))
@@ -135,6 +140,7 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
         coupons=ent.has(Feature.COUPONS),
         abandoned_cart_list=ent.has(Feature.ABANDONED_CART_LIST),
         whatsapp_order_requests=ent.has(Feature.WHATSAPP_ORDER_REQUESTS),
+        whatsapp_ordering=ordering,
         marketing_emails=ent.has(Feature.EMAIL_CAMPAIGNS),
         photo_limit=ent.limit(Limit.PHOTOS),
         ads=ads,

@@ -37,6 +37,8 @@ class PlatformFlag(str, Enum):
     REFERRALS = "referrals"
     # The Referral Partner Program: off until its compensation model has had legal review.
     PARTNERS = "partners"
+    # Ordering on WhatsApp: "Order on WhatsApp" button, WhatsApp checkout, WA- order requests.
+    WHATSAPP_ORDERS = "whatsapp_orders"
 
 
 LABELS = {
@@ -49,6 +51,7 @@ LABELS = {
     PlatformFlag.RAZORPAY_OAUTH: "Connect with Razorpay",
     PlatformFlag.REFERRALS: "Referral rewards",
     PlatformFlag.PARTNERS: "Referral Partner Program",
+    PlatformFlag.WHATSAPP_ORDERS: "Ordering on WhatsApp",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.
@@ -56,6 +59,7 @@ PARKED_FEATURES: dict[PlatformFlag, tuple[str, ...]] = {
     PlatformFlag.SHIPROCKET: ("shiprocket",),
     PlatformFlag.AI_STUDIO: ("ai_studio", "ai_chat"),
     PlatformFlag.SMS_OTP: ("phone_otp",),
+    PlatformFlag.WHATSAPP_ORDERS: ("whatsapp_order_button", "whatsapp_order_requests"),
     # Automatic WhatsApp/SMS messages to shoppers are what the message quota pays for.
 }
 # Metered limits and packs that a flag parks.

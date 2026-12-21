@@ -15,6 +15,8 @@ export interface PlatformFlags {
   razorpay_oauth?: boolean;
   referrals?: boolean;
   partners?: boolean;
+  /** Ordering on WhatsApp (product-page button, WhatsApp orders): hidden for every client while off. */
+  whatsapp_orders?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

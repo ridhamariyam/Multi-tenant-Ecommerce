@@ -69,6 +69,7 @@ NO_ENDPOINT = {
     Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
     Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND, Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER,
     Feature.BULK_UPLOAD, Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED,
+    Feature.WHATSAPP_ORDER_REQUESTS,  # tests/orders/test_whatsapp_orders.py
 }  # fmt: skip
 
 

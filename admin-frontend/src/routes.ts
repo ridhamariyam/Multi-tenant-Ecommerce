@@ -27,7 +27,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Sales",
     items: [
       { path: "/orders", label: "Orders", permission: P.ordersView },
-      { path: "/whatsapp-orders", label: "WhatsApp orders", permission: P.ordersView, feature: "whatsapp_order_requests" },
+      { path: "/whatsapp-orders", label: "WhatsApp orders", permission: P.ordersView, feature: "whatsapp_order_requests", flag: "whatsapp_orders" },
       { path: "/customers", label: "Customers", permission: P.customersView, feature: "customer_accounts" },
       { path: "/campaigns", label: "Email campaigns", permission: P.customersView, feature: "email_campaigns" },
       { path: "/payments", label: "Payments", permission: P.paymentsView },

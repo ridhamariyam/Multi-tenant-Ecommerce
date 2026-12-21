@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     feature_referrals: bool = False
     # The Referral Partner Program (app.partners). Off until legal review of the compensation model.
     feature_partners: bool = False
+    # Ordering on WhatsApp (product-page button, checkout WhatsApp orders, WA- order requests).
+    # Off: hidden for every client whatever their plan or switches say.
+    feature_whatsapp_orders: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

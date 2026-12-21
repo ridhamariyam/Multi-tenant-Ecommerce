@@ -191,3 +191,27 @@ async def test_another_store_cannot_see_or_confirm_a_request(client, session, te
     confirm = await client.post(f"{ADMIN}/{sent['request_number']}/confirm", json={"transaction_reference": "UTR222222", "received_amount": sent["total_amount"], "payment_verified": True}, headers=other_admin)
     assert seen.status_code in (401, 403, 404) and proof.status_code in (401, 403, 404) and confirm.status_code in (401, 403, 404)
     assert await session.scalar(select(func.count()).select_from(Order)) == 0
+
+
+async def test_ordering_on_whatsapp_is_hidden_for_every_store_while_its_switch_is_off(
+    client, session, tenant, variant, store_whatsapp, admin_headers, monkeypatch
+):
+    # 2026-12-21: hidden for every client for now (FEATURE_WHATSAPP_ORDERS, off by default).
+    from app.core import flags
+    from app.core.config import Settings, get_settings
+    from app.subscriptions.entitlements import plan_features
+    from app.subscriptions.models import SubscriptionPlan
+
+    monkeypatch.setattr(get_settings(), "feature_whatsapp_orders", False)
+    headers = await _cart(client, variant["id"])
+
+    refused = await _send(client, headers)
+    listed = await client.get(ADMIN, headers=admin_headers)
+    pro_like = SubscriptionPlan(features={"whatsapp_order_button": True, "whatsapp_order_requests": True, "coupons": True})
+
+    assert Settings.model_fields["feature_whatsapp_orders"].default is False
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_DISABLED"
+    assert listed.status_code == 403
+    assert plan_features(pro_like, {"whatsapp_order_button": True}) == frozenset({"coupons"})
+    assert flags.all_flags()["whatsapp_orders"] is False
+    assert await session.scalar(select(func.count()).select_from(WhatsAppOrderRequest)) == 0

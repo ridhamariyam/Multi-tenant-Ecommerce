@@ -81,10 +81,12 @@ const SingleProductPage = async ({
   // Photos within the plan's limit (Basic 3, Pro 6); every photo when there is none.
   const images = features?.photoLimit ? sorted.slice(0, features.photoLimit) : sorted;
   // The plan's "Order on WhatsApp" switch; and any client store that takes no online payment yet, since
-  // WhatsApp is then the only way to order (the store's number from its settings).
+  // WhatsApp is then the only way to order (the store's number from its settings). Neither while
+  // ordering on WhatsApp is switched off for the platform.
   const site = await getStoreSite().catch(() => null);
-  const whatsapp =
-    features?.whatsappOrderButton && features.whatsappNumber
+  const whatsapp = !features?.whatsappOrdering
+    ? null
+    : features.whatsappOrderButton && features.whatsappNumber
       ? features.whatsappNumber
       : brand && brand.slug !== DEMO_STORE_SLUG && !brand.onlinePayments && site?.whatsapp
         ? site.whatsapp

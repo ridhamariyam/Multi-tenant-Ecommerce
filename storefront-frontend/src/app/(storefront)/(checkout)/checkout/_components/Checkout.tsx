@@ -300,6 +300,8 @@ export function PaymentSection({
   const { items: cartItems } = useCart();
   // A client store lists only the ways it is paid; the demo keeps the full list as it always showed.
   const clientStore = isClientStore(brand.slug);
+  // The store's WhatsApp, offered for orders only while ordering on WhatsApp is switched on.
+  const whatsapp = brand.features?.whatsappOrdering ? (brand.site?.whatsapp ?? null) : null;
   const options = clientStore
     ? PAYMENT_OPTIONS.filter(({ method }) => (method === 'CASH_ON_DELIVERY' ? brand.cashOnDelivery : brand.onlinePayments))
     : PAYMENT_OPTIONS;
@@ -318,18 +320,18 @@ export function PaymentSection({
               <p className={styles.methodTitle}>Online orders open soon</p>
               <p className={styles.methodDesc}>
                 {brand.name} isn&apos;t taking payments online just yet.
-                {brand.site?.whatsapp
+                {whatsapp
                   ? clientStore
                     ? ' Send your order to us on WhatsApp: everything in your cart, with your details, is written for you.'
-                    : ` Message us on WhatsApp at ${brand.site.whatsapp} to order.`
+                    : ` Message us on WhatsApp at ${whatsapp} to order.`
                   : ''}
               </p>
-              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && whatsappAction}
-              {clientStore && brand.site?.whatsapp && cartItems.length > 0 && !whatsappAction && (
+              {clientStore && whatsapp && cartItems.length > 0 && whatsappAction}
+              {clientStore && whatsapp && cartItems.length > 0 && !whatsappAction && (
                 <OrderOnWhatsApp
                   solid
                   label="Send order on WhatsApp"
-                  number={brand.site.whatsapp}
+                  number={whatsapp}
                   text={whatsappOrderText({
                     lines: cartItems.map(item => ({
                       name: item.product_name,

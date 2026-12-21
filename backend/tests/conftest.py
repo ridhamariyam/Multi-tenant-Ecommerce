@@ -38,6 +38,7 @@ settings.feature_video_uploads = True
 settings.feature_free_domains = True
 settings.feature_referrals = True
 settings.feature_partners = True
+settings.feature_whatsapp_orders = True
 # Most tests act as a super admin without an authenticator; test_platform_two_step_required covers the rule.
 settings.platform_admin_two_step_required = False
 # Most payment tests connect a store the old way (merchant enters keys); the

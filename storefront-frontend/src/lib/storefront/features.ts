@@ -12,6 +12,8 @@ export interface StorefrontFeatures {
   abandonedCartList: boolean;
   /** "Send order on WhatsApp" at checkout saves a WA- request the store confirms once paid. */
   whatsappOrderRequests: boolean;
+  /** Ordering on WhatsApp at all (platform switch): off hides every WhatsApp order button, fallbacks included. */
+  whatsappOrdering: boolean;
   /** The store sends offer emails, so checkout may ask shoppers to opt in. */
   marketingEmails: boolean;
   /** Photos shown per product; null = all. */
@@ -28,6 +30,7 @@ export const NO_FEATURES: StorefrontFeatures = {
   coupons: true,
   abandonedCartList: false,
   whatsappOrderRequests: false,
+  whatsappOrdering: false,
   marketingEmails: false,
   photoLimit: null,
   ads: null,

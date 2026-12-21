@@ -18,6 +18,7 @@ import { platformBrands, reinstateBrand } from "../../api/platform";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
+import { useFlag } from "../../flags/FlagsContext";
 import { useApi } from "../../hooks/useApi";
 import type { PlatformBrand } from "../../types/platform";
 import { clientStatus, day, daysToPay } from "./ClientsTab";
@@ -292,10 +293,12 @@ function SwitchesSection({ client, onSaved }: { client: Client; onSaved: () => v
   const features = useApi(() => listPlanFeatures(), []);
   const [overrides, setOverrides] = useState<Record<string, boolean>>(client.feature_overrides);
   const [exempt, setExempt] = useState(client.billing_exempt);
+  const whatsappOrders = useFlag("whatsapp_orders");
   const extras = (features.data ?? []).filter((f) => f.group === "extra");
   const switches = [
     ...extras.map((f) => ({ key: f.key, label: f.label })),
-    { key: "whatsapp_order_button", label: "Order on WhatsApp button" },
+    // Ordering on WhatsApp is switched off for every client for now (platform flag whatsapp_orders).
+    ...(whatsappOrders ? [{ key: "whatsapp_order_button", label: "Order on WhatsApp button" }] : []),
     { key: "powered_by_footer", label: "“Powered by Ecommee” footer" },
   ];
   return (
