@@ -107,6 +107,7 @@ class ClientRead(BaseModel):
     billing_provider: str | None
     billing_exempt: bool
     feature_overrides: dict[str, bool]
+    limit_overrides: dict[str, int] = {}
     in_setup: bool
     paused: bool
     paused_by_team: bool
@@ -154,6 +155,21 @@ class PauseRequest(BaseModel):
 class OverridesUpdate(BaseModel):
     billing_exempt: bool
     feature_overrides: dict[str, bool]
+    # Left out: the store's limit overrides stay as they are.
+    limit_overrides: dict[str, int] | None = None
+
+    @field_validator("limit_overrides")
+    @classmethod
+    def _limits(cls, value: dict[str, int] | None) -> dict[str, int] | None:
+        if value is None:
+            return None
+        allowed = {"products", "photos", "staff"}
+        unknown = set(value) - allowed
+        if unknown:
+            raise ValueError(f"Unknown limits: {', '.join(sorted(unknown))}")
+        if any(not 0 <= v <= 100000 for v in value.values()):
+            raise ValueError("A limit must be between 0 and 100000")
+        return dict(value)
 
     @field_validator("feature_overrides")
     @classmethod
@@ -495,6 +511,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         plan_name=plan.name if plan else None, billing_period=sub.billing_period if sub else None,
         subscription_status=sub.status if sub else None, billing_provider=sub.billing_provider if sub else None,
         billing_exempt=bool(sub and sub.billing_exempt), feature_overrides=dict(sub.feature_overrides or {}) if sub else {},
+        limit_overrides=dict(sub.limit_overrides or {}) if sub else {},
         in_setup=in_setup(sub), paused=bool(sub and lapsed(sub)) or not tenant.is_active,
         paused_by_team=bool(sub and sub.paused_at), paused_reason=sub.paused_reason if sub else None,
         next_payment_at=next_payment, razorpay_connected=await gateway.public_key_id(session, tenant.id) is not None,
@@ -605,6 +622,9 @@ async def update_overrides(
         "feature_overrides": {"from": sub.feature_overrides, "to": data.feature_overrides},
     }
     sub.billing_exempt, sub.feature_overrides = data.billing_exempt, data.feature_overrides
+    if data.limit_overrides is not None:
+        changes["limit_overrides"] = {"from": sub.limit_overrides, "to": data.limit_overrides}
+        sub.limit_overrides = data.limit_overrides
     await record_platform_event(session, admin.email, "client.overrides", "brand", str(tenant_id), f"{tenant.name}: overrides changed", changes, tenant_id=tenant_id, request=request)  # fmt: skip
     await session.commit()
     return ok(await client_read(session, tenant), message="Saved")

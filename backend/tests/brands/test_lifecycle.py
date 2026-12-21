@@ -440,3 +440,35 @@ async def test_a_salesperson_gets_a_login_and_sees_only_their_own_clients_and_co
     # Turned off: the dashboard closes.
     await platform.put(f"{ADMIN}/salespeople/{anu['id']}", json={"name": "Anu", "email": "anu@sales.example.com", "is_active": False}, headers=admin.headers)
     assert (await platform.get("/api/v1/sales/me", headers=headers)).status_code == 404
+
+
+async def test_the_team_gives_one_store_more_products_and_no_other_store_changes(platform, session, make_merchant, make_brand):
+    from app.subscriptions.constants import Limit
+    from app.subscriptions.entitlements import get_entitlements
+
+    admin = await _ops(make_merchant)
+    cam = await make_brand(await make_merchant("cam@lifecycle.example.com"), "Cam", plan="BASIC")
+    other = await make_brand(await make_merchant("other@lifecycle.example.com"), "Other", plan="BASIC")
+    plan_cap = (await get_entitlements(session, other.id)).limit(Limit.PRODUCTS)
+
+    saved = await platform.put(
+        f"{ADMIN}/clients/{cam.id}/overrides",
+        json={"billing_exempt": False, "feature_overrides": {"coupons": True}, "limit_overrides": {"products": 100}},
+        headers=admin.headers,
+    )
+    # Saving switches without limit_overrides leaves the limit alone.
+    kept = await platform.put(
+        f"{ADMIN}/clients/{cam.id}/overrides", json={"billing_exempt": False, "feature_overrides": {"coupons": True}}, headers=admin.headers
+    )
+    bad = await platform.put(
+        f"{ADMIN}/clients/{cam.id}/overrides",
+        json={"billing_exempt": False, "feature_overrides": {}, "limit_overrides": {"orders": 5}},
+        headers=admin.headers,
+    )
+    session.expire_all()
+
+    assert saved.status_code == 200 and saved.json()["data"]["limit_overrides"] == {"products": 100}
+    assert kept.json()["data"]["limit_overrides"] == {"products": 100}
+    assert bad.status_code == 422
+    assert (await get_entitlements(session, cam.id)).limit(Limit.PRODUCTS) == 100
+    assert (await get_entitlements(session, other.id)).limit(Limit.PRODUCTS) == plan_cap != 100

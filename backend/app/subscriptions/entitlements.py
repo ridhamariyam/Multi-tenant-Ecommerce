@@ -123,6 +123,10 @@ def plan_features(source, overrides: dict | None = None) -> frozenset[str]:
 def _entitlements(sub: BrandSubscription, plan: SubscriptionPlan, custom: CustomPlanTerms | None) -> Entitlements:
     source = terms_source(plan, custom)
     limits: dict[str, int | None] = {limit.value: getattr(source, column, None) for limit, column in LIMIT_COLUMNS.items()}
+    for key, value in (getattr(sub, "limit_overrides", None) or {}).items():
+        # The team's per-store limit (e.g. 100 products for one client) replaces the plan's.
+        if key in limits and isinstance(value, int) and value >= 0:
+            limits[key] = value
     if sub.status == SubscriptionStatus.TRIALING.value:
         # A trial gets no messages and no AI images, whatever the plan.
         for limit in METERED:

@@ -121,6 +121,9 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     # Used to keep a store exactly as it is when a plan gains a feature, and for
     # Custom extras. Features in NEVER_FEATURES / parked by a platform flag stay off.
     feature_overrides: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+    # Per-store limits on top of the plan: {"products": 100}. Only for the stores the
+    # team agrees it with; every other store keeps its plan's limits.
+    limit_overrides: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
     # Paused by the team (e.g. a missed payment by a client billed by hand): the
     # storefront shows "temporarily unavailable"; the console keeps working.
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
