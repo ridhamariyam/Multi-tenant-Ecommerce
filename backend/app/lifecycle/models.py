@@ -159,3 +159,14 @@ class Salesperson(IdMixin, TimestampMixin, Base):
     account_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("merchant_accounts.id", ondelete="SET NULL", name="fk_salespeople_account_id"), nullable=True
     )
+    city: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Where their commission is paid. The bank account number is encrypted (app.core.secret_box).
+    upi_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bank_holder_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    bank_account_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bank_ifsc: Mapped[str | None] = mapped_column(String(11), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Their commission per client payment (paise): used for their clients with no amount of their own.
+    # None = the platform default.
+    commission_amount: Mapped[int | None] = mapped_column(Integer, nullable=True)

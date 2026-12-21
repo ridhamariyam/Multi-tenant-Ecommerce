@@ -174,6 +174,48 @@ class SalespersonWrite(BaseModel):
     phone: str | None = Field(default=None, max_length=20)
     email: str | None = Field(default=None, max_length=255)
     is_active: bool = True
+    city: str | None = Field(default=None, max_length=80)
+    address: str | None = Field(default=None, max_length=1000)
+    # Where their commission is paid: UPI, or a bank account (number kept encrypted).
+    upi_id: str | None = Field(default=None, max_length=100)
+    bank_holder_name: str | None = Field(default=None, max_length=120)
+    bank_account_number: str | None = Field(default=None, max_length=30)
+    bank_ifsc: str | None = Field(default=None, max_length=11)
+    notes: str | None = Field(default=None, max_length=2000)
+    # Paise per client payment for their clients without an amount of their own; None = the platform default.
+    commission_amount: int | None = Field(default=None, ge=0, le=10_000_000)
+
+    @field_validator("phone", "city", "address", "upi_id", "bank_holder_name", "notes")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+    @field_validator("upi_id")
+    @classmethod
+    def _upi(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"[A-Za-z0-9._-]{2,}@[A-Za-z][A-Za-z0-9.]{1,}", value):
+            raise ValueError("Enter a UPI ID like name@okbank")
+        return value
+
+    @field_validator("bank_account_number")
+    @classmethod
+    def _account(cls, value: str | None) -> str | None:
+        value = re.sub(r"[\s-]", "", value or "")
+        if not value:
+            return None
+        if not re.fullmatch(r"\d{6,20}", value):
+            raise ValueError("A bank account number has 6 to 20 digits")
+        return value
+
+    @field_validator("bank_ifsc")
+    @classmethod
+    def _ifsc(cls, value: str | None) -> str | None:
+        value = (value or "").strip().upper()
+        if not value:
+            return None
+        if not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", value):
+            raise ValueError("Enter an 11-character IFSC like SBIN0001234")
+        return value
 
     @field_validator("email")
     @classmethod
@@ -216,6 +258,7 @@ class SalesOverview(BaseModel):
     email: str | None
     phone: str | None
     is_active: bool
+    city: str | None = None
     clients: list[SalesClientRead]
     months: list[SalesMonthRead]
     this_month: list[CommissionLineRead]
@@ -643,10 +686,42 @@ async def notification_done(note_id: UUID, admin: PlatformAdmin, session: AsyncS
     return ok({"id": str(note.id), "status": note.status}, message="Done")
 
 
+_PERSON_FIELDS = ("city", "address", "upi_id", "bank_holder_name", "bank_ifsc", "notes", "commission_amount")
+
+
+def _bank_account(p: Salesperson) -> str | None:
+    from app.core.secret_box import SecretUnreadable, decrypt
+
+    if not p.bank_account_encrypted:
+        return None
+    try:
+        return decrypt(p.bank_account_encrypted)
+    except SecretUnreadable:
+        return None
+
+
 def _person_read(p: Salesperson, clients: int) -> SalespersonRead:
     return SalespersonRead(
-        id=p.id, name=p.name, phone=p.phone, email=p.email, is_active=p.is_active, clients=clients, has_login=p.account_id is not None
-    )
+        id=p.id, name=p.name, phone=p.phone, email=p.email, is_active=p.is_active, clients=clients, has_login=p.account_id is not None,
+        bank_account_number=_bank_account(p), **{f: getattr(p, f) for f in _PERSON_FIELDS},
+    )  # fmt: skip
+
+
+def _apply_person(p: Salesperson, data: SalespersonWrite) -> None:
+    from app.core.secret_box import encrypt
+
+    p.name, p.phone, p.email, p.is_active = data.name.strip(), data.phone, data.email, data.is_active
+    for f in _PERSON_FIELDS:
+        setattr(p, f, getattr(data, f))
+    if data.bank_account_number != _bank_account(p):
+        p.bank_account_encrypted = encrypt(data.bank_account_number) if data.bank_account_number else None
+
+
+def _audit_person(data: SalespersonWrite) -> dict[str, Any]:
+    """What the audit log keeps: never the bank account number, only its last 4 digits."""
+    out = data.model_dump(exclude={"bank_account_number"})
+    out["bank_account"] = f"****{data.bank_account_number[-4:]}" if data.bank_account_number else None
+    return out
 
 
 async def _email_free(session: AsyncSession, email: str | None, person_id: UUID | None = None) -> None:
@@ -669,10 +744,11 @@ async def list_salespeople(admin: PlatformAdmin, session: AsyncSession = Depends
 @router.post("/platform/admin/salespeople", response_model=ApiResponse[SalespersonRead], status_code=201, summary="Add a salesperson")
 async def add_salesperson(data: SalespersonWrite, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     await _email_free(session, data.email)
-    person = Salesperson(name=data.name.strip(), phone=data.phone, email=data.email, is_active=data.is_active)
+    person = Salesperson(name=data.name.strip())
+    _apply_person(person, data)
     session.add(person)
     await session.flush()
-    await record_platform_event(session, admin.email, "salesperson.added", "salesperson", str(person.id), f"Salesperson {person.name} added", data.model_dump())  # fmt: skip
+    await record_platform_event(session, admin.email, "salesperson.added", "salesperson", str(person.id), f"Salesperson {person.name} added", _audit_person(data))  # fmt: skip
     await session.commit()
     return ok(_person_read(person, 0), message="Salesperson added")
 
@@ -686,9 +762,9 @@ async def edit_salesperson(person_id: UUID, data: SalespersonWrite, admin: Platf
     if person.account_id is not None and data.email != person.email:
         # The login belongs to the old address: a new email needs a new login link.
         person.account_id = None
-    person.name, person.phone, person.email, person.is_active = data.name.strip(), data.phone, data.email, data.is_active
+    _apply_person(person, data)
     clients = await session.scalar(select(func.count()).where(StoreSetup.salesperson_id == person_id))
-    await record_platform_event(session, admin.email, "salesperson.edited", "salesperson", str(person.id), f"Salesperson {person.name} edited", data.model_dump())  # fmt: skip
+    await record_platform_event(session, admin.email, "salesperson.edited", "salesperson", str(person.id), f"Salesperson {person.name} edited", _audit_person(data))  # fmt: skip
     await session.commit()
     return ok(_person_read(person, clients or 0), message="Saved")
 
@@ -752,6 +828,71 @@ async def salesperson_login(person_id: UUID, admin: PlatformAdmin, request: Requ
     return ok(SalesLoginRead(email=person.email, set_password_link=link), message="Login sent")
 
 
+class ClientAssign(BaseModel):
+    tenant_id: UUID
+
+
+async def _person(session: AsyncSession, person_id: UUID) -> Salesperson:
+    person = await session.get(Salesperson, person_id)
+    if person is None:
+        raise NotFoundError("Salesperson not found")
+    return person
+
+
+@router.post("/platform/admin/salespeople/{person_id}/clients", response_model=ApiResponse[SalesOverview], summary="Make a client this salesperson's")
+async def assign_client(person_id: UUID, data: ClientAssign, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    """Moves the client from any other salesperson; the client's own commission amount stays."""
+    person = await _person(session, person_id)
+    tenant = await _tenant(session, data.tenant_id)
+    setup = await service.get_setup(session, tenant.id, lock=True)
+    if setup.salesperson_id != person.id:
+        before = setup.salesperson_id
+        setup.salesperson_id = person.id
+        await record_platform_event(
+            session, admin.email, "client.setup_updated", "brand", str(tenant.id), f"{tenant.name}: salesperson set to {person.name}",
+            {"salesperson_id": {"from": str(before), "to": str(person.id)}}, tenant_id=tenant.id, request=request,
+        )  # fmt: skip
+    await session.flush()
+    overview = await _sales_overview(session, person)
+    await session.commit()
+    return ok(overview, message=f"{tenant.name} is now {person.name}'s client")
+
+
+@router.delete("/platform/admin/salespeople/{person_id}/clients/{tenant_id}", response_model=ApiResponse[SalesOverview], summary="Take a client off this salesperson")
+async def unassign_client(person_id: UUID, tenant_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    person = await _person(session, person_id)
+    tenant = await _tenant(session, tenant_id)
+    setup = await service.get_setup(session, tenant.id, lock=True)
+    if setup.salesperson_id != person.id:
+        raise NotFoundError(f"{tenant.name} is not {person.name}'s client")
+    setup.salesperson_id = None
+    await record_platform_event(
+        session, admin.email, "client.setup_updated", "brand", str(tenant.id), f"{tenant.name}: salesperson {person.name} removed",
+        {"salesperson_id": {"from": str(person.id), "to": "None"}}, tenant_id=tenant.id, request=request,
+    )  # fmt: skip
+    await session.flush()
+    overview = await _sales_overview(session, person)
+    await session.commit()
+    return ok(overview, message="Client removed")
+
+
+@router.delete("/platform/admin/salespeople/{person_id}", response_model=ApiResponse[None], summary="Remove a salesperson")
+async def delete_salesperson(person_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    """Their clients stay, with no salesperson (so no commission from now on). Their sign-in account is kept but sees no sales dashboard."""
+    from sqlalchemy import update
+
+    person = await _person(session, person_id)
+    clients = (await session.scalars(select(StoreSetup.tenant_id).where(StoreSetup.salesperson_id == person.id))).all()
+    await session.execute(update(StoreSetup).where(StoreSetup.salesperson_id == person.id).values(salesperson_id=None))
+    await record_platform_event(
+        session, admin.email, "salesperson.deleted", "salesperson", str(person.id), f"Salesperson {person.name} removed",
+        {"name": person.name, "email": person.email, "phone": person.phone, "clients": [str(c) for c in clients]}, request=request,
+    )  # fmt: skip
+    await session.delete(person)
+    await session.commit()
+    return ok(None, message="Salesperson removed")
+
+
 @router.get("/sales/me", response_model=ApiResponse[SalesOverview], summary="The signed-in salesperson's clients and commission")
 async def my_sales(account: CurrentAccount, session: AsyncSession = Depends(get_db)):
     person = await session.scalar(select(Salesperson).where(Salesperson.account_id == account.id))
@@ -786,7 +927,7 @@ async def _sales_overview(session: AsyncSession, person: Salesperson) -> SalesOv
             tenant_id=setup.tenant_id, name=name, store_url=store_url(store) if store is not None else None, stage=setup.stage,
             first_paid_at=first_paid,
             commission_until=service._add_months(first_paid, service.COMMISSION_MONTHS) if first_paid else None,
-            commission=setup.commission_amount if setup.commission_amount is not None else default,
+            commission=service.commission_for(setup, person, default),
         )  # fmt: skip
         for setup, name, store, first_paid in rows
     ]
@@ -803,7 +944,7 @@ async def _sales_overview(session: AsyncSession, person: Salesperson) -> SalesOv
         if back == 0:
             this_month = [CommissionLineRead(**line.__dict__) for line in mine]
     return SalesOverview(
-        id=person.id, name=person.name, email=person.email, phone=person.phone, is_active=person.is_active, clients=clients,
+        id=person.id, name=person.name, email=person.email, phone=person.phone, is_active=person.is_active, city=person.city, clients=clients,
         months=months, this_month=this_month, total_this_month=months[0].total,
     )  # fmt: skip
 

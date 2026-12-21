@@ -101,6 +101,12 @@ class Refresh(BaseModel):
     refresh_token: str = Field(min_length=20, max_length=2000)
 
 
+class Setup(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
+    accept_terms: bool = False
+
+
 class ProfileUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
@@ -171,6 +177,13 @@ async def login(data: Login, request: Request, session: AsyncSession = Depends(g
     partner = await service.login(session, data.email, data.password)
     await rate_limit.reset(key)
     return ok(PartnerSession(**service.tokens(partner), partner=_read(partner)), message="Login successful")
+
+
+@router.post("/auth/setup", response_model=ApiResponse[PartnerSession], summary="A partner the team added chooses a password and accepts the terms")
+async def finish_setup(data: Setup, request: Request, session: AsyncSession = Depends(get_db)):
+    await rate_limit.hit(rate_limit.key_for("partner-setup", client_ip(request)), limit=20, window_seconds=600)
+    partner = await service.finish_setup(session, data.token, data.password, data.accept_terms)
+    return ok(PartnerSession(**service.tokens(partner), partner=_read(partner)), message="Welcome")
 
 
 @router.post("/auth/refresh", response_model=ApiResponse[PartnerSession], summary="New partner tokens")

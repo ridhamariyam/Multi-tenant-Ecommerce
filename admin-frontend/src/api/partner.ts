@@ -132,6 +132,8 @@ export const checkCode = (code: string) => call<{ valid: boolean; code?: string;
 export const registerPartner = (body: { email: string; password: string; name: string; phone?: string; city?: string; invite_code?: string; accept_terms: boolean }) =>
   begin("/partner/auth/register", body);
 export const loginPartner = (email: string, password: string) => begin("/partner/auth/login", { email, password });
+/** A partner the team added: choose a password and accept the terms, from the emailed link. */
+export const finishPartnerSetup = (token: string, password: string) => begin("/partner/auth/setup", { token, password, accept_terms: true });
 export const getMe = () => call<Partner>("/partner/me");
 export const updateMe = (body: { name?: string; phone?: string | null; city?: string | null }) => call<Partner>("/partner/me", "PATCH", body);
 export async function changePassword(current_password: string, new_password: string): Promise<void> {

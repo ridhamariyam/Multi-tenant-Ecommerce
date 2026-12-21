@@ -308,7 +308,7 @@ def test_every_email_ecommee_sends_its_clients_is_allowed_when_only_client_email
 
     from app.notifications.email import CLIENT_KINDS
 
-    sources = [pathlib.Path("app/notifications/client_notices.py"), pathlib.Path("app/lifecycle/router.py")]
+    sources = [pathlib.Path(p) for p in ("app/notifications/client_notices.py", "app/lifecycle/router.py", "app/partners/admin_router.py")]
     kinds = {k for p in sources for k in re.findall(r'kind="([a-z0-9-]+)"', p.read_text())}
-    assert {"ready-for-review", "salesperson-invite"} <= kinds
+    assert {"ready-for-review", "salesperson-invite", "partner-invite"} <= kinds
     assert kinds - CLIENT_KINDS == set()

@@ -3,9 +3,10 @@ import type { FormEvent } from "react";
 import {
   acquisitionCost, addKit, addRule, assignCustomer, decidePayout, deleteKit, ledgerCsv, listAlerts, listAttributions, listKit, listLedger,
   listPartners, listPayouts, listRules, partnerSummary, partnerTree, performance, rejectEntry, releaseEntries, resolveAlert, reverseEntry,
-  editPartner, setPartnerStatus, settleNow, verifyPayoutAccount,
+  addPartner, deletePartner, editPartner, partnerSetupLink, setPartnerStatus, settleNow, verifyPayoutAccount,
 } from "../../api/partnersAdmin";
 import type { AdminLedgerRow, AdminPartner, AdminPayout, KitInput, LedgerFilters, Rule, TreeNode } from "../../api/partnersAdmin";
+import ConfirmButton from "../../components/common/ConfirmButton";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
@@ -59,6 +60,7 @@ function PartnerList({ onChange }: { onChange: () => void }) {
   const list = useApi(() => listPartners({ status, q }), [status, q]);
   const action = useAction();
   const [editing, setEditing] = useState<string | null>(null);
+  const [shared, setShared] = useState<SharedLink | null>(null);
   async function act(p: AdminPartner, what: "approve" | "suspend" | "reactivate") {
     const reason = what === "suspend" ? window.prompt(`Why suspend ${p.name}? (shown in the audit log)`) ?? "" : undefined;
     if (what === "suspend" && !reason?.trim()) return;
@@ -67,6 +69,7 @@ function PartnerList({ onChange }: { onChange: () => void }) {
   return (
     <>
       <InvitePartner />
+      <AddPartner onAdded={(link) => { setShared(link); list.reload(); onChange(); }} />
       <div className="filters">
         <label>Status <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All</option><option value="pending">To approve</option><option value="active">Active</option><option value="suspended">Suspended</option>
@@ -74,6 +77,7 @@ function PartnerList({ onChange }: { onChange: () => void }) {
         <label>Search <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or code" /></label>
       </div>
       <StatusMessage status={action.status} />
+      {shared && <SetupLink {...shared} />}
       {list.error && <div className="status status-error" role="alert">{list.error}</div>}
       <div className="table-wrap"><table>
         <thead><tr><th>Partner</th><th>Code</th><th>Invited by</th><th>Joined</th><th>Status</th><th>Customers</th><th>Earned</th><th>Payout details</th><th /></tr></thead>
@@ -100,6 +104,20 @@ function PartnerList({ onChange }: { onChange: () => void }) {
                 {p.status === "pending" && <button type="button" disabled={action.busy} onClick={() => void act(p, "approve")}>Approve</button>}
                 {p.status === "active" && <button type="button" disabled={action.busy} onClick={() => void act(p, "suspend")}>Suspend</button>}
                 {p.status === "suspended" && <button type="button" disabled={action.busy} onClick={() => void act(p, "reactivate")}>Reactivate</button>}
+                {p.status !== "suspended" && (
+                  <button type="button" disabled={action.busy} title="Email a new link to choose a password (the old link stops working)"
+                    onClick={async () => {
+                      const r = await action.run(() => partnerSetupLink(p.id), `Set-password link emailed to ${p.email}`, "Could not send the link");
+                      if (r) setShared({ name: p.name, phone: p.phone, link: r.data.setup_link });
+                    }}>
+                    Send password link
+                  </button>
+                )}
+                <ConfirmButton disabled={action.busy} confirmLabel="Remove"
+                  message={`Remove ${p.name}? Only a partner with no customers, earnings or invited partners can be removed; otherwise suspend them instead. This can't be undone.`}
+                  onConfirm={async () => { if (await action.run(() => deletePartner(p.id), `${p.name} removed`, "Could not remove")) { list.reload(); onChange(); } }}>
+                  Remove
+                </ConfirmButton>
               </td>
             </tr>
           )).flatMap((row, i) => {
@@ -132,6 +150,54 @@ function EditPartner({ partner, onDone }: { partner: AdminPartner; onDone: (save
       <label>City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} maxLength={80} /></label>
       {form.email.trim().toLowerCase() !== partner.email && <p className="muted">A new email signs the partner out; they sign in again with the new email and their password.</p>}
       <div className="sa-row"><button className="btn btn-primary" disabled={action.busy}>Save</button><button type="button" className="btn" onClick={() => onDone(false)}>Cancel</button></div>
+    </form>
+  );
+}
+
+interface SharedLink { name: string; phone: string | null; link: string }
+
+/** A partner's set-password link (also emailed), to copy or send on WhatsApp. */
+function SetupLink({ name, phone, link }: SharedLink) {
+  const [copied, setCopied] = useState(false);
+  const text = `Hi ${name}, you're now an Ecommee partner. Choose your password and read the partner terms here (works once, for 7 days): ${link}`;
+  const wa = phone ? `https://wa.me/${phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}` : "https://wa.me/";
+  return (
+    <div className="panel sa-invite" role="region" aria-label="Set-password link">
+      <p><strong>Set-password link for {name}</strong> <span className="muted">(also emailed; works once, for 7 days)</span></p>
+      <input readOnly value={link} aria-label="Set-password link" onFocus={(e) => e.target.select()} />
+      <div className="sa-row">
+        <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy message"}</button>
+        <a className="btn sa-wa" href={`${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>
+      </div>
+    </div>
+  );
+}
+
+/** Add a partner yourself: approved straight away; they choose a password and accept the terms from the emailed link. */
+function AddPartner({ onAdded }: { onAdded: (link: SharedLink) => void }) {
+  const empty = { name: "", email: "", phone: "", city: "" };
+  const [form, setForm] = useState(empty);
+  const action = useAction();
+  return (
+    <form className="panel sa-person-form" aria-label="Add a partner" onSubmit={async (e) => {
+      e.preventDefault();
+      const body = { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() || null, city: form.city.trim() || null };
+      const r = await action.run(() => addPartner(body), `Added. A link to choose a password was emailed to ${body.email}.`, "Could not add");
+      if (r) {
+        onAdded({ name: body.name, phone: body.phone, link: r.data.setup_link });
+        setForm(empty);
+      }
+    }}>
+      <h3>Add a partner</h3>
+      <p className="muted">They're approved straight away. They can sign in once they've chosen a password and accepted the partner terms from the link.</p>
+      <StatusMessage status={action.status} />
+      <div className="sa-person-fields">
+        <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} /></label>
+        <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required maxLength={255} /></label>
+        <label>Phone<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" maxLength={20} /></label>
+        <label>City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} maxLength={80} /></label>
+      </div>
+      <button className="btn btn-primary" disabled={action.busy}>Add partner</button>
     </form>
   );
 }

@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { getPlatformSettings, savePlatformSettings } from "../../api/billing";
-import { addSalesperson, commissionReport, editSalesperson, getSalesperson, listSalespeople, salespersonLogin } from "../../api/clients";
-import type { Salesperson, SalespersonInput } from "../../api/clients";
+import {
+  addSalesperson, assignSalesClient, commissionReport, deleteSalesperson, editSalesperson, getSalesperson, listClients, listSalespeople,
+  salespersonLogin, unassignSalesClient,
+} from "../../api/clients";
+import type { SalesClient, Salesperson, SalespersonInput } from "../../api/clients";
+import ConfirmButton from "../../components/common/ConfirmButton";
 import SalesOverviewView from "../sales/SalesOverviewView";
 import "../sales/sales.css";
 import StatusMessage from "../../components/common/StatusMessage";
@@ -20,7 +24,7 @@ export default function SalesTab() {
     <section aria-label="Sales" className="platform-sales">
       <DefaultCommission />
       <h3>Salespeople</h3>
-      <p className="muted">Give a salesperson a dashboard login and they can see their own clients and commission at app.ecommee.online. Pick a client's salesperson on the client's Setup tab.</p>
+      <p className="muted">Give a salesperson a dashboard login and they can see their own clients and commission at app.ecommee.online. Add or remove a salesperson's clients under Clients & commission (or on the client's Setup tab).</p>
       {people.error && <div className="status status-error" role="alert">{people.error}</div>}
       {people.data && people.data.length === 0 && <p className="muted">No salespeople yet.</p>}
       {people.data && people.data.length > 0 && (
@@ -91,55 +95,134 @@ function DefaultCommission() {
 
 const waLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`;
 
+type Form = Record<"name" | "phone" | "email" | "city" | "address" | "upi_id" | "bank_holder_name" | "bank_account_number" | "bank_ifsc" | "notes" | "commission", string>;
+
+const formOf = (p?: Salesperson): Form => ({
+  name: p?.name ?? "", phone: p?.phone ?? "", email: p?.email ?? "", city: p?.city ?? "", address: p?.address ?? "",
+  upi_id: p?.upi_id ?? "", bank_holder_name: p?.bank_holder_name ?? "", bank_account_number: p?.bank_account_number ?? "",
+  bank_ifsc: p?.bank_ifsc ?? "", notes: p?.notes ?? "", commission: p?.commission_amount != null ? String(p.commission_amount / 100) : "",
+});
+
+/** The form as the API wants it: blanks are null, the commission in paise (blank = the platform default). */
+function bodyOf(f: Form, is_active: boolean): SalespersonInput | string {
+  const text = (v: string) => v.trim() || null;
+  let commission_amount: number | null = null;
+  if (f.commission.trim()) {
+    const rupees = Number(f.commission.trim());
+    if (!Number.isFinite(rupees) || rupees < 0) return "Enter the commission in rupees, like 250.";
+    commission_amount = Math.round(rupees * 100);
+  }
+  return {
+    name: f.name.trim(), phone: text(f.phone), email: text(f.email), is_active, city: text(f.city), address: text(f.address),
+    upi_id: text(f.upi_id), bank_holder_name: text(f.bank_holder_name), bank_account_number: text(f.bank_account_number),
+    bank_ifsc: text(f.bank_ifsc), notes: text(f.notes), commission_amount,
+  };
+}
+
+/** Every detail the team keeps for a salesperson. */
+function PersonFields({ form, setForm }: { form: Form; setForm: (f: Form) => void }) {
+  const field = (key: keyof Form) => ({ value: form[key], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value }) });
+  return (
+    <>
+      <div className="sa-person-fields">
+        <label>Name<input {...field("name")} required maxLength={120} /></label>
+        <label>Phone<input {...field("phone")} inputMode="tel" maxLength={20} /></label>
+        <label>Email (for their dashboard login)<input type="email" {...field("email")} maxLength={255} /></label>
+        <label>City<input {...field("city")} maxLength={80} /></label>
+        <label>Commission per client payment (₹)<input {...field("commission")} inputMode="decimal" placeholder="Platform default" /></label>
+      </div>
+      <label className="sa-person-wide">Address<textarea {...field("address")} rows={2} maxLength={1000} /></label>
+      <fieldset className="sa-person-fields">
+        <legend>Where their commission is paid</legend>
+        <label>UPI ID<input {...field("upi_id")} placeholder="name@okbank" maxLength={100} /></label>
+        <label>Account holder<input {...field("bank_holder_name")} maxLength={120} /></label>
+        <label>Bank account number<input {...field("bank_account_number")} inputMode="numeric" maxLength={30} autoComplete="off" /></label>
+        <label>IFSC<input {...field("bank_ifsc")} maxLength={11} placeholder="SBIN0001234" /></label>
+      </fieldset>
+      <label className="sa-person-wide">Notes (only the team sees these)<textarea {...field("notes")} rows={2} maxLength={2000} /></label>
+    </>
+  );
+}
+
 function AddPerson({ onAdded }: { onAdded: () => void }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [form, setForm] = useState<Form>(formOf());
   const action = useAction();
   return (
     <form className="panel sa-person-form" aria-label="Add a salesperson" onSubmit={async (e) => {
       e.preventDefault();
-      const done = await action.run(
-        () => addSalesperson({ name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, is_active: true }),
-        "Added. Use 'Send dashboard login' to let them sign in.",
-        "Could not add",
-      );
+      const body = bodyOf(form, true);
+      if (typeof body === "string") return void action.setStatus({ type: "error", text: body });
+      const done = await action.run(() => addSalesperson(body), "Added. Use 'Send dashboard login' to let them sign in.", "Could not add");
       if (done) {
-        setName("");
-        setPhone("");
-        setEmail("");
+        setForm(formOf());
         onAdded();
       }
     }}>
       <h3>Add a salesperson</h3>
       <StatusMessage status={action.status} />
-      <div className="sa-person-fields">
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} /></label>
-        <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} /></label>
-        <label>Email (for their dashboard login)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} /></label>
-      </div>
+      <PersonFields form={form} setForm={setForm} />
       <button className="btn btn-primary" disabled={action.busy}>Add salesperson</button>
     </form>
   );
 }
 
-/** One salesperson: details, on/off, a dashboard login, and what they see. */
+/** Pick which clients are this salesperson's, or take one off them. */
+function ClientPicker({ person, clients, onChanged }: { person: Salesperson; clients: SalesClient[]; onChanged: () => void }) {
+  const all = useApi(() => listClients(), []);
+  const [pick, setPick] = useState("");
+  const action = useAction();
+  const mine = new Set(clients.map((c) => c.tenant_id));
+  const others = (all.data ?? []).filter((c) => !mine.has(c.tenant_id));
+  return (
+    <div className="sa-person-clients">
+      <StatusMessage status={action.status} />
+      <form className="sa-row" aria-label={`Add a client for ${person.name}`} onSubmit={async (e) => {
+        e.preventDefault();
+        if (!pick) return;
+        if (await action.run(() => assignSalesClient(person.id, pick), "Client added.", "Could not add the client")) {
+          setPick("");
+          onChanged();
+        }
+      }}>
+        <label>Add a client
+          <select value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Choose a client…</option>
+            {others.map((c) => (
+              <option key={c.tenant_id} value={c.tenant_id}>{c.name}{c.salesperson ? ` (now ${c.salesperson})` : ""}</option>
+            ))}
+          </select>
+        </label>
+        <button className="btn" disabled={action.busy || !pick}>Add</button>
+      </form>
+      {clients.length > 0 && (
+        <ul className="sa-person-client-list" aria-label={`${person.name}'s clients`}>
+          {clients.map((c) => (
+            <li key={c.tenant_id}>
+              <span>{c.name}</span>
+              <ConfirmButton className="btn" disabled={action.busy} confirmLabel="Remove"
+                message={`Take ${c.name} off ${person.name}? ${person.name} earns no commission on its payments from now on.`}
+                onConfirm={async () => { if (await action.run(() => unassignSalesClient(person.id, c.tenant_id), "Client removed.", "Could not remove")) onChanged(); }}>
+                Remove
+              </ConfirmButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One salesperson: details, on/off, a dashboard login, their clients, and what they see. */
 function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(person.name);
-  const [phone, setPhone] = useState(person.phone ?? "");
-  const [email, setEmail] = useState(person.email ?? "");
+  const [form, setForm] = useState<Form>(formOf(person));
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const action = useAction();
   const detail = useApi(() => (open ? getSalesperson(person.id) : Promise.resolve(null as never)), [open, person.id]);
-  const save = (body: Partial<SalespersonInput>) =>
-    action.run(
-      () => editSalesperson(person.id, { name: person.name, phone: person.phone, email: person.email, is_active: person.is_active, ...body }),
-      "Saved.",
-      "Could not save",
-    );
+  const current = bodyOf(formOf(person), person.is_active) as SalespersonInput;
+  const save = (body: Partial<SalespersonInput>) => action.run(() => editSalesperson(person.id, { ...current, ...body }), "Saved.", "Could not save");
   const message = link
     ? [
         `Hi ${person.name}, here is your Ecommee sales dashboard: your clients and your commission.`,
@@ -147,24 +230,27 @@ function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () 
         `After that, sign in at ${link.split("/reset-password")[0]}/signin and open Sales dashboard.`,
       ].join("\n")
     : "";
+  const payout = person.upi_id ? `UPI ${person.upi_id}` : person.bank_account_number ? `Bank ****${person.bank_account_number.slice(-4)}` : null;
   return (
     <li className="panel sa-person">
       <div className="sa-person-top">
         <span className="sa-avatar" aria-hidden="true">{person.name.slice(0, 1).toUpperCase()}</span>
         <div className="sa-client-main">
           <strong>{person.name}</strong>
-          <span className="muted">{[person.phone, person.email].filter(Boolean).join(" · ") || "No phone or email yet"}</span>
+          <span className="muted">{[person.phone, person.email, person.city].filter(Boolean).join(" · ") || "No phone or email yet"}</span>
           <span className="sa-client-facts">
             <span className={`sa-pill ${person.is_active ? "sa-pill-ok" : "sa-pill-bad"}`}>{person.is_active ? "Active" : "Off"}</span>
             <span className={`sa-pill ${person.has_login ? "sa-pill-info" : "sa-pill-warn"}`}>{person.has_login ? "Has dashboard login" : "No login yet"}</span>
             <span className="muted">{person.clients} {person.clients === 1 ? "client" : "clients"}</span>
+            {person.commission_amount != null && <span className="muted">{rupees(person.commission_amount)} per payment</span>}
+            {payout && <span className="muted">Paid to {payout}</span>}
           </span>
         </div>
       </div>
       <StatusMessage status={action.status} />
       <div className="sa-row">
         <button type="button" className="btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Hide clients & commission" : "Clients & commission"}</button>
-        <button type="button" className="btn" onClick={() => setEditing(!editing)} aria-expanded={editing}>Edit</button>
+        <button type="button" className="btn" onClick={() => { setForm(formOf(person)); setEditing(!editing); }} aria-expanded={editing}>Edit</button>
         <button type="button" className="btn" disabled={action.busy || !person.email || !person.is_active} title={!person.email ? "Add their email first" : undefined}
           onClick={async () => {
             const result = await action.run(() => salespersonLogin(person.id), `Login emailed to ${person.email}.`, "Could not send the login");
@@ -180,6 +266,11 @@ function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () 
           {person.is_active ? "Turn off" : "Turn on"}
         </button>
         {person.phone && <a className="btn" href={`tel:${person.phone}`}>Call</a>}
+        <ConfirmButton className="btn danger" disabled={action.busy} confirmLabel="Remove"
+          message={`Remove ${person.name}? Their ${person.clients} ${person.clients === 1 ? "client stays" : "clients stay"}, with no salesperson, and nobody earns commission on them from now on. Their past commission no longer shows in reports. This can't be undone.`}
+          onConfirm={async () => { if (await action.run(() => deleteSalesperson(person.id), "Removed.", "Could not remove")) onChanged(); }}>
+          Remove
+        </ConfirmButton>
       </div>
       {!person.email && <p className="muted">Add their email (Edit) to give them a dashboard login.</p>}
       {link && (
@@ -193,17 +284,17 @@ function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () 
         </div>
       )}
       {editing && (
-        <form className="sa-person-fields" aria-label={`Edit ${person.name}`} onSubmit={async (e) => {
+        <form aria-label={`Edit ${person.name}`} onSubmit={async (e) => {
           e.preventDefault();
-          if (await save({ name: name.trim(), phone: phone.trim() || null, email: email.trim() || null })) {
+          const body = bodyOf(form, person.is_active);
+          if (typeof body === "string") return void action.setStatus({ type: "error", text: body });
+          if (await save(body)) {
             setEditing(false);
             onChanged();
           }
         }}>
-          <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} /></label>
-          <label>Phone<input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} /></label>
-          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} /></label>
-          {person.has_login && email.trim().toLowerCase() !== (person.email ?? "") && (
+          <PersonFields form={form} setForm={setForm} />
+          {person.has_login && form.email.trim().toLowerCase() !== (person.email ?? "") && (
             <p className="muted">A new email removes their current login. Send a new login link after saving.</p>
           )}
           <div className="sa-row"><button className="btn btn-primary" disabled={action.busy}>Save</button><button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button></div>
@@ -213,7 +304,12 @@ function PersonCard({ person, onChanged }: { person: Salesperson; onChanged: () 
         <div className="sa-person-detail">
           {detail.error && <div className="status status-error" role="alert">{detail.error}</div>}
           {!detail.data && !detail.error && <p className="muted">Loading…</p>}
-          {detail.data && <SalesOverviewView data={detail.data} teamView />}
+          {detail.data && (
+            <>
+              <ClientPicker person={person} clients={detail.data.clients} onChanged={() => { detail.reload(); onChanged(); }} />
+              <SalesOverviewView data={detail.data} teamView />
+            </>
+          )}
         </div>
       )}
     </li>

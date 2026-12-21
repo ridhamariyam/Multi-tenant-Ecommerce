@@ -193,6 +193,14 @@ fieldset.platform-plan-flags legend { font-weight: 600; margin-bottom: 4px; widt
 .sa-person-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
 .sa-person-fields label { display: grid; gap: 4px; font-size: 14px; }
 .sa-person-fields .muted, .sa-person-fields .sa-row { grid-column: 1 / -1; }
+fieldset.sa-person-fields { border: 1px solid var(--border, #dde1ea); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+fieldset.sa-person-fields legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
+.sa-person-wide { display: grid; gap: 4px; font-size: 14px; margin-top: 10px; }
+.sa-person-wide textarea { width: 100%; }
+.sa-person-clients { display: grid; gap: 8px; margin-bottom: 12px; }
+.sa-person-clients label { display: grid; gap: 4px; font-size: 14px; }
+.sa-person-client-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sa-person-client-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--border, #eef0f4); padding: 4px 0; }
 .sa-person-detail { border-top: 1px solid var(--line); padding-top: 12px; }
 @media (max-width: 560px) {
   .sa-person .sa-row .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }

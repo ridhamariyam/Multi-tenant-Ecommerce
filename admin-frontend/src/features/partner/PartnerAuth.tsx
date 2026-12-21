@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
-import { checkCode, loginPartner, partnerSignedIn, registerPartner } from "../../api/partner";
+import { checkCode, finishPartnerSetup, loginPartner, partnerSignedIn, registerPartner } from "../../api/partner";
 import AuthShell from "../ecommee-auth/AuthShell";
 import "./partner.css";
 
@@ -144,6 +144,66 @@ export function PartnerLogin() {
         <Field label="Password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field>
         {error && <div className="status status-error" role="alert">{error}</div>}
         <button className="primary eauth-submit" type="submit" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+      </form>
+    </AuthShell>
+  );
+}
+
+/** A partner the Ecommee team added: choose a password and accept the terms, from the emailed link (works once). */
+export function PartnerSetup() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const [password, setPassword] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const local: Record<string, string> = {};
+    if (password.length < 8) local.password = "Use at least 8 characters.";
+    if (!terms) local.terms = "Read and accept the partner terms to continue.";
+    setErrors(local);
+    if (Object.keys(local).length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await finishPartnerSetup(token, password);
+      navigate("/partner", { replace: true });
+    } catch (e) {
+      setErrors(fieldErrors(e));
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell
+      title="Welcome, partner."
+      lead="The Ecommee team has added you as a partner. Choose your password to open your partner portal."
+      points={POINTS}
+      aside={<>Already set up? <Link to="/partner/login">Log in</Link></>}
+    >
+      <form className="eauth-card" onSubmit={submit} noValidate>
+        <div>
+          <h1>Choose your password</h1>
+          <p className="muted">This link works once, for 7 days.</p>
+        </div>
+        {!token && <div className="status status-error" role="alert">This link is incomplete. Open the link from your email again, or ask us for a new one.</div>}
+        <Field label="Password" error={errors.password}><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></Field>
+        <label className="pp-check">
+          <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+          <span>
+            I have read the <Link to="/partner/terms" target="_blank">partner terms</Link>.
+            I understand earnings are not guaranteed and come only from customers' verified payments.
+          </span>
+        </label>
+        {errors.terms && <span className="field-error">{errors.terms}</span>}
+        {error && <div className="status status-error" role="alert">{error}</div>}
+        <button className="primary eauth-submit" type="submit" disabled={busy || !token}>{busy ? "Saving…" : "Save and open my portal"}</button>
       </form>
     </AuthShell>
   );

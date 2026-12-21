@@ -62,7 +62,19 @@ export interface TeamNotification {
   resolved_by: string | null;
 }
 
-export interface Salesperson {
+/** A salesperson's details beyond name, phone and email. Money in paise. */
+export interface SalespersonDetails {
+  city: string | null;
+  address: string | null;
+  upi_id: string | null;
+  bank_holder_name: string | null;
+  bank_account_number: string | null;
+  bank_ifsc: string | null;
+  notes: string | null;
+  /** Per client payment for their clients without an amount of their own; null = the platform default. */
+  commission_amount: number | null;
+}
+export interface Salesperson extends SalespersonDetails {
   id: string;
   name: string;
   phone: string | null;
@@ -71,7 +83,7 @@ export interface Salesperson {
   clients: number;
   has_login: boolean;
 }
-export interface SalespersonInput {
+export interface SalespersonInput extends Partial<SalespersonDetails> {
   name: string;
   phone: string | null;
   email: string | null;
@@ -137,6 +149,11 @@ export const addSalesperson = (body: SalespersonInput) =>
   request<Salesperson>("/platform/admin/salespeople", { ...P, method: "POST", body });
 export const editSalesperson = (id: string, body: SalespersonInput) =>
   request<Salesperson>(`/platform/admin/salespeople/${id}`, { ...P, method: "PUT", body });
+export const deleteSalesperson = (id: string) => request<null>(`/platform/admin/salespeople/${id}`, { ...P, method: "DELETE" });
+export const assignSalesClient = (id: string, tenantId: string) =>
+  request<SalesOverview>(`/platform/admin/salespeople/${id}/clients`, { ...P, method: "POST", body: { tenant_id: tenantId } });
+export const unassignSalesClient = (id: string, tenantId: string) =>
+  request<SalesOverview>(`/platform/admin/salespeople/${id}/clients/${tenantId}`, { ...P, method: "DELETE" });
 export const commissionReport = (month: string) => request<CommissionReport>(`/platform/admin/commissions?month=${month}`, P);
 
 /** A sign-up payment that arrived after the brand had already paid: the team refunds it in Razorpay, then marks it here. */

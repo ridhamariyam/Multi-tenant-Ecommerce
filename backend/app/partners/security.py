@@ -17,9 +17,11 @@ from app.core.config import get_settings
 from app.core.error_codes import AuthErrorCode
 from app.core.exceptions import AuthenticationError
 
-PartnerTokenType = Literal["partner_access", "partner_refresh"]
+PartnerTokenType = Literal["partner_access", "partner_refresh", "partner_setup"]
 ACCESS_MINUTES = 30
 REFRESH_DAYS = 14
+# A partner the team added chooses a password (and accepts the terms) with this link, once.
+SETUP_DAYS = 7
 
 
 def _secret(token_type: PartnerTokenType) -> str:
@@ -29,7 +31,10 @@ def _secret(token_type: PartnerTokenType) -> str:
 
 def create_partner_token(partner_id: uuid.UUID, token_version: int, token_type: PartnerTokenType) -> str:
     now = datetime.now(timezone.utc)
-    lifetime = timedelta(minutes=ACCESS_MINUTES) if token_type == "partner_access" else timedelta(days=REFRESH_DAYS)
+    lifetime = (
+        timedelta(minutes=ACCESS_MINUTES) if token_type == "partner_access"
+        else timedelta(days=SETUP_DAYS) if token_type == "partner_setup" else timedelta(days=REFRESH_DAYS)
+    )  # fmt: skip
     claims = {
         "sub": str(partner_id),
         "type": token_type,

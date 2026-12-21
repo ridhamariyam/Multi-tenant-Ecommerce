@@ -21,7 +21,7 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
 
 /** /partner/<page>: the partner portal's own screens (PartnerPortal.tsx, PartnerAuth.tsx). */
 export const PARTNER_PAGES = new Set([
-  "register", "login", "terms", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help",
+  "register", "login", "terms", "setup", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help",
 ]);
 
 const DETAIL_PARENTS = new Set(["orders", "whatsapp-orders", "customers", "products"]);

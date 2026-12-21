@@ -45,6 +45,11 @@ export const setPartnerStatus = (id: string, action: "approve" | "suspend" | "re
   request<{ status: string }>(`${base}/${id}/status`, { ...P, method: "POST", body: { action, reason } });
 export const editPartner = (id: string, body: { name: string; email: string; phone: string | null; city: string | null }) =>
   request<{ id: string }>(`${base}/${id}`, { ...P, method: "PUT", body });
+/** Add a partner: they get an email to choose a password and accept the terms (the link is returned too). */
+export const addPartner = (body: { name: string; email: string; phone: string | null; city: string | null }) =>
+  request<{ id: string; referral_code: string; setup_link: string }>(base, { ...P, method: "POST", body });
+export const partnerSetupLink = (id: string) => request<{ id: string; setup_link: string }>(`${base}/${id}/setup-link`, { ...P, method: "POST" });
+export const deletePartner = (id: string) => request<null>(`${base}/${id}`, { ...P, method: "DELETE" });
 export const verifyPayoutAccount = (id: string) => request(`${base}/${id}/payout-account/verify`, { ...P, method: "POST" });
 export const partnerTree = () => request<TreeNode[]>(`${base}/tree`, P);
 export const listAttributions = () => request<Attribution[]>(`${base}/attributions`, P);

@@ -48,7 +48,7 @@ import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
 import PartnerGate from "./features/partner/PartnerGate";
 import SalesDashboard from "./features/sales/SalesDashboard";
 import WhatsAppOrders from "./features/orders/WhatsAppOrders";
-import { PartnerLogin, PartnerRegister } from "./features/partner/PartnerAuth";
+import { PartnerLogin, PartnerRegister, PartnerSetup } from "./features/partner/PartnerAuth";
 import PartnerPortal, { PartnerTerms } from "./features/partner/PartnerPortal";
 
 const guard = (permission: string | null, element: ReactNode) => (
@@ -79,6 +79,7 @@ export function AppRoutes() {
       <Route path="/partner/register" element={<PartnerGate><PartnerRegister /></PartnerGate>} />
       <Route path="/partner/login" element={<PartnerGate><PartnerLogin /></PartnerGate>} />
       <Route path="/partner/terms" element={<PartnerGate><PartnerTerms /></PartnerGate>} />
+      <Route path="/partner/setup" element={<PartnerGate><PartnerSetup /></PartnerGate>} />
       <Route path="/partner/*" element={<PartnerGate><PartnerPortal /></PartnerGate>} />
       <Route
         element={

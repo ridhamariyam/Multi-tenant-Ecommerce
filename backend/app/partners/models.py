@@ -85,7 +85,8 @@ class Partner(IdMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("partners.id", ondelete="RESTRICT"), nullable=True
     )
     invite_slot: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
-    terms_accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Empty for a partner the team added, until they accept the terms on their set-password link.
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     approved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

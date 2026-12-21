@@ -114,8 +114,31 @@ async def login(session: AsyncSession, email: str, password: str) -> Partner:
         raise AuthenticationError("Wrong email or password.", error_code=AuthErrorCode.INVALID_CREDENTIALS)
     if partner.status == "suspended":
         raise AuthenticationError("This partner account is suspended. Message us on WhatsApp.", error_code=AuthErrorCode.INVALID_CREDENTIALS)
+    if partner.terms_accepted_at is None:
+        raise AuthenticationError(
+            "Finish setting up first: open the link we emailed you to choose your password.", error_code=AuthErrorCode.INVALID_CREDENTIALS
+        )
     partner.last_login_at = _now()
     await session.commit()
+    return partner
+
+
+async def finish_setup(session: AsyncSession, token: str, password: str, accept_terms: bool) -> Partner:
+    """A team-added partner's set-password link: choose a password and accept the terms. Works once (it bumps token_version)."""
+    from app.partners.security import decode_partner_token
+
+    if not accept_terms:
+        raise ValidationError("Please accept the partner terms.", details=[{"field": "accept_terms", "message": "Required"}])
+    partner_id, version = decode_partner_token(token, expected_type="partner_setup")
+    partner = await session.scalar(select(Partner).where(Partner.id == partner_id).with_for_update())
+    if partner is None or partner.token_version != version or partner.status == "suspended":
+        raise AuthenticationError("This link has been used or is no longer valid. Ask us for a new one.", error_code=AuthErrorCode.INVALID_TOKEN)
+    partner.password_hash = await hash_password(password)
+    partner.terms_accepted_at = partner.terms_accepted_at or _now()
+    partner.token_version += 1
+    partner.last_login_at = _now()
+    await session.commit()
+    await session.refresh(partner)
     return partner
 
 

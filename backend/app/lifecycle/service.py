@@ -223,7 +223,7 @@ async def commission_report(session: AsyncSession, month: str) -> list[Commissio
 
     A payment is owed commission when the client has a salesperson and the
     payment falls within 12 months of the client's first payment. The amount is
-    fixed per payment: the client's own amount, else the platform default.
+    fixed per payment: the client's own amount, else the salesperson's, else the platform default.
     """
     from app.subscriptions.entitlements import platform_settings
     from app.subscriptions.models import PlanPayment
@@ -256,9 +256,16 @@ async def commission_report(session: AsyncSession, month: str) -> list[Commissio
             salesperson_id=person.id, salesperson=person.name, tenant_id=payment.tenant_id, client=client,
             payment_id=payment.id, receipt_number=payment.receipt_number, paid_at=payment.paid_at,
             payment_amount=payment.amount,
-            commission=setup.commission_amount if setup.commission_amount is not None else default,
+            commission=commission_for(setup, person, default),
         ))  # fmt: skip
     return lines
+
+
+def commission_for(setup: StoreSetup, person: Salesperson, default: int) -> int:
+    """Per client payment: the client's own amount, else the salesperson's, else the platform default."""
+    if setup.commission_amount is not None:
+        return setup.commission_amount
+    return person.commission_amount if person.commission_amount is not None else default
 
 
 def _add_months(moment: datetime, months: int) -> datetime:

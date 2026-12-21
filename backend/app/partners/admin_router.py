@@ -166,6 +166,101 @@ async def edit_partner(partner_id: UUID, data: PartnerEdit, request: Request, ad
     return ok({"id": partner.id, **after}, message="Partner saved")
 
 
+class PartnerAdd(PartnerEdit):
+    pass
+
+
+async def _setup_link(session: AsyncSession, partner: Partner) -> str:
+    """Email a set-password link (also returned, to send on WhatsApp). A new link replaces the last one."""
+    from app.core.config import get_settings
+    from app.notifications import email as mail
+    from app.partners.security import create_partner_token
+
+    partner.token_version += 1  # an older link (and any session) stops working
+    token = create_partner_token(partner.id, partner.token_version, "partner_setup")
+    link = f"{get_settings().console_base_url}/partner/setup?token={token}"
+    paragraphs = [
+        f"Hi {partner.name},",
+        "The Ecommee team has made you an Ecommee partner. Introduce businesses to Ecommee and earn from the plans they pay for.",
+        f"Your partner code: {partner.referral_code}.",
+        "Choose your password and read the partner terms with the button below (the link works once, for 7 days).",
+    ]
+    await mail.enqueue(
+        session, kind="partner-invite", dedupe_key=f"partner-invite:{partner.id}:{partner.token_version}",
+        to=partner.email, subject="You're an Ecommee partner", text="\n\n".join(paragraphs + [link]),
+        html_body=mail.ecommee_html("Welcome, partner", paragraphs, ("Choose your password", link)),
+    )  # fmt: skip
+    return link
+
+
+@router.post("", response_model=ApiResponse[dict], status_code=201, summary="Add a partner (they choose a password and accept the terms from an emailed link)")
+async def add_partner(data: PartnerAdd, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    import secrets
+
+    from app.auth.security import hash_password
+
+    email = data.email.strip().lower()
+    if "@" not in email or "." not in email.rpartition("@")[2]:
+        raise ValidationError("Enter a valid email address.", details=[{"field": "email", "message": "Invalid"}])
+    if await session.scalar(select(Partner.id).where(Partner.email == email)) is not None:
+        raise ConflictError("A partner with this email already exists.")
+    partner = Partner(
+        email=email, password_hash=await hash_password(secrets.token_urlsafe(32)), name=data.name.strip(),
+        phone=(data.phone or "").strip() or None, city=(data.city or "").strip() or None,
+        referral_code=await service._new_code(session), terms_accepted_at=None,
+        status="active", approved_at=_now(), approved_by=admin.email,
+    )  # fmt: skip
+    session.add(partner)
+    await session.flush()
+    link = await _setup_link(session, partner)
+    await _audit(session, admin, "add", "partner", partner.id, f"Partner {partner.name} added by the team",
+                 {"name": partner.name, "email": partner.email, "phone": partner.phone, "city": partner.city}, request)  # fmt: skip
+    await session.commit()
+    return ok({"id": partner.id, "referral_code": partner.referral_code, "setup_link": link}, message="Partner added")
+
+
+@router.post("/{partner_id}/setup-link", response_model=ApiResponse[dict], summary="Send a partner a new set-password link")
+async def resend_setup_link(partner_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    partner = await session.scalar(select(Partner).where(Partner.id == partner_id).with_for_update())
+    if partner is None:
+        raise NotFoundError("Partner not found")
+    if partner.status == "suspended":
+        raise ConflictError("Reactivate the partner first.")
+    link = await _setup_link(session, partner)
+    await _audit(session, admin, "setup_link", "partner", partner.id, f"Set-password link sent to {partner.name}", {"email": partner.email}, request)  # fmt: skip
+    await session.commit()
+    return ok({"id": partner.id, "setup_link": link}, message="Link sent")
+
+
+@router.delete("/{partner_id}", response_model=ApiResponse[None], summary="Remove a partner with no customers, earnings or invited partners")
+async def delete_partner(partner_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    """A partner with any history (customers, earnings, payouts, invited partners, alerts) is kept for the records: suspend them instead."""
+    from sqlalchemy import delete
+
+    partner = await session.scalar(select(Partner).where(Partner.id == partner_id).with_for_update())
+    if partner is None:
+        raise NotFoundError("Partner not found")
+    history = [
+        select(func.count()).select_from(Partner).where(Partner.parent_id == partner.id),
+        select(func.count()).select_from(CustomerAttribution).where(CustomerAttribution.partner_id == partner.id),
+        select(func.count()).select_from(LedgerEntry).where(LedgerEntry.partner_id == partner.id),
+        select(func.count()).select_from(Payout).where(Payout.partner_id == partner.id),
+        select(func.count()).select_from(PartnerAlert).where(PartnerAlert.partner_id == partner.id),
+        select(func.count()).select_from(CommissionContract).where(
+            (CommissionContract.partner_id == partner.id) | (CommissionContract.level1_partner_id == partner.id) | (CommissionContract.level2_partner_id == partner.id)
+        ),
+    ]
+    for query in history:
+        if await session.scalar(query):
+            raise ConflictError("This partner has customers, earnings or invited partners, so they are kept for the records. Suspend them instead.")
+    await session.execute(delete(PayoutAccount).where(PayoutAccount.partner_id == partner.id))
+    await _audit(session, admin, "delete", "partner", partner.id, f"Partner {partner.name} removed",
+                 {"name": partner.name, "email": partner.email, "referral_code": partner.referral_code}, request)  # fmt: skip
+    await session.delete(partner)
+    await session.commit()
+    return ok(None, message="Partner removed")
+
+
 @router.get("/tree", response_model=ApiResponse[list[dict]], summary="The whole referral network as a tree")
 async def tree(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     partners = (await session.scalars(select(Partner).order_by(Partner.created_at))).all()
