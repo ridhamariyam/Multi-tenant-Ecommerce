@@ -107,3 +107,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--e
 /* Notices (trial, plan): warm kasavu tint with a gold edge, not grey. */
 .notice { background: #fbf5e6; color: var(--text); border: 1px solid var(--e-gold-soft); border-left: 4px solid var(--e-gold); border-radius: 12px; }
 .admin-content .plan-banner:not(.plan-banner-paused) { background: #fbf5e6; border-color: var(--e-gold-soft); border-left: 4px solid var(--e-gold); }
+
+/* Phones and tablets: the screen must not move.
+   - iPhones zoom in when a field with text under 16px is tapped, and stay zoomed: fields are 16px there.
+   - Nothing may push the page sideways; wide tables scroll inside their own box. */
+@media (pointer: coarse), (max-width: 900px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
+html, body { overflow-x: clip; }
