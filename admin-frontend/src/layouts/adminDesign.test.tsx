@@ -15,8 +15,9 @@ describe("Admin redesign", () => {
     renderApp("/orders");
     const nav = await screen.findByRole("navigation", { name: "Admin sections" });
     for (const item of NAV_GROUPS.flatMap((group) => group.items)) {
-      if (item.brandOnly) {
+      if (item.brandOnly || item.flag) {
         // Store settings belong to merchant mode; a per-store login does not see them.
+        // Items behind a platform switch (all off here) are hidden too.
         expect(within(nav).queryByRole("link", { name: item.label })).not.toBeInTheDocument();
       } else {
         expect(within(nav).getByRole("link", { name: item.label })).toHaveAttribute("href", item.path);
