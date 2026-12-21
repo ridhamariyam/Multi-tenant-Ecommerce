@@ -12,13 +12,13 @@ step (`python -m app.commands.migrate`):
 
 Both only add things, so the previous code still runs on the new schema.
 
-The data steps are in `deploy/data/2026-12-camaleon/`. Build the script with
-`python deploy/data/2026-12-camaleon/build.py`, then run it in the api service:
+The data steps are in `backend/app/clients/camaleon_payyans/data_2026_12/`. Build the script with
+`python backend/app/clients/camaleon_payyans/data_2026_12/build.py`, then run it in the api service:
 
 ```sh
 SSH_AUTH_SOCK= railway ssh -s api -i ~/.ssh/id_ed25519_railway -- \
   sh -c "PHASE=<hsn|camaleon> MODE=<dry|apply|undo> python - <<'X'
-$(cat deploy/data/2026-12-camaleon/prod_data.built.py)
+$(cat backend/app/clients/camaleon_payyans/data_2026_12/prod_data.built.py)
 X"
 ```
 
