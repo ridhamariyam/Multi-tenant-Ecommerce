@@ -65,8 +65,28 @@ export function faqJsonLd(items: readonly { q: string; a: string }[]) {
   };
 }
 
-/** The two calls to action used across the site. */
-export function MainActions({ demoUrl, light = false }: Readonly<{ demoUrl: string; light?: boolean }>) {
+/** The sign-up link with Basic already chosen. */
+export function basicSignupUrl(signupUrl: string): string {
+  return `${signupUrl}${signupUrl.includes('?') ? '&' : '?'}plan=basic`;
+}
+
+/**
+ * The two calls to action used across the site. With `basicUrl` (the home page)
+ * the second one is "Start with Basic"; elsewhere it is WhatsApp.
+ */
+export function MainActions({ demoUrl, basicUrl, light = false }: Readonly<{ demoUrl: string; basicUrl?: string; light?: boolean }>) {
+  if (basicUrl) {
+    return (
+      <div className={s.actions}>
+        <a href={basicUrl} className={`${s.btn} ${light ? s.btnLight : s.btnPrimary}`}>
+          Start with Basic plan
+        </a>
+        <a href={demoUrl} className={`${s.btn} ${light ? s.btnGhost : s.btnOutline}`}>
+          See the demo store
+        </a>
+      </div>
+    );
+  }
   return (
     <div className={s.actions}>
       <a href={demoUrl} className={`${s.btn} ${light ? s.btnLight : s.btnPrimary}`}>
@@ -81,7 +101,11 @@ export function MainActions({ demoUrl, light = false }: Readonly<{ demoUrl: stri
 }
 
 /** The closing band on every page. */
-export function FinalCta({ demoUrl, title = 'Your store, built for you. Live in about a week.' }: Readonly<{ demoUrl: string; title?: string }>) {
+export function FinalCta({
+  demoUrl,
+  basicUrl,
+  title = 'Your store, built for you. Live in about a week.',
+}: Readonly<{ demoUrl: string; basicUrl?: string; title?: string }>) {
   return (
     <section className={`${s.section} ${s.sectionNight}`} aria-labelledby="final-cta">
       <div className={`${s.shell} ${s.cta}`}>
@@ -92,9 +116,19 @@ export function FinalCta({ demoUrl, title = 'Your store, built for you. Live in 
           <p className={s.lead}>Pay the setup fee, we build your store in 7 days, and you see all of it working before the first month is due.</p>
         </div>
         <div>
-          <MainActions demoUrl={demoUrl} light />
+          <MainActions demoUrl={demoUrl} basicUrl={basicUrl} light />
           <p className={s.ctaNote}>
-            We reply on WhatsApp in Malayalam or English.
+            {basicUrl ? (
+              <>
+                Questions first?{' '}
+                <a href={whatsappLink()} target="_blank" rel="noopener" className={s.ctaNoteLink}>
+                  WhatsApp us
+                </a>{' '}
+                in Malayalam or English.
+              </>
+            ) : (
+              'We reply on WhatsApp in Malayalam or English.'
+            )}
           </p>
         </div>
       </div>

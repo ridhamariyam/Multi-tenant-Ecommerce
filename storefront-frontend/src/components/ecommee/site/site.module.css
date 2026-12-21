@@ -103,6 +103,10 @@
 .btnWaSolid { background: var(--wa); color: #fff !important; }
 .btnWaSolid:hover { background: var(--wa-dark); }
 .btnLight { background: #fff; color: var(--ink) !important; }
+.btnOutline { background: #fff; color: var(--ink) !important; border-color: var(--ink); }
+.btnOutline:hover { background: var(--mist); }
+.btnGhost { background: transparent; color: #fff !important; border-color: rgb(255 255 255 / 0.6); }
+.btnGhost:hover { background: rgb(255 255 255 / 0.1); }
 .btnSmall { min-height: 42px; padding: 0 16px; font-size: 14.5px; border-radius: 999px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .textLink { font-weight: 700; text-underline-offset: 4px; text-decoration-thickness: 2px; text-decoration-color: var(--gold); }
@@ -126,6 +130,9 @@
 .heroPain { margin-top: 20px; font-size: clamp(18px, 2.6vw, 21px); line-height: 1.5; color: var(--muted); max-width: 36ch; }
 .heroPain strong { color: var(--ink); }
 .hero .actions { margin-top: 28px; }
+.proofList { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.proofList .proof { margin-top: 0; max-width: 46ch; }
+.moreLinks { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .proof { margin-top: 24px; display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45; max-width: 38ch; color: var(--text); }
 .tick { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--gold-soft); color: var(--ink); display: grid; place-items: center; margin-top: 1px; }
 .tick svg { width: 14px; height: 14px; }
@@ -238,6 +245,7 @@
 .cta .actions { justify-content: center; }
 .cta .h2 { color: #fff; }
 .ctaNote { font-size: 15px; color: #b9c1ea; }
+.ctaNoteLink { color: #fff; font-weight: 600; }
 
 /* ------------------------------------------------------------- footer */
 .footer { background: var(--night); color: #c7cdee; font-size: 15.5px; }
@@ -350,6 +358,16 @@
 @media (max-width: 380px) {
   .logo img { height: 26px; }
   .headerActions { gap: 6px; }
+  /* 320-380px: the WhatsApp button is its icon only, so the menu button stays on screen. */
+  .waLabel { display: none; }
+  .headerActions .btnWaSolid { padding: 0 12px; }
+}
+/* Phones: the main buttons full width, one above the other; a smaller hero picture keeps the page short. */
+@media (max-width: 519px) {
+  .actions .btn { flex: 1 1 100%; }
+  .heroArt .phone { width: min(58vw, 236px); }
+  .heroArt { padding-bottom: 72px; }
+  .heroGrid { gap: 28px; }
 }
 
 /* The try-it builder (/try) keeps its own styles; these are the colours and spacing it reads. */
