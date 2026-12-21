@@ -31,7 +31,7 @@ export function planLines(plan: PublicPlan): string[] {
     'Your store at yourbrand.ecommee.online',
     `${plan.staff_limit === 1 ? '1 staff login' : count(plan.staff_limit, 'staff logins')}`,
     'Online payments with your own Razorpay, and cash on delivery',
-    '“Order on WhatsApp” button and guest checkout',
+    'Guest checkout',
     'Order dashboard with your sales',
     'Bulk product upload from Excel',
     'Priority support on WhatsApp',

@@ -34,7 +34,7 @@ function steps(plans: PublicPlan[], custom: CustomStart) {
     { title: 'We build your store', text: 'We match the design to your brand and improve weak product photos.', meta: '7 days on Basic, 10 days on Pro' },
     { title: 'Review your store', text: 'On the last setup day you see the complete working store and your dashboard.' },
     { title: 'Ask for changes', text: 'One free round of changes on Basic, two on Pro and Custom. More changes are quoted before we make them.' },
-    { title: 'Go live within 24 hours', text: 'Your store opens with cash on delivery and WhatsApp ordering, ready to share on Instagram and WhatsApp. Your first month starts that day.' },
+    { title: 'Go live within 24 hours', text: 'Your store opens with cash on delivery, ready to share on Instagram and WhatsApp. Your first month starts that day.' },
     { title: 'Turn on online payments', text: 'We connect your own Razorpay account for you, so UPI, card and net banking payments go straight to your bank. Ask from your dashboard when you are ready.' },
     { title: 'Run your store', text: 'You add products and handle orders. Every plan gets priority support on WhatsApp, and you can upgrade any time.' },
     { title: 'Pay monthly or yearly', text: 'From the second month you pay in advance, every month or once a year. No commission on your sales.' },

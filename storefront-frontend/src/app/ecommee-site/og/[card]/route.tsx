@@ -9,7 +9,7 @@ const CARDS: Record<string, { title: string; line: string }> = {
   home: { title: 'Your own online store from ₹699 a month.', line: 'Stop taking orders in DMs. We build your store for you.' },
   pricing: { title: 'Basic ₹699. Pro ₹1,499. No commission.', line: 'One-time setup fee, then monthly or yearly.' },
   'how-it-works': { title: 'Live in about 8 days.', line: 'Demo, setup fee, we build, you review, you go live.' },
-  features: { title: 'UPI, cards, cash on delivery and WhatsApp orders.', line: 'Everything your clothing shop needs to sell online.' },
+  features: { title: 'UPI, cards and cash on delivery.', line: 'Everything your clothing shop needs to sell online.' },
   demo: { title: 'Try a working store.', line: 'Browse, pick a size, see the checkout.' },
   about: { title: 'Online stores, made in Kerala.', line: 'For businesses that sell on Instagram and WhatsApp.' },
   contact: { title: 'Talk to us on WhatsApp.', line: '+91 90372 06737' },

@@ -13,7 +13,7 @@ const BASIC_HAS = [
   { title: 'A store matched to your brand', text: 'Our template, with banners and sections redesigned in your colours and style. Fast on any phone.' },
   { title: 'Online payments', text: 'UPI, cards and net banking through your own Razorpay account, paid straight to your bank.' },
   { title: 'Cash on delivery', text: 'Your store goes live with cash on delivery, so you can sell from day one.' },
-  { title: 'Order on WhatsApp', text: 'An “Order on WhatsApp” button on every product, and guest checkout in a few taps.' },
+  { title: 'Guest checkout', text: 'Customers buy in a few taps, without creating an account.' },
   { title: 'Your order dashboard', text: 'Orders, sales totals and simple reports. Add, edit and remove products yourself, any time.' },
   { title: 'Priority support', text: 'Help on WhatsApp whenever you need it, on every plan.' },
 ];
@@ -23,7 +23,7 @@ const STEPS = [
   { title: 'Register', text: 'Create your account and add your products and details.' },
   { title: 'Choose a plan', text: 'Pay the one-time setup fee. We start building your store, matched to your brand.' },
   { title: 'Review your store', text: 'In 7 days (10 on Pro) you see the complete working store before paying anything more.' },
-  { title: 'Go live', text: 'Pay the first month and your store goes live within 24 hours, with cash on delivery and WhatsApp ordering.' },
+  { title: 'Go live', text: 'Pay the first month and your store goes live within 24 hours, with cash on delivery.' },
 ];
 
 /** The templates on offer. Basic draws Classic; Pro chooses any. */

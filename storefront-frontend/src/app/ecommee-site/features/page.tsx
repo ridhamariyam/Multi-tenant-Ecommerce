@@ -8,9 +8,9 @@ import { FinalCta, PageHead, Phone } from '@/components/ecommee/site/Parts';
 import s from '@/components/ecommee/site/site.module.css';
 
 export const metadata = pageMeta({
-  title: 'Store features: WhatsApp orders, UPI, COD | Ecommee',
+  title: 'Store features: UPI, cards, COD | Ecommee',
   description:
-    'An online store for your clothing shop: WhatsApp orders, UPI, cards, cash on delivery and an order dashboard, plus Pro tools for Instagram and Google.',
+    'An online store for your clothing shop: UPI, cards, cash on delivery and an order dashboard, plus Pro tools for Instagram and Google.',
   path: '/features',
   card: 'features',
 });
@@ -25,7 +25,6 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
     rows: [
       { icon: 'store', title: 'Your own store, matched to your brand', text: 'Built on our template with your logo, colours, banners and sections. Your product photos cleaned up during setup where they need it.', plans: 'Every plan' },
       { icon: 'phone', title: 'Made for phones', text: 'Fast and easy to use on the phones your customers already shop on.', plans: 'Every plan' },
-      { icon: 'whatsapp', title: '“Order on WhatsApp” button', text: 'On every product, for customers who like to chat before they buy.', plans: 'Every plan' },
       { icon: 'bag', title: 'Guest checkout', text: 'Customers buy without creating an account or remembering a password.', plans: 'Every plan' },
       { icon: 'globe', title: 'Your web address', text: 'yourbrand.ecommee.online on Basic, with a small “Powered by Ecommee” in the footer. Your own domain on Pro and Custom, with no Ecommee branding.', plans: 'Every plan' },
     ],

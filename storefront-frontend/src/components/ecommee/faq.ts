@@ -33,6 +33,6 @@ export const FAQ = [
   },
   {
     q: 'Do I need online payments from day one?',
-    a: 'No. Your store goes live with cash on delivery and WhatsApp ordering, and you connect Razorpay when you’re ready.',
+    a: 'No. Your store goes live with cash on delivery, and you connect Razorpay when you’re ready.',
   },
 ];

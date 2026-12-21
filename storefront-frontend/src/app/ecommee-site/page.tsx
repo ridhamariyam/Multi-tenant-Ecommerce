@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { FAQ } from '@/components/ecommee/faq';
 import { referralsOn, siteLinks } from '@/components/ecommee/site/data';
 import { Icon, type IconName } from '@/components/ecommee/site/icons';
-import { DashboardSketch, PayOptions, TwoShops, WhatsAppOrder } from '@/components/ecommee/site/Illustrations';
+import { DashboardSketch, PayOptions, TwoShops } from '@/components/ecommee/site/Illustrations';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { Faq, FinalCta, MainActions, Phone, Tick } from '@/components/ecommee/site/Parts';
 import { PlanTeaser, softwareJsonLd } from '@/components/ecommee/site/Plans';
@@ -170,15 +170,6 @@ export default async function EcommeeHomePage() {
               </div>
               <div className={s.featureMedia}>
                 <DashboardSketch className={s.illus} title="Illustration: a list of orders in the dashboard" />
-              </div>
-            </article>
-            <article className={s.featureRow}>
-              <div>
-                <h3>“Order on WhatsApp” for buyers who like to chat</h3>
-                <p>Some customers still want to ask first. One tap sends you their product and size on WhatsApp, so the chat starts with the order, not “price pls”.</p>
-              </div>
-              <div className={s.featureMedia}>
-                <WhatsAppOrder className={s.illus} title="Illustration: the Order on WhatsApp button opening a chat with the product and size" />
               </div>
             </article>
             <article className={s.featureRow}>
