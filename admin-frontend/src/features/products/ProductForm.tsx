@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MutableRefObject } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { isBasic } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
@@ -17,7 +17,7 @@ import type { NewImages } from "./newImages";
 import { chartFrom, chartPayload } from "./sizeChart";
 import type { ChartState } from "./sizeChart";
 import ProductImage from "./ProductImage";
-import { productDraftKey } from "./productDraft";
+import { clearUnsavedProductDraft, productDraftKey, readUnsavedProductDraft, saveUnsavedProductDraft } from "./productDraft";
 
 type Text = Record<
   | "name" | "short_description" | "description" | "brand" | "fabric" | "occasion" | "sleeve" | "neckline"
@@ -27,12 +27,14 @@ type Text = Record<
 
 type UnsavedProduct = { text: Text; categoryId: string; featured: boolean; slug: string; chart: ChartState };
 type SelectedImage = { id: number; file: File; preview: string };
-function readUnsavedProduct(key: string): UnsavedProduct | null {
-  try {
-    const raw = sessionStorage.getItem(key);
-    return raw ? JSON.parse(raw) as UnsavedProduct : null;
-  } catch { return null; }
-}
+
+/** What the product page needs to save a new product as a draft when its maker leaves. */
+export type ProductDraftHandle = {
+  /** The product ready to create as a Draft, or null while name, category or a photo is missing. */
+  complete: () => { fields: ProductFields; files: File[] } | null;
+  /** The draft is now a product: forget the copy kept on this computer. */
+  saved: () => void;
+};
 
 function ProductForm({
   product,
@@ -42,6 +44,8 @@ function ProductForm({
   onSubmit,
   onCancel,
   onDirtyChange,
+  draftRef,
+  onStartFresh,
 }: {
   product: Product | null;
   categories: Category[];
@@ -50,11 +54,13 @@ function ProductForm({
   onSubmit: (fields: ProductFields, newImages: NewImages | null) => Promise<boolean>;
   onCancel: () => void;
   onDirtyChange: (dirty: boolean) => void;
+  draftRef?: MutableRefObject<ProductDraftHandle | null>;
+  onStartFresh?: () => void;
 }) {
   const basic = isBasic(usePlanState().billing); // Basic: never GST registered, so no GST fields
   const { user } = useAuth();
   const draftKey = productDraftKey(user?.tenant_id ?? "", user?.id ?? "");
-  const [savedDraft] = useState(() => product ? null : readUnsavedProduct(draftKey));
+  const [savedDraft] = useState(() => product ? null : readUnsavedProductDraft<UnsavedProduct>(draftKey));
   const [text, setText] = useState<Text>(() => {
     const keys: (keyof Text)[] = ["name", "short_description", "description", "brand", "fabric", "occasion", "sleeve", "neckline", "fabric_details", "washing_instructions", "country_of_origin", "hsn_code", "gst_rate", "seo_title", "seo_description"];
     return Object.fromEntries(keys.map((k) => [k, product ? ((product[k] as string | null) ?? "") : (savedDraft?.text[k] ?? "")])) as Text;
@@ -89,7 +95,7 @@ function ProductForm({
 
   useEffect(() => {
     if (product || submitted || !dirty) return;
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ text, categoryId, featured, slug, chart } satisfies UnsavedProduct)); } catch { /* Storage can be unavailable. */ }
+    saveUnsavedProductDraft(draftKey, { text, categoryId, featured, slug, chart } satisfies UnsavedProduct);
   }, [product, submitted, dirty, draftKey, text, categoryId, featured, slug, chart]);
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
@@ -111,6 +117,48 @@ function ProductForm({
   };
   const fieldErrors = attempted ? validate() : {};
 
+  const buildFields = (sizeChart: ProductFields["size_chart"]): ProductFields => ({
+    category_id: categoryId,
+    name: text.name.trim(),
+    short_description: emptyToNull(text.short_description),
+    description: emptyToNull(text.description),
+    brand: emptyToNull(text.brand),
+    status: product?.status ?? "DRAFT",
+    gender: product?.gender ?? null,
+    fabric: emptyToNull(text.fabric),
+    occasion: emptyToNull(text.occasion),
+    sleeve: emptyToNull(text.sleeve),
+    neckline: emptyToNull(text.neckline),
+    fabric_details: emptyToNull(text.fabric_details),
+    washing_instructions: emptyToNull(text.washing_instructions),
+    country_of_origin: emptyToNull(text.country_of_origin),
+    size_chart: sizeChart,
+    hsn_code: emptyToNull(text.hsn_code),
+    gst_rate: emptyToNull(text.gst_rate),
+    is_featured: featured,
+    seo_title: emptyToNull(text.seo_title),
+    seo_description: emptyToNull(text.seo_description),
+    ...(slug ? { slug } : {}),
+  });
+
+  const forgetKeptCopy = () => {
+    clearUnsavedProductDraft(user?.tenant_id ?? "", user?.id ?? "");
+    setSubmitted(true);
+  };
+  // Refreshed after every render, so it always sees the latest typing.
+  useEffect(() => {
+    if (!draftRef) return;
+    draftRef.current = {
+      complete: () => {
+        if (product || Object.keys(validate()).length) return null;
+        const { chart: sizeChart, error: chartError } = chartPayload(chart);
+        if (chartError) return null;
+        return { fields: buildFields(sizeChart), files };
+      },
+      saved: forgetKeptCopy,
+    };
+  });
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setAttempted(true);
@@ -122,35 +170,10 @@ function ProductForm({
     if (chartError) return setError(chartError);
     setError(null);
     setAttempted(false);
-    const fields: ProductFields = {
-      category_id: categoryId,
-      name: text.name.trim(),
-      short_description: emptyToNull(text.short_description),
-      description: emptyToNull(text.description),
-      brand: emptyToNull(text.brand),
-      status: product?.status ?? "DRAFT",
-      gender: product?.gender ?? null,
-      fabric: emptyToNull(text.fabric),
-      occasion: emptyToNull(text.occasion),
-      sleeve: emptyToNull(text.sleeve),
-      neckline: emptyToNull(text.neckline),
-      fabric_details: emptyToNull(text.fabric_details),
-      washing_instructions: emptyToNull(text.washing_instructions),
-      country_of_origin: emptyToNull(text.country_of_origin),
-      size_chart: sizeChart,
-      hsn_code: emptyToNull(text.hsn_code),
-      gst_rate: emptyToNull(text.gst_rate),
-      is_featured: featured,
-      seo_title: emptyToNull(text.seo_title),
-      seo_description: emptyToNull(text.seo_description),
-      ...(slug ? { slug } : {}),
-    };
+    const fields = buildFields(sizeChart);
     const saved = await onSubmit(fields, requireImage ? { files } : null);
     if (saved) {
-      if (!product) {
-        sessionStorage.removeItem(draftKey);
-        setSubmitted(true);
-      }
+      if (!product) forgetKeptCopy();
       setBaseline(signature);
       onDirtyChange(false);
     }
@@ -184,6 +207,12 @@ function ProductForm({
 
   return (
     <form className="form product-form" onSubmit={submit} noValidate>
+      {savedDraft && !product && !submitted && (
+        <div className="status" role="status">
+          We kept what you typed last time (photos need adding again).{" "}
+          {onStartFresh && <button type="button" onClick={onStartFresh}>Start fresh</button>}
+        </div>
+      )}
       <div className="panel">
         <h3>Basics</h3>
         <div className="form-grid">

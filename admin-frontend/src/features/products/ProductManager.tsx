@@ -1,9 +1,10 @@
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { listCategories } from "../../api/categories";
 import { createProduct, getProduct, getRelated, listProducts, setRelated, updateProduct, uploadUnattachedImage } from "../../api/products";
 import { getRatingSummary, listProductReviews } from "../../api/reviews";
 import { useAuth } from "../../auth/AuthContext";
+import type { ProductFields } from "../../types/catalogue";
 import { P } from "../../auth/permissions";
 import Badge from "../../components/common/Badge";
 import ConfirmButton from "../../components/common/ConfirmButton";
@@ -17,6 +18,7 @@ import { useApi } from "../../hooks/useApi";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { formatDate } from "../../utils/formatters";
 import ProductForm from "./ProductForm";
+import type { ProductDraftHandle } from "./ProductForm";
 import { clearUnsavedProductDraft } from "./productDraft";
 import ProductImages from "./ProductImages";
 import VariantSection from "./VariantSection";
@@ -38,11 +40,52 @@ function ProductManager() {
   const categories = useApi(() => listCategories(), []);
   const product = useApi(() => (isNew ? Promise.resolve({ success: true, message: "", data: null, meta: null }) : getProduct(productId)), [productId]);
   const action = useAction();
-  const { requestLeave, pendingLeave, cancelLeave, discardLeave } = useUnsavedChanges(hasUnsaved, () => {
+  const draftRef = useRef<ProductDraftHandle | null>(null);
+  const [incompleteLeave, setIncompleteLeave] = useState<(() => void) | null>(null);
+  const startFresh = () => {
     if (isNew && user) clearUnsavedProductDraft(user.tenant_id, user.id);
     setHasUnsaved(false);
     setFormVersion((version) => version + 1);
-  });
+  };
+
+  // The photos picked in the form become the product's images.
+  const createWithPhotos = (fields: ProductFields, files: File[]) => async () => {
+    const urls = [];
+    for (const file of files) urls.push((await uploadUnattachedImage(file)).data.url);
+    return createProduct({
+      ...fields,
+      images: urls.map((url, i) => ({ url, alt_text: fields.name, is_primary: i === 0, sort_order: i })),
+    });
+  };
+
+  // Leaving a new product never throws it away: with a name, category and photo
+  // it is saved as a Draft product; otherwise what was typed stays on this
+  // computer for next time.
+  const leaveNewProduct = useCallback((leave: () => void) => {
+    const ready = draftRef.current?.complete();
+    if (!ready) {
+      setIncompleteLeave(() => leave);
+      return;
+    }
+    void (async () => {
+      const created = await action.run(
+        createWithPhotos({ ...ready.fields, status: "DRAFT" }, ready.files),
+        null,
+        "Could not save this product as a draft"
+      );
+      if (!created) return; // stay, with the error showing
+      draftRef.current?.saved();
+      setHasUnsaved(false);
+      leave();
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action.run]);
+
+  const { requestLeave, pendingLeave, cancelLeave, discardLeave } = useUnsavedChanges(
+    hasUnsaved,
+    startFresh,
+    isNew ? leaveNewProduct : undefined,
+  );
 
   if (product.error) return <div className="status status-error">{product.error}</div>;
   if (!isNew && !product.data) return <div className="state">Loading…</div>;
@@ -91,18 +134,13 @@ function ProductManager() {
           busy={action.busy}
           requireImage={isNew}
           onDirtyChange={setHasUnsaved}
+          draftRef={isNew ? draftRef : undefined}
+          onStartFresh={isNew ? startFresh : undefined}
           onCancel={() => requestLeave(() => navigate("/products"))}
           onSubmit={async (fields, newImages) => {
             if (isNew && newImages) {
               const created = await action.run(
-                async () => {
-                  const urls = [];
-                  for (const file of newImages.files) urls.push((await uploadUnattachedImage(file)).data.url);
-                  return createProduct({
-                    ...fields,
-                    images: urls.map((url, i) => ({ url, alt_text: fields.name, is_primary: i === 0, sort_order: i })),
-                  });
-                },
+                createWithPhotos(fields, newImages.files),
                 "Product created — now add variants",
                 "Could not create product"
               );
@@ -124,6 +162,20 @@ function ProductManager() {
       {p && tab === "variants" && <VariantSection productId={p.id} canManage={canManage} />}
       {p && tab === "related" && <RelatedProducts productId={p.id} canManage={canManage} />}
       {p && tab === "reviews" && <ProductReviews productId={p.id} />}
+      {incompleteLeave && <ConfirmDialog
+        title="Not saved as a draft yet"
+        message="A product needs a name, a category and at least one photo before it can be saved as a draft. What you typed stays on this computer and comes back next time you add a product, but the photos need adding again."
+        cancelLabel="Continue editing"
+        confirmLabel="Leave for now"
+        danger={false}
+        onCancel={() => setIncompleteLeave(null)}
+        onConfirm={() => {
+          const leave = incompleteLeave;
+          setIncompleteLeave(null);
+          setHasUnsaved(false);
+          leave();
+        }}
+      />}
       {pendingLeave && <ConfirmDialog
         title="Unsaved changes"
         message="You have unsaved changes. Do you want to discard them?"

@@ -20,7 +20,7 @@ const categories = route("GET", "/catalogue/categories", () => ok([]));
 
 describe("Products listing", () => {
   it("creates a reusable fabric from a new product, selects it, and reloads it for editing", async () => {
-    sessionStorage.clear();
+    localStorage.clear(); sessionStorage.clear();
     const values: Array<{ id: string; attribute: "fabric"; value: string; is_active: boolean; position: number; product_count: number }> = [];
     const { calls } = mockFetch(me,
       route("GET", "/catalogue/categories", () => ok([], { page: 1, page_size: 100, total_items: 0, total_pages: 1 })),
@@ -55,7 +55,7 @@ describe("Products listing", () => {
     renderApp("/categories");
     await userEvent.click(await screen.findByRole("tab", { name: "Filter values" }));
     expect(await screen.findByText("Handloom")).toBeInTheDocument();
-    sessionStorage.clear();
+    localStorage.clear(); sessionStorage.clear();
   });
   it("shows inline required errors, ignores whitespace, and allows an explicit draft with optional fields blank", async () => {
     const created = product("p2", { name: "Cotton Kurta", status: "DRAFT" });
@@ -219,7 +219,7 @@ describe("Products listing", () => {
   });
 
   it("navigates directly from an unchanged new form", async () => {
-    sessionStorage.removeItem("cliq-admin-new-product-form:t1:u1");
+    localStorage.removeItem("cliq-admin-new-product-form:t1:u1");
     mockFetch(me, categories,
       route("GET", "/catalogue/attributes", () => ok([])),
       route("GET", "/catalogue/products", () => paged([])),
@@ -239,13 +239,50 @@ describe("Products listing", () => {
     renderApp("/products/new");
     await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Unsaved Kurta");
     await userEvent.click(within(screen.getByRole("navigation", { name: "Admin sections" })).getByRole("link", { name: "Products" }));
-    expect(screen.getByRole("dialog", { name: "Unsaved changes" })).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard changes" }));
+    expect(screen.getByRole("dialog", { name: "Not saved as a draft yet" })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Leave for now" }));
     expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("cliq-admin-new-product-form:t1:u1") ?? "{}").text?.name).toBe("Unsaved Kurta");
+    localStorage.clear();
+  });
+
+  it("saves a filled-in new product as a draft when its maker leaves, instead of losing it", async () => {
+    localStorage.clear();
+    const created = product("p9", { name: "Linen Kurta", status: "DRAFT" });
+    const { calls } = mockFetch(me,
+      route("GET", "/catalogue/categories", () => ok([{ id: "c1", name: "Kurtas", parent_id: null, status: "ACTIVE" }])),
+      route("GET", "/catalogue/attributes", () => ok([])),
+      route("POST", "/catalogue/images/upload", () => ok({ url: "/media/linen.jpg" })),
+      route("POST", "/catalogue/products", () => ok(created)),
+      route("GET", "/catalogue/products", () => paged([created])),
+    );
+    renderApp("/products/new");
+    await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Linen Kurta");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "c1");
+    await userEvent.upload(screen.getByLabelText("Product photos"), new File(["png"], "linen.png", { type: "image/png" }));
+    await userEvent.click(screen.getByRole("link", { name: "Back to products" }));
+    expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const posted = calls.find((call) => call.init.method === "POST" && call.url.pathname.endsWith("/catalogue/products"));
+    expect(JSON.parse(posted!.init.body as string)).toMatchObject({ name: "Linen Kurta", status: "DRAFT", images: [{ url: "/media/linen.jpg", is_primary: true }] });
+    expect(localStorage.getItem("cliq-admin-new-product-form:t1:u1")).toBeNull();
+  });
+
+  it("brings back a kept new product, and Start fresh clears it", async () => {
+    localStorage.setItem("cliq-admin-new-product-form:t1:u1", JSON.stringify({
+      text: { name: "Kept Kurta" }, categoryId: "", featured: false, slug: "",
+      chart: { enabled: false, unit: "in", measurements: [], rows: [], note: "" },
+    }));
+    mockFetch(me, categories, route("GET", "/catalogue/attributes", () => ok([])));
+    renderApp("/products/new");
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("Kept Kurta");
+    await userEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(""));
+    expect(localStorage.getItem("cliq-admin-new-product-form:t1:u1")).toBeNull();
   });
 
   it("warns on browser unload only while the product form has unsaved changes", async () => {
-    sessionStorage.removeItem("cliq-admin-new-product-form:t1:u1");
+    localStorage.removeItem("cliq-admin-new-product-form:t1:u1");
     mockFetch(me, categories, route("GET", "/catalogue/attributes", () => ok([])));
     renderApp("/products/new");
     const name = await screen.findByRole("textbox", { name: "Name" });
@@ -256,10 +293,10 @@ describe("Products listing", () => {
     const dirtyUnload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(dirtyUnload);
     expect(dirtyUnload.defaultPrevented).toBe(true);
-    sessionStorage.removeItem("cliq-admin-new-product-form:t1:u1");
+    localStorage.removeItem("cliq-admin-new-product-form:t1:u1");
   });
 
-  it("keeps a changed new form on backdrop and Continue editing, then discards through Cancel", async () => {
+  it("keeps a changed new form on backdrop and Continue editing, then leaves through Cancel keeping it", async () => {
     mockFetch(me, categories,
       route("GET", "/catalogue/attributes", () => ok([])),
       route("GET", "/catalogue/products", () => paged([])),
@@ -268,29 +305,31 @@ describe("Products listing", () => {
     const name = await screen.findByRole("textbox", { name: "Name" });
     await userEvent.type(name, "Unsaved Kurta");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("dialog", { name: "Unsaved changes" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("dialog", { name: "Unsaved changes" }).parentElement!);
-    expect(screen.queryByRole("dialog", { name: "Unsaved changes" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Not saved as a draft yet" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("dialog", { name: "Not saved as a draft yet" }).parentElement!);
+    expect(screen.queryByRole("dialog", { name: "Not saved as a draft yet" })).not.toBeInTheDocument();
     expect(name).toHaveValue("Unsaved Kurta");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Continue editing" }));
     expect(name).toHaveValue("Unsaved Kurta");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard changes" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Leave for now" }));
     expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
-    expect(sessionStorage.getItem("cliq-admin-new-product-form:t1:u1")).toBeNull();
+    expect(JSON.parse(localStorage.getItem("cliq-admin-new-product-form:t1:u1") ?? "{}").text?.name).toBe("Unsaved Kurta");
+    localStorage.removeItem("cliq-admin-new-product-form:t1:u1");
   });
 
-  it("does not create a product until explicit submission and retains unsaved fields in this session", async () => {
+  it("does not create a product until explicit submission and keeps unsaved fields on this computer", async () => {
+    localStorage.clear();
     const { calls } = mockFetch(me, categories, route("GET", "/catalogue/attributes", () => ok([])));
     const app = renderApp("/products/new");
     await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Unsaved Kurta");
     expect(calls.some((call) => call.init.method === "POST" && call.url.pathname.endsWith("/catalogue/products"))).toBe(false);
     app.unmount();
-    expect(JSON.parse(sessionStorage.getItem("cliq-admin-new-product-form:t1:u1") ?? "{}").text?.name).toBe("Unsaved Kurta");
+    expect(JSON.parse(localStorage.getItem("cliq-admin-new-product-form:t1:u1") ?? "{}").text?.name).toBe("Unsaved Kurta");
     renderApp("/products/new");
     expect(await screen.findByRole("textbox", { name: "Name" })).toHaveValue("Unsaved Kurta");
-    sessionStorage.removeItem("cliq-admin-new-product-form:t1:u1");
+    localStorage.removeItem("cliq-admin-new-product-form:t1:u1");
   });
 
   it("archives through the API and refreshes the list", async () => {
