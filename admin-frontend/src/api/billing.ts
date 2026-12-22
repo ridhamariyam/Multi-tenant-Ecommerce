@@ -58,7 +58,16 @@ export interface NextPayment {
   due_at: string | null;
 }
 
+/** Before the first payment: the plan chosen at sign-up, and what each plan and period charges today. */
+export interface PlanChoice {
+  plan_code: string;
+  billing_period: "monthly" | "yearly";
+  options: NextPayment[];
+}
+
 export interface Billing {
+  /** Null once anything is paid. */
+  plan_choice?: PlanChoice | null;
   plan: Plan | null;
   effective_plan: Plan | null;
   subscription: {
@@ -181,6 +190,8 @@ export interface Referrals {
   referrals: Referral[];
 }
 export const getReferrals = () => request<Referrals>("/brand/referrals");
+export const choosePlan = (plan_code: string, billing_period: "monthly" | "yearly") =>
+  request<Billing>("/brand/billing/plan-choice", { method: "PUT", body: { plan_code, billing_period } });
 export const startCheckout = (planCode: string, billingPeriod?: "monthly" | "yearly") =>
   request<BillingCheckout | FirstPeriodCheckout>("/brand/billing/checkout", {
     method: "POST",

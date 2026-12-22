@@ -178,8 +178,10 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
             return {"id": f"plan_{body['notes']['plan_code']}_{body['period']}"}
         if method == "POST" and path == "/subscriptions":
             return {"id": "sub_9", "notes": body["notes"], "start_at": None}
+        if method == "GET" and path.startswith("/subscriptions?"):
+            return {"items": []}
         if method == "GET" and path.startswith("/subscriptions/"):
-            return {"id": "sub_9", "notes": calls[1][2]["notes"], "start_at": None}
+            return {"id": "sub_9", "notes": next(c for c in calls if c[1] == "/subscriptions")[2]["notes"], "start_at": None}
         raise AssertionError(path)
 
     monkeypatch.setattr(billing, "_call", fake_call)
@@ -237,6 +239,8 @@ async def test_a_razorpay_upgrade_to_pro_charges_only_the_plan(platform, session
             return {"id": f"plan_{body['notes']['plan_code']}_{body['period']}"}
         if method == "POST" and path == "/subscriptions":
             return {"id": "sub_up", "notes": body["notes"], "start_at": None}
+        if method == "GET" and path.startswith("/subscriptions?"):
+            return {"items": []}
         if method == "GET" and path.startswith("/subscriptions/"):
             create = next(c for c in calls if c[1] == "/subscriptions")
             return {"id": "sub_up", "notes": create[2]["notes"], "start_at": None}

@@ -167,6 +167,32 @@ describe("Start your store", () => {
     expect(screen.getByRole("link", { name: "Finish them" })).toHaveAttribute("href", "/start");
   });
 
+  it("saves the plan picked on the website with the new store, before the other steps", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    let registered = false;
+    const { calls } = mockFetch(
+      route("GET", "/platform/auth/me", () => ok(ACCOUNT)),
+      route("GET", "/brands/me", () => ok(registered ? [{ membership_id: "m1", role: "OWNER", basic: true, brand: { id: "brand-9", name: "Asha Boutique" }, store: null }] : [])),
+      route("POST", "/brands/register", () => {
+        registered = true;
+        return ok({ brand: { id: "brand-9", name: "Asha Boutique" }, store: { name: "Asha Boutique", subdomain: "asha" }, token: { access_token: "brand-access" } });
+      }),
+      route("GET", "/auth/me", () => ok(profile({ role: "ADMIN", permissions: Object.values(P), tenant_id: "brand-9" }))),
+      route("GET", "/brand/application", () => ok(null)),
+      route("PUT", "/brand/application", () => ok(application("DRAFT", { shop: { town: "", instagram: "" } }, { plan_code: "PRO" }))),
+      route("GET", "/brand/billing", () => ok(BILLING)),
+      (_url, init) => ((init.method ?? "GET") === "GET" ? ok([]) : undefined),
+    );
+    show("/start?plan=pro");
+    await screen.findByRole("heading", { name: "Your shop" });
+    await userEvent.type(screen.getByLabelText("Store name"), "Asha Boutique");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Asha Boutique is registered" });
+    const saved = calls.find((c) => c.init.method === "PUT" && c.url.pathname.endsWith("/brand/application"));
+    expect(JSON.parse(String(saved?.init.body))).toMatchObject({ plan_code: "PRO" });
+    sessionStorage.clear();
+  });
+
   it("can skip the remaining details once the store exists", async () => {
     brandOpen(application("DRAFT", { shop: COMPLETE.shop }, { missing: ["Look: upload your logo"] }));
     show("/start");

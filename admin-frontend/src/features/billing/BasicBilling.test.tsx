@@ -273,3 +273,43 @@ describe("Plan & billing after go-live, on a month paid ahead", () => {
     expect(await screen.findByRole("button", { name: "Pay for Pro" })).toBeInTheDocument();
   });
 });
+
+describe("Plan & billing before the first payment", () => {
+  const plans = [
+    { code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 769900, setup_fee: 50000, is_public: true, currency: "INR", features: NONE },
+    { code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1649900, setup_fee: 50000, is_public: true, currency: "INR", features: NONE },
+  ];
+  const option = (code: string, period: "monthly" | "yearly") => {
+    const p = plans.find((x) => x.code === code)!;
+    const amount = period === "yearly" ? p.yearly_price : p.monthly_price;
+    return { plan_code: code, billing_period: period, subscription_amount: amount, setup_fee: 50000, tax: 0, total: amount + 50000, due_at: null };
+  };
+  const chosen = (code: string, period: "monthly" | "yearly" = "monthly"): Billing => ({
+    ...billing(plans[0], { status: "TRIALING", end: "2026-12-30T00:00:00Z", setupPaid: false }, true, { not_paid_yet: true, plans, next_payment: option(code, period) } as Extra),
+    plan_choice: { plan_code: code, billing_period: period, options: ["BASIC", "PRO"].flatMap((c) => [option(c, "monthly"), option(c, "yearly")]) },
+  } as unknown as Billing);
+
+  it("shows the plan picked at sign-up and charges for it", async () => {
+    const { calls } = mockFetch(route("POST", "/brand/billing/checkout", () => ({ status: 400, body: { success: false, error: { code: "X", message: "stop here" } } })));
+    show(chosen("PRO"));
+    expect(screen.getByRole("heading", { name: "Pro" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Pro" })).toBeChecked();
+    expect(screen.queryByText(/Want Pro\?/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Pay ₹1,999" }));
+    const sent = calls.find((c) => c.url.pathname.endsWith("/brand/billing/checkout"));
+    expect(JSON.parse(String(sent?.init.body))).toEqual({ plan_code: "PRO", billing_period: "monthly" });
+  });
+
+  it("switches plan and period, and the amount follows", async () => {
+    const { calls } = mockFetch(route("PUT", "/brand/billing/plan-choice", (_url, init) => {
+      const body = JSON.parse(String(init.body)) as { plan_code: string; billing_period: "monthly" | "yearly" };
+      return ok(chosen(body.plan_code, body.billing_period));
+    }));
+    show(chosen("PRO"));
+    await userEvent.click(screen.getByRole("radio", { name: "Basic" }));
+    expect(await screen.findByRole("button", { name: "Pay ₹1,199" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+    expect(await screen.findByRole("button", { name: "Pay ₹8,199" })).toBeInTheDocument();
+    expect(calls.map((c) => JSON.parse(String(c.init.body ?? "null")))).toContainEqual({ plan_code: "BASIC", billing_period: "yearly" });
+  });
+});

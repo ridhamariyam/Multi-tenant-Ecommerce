@@ -163,6 +163,16 @@ async def payment_missed_team(session: AsyncSession, tenant_id: uuid.UUID, title
         )  # fmt: skip
 
 
+async def billing_alert_team(session: AsyncSession, tenant_id: uuid.UUID | None, key: str, title: str, body: str) -> None:
+    """To the team: money received that needs a person. Caller commits."""
+    team = (get_settings().email_from_address or "").strip()
+    if team:
+        await _send(
+            session, kind="billing-alert-team", key=f"billing-alert-team:{key}", to=team, headline=title,
+            paragraphs=[body], button=None, tenant_id=tenant_id,
+        )  # fmt: skip
+
+
 async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: datetime) -> str | None:
     """The team moved the store to Review: how to sign in, then look it over and pay the first month.
 

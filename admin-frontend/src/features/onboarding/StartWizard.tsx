@@ -109,7 +109,7 @@ export default function StartWizard() {
           </p>
         )}
         {step === 0 && <AccountStep onDone={next} />}
-        {step === 1 && <ShopStep hasBrand={!!tenant} answers={answers} openBrand={openBrand} save={save} onDone={next} onRegistered={setRegistered} />}
+        {step === 1 && <ShopStep planSaved={!!app?.plan_code} hasBrand={!!tenant} answers={answers} openBrand={openBrand} save={save} onDone={next} onRegistered={setRegistered} />}
         {step === 2 && <LookStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 3 && <ProductsStep answers={answers} save={save} onDone={next} onBack={back} />}
         {step === 4 && <DeliveryStep answers={answers} save={save} onDone={next} onBack={back} />}
@@ -201,9 +201,9 @@ function AccountStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: {
-  hasBrand: boolean; answers: Answers; openBrand: (id: string, token?: string) => Promise<void>;
-  save: (part: Partial<Answers>) => Promise<Application>; onDone: () => void;
+function ShopStep({ hasBrand, planSaved, answers, openBrand, save, onDone, onRegistered }: {
+  hasBrand: boolean; planSaved: boolean; answers: Answers; openBrand: (id: string, token?: string) => Promise<void>;
+  save: (part: Partial<Answers>, extra?: { plan_code?: string }) => Promise<Application>; onDone: () => void;
   onRegistered: (store: { name: string; subdomain: string }) => void;
 }) {
   const [form, setForm] = useState({ name: "", subdomain: "", town: answers.shop?.town ?? "", instagram: answers.shop?.instagram ?? "" });
@@ -230,7 +230,11 @@ function ShopStep({ hasBrand, answers, openBrand, save, onDone, onRegistered }: 
           forgetReferral();
           await openBrand(created.data.brand.id, created.data.token.access_token);
         }
-        await save({ shop: { town: form.town.trim(), instagram: form.instagram.trim() } });
+        const shop = { shop: { town: form.town.trim(), instagram: form.instagram.trim() } };
+        // The plan picked on the website is saved with the store, so it is still there if they skip the rest.
+        const picked = planSaved ? "" : rememberedPlan();
+        if (picked) await save(shop, { plan_code: picked }).catch(() => save(shop)); // that plan came off sale: carry on without it
+        else await save(shop);
         // A new brand: say so, then the dashboard. The other steps wait in Start your store.
         if (created) onRegistered({ name: created.data.store.name || form.name.trim(), subdomain: created.data.store.subdomain });
         else onDone();

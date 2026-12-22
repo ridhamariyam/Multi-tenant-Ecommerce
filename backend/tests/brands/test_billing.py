@@ -42,8 +42,10 @@ def razorpay_billing(monkeypatch):
             return {"id": "order_1", **body}
         if method == "POST" and path == "/subscriptions":
             sub_id = f"sub_{len(subs) + 1}"
-            subs[sub_id] = {"id": sub_id, "notes": body["notes"], "start_at": body.get("start_at"), "short_url": "https://rzp.io/x"}
+            subs[sub_id] = {"id": sub_id, "status": "created", "notes": body["notes"], "start_at": body.get("start_at"), "short_url": "https://rzp.io/x"}
             return subs[sub_id]
+        if method == "GET" and path.startswith("/subscriptions?"):
+            return {"items": list(subs.values())}
         if method == "GET" and path.startswith("/subscriptions/"):
             return subs[path.split("/")[2]]
         if path.endswith("/cancel"):

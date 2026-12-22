@@ -38,7 +38,6 @@ from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
 from app.subscriptions.service import (
     SubscriptionService,
-    add_period,
     grant_allowance,
     in_setup,
     lapsed,
@@ -257,7 +256,8 @@ async def start_checkout(
         and subscription.status in (SubscriptionStatus.ACTIVE.value, SubscriptionStatus.TRIALING.value)
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
-    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id:
+    # Nothing paid yet: choosing Pro instead of Basic is a first choice, not an upgrade to work out by hand.
+    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id and not never_paid(subscription):
         current = await session.get(SubscriptionPlan, subscription.plan_id)
         if current is not None and current.code == "BASIC" and plan.code == "PRO":
             # A Basic store (paid, on trial or after its review) moves to Pro through the
@@ -315,10 +315,20 @@ async def start_checkout(
         body["addons"] = [{"item": {"name": name, "amount": setup_with_tax, "currency": plan.currency}}]
     if trial_end is not None:
         body["start_at"] = int(trial_end.timestamp())
-    created = await _call("POST", "/subscriptions", body)
+    from app.subscriptions import autopay
+
+    # The unpaid one from an earlier click is used again; any other unpaid one is cancelled first.
+    created = await autopay.unpaid_offer(
+        session, tenant.id, razorpay_plan_id=razorpay_plan_id, start_at=body.get("start_at"), first_charge=due.total
+    )
+    if created is None:
+        created = await _call("POST", "/subscriptions", body)
     subscription.pending_plan_id = plan.id
     # The new subscription replaces the stored id only once it is authorised.
     pending_id = str(created["id"])
+    await autopay.remember(  # matched later even if the browser closes
+        session, tenant.id, plan.code, billing_period, pending_id, razorpay_plan_id=razorpay_plan_id, first_charge=due.total
+    )
     await session.commit()
     return {
         "subscription_id": pending_id,
@@ -352,53 +362,17 @@ async def confirm_checkout(
     remote = await _call("GET", f"/subscriptions/{subscription_id}")
     if (remote.get("notes") or {}).get("tenant_id") != str(tenant_id):
         raise ValidationError("This subscription belongs to another brand.", error_code=PaymentErrorCode.VERIFICATION_FAILED)
-    subscription = await session.scalar(
-        select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update()
-    )
-    plan = await plan_by_code(session, (remote.get("notes") or {}).get("plan_code", ""))
-    previous = subscription.external_subscription_id if subscription.billing_provider == "razorpay" else None
+    from app.subscriptions import autopay
 
-    now = datetime.now(timezone.utc)
-    start_at = remote.get("start_at")
-    trialing = bool(start_at) and int(start_at) > now.timestamp()
-    # Autopay set up before a paid period ends (its first charge at that end): the period stays as paid.
-    keep_paid = (
-        trialing and subscription.plan_id == plan.id and paid_period_running(subscription, now)
-        and subscription.current_period_end >= datetime.fromtimestamp(int(start_at), timezone.utc) - timedelta(days=1)
-    )
-    kept = (subscription.current_period_start, subscription.current_period_end)
-    subscription.plan_id = plan.id
-    subscription.pending_plan_id = None
-    subscription.billing_provider = "razorpay"
-    subscription.billing_period = (remote.get("notes") or {}).get("billing_period") or "monthly"
-    if subscription.external_subscription_id != subscription_id:
-        subscription.provider_event_at = None  # ordering is per Razorpay subscription
-    subscription.external_subscription_id = subscription_id
-    subscription.cancel_at_period_end = False
-    subscription.past_due_since = None
-    subscription.current_period_start = now
-    if trialing:
-        subscription.status = SubscriptionStatus.TRIALING.value
-        subscription.trial_used = True
-        subscription.current_period_end = datetime.fromtimestamp(int(start_at), timezone.utc)
-    else:
-        subscription.status = SubscriptionStatus.ACTIVE.value
-        subscription.trial_used = True
-        subscription.current_period_end = add_period(now, subscription.billing_period)
-    if keep_paid:
-        subscription.status = SubscriptionStatus.ACTIVE.value
-        subscription.current_period_start, subscription.current_period_end = kept
-    await session.flush()
-    await grant_allowance(session, tenant_id, plan, subscription.current_period_start)
+    row, problem = await autopay.find(session, subscription_id, autopay.notes_of(remote))
+    if row is None:
+        raise ValidationError(f"The payment could not be verified: {problem}.", error_code=PaymentErrorCode.VERIFICATION_FAILED)
+    linked = await autopay.link(session, row, start_at=remote.get("start_at"), via="confirm")
     await session.commit()
-
-    if previous and previous != subscription_id:
-        # Switching plans: stop billing the old one now.
-        try:
-            await _call("POST", f"/subscriptions/{previous}/cancel", {"cancel_at_cycle_end": 0})
-        except ServiceUnavailableError:
-            logger.error("could not cancel replaced subscription %s for tenant %s", previous, tenant_id)
-    return subscription
+    await autopay.stop(linked.cancel, tenant_id)  # a plan this one replaces, or a second payment for the same plan
+    if linked.state == autopay.DUPLICATE:
+        raise ConflictError(autopay.DUPLICATE_MESSAGE, error_code=BillingErrorCode.DUPLICATE_PAYMENT)
+    return linked.subscription
 
 
 async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
@@ -602,6 +576,10 @@ async def handle_webhook(
         outcome, reason, fee_tenant = await setup_fee.apply_webhook_payment(session, payment)
         if outcome == "duplicate":
             outcome, reason = "ignored", "setup fee already recorded for this payment"
+        if outcome == "rejected":
+            from app.subscriptions.autopay import tell_unmatched
+
+            await tell_unmatched(session, f"order {external_id}", payment, str(reason))
         return await finish(outcome, reason, fee_tenant)
     if is_pack:
         from app.subscriptions.packs import apply_webhook_payment
@@ -612,30 +590,88 @@ async def handle_webhook(
         return await finish(outcome, reason, pack_tenant)
     if not external_id:
         return await finish("ignored", "no subscription id")
-    subscription = await session.scalar(
-        select(BrandSubscription).where(BrandSubscription.external_subscription_id == external_id).with_for_update()
-    )
-    if subscription is None:
-        # Never confirmed, replaced by a plan switch, or already cancelled.
-        return await finish("ignored", "unknown, replaced or ended subscription")
-    tenant_id = subscription.tenant_id
+    from app.subscriptions import autopay
 
-    noted_tenant = (entity.get("notes") or {}).get("tenant_id") if isinstance(entity.get("notes"), dict) else None
-    if noted_tenant is not None and str(noted_tenant) != str(tenant_id):
-        return await finish("rejected", "subscription notes name another brand", tenant_id)
-    if name not in _ACTIVATING + _PAST_DUE + _ENDING:
-        return await finish("ignored", "event not handled", tenant_id)
-    if event_at is not None and subscription.provider_event_at is not None and event_at < subscription.provider_event_at:
-        return await finish("rejected", "stale: older than the last applied event", tenant_id)
+    payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
+    paid = autopay.money(name, payment)
     remote_status = str(entity.get("status") or "").lower()
-    if name in _ACTIVATING and remote_status in _TERMINAL_REMOTE_STATES:
-        return await finish("rejected", f"activation for a subscription Razorpay reports as {remote_status}", tenant_id)
-
-    plan = await session.get(SubscriptionPlan, subscription.plan_id)
+    ended = name in _ACTIVATING and remote_status in _TERMINAL_REMOTE_STATES
 
     def ts(key: str) -> datetime | None:
         value = entity.get(key)
         return datetime.fromtimestamp(int(value), timezone.utc) if value else None
+
+    async def record(tenant: uuid.UUID, plan_code: str, period: str) -> None:
+        await autopay.record_charge(
+            session, tenant_id=tenant, plan_code=plan_code, billing_period=period, payment=payment,
+            start=ts("current_start"), end=ts("current_end"), paid_at=event_at or datetime.now(timezone.utc),
+        )  # fmt: skip
+
+    replaced: str | None = None
+    subscription = await session.scalar(
+        select(BrandSubscription).where(BrandSubscription.external_subscription_id == external_id).with_for_update()
+    )
+    if subscription is None:
+        # Not confirmed by the browser, replaced by a plan switch, already ended, or another app's.
+        row, problem = await autopay.find(session, external_id, autopay.notes_of(entity))
+        if row is None:
+            if problem and paid:
+                await autopay.tell_unmatched(session, external_id, payment, problem)
+                return await finish("rejected", f"cannot be matched: {problem}")
+            return await finish("ignored", "unknown, replaced or ended subscription")
+        waits = ts("start_at")
+        authorised = name in _ACTIVATING or (
+            name == "subscription.authenticated" and waits is not None and waits > datetime.now(timezone.utc)
+        )  # authorised to be charged now: wait for the charge itself
+        if not authorised:
+            if remote_status in _TERMINAL_REMOTE_STATES and row.status == autopay.OPEN:
+                row.status = autopay.CLOSED
+            return await finish("ignored", "not paid, replaced or ended subscription", row.tenant_id)
+        if ended:
+            if not paid:
+                return await finish("rejected", f"activation for a subscription Razorpay reports as {remote_status}", row.tenant_id)
+            await record(row.tenant_id, row.plan_code, row.billing_period)
+            await autopay.tell_ended(session, row, payment)
+            return await finish("applied", "payment recorded; the subscription had ended", row.tenant_id)
+        linked = await autopay.link(session, row, start_at=entity.get("start_at"), via="webhook")
+        if linked.state == autopay.DUPLICATE:
+            if paid:
+                await autopay.tell_duplicate(session, row, payment)
+            outcome = await finish("applied" if paid else "ignored", "second automatic payment: stopped, for refund", row.tenant_id)
+            await autopay.stop(linked.cancel, linked.subscription.tenant_id)
+            return outcome
+        if linked.state == autopay.ENDED:
+            if not paid:
+                return await finish("ignored", "replaced or ended subscription", row.tenant_id)
+            await record(row.tenant_id, row.plan_code, row.billing_period)
+            await autopay.tell_ended(session, row, payment)
+            return await finish("applied", "payment recorded; the subscription had ended", row.tenant_id)
+        subscription, replaced = linked.subscription, linked.cancel
+        if name not in _ACTIVATING:  # authorised, first charge on a later date
+            subscription.provider_event_at = event_at
+            outcome = await finish("applied", None, subscription.tenant_id)
+            await autopay.stop(replaced, subscription.tenant_id)
+            return outcome
+    tenant_id = subscription.tenant_id
+
+    noted_tenant = autopay.notes_of(entity).get("tenant_id")
+    if noted_tenant is not None and str(noted_tenant) != str(tenant_id):
+        if paid:
+            await autopay.tell_unmatched(session, external_id, payment, "its notes name another store")
+        return await finish("rejected", "subscription notes name another brand", tenant_id)
+    if name not in _ACTIVATING + _PAST_DUE + _ENDING:
+        return await finish("ignored", "event not handled", tenant_id)
+    plan = await session.get(SubscriptionPlan, subscription.plan_id)
+    if event_at is not None and subscription.provider_event_at is not None and event_at < subscription.provider_event_at:
+        if paid:  # an older charge arriving late: the money counts, the newer state stays
+            await record(tenant_id, plan.code, subscription.billing_period)
+            return await finish("applied", "payment recorded; a newer event already set the state", tenant_id)
+        return await finish("rejected", "stale: older than the last applied event", tenant_id)
+    if ended:
+        if paid:
+            await record(tenant_id, plan.code, subscription.billing_period)
+            return await finish("applied", f"payment recorded; Razorpay reports the subscription as {remote_status}", tenant_id)
+        return await finish("rejected", f"activation for a subscription Razorpay reports as {remote_status}", tenant_id)
 
     if name in _ACTIVATING:
         subscription.status = SubscriptionStatus.ACTIVE.value
@@ -644,20 +680,13 @@ async def handle_webhook(
         if start and end and end > start:
             subscription.current_period_start, subscription.current_period_end = start, end
         await session.flush()
-        payment = ((event.get("payload") or {}).get("payment") or {}).get("entity") or {}
-        if name == "subscription.charged" and payment.get("id") and int(payment.get("amount") or 0) > 0 and plan is not None:
-            # Money actually received: into the payment ledger (once per payment id).
-            from app.subscriptions.payments import record_payment
-
-            await record_payment(
-                session, subscription.tenant_id, plan_code=plan.code, billing_period=subscription.billing_period,
-                amount=int(payment["amount"]), paid_at=event_at or datetime.now(timezone.utc),
-                reference=str(payment["id"]), provider="razorpay", activate=False,
-                period_start=subscription.current_period_start, period_end=subscription.current_period_end,
+        if paid:
+            await autopay.record_charge(
+                session, tenant_id=tenant_id, plan_code=plan.code, billing_period=subscription.billing_period, payment=payment,
+                start=subscription.current_period_start, end=subscription.current_period_end, paid_at=event_at or datetime.now(timezone.utc),
             )  # fmt: skip
-        if plan is not None:
-            # Unique per plan and period: a retried charge grants nothing twice.
-            await grant_allowance(session, subscription.tenant_id, plan, subscription.current_period_start)
+        # Unique per plan and period: a retried charge grants nothing twice.
+        await grant_allowance(session, tenant_id, plan, subscription.current_period_start)
     elif name in _PAST_DUE:
         if subscription.status != SubscriptionStatus.PAST_DUE.value:
             subscription.status = SubscriptionStatus.PAST_DUE.value
@@ -666,7 +695,9 @@ async def handle_webhook(
         await _downgrade(session, subscription)
     if event_at is not None:
         subscription.provider_event_at = event_at
-    return await finish("applied", None, tenant_id)
+    outcome = await finish("applied", None, tenant_id)
+    await autopay.stop(replaced, tenant_id)
+    return outcome
 
 
 async def overview(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:

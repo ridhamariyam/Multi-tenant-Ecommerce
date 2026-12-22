@@ -60,6 +60,7 @@ CLIENT_KINDS = frozenset({
     "quota-80", "quota-100", "smtp-check", "plan-cancelled", "plan-cancelled-team",
     "site-enquiry",  # ecommee.online enquiry form, to the Ecommee team itself
     "payment-missed-team",  # a store that never pauses by itself has not paid, to the team
+    "billing-alert-team",  # money received that could not be matched, or paid twice, to the team
     "ready-for-review",  # the team moved the store to Review: sign-in link and first payment
     "salesperson-invite",  # a salesperson's dashboard login
     "partner-invite",  # a partner the team added: set-password link

@@ -22,7 +22,7 @@ from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import PlatformAdmin
-from app.subscriptions import billing, entitlements
+from app.subscriptions import billing, choice, entitlements
 from app.subscriptions.audit import record_platform_event
 from app.subscriptions.constants import (
     BILLING_PERIODS,
@@ -156,6 +156,14 @@ class NextPaymentRead(BaseModel):
     due_at: datetime | None
 
 
+class PlanChoiceRead(BaseModel):
+    """Nothing paid yet: the plan chosen at sign-up, and what each plan and period would charge today."""
+
+    plan_code: str
+    billing_period: str
+    options: list[NextPaymentRead]
+
+
 class BillingRead(BaseModel):
     plan: PlanRead | None
     # What actually applies (a Custom brand's own terms, trial quotas at zero).
@@ -194,6 +202,8 @@ class BillingRead(BaseModel):
     payments: list[PaymentRead]
     # What the next charge will be at the list price (None for internal plans).
     next_payment: NextPaymentRead | None
+    # Before the first payment: the client's chosen plan (next_payment is for it). None once paid.
+    plan_choice: PlanChoiceRead | None = None
     # The first charge of moving up to Pro (the plan, tax and any setup-fee difference), shown before confirming.
     upgrade: NextPaymentRead | None = None
     # Off: a Basic merchant asks the team on WhatsApp instead of paying for Pro here.
@@ -208,6 +218,11 @@ class BillingRead(BaseModel):
 
 
 class CheckoutCreate(BaseModel):
+    plan_code: str = Field(min_length=2, max_length=30)
+    billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
+
+
+class PlanChoiceWrite(BaseModel):
     plan_code: str = Field(min_length=2, max_length=30)
     billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
 
@@ -278,10 +293,23 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
 
     paid = await history(session, tenant_id)
     plan_row = data["plan"]
-    next_payment = None
+    next_payment = plan_choice = None
+    chosen = await choice.current(session, sub, plan_row)
+    if chosen is not None:
+        picked, on_sale = chosen
+        options = []
+        for code in on_sale:
+            for period in choice.PERIODS:
+                o = await quote(session, tenant_id, code, period)
+                options.append(NextPaymentRead(
+                    plan_code=o.plan_code, billing_period=o.billing_period, subscription_amount=o.subscription_amount,
+                    setup_fee=o.setup_fee, tax=o.tax, total=o.total, due_at=None,
+                ))  # fmt: skip
+        plan_choice = PlanChoiceRead(plan_code=picked.plan_code, billing_period=picked.billing_period, options=options)
     if sub is not None and plan_row is not None and plan_row.code not in ("PLATFORM",):
+        due_plan, due_period = (chosen[0].plan_code, chosen[0].billing_period) if chosen else (plan_row.code, sub.billing_period)
         try:
-            q = await quote(session, tenant_id, plan_row.code, sub.billing_period)
+            q = await quote(session, tenant_id, due_plan, due_period)
             next_payment = NextPaymentRead(
                 plan_code=q.plan_code, billing_period=q.billing_period, subscription_amount=q.subscription_amount,
                 setup_fee=q.setup_fee, tax=q.tax, total=q.total, due_at=None if never_paid(sub) else sub.current_period_end,
@@ -349,6 +377,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
         payments=[_payment_read(p, refunded, deadline) for p, refunded, deadline in paid],
         next_payment=next_payment,
+        plan_choice=plan_choice,
         upgrade=upgrade,
         self_upgrade=get_settings().merchant_self_upgrade,
         checkout_open=open_for_checkout,
@@ -427,6 +456,12 @@ async def get_referrals(tenant: CurrentTenant, user: BrandManager, session: Asyn
         ),
         message="Referrals",
     )
+
+
+@router.put("/brand/billing/plan-choice", response_model=ApiResponse[BillingRead], summary="Choose Basic or Pro before the first payment")
+async def choose_plan(data: PlanChoiceWrite, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    await choice.choose(session, tenant.id, data.plan_code.upper(), data.billing_period)
+    return ok(await _billing_read(session, tenant.id), message="Plan chosen")
 
 
 @router.post("/brand/billing/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying for a plan")

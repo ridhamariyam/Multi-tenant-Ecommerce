@@ -360,6 +360,41 @@ class SignupOrder(IdMixin, TenantMixin, TimestampMixin, Base):
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+SUBSCRIPTION_CHECKOUT_STATUSES = ("OPEN", "LINKED", "DUPLICATE", "CLOSED")
+
+
+class SubscriptionCheckout(IdMixin, TenantMixin, TimestampMixin, Base):
+    """An automatic payment (Razorpay subscription) offered to a brand, kept from the moment it is made.
+
+    So a payment is matched even when the browser closed before saying so. OPEN: not authorised
+    yet, watched by the regular check. LINKED: became the brand's subscription (it may have ended
+    since). DUPLICATE: authorised although the brand was already paying; cancelled, for the team to
+    refund. CLOSED: expired or cancelled unpaid.
+    """
+
+    __tablename__ = "subscription_checkouts"
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_subscription_checkouts_tenant_id_id"),
+        UniqueConstraint("razorpay_subscription_id", name="uq_subscription_checkouts_razorpay_subscription_id"),
+        CheckConstraint("status IN (" + ", ".join(f"'{s}'" for s in SUBSCRIPTION_CHECKOUT_STATUSES) + ")", name="status_valid"),
+        CheckConstraint("billing_period IN ('monthly', 'yearly')", name="billing_period_valid"),
+        Index("ix_subscription_checkouts_status_created", "status", "created_at"),
+    )
+
+    plan_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    billing_period: Mapped[str] = mapped_column(String(7), nullable=False)
+    razorpay_subscription_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="OPEN", server_default=text("'OPEN'"))
+    # What it would charge: an unpaid one is offered again only while this is still right.
+    razorpay_plan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    first_charge: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    linked_via: Mapped[str | None] = mapped_column(String(10), nullable=True)  # confirm | webhook | reconcile
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # seen ended at Razorpay
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 PAYMENT_PROVIDERS = ("razorpay", "manual")
 
 

@@ -57,8 +57,10 @@ def rzp(monkeypatch):
             return {"id": f"plan_{body['notes']['plan_code']}_{body['period']}"}
         if method == "POST" and path == "/subscriptions":
             sub_id = f"sub_{len(state['subs']) + 1}"
-            state["subs"][sub_id] = {"id": sub_id, "notes": body["notes"], "start_at": body.get("start_at")}
+            state["subs"][sub_id] = {"id": sub_id, "status": "created", "notes": body["notes"], "start_at": body.get("start_at")}
             return state["subs"][sub_id]
+        if method == "GET" and path.startswith("/subscriptions?"):
+            return {"items": list(state["subs"].values())}
         if method == "GET" and path.startswith("/subscriptions/"):
             return state["subs"][parts[2]]
         raise AssertionError(path)

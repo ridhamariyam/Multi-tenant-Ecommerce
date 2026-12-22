@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { cancelSubscription, keepSubscription } from "../../api/billing";
-import type { Billing, NextPayment } from "../../api/billing";
+import { cancelSubscription, choosePlan, keepSubscription } from "../../api/billing";
+import type { Billing, NextPayment, PlanChoice } from "../../api/billing";
 import ConfirmButton from "../../components/common/ConfirmButton";
 import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
 import { usePlanCheckout } from "./usePlanCheckout";
+import "../onboarding/onboarding.css";
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -25,11 +26,15 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const sub = data.subscription;
   if (!plan) return null;
 
-  const yearly = sub?.billing_period === "yearly";
-  const price = yearly ? plan.yearly_price : plan.monthly_price;
+  // Nothing paid yet: the plan chosen at sign-up is what this page shows and charges, and it can still be changed.
+  const choice = data.plan_choice ?? null;
+  const shown = (choice && data.plans.find((p) => p.code === choice.plan_code)) || plan;
+  const period = choice?.billing_period ?? sub?.billing_period;
+  const yearly = period === "yearly";
+  const price = yearly ? shown.yearly_price : shown.monthly_price;
   // The server's quote is what Razorpay charges (plan tax, unpaid setup fee); recompute only without one.
   const next = data.next_payment;
-  const setup = next ? next.setup_fee : sub?.setup_fee_paid ? 0 : plan.setup_fee;
+  const setup = next ? next.setup_fee : sub?.setup_fee_paid ? 0 : shown.setup_fee;
   const tax = next ? next.tax : 0;
   const due = next ? next.total : price + setup;
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
@@ -39,7 +44,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
     && (!!data.payment_opens_at || new Date(sub.current_period_end).getTime() > openedAt);
   // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
   const closed = data.checkout_open === false; // in setup, before the client's review (the API refuses checkouts too)
-  const canPayOnline = !closed && (plan.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
+  const canPayOnline = !closed && (shown.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
 
   // Cancelled: the store stays open until the paid period ends, then closes.
   const ending = !data.paused && !!sub?.cancel_at_period_end;
@@ -57,6 +62,11 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
     if (r?.data) update(r.data);
   }
 
+  async function change(code: string, next: "monthly" | "yearly") {
+    const r = await action.run(() => choosePlan(code, next), null, "Could not change your plan");
+    if (r?.data) update(r.data);
+  }
+
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";
   else if (ending) status = `Cancelled: your store stays open until ${day(sub!.current_period_end)}, then closes`;
@@ -68,9 +78,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   return (
     <section className="panel basic-billing" aria-labelledby="basic-billing-plan">
       <StatusMessage status={action.status} />
-      <h3 id="basic-billing-plan">{plan.name}</h3>
+      <h3 id="basic-billing-plan">{shown.name}</h3>
       <p className="basic-billing-price">{rupees(price)}/{yearly ? "year" : "month"}</p>
       {status && <p className="muted">{status}</p>}
+      {choice && choice.options.length > 1 && (
+        <PlanPicker data={data} choice={choice} busy={action.busy} onChange={change} />
+      )}
       {sub && data.in_setup && data.first_month_prepaid ? (
         <div className="basic-billing-due">
           <span>First month paid</span>
@@ -110,18 +123,18 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : notDueYet && !byRazorpay ? (
         <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
       ) : canPayOnline ? (
-        <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>
+        <button className="primary" disabled={action.busy} onClick={() => pay(shown.code, period)}>Pay {rupees(due)}</button>
       ) : byRazorpay && !data.paused ? (
         <p className="muted">Paid automatically through Razorpay on the due date.</p>
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !data.in_setup && !closed && !confirming && (
+      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !choice && !data.in_setup && !closed && !confirming && (
         <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => setConfirming(true)}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>
       )}
-      {pro && data.self_upgrade && confirming && (
+      {pro && data.self_upgrade && confirming && !choice && (
         <UpgradeConfirm
           upgrade={data.upgrade ?? null}
           price={yearly ? pro.yearly_price : pro.monthly_price}
@@ -131,7 +144,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
           onCancel={() => setConfirming(false)}
         />
       )}
-      {pro && plan.code !== "PRO" && (
+      {pro && shown.code !== "PRO" && (
         <p className="muted">Pro adds your own domain, abandoned carts, customer accounts, more templates, 2 staff logins and more.</p>
       )}
       {canCancel && (
@@ -148,10 +161,41 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       )}
       <SupportWhatsApp
         number={data.support_whatsapp}
-        message={pro && plan.code !== "PRO" ? "Hi Ecommee, I'd like to upgrade to Pro." : "Hi Ecommee, I have a question about my plan."}
-        label={pro && plan.code !== "PRO" ? (data.self_upgrade ? "Ask about Pro on WhatsApp" : "Want Pro? Message us on WhatsApp") : "WhatsApp support"}
+        message={pro && plan.code !== "PRO" && !choice ? "Hi Ecommee, I'd like to upgrade to Pro." : "Hi Ecommee, I have a question about my plan."}
+        label={pro && plan.code !== "PRO" && !choice ? (data.self_upgrade ? "Ask about Pro on WhatsApp" : "Want Pro? Message us on WhatsApp") : "WhatsApp support"}
       />
     </section>
+  );
+}
+
+/** Basic or Pro, monthly or yearly, until the first payment. */
+function PlanPicker({ data, choice, busy, onChange }: {
+  data: Billing;
+  choice: PlanChoice;
+  busy: boolean;
+  onChange: (code: string, period: "monthly" | "yearly") => void;
+}) {
+  const yearly = choice.billing_period === "yearly";
+  const codes = [...new Set(choice.options.map((o) => o.plan_code))];
+  const plans = codes.flatMap((code) => data.plans.find((p) => p.code === code) ?? []);
+  return (
+    <>
+      <fieldset className="onboarding-plans" disabled={busy}>
+        <legend className="field-label">Your plan</legend>
+        {plans.map((p) => (
+          <label key={p.code} className={choice.plan_code === p.code ? "onboarding-plan selected" : "onboarding-plan"}>
+            <input type="radio" name="billing-plan" checked={choice.plan_code === p.code} onChange={() => onChange(p.code, choice.billing_period)} aria-label={p.name} />
+            <strong>{p.name}</strong>
+            <span>{yearly ? `${rupees(p.yearly_price)}/year` : `${rupees(p.monthly_price)}/month`} · {rupees(p.setup_fee)} one-time setup</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="onboarding-choices" disabled={busy}>
+        <legend className="field-label">Billing</legend>
+        <label><input type="radio" name="billing-period" checked={!yearly} onChange={() => onChange(choice.plan_code, "monthly")} /> Monthly</label>
+        <label><input type="radio" name="billing-period" checked={yearly} onChange={() => onChange(choice.plan_code, "yearly")} /> Yearly</label>
+      </fieldset>
+    </>
   );
 }
 

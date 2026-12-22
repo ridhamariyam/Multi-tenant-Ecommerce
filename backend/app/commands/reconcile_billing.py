@@ -6,7 +6,8 @@ Asks Razorpay about the sign-up orders of the last 30 days that are still open
 (or were replaced by another plan choice, since Razorpay keeps them payable),
 and records any captured payment through the same service as the browser and
 the webhook. A payment for a sign-up already paid is kept as a duplicate for
-the team to refund. Does nothing without Razorpay keys.
+the team to refund. Automatic payments (Razorpay subscriptions) are checked the
+same way: see app/subscriptions/autopay.py. Does nothing without Razorpay keys.
 """
 
 from __future__ import annotations
@@ -18,12 +19,15 @@ from app.core.database import AsyncSessionLocal, dispose_engine
 
 async def reconcile_billing() -> dict[str, int]:
     from app.payments import razorpay
-    from app.subscriptions import setup_fee
+    from app.subscriptions import autopay, setup_fee
 
     if razorpay.env_credentials() is None:
         return {"checked": 0}
     async with AsyncSessionLocal() as session:
-        return await setup_fee.reconcile(session)
+        signups = await setup_fee.reconcile(session)
+    async with AsyncSessionLocal() as session:
+        automatic = await autopay.reconcile(session)
+    return {**signups, **{f"autopay_{k}": v for k, v in automatic.items()}}
 
 
 async def _once() -> dict[str, int]:
