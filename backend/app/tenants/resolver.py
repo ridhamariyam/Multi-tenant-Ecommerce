@@ -186,6 +186,14 @@ async def resolve_tenant(
         tenant = await repository.get_active_by_slug(settings.seed_tenant_slug)
 
     if tenant is None:
+        # A sent token that is no longer valid (most often a dashboard login
+        # past its 30 minutes) is a session problem, not an unknown store: say
+        # so (401), so the dashboard renews the session and retries instead of
+        # showing "Unknown storefront domain". A valid token at an unknown host
+        # is still an unknown store.
+        token = _bearer(request)
+        if token is not None:
+            decode_token(token, expected_type="access")
         raise NotFoundError(
             "Unknown storefront domain", error_code=TenantErrorCode.UNKNOWN_STOREFRONT
         )
