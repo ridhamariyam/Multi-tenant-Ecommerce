@@ -20,7 +20,7 @@ const descriptions: Record<string, { title: string; description: string }> = {
   "/payments": { title: "Payments", description: "Review payment records, methods, and payment statuses." },
   "/cod": { title: "Cash on delivery", description: "Manage COD rules and review cash collection records." },
   "/coupons": { title: "Coupons", description: "Create promotional offers and check their validity and usage." },
-  "/products": { title: "Products", description: "Create products, manage variants and stock, and archive products." },
+  "/products": { title: "Products", description: "Add products with their sizes and quantities, and archive products." },
   "/categories": { title: "Categories", description: "Organize products into categories and subcategories." },
   "/inventory": { title: "Inventory", description: "Check stock levels and identify products that need restocking." },
   "/reviews": { title: "Reviews", description: "Moderate customer reviews and manage review requests." },

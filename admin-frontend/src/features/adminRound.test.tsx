@@ -186,6 +186,9 @@ describe("product creation", () => {
       route("GET", "/catalogue/attributes", () => ok([{ id: "v1", attribute: "fabric", value: "Cotton", is_active: true, position: 0, product_count: 0 }])),
       route("POST", "/catalogue/images/upload", () => ({ status: 201, body: { success: true, message: "", data: { url: "/media/t/kurta.png" }, meta: null } })),
       route("POST", "/catalogue/products", () => ({ status: 201, body: { success: true, message: "", data: created, meta: null } })),
+      route("POST", "/catalogue/products/p1/variants", () => ok({ id: "v1" })),
+      route("GET", "/catalogue/products/p1/variants", () => ok([], { page: 1, page_size: 100, total_items: 0, total_pages: 0 })),
+      route("GET", "/catalogue/products/p1/images", () => ok([])),
       route("GET", "/catalogue/products/p1", () => ok({ ...created, category_id: "c1", size_chart: null }))
     );
     renderApp("/products/new");
@@ -193,12 +196,15 @@ describe("product creation", () => {
     await userEvent.type(await screen.findByLabelText("Name"), "New Kurta");
     await userEvent.selectOptions(screen.getByLabelText("Category"), "c1");
     await userEvent.selectOptions(await screen.findByLabelText("fabric"), "Cotton");
-    await userEvent.upload(screen.getByLabelText("Product photos"), new File(["png"], "kurta.png", { type: "image/png" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create product" }));
+    await userEvent.upload(screen.getByLabelText("Choose product photos"), new File(["png"], "kurta.png", { type: "image/png" }));
+    await userEvent.type(screen.getByLabelText("Price (₹)"), "499");
+    await userEvent.type(screen.getByLabelText("Size, row 1"), "M{Enter}4");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(calls.some((c) => c.init.method === "POST" && c.url.pathname.endsWith("/catalogue/products"))).toBe(true));
     const order = calls.filter((c) => c.init.method === "POST").map((c) => c.url.pathname);
-    expect(order).toEqual(["/api/v1/catalogue/images/upload", "/api/v1/catalogue/products"]);
+    await waitFor(() => expect(calls.some((c) => c.init.method === "POST" && c.url.pathname.endsWith("/variants"))).toBe(true));
+    expect(order.slice(0, 2)).toEqual(["/api/v1/catalogue/images/upload", "/api/v1/catalogue/products"]);
     const body = JSON.parse(calls.find((c) => c.url.pathname.endsWith("/catalogue/products") && c.init.method === "POST")!.init.body as string);
     expect(body.images).toEqual([{ url: "/media/t/kurta.png", alt_text: "New Kurta", is_primary: true, sort_order: 0 }]);
     expect(body.fabric).toBe("Cotton");

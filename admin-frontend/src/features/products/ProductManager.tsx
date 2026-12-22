@@ -4,7 +4,7 @@ import { listCategories } from "../../api/categories";
 import { createProduct, getProduct, getRelated, listProducts, setRelated, updateProduct, uploadUnattachedImage } from "../../api/products";
 import { getRatingSummary, listProductReviews } from "../../api/reviews";
 import { useAuth } from "../../auth/AuthContext";
-import type { ProductFields } from "../../types/catalogue";
+import type { Category, Product, ProductFields, Variant } from "../../types/catalogue";
 import { P } from "../../auth/permissions";
 import Badge from "../../components/common/Badge";
 import ConfirmButton from "../../components/common/ConfirmButton";
@@ -19,13 +19,16 @@ import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { formatDate } from "../../utils/formatters";
 import ProductForm from "./ProductForm";
 import type { ProductDraftHandle } from "./ProductForm";
-import { clearUnsavedProductDraft } from "./productDraft";
+import { clearUnsavedProductDraft, clearUnsavedSizes, readUnsavedSizes, saveUnsavedSizes } from "./productDraft";
 import ProductImages from "./ProductImages";
 import VariantSection from "./VariantSection";
-import { listVariants } from "../../api/variants";
+import { updateVariant } from "../../api/variants";
+import { listAllVariants, saveSizes } from "./saveSizes";
+import { isUntouched } from "./sizeRows";
+import type { SizesState } from "./sizeRows";
 import "./products.css";
 
-type Tab = "details" | "images" | "variants" | "related" | "reviews";
+type Tab = "details" | "variants" | "related" | "reviews";
 
 // /products/new creates a product; /products/:id edits one.
 function ProductManager() {
@@ -42,6 +45,8 @@ function ProductManager() {
   const action = useAction();
   const draftRef = useRef<ProductDraftHandle | null>(null);
   const [incompleteLeave, setIncompleteLeave] = useState<(() => void) | null>(null);
+  const [justCreated, setJustCreated] = useState<{ id: string; problem: string | null } | null>(null);
+  const uploaded = useRef(new Map<File, string>()); // trying again never uploads a photo twice
   const startFresh = () => {
     if (isNew && user) clearUnsavedProductDraft(user.tenant_id, user.id);
     setHasUnsaved(false);
@@ -49,14 +54,37 @@ function ProductManager() {
   };
 
   // The photos picked in the form become the product's images.
-  const createWithPhotos = (fields: ProductFields, files: File[]) => async () => {
-    const urls = [];
-    for (const file of files) urls.push((await uploadUnattachedImage(file)).data.url);
-    return createProduct({
+  const createWithPhotos = async (fields: ProductFields, files: File[]): Promise<Product> => {
+    for (const file of files) if (!uploaded.current.has(file)) uploaded.current.set(file, (await uploadUnattachedImage(file)).data.url);
+    return (await createProduct({
       ...fields,
-      images: urls.map((url, i) => ({ url, alt_text: fields.name, is_primary: i === 0, sort_order: i })),
-    });
+      images: files.map((file, i) => ({ url: uploaded.current.get(file)!, alt_text: fields.name, is_primary: i === 0, sort_order: i })),
+    })).data;
   };
+  // Once the product exists, sizes that could not be saved with it are kept on this
+  // computer and come back in its form: it is never created a second time.
+  const saveNewSizes = async (created: Product, sizes: SizesState): Promise<string | null> => {
+    try {
+      await saveSizes(created, sizes, []);
+      return null;
+    } catch (cause) {
+      saveUnsavedSizes(created.id, sizes);
+      return cause instanceof Error ? cause.message : String(cause);
+    }
+  };
+  // In the shop = the product and at least one size are active. Sizes still in draft (e.g. from
+  // an Excel upload) go live with it.
+  const showInShop = (id: string) => action.run(async () => {
+    const sizes = (await listAllVariants(id)).data;
+    if (!sizes.some((variant) => variant.status === "ACTIVE")) {
+      const drafts = sizes.filter((variant) => variant.status === "DRAFT");
+      if (!drafts.length) throw new Error("Add a price and quantity first, then save.");
+      for (const variant of drafts) await updateVariant(variant.id, { status: "ACTIVE" });
+    }
+    await updateProduct(id, { status: "ACTIVE" });
+    setJustCreated(null);
+    product.reload();
+  }, "This product is now in your shop", "Could not show this product in your shop");
 
   // Leaving a new product never throws it away: with a name, category and photo
   // it is saved as a Draft product; otherwise what was typed stays on this
@@ -69,7 +97,12 @@ function ProductManager() {
     }
     void (async () => {
       const created = await action.run(
-        createWithPhotos({ ...ready.fields, status: "DRAFT" }, ready.files),
+        async () => {
+          const saved = await createWithPhotos({ ...ready.fields, status: "DRAFT" }, ready.files);
+          if (ready.sizesReady) await saveNewSizes(saved, ready.sizes);
+          else if (!isUntouched(ready.sizes)) saveUnsavedSizes(saved.id, ready.sizes);
+          return saved;
+        },
         null,
         "Could not save this product as a draft"
       );
@@ -95,70 +128,74 @@ function ProductManager() {
     <div className="product-editor">
       <PageHeader
         title={p ? p.name : "New product"}
-        subtitle={p ? `/products/${p.slug}` : "Create the product with its photos, then add variants (sizes/colours) and stock."}
+        subtitle={p ? `/products/${p.slug}` : "Fill this in and save. You can change everything later."}
         actions={<>
           {p && <Badge value={p.status} />}
-          {p && canManage && (p.status === "DRAFT" || p.status === "ACTIVE") &&
-            <ConfirmButton className="btn" disabled={action.busy} message={p.status === "DRAFT" ? "Activate this product after adding a sellable variant?" : "Move this product back to Draft?"} onConfirm={() => {
-              requestLeave(() => { void action.run(async () => {
-                if (p.status === "DRAFT") {
-                  const variants = await listVariants(p.id);
-                  if (!variants.data.some((variant) => variant.status === "ACTIVE")) throw new Error("Add an active variant before activating this product.");
-                }
-                await updateProduct(p.id, { status: p.status === "DRAFT" ? "ACTIVE" : "DRAFT" });
-                product.reload();
-              }, p.status === "DRAFT" ? "Product activated" : "Product moved to Draft", "Could not update product status"); });
-            }}>{p.status === "DRAFT" ? "Activate product" : "Move to Draft"}</ConfirmButton>}
+          {p && canManage && (p.status === "ACTIVE" || (p.status === "DRAFT" && justCreated?.id !== p.id)) &&
+            <ConfirmButton className="btn" disabled={action.busy} message={p.status === "DRAFT" ? "Show this product in your shop now?" : "Move this product back to Draft? Shoppers will no longer see it."} onConfirm={() => {
+              requestLeave(() => {
+                setFormVersion((version) => version + 1);
+                if (p.status === "DRAFT") void showInShop(p.id);
+                else void action.run(async () => { await updateProduct(p.id, { status: "DRAFT" }); product.reload(); }, "Product moved to Draft", "Could not update product status");
+              });
+            }}>{p.status === "DRAFT" ? "Show in my shop" : "Move to Draft"}</ConfirmButton>}
           <Link className="btn" to="/products">Back to products</Link>
         </>}
       />
       <StatusMessage status={action.status} />
+      {p && justCreated?.id === p.id && (justCreated.problem === null ? (
+        <div className="status status-success product-created" role="status">
+          <span><strong>Saved as a draft.</strong> Shoppers can't see it yet.</span>
+          <button type="button" className="primary" disabled={action.busy} onClick={() => requestLeave(() => void showInShop(p.id))}>Show in my shop</button>
+        </div>
+      ) : (
+        <div className="status status-error" role="alert">The product was saved as a draft, but not all of its sizes were ({justCreated.problem}). Everything you typed is still here: check it and tap Save again.</div>
+      ))}
       {p && (
         <Tabs
           active={tab}
           onChange={(next) => requestLeave(() => setTab(next))}
           tabs={[
             { key: "details", label: "Details" },
-            { key: "images", label: "Images" },
-            { key: "variants", label: "Variants & stock" },
+            { key: "variants", label: "Sale prices & stock history" },
             { key: "related", label: "Related products" },
             { key: "reviews", label: "Reviews" },
           ]}
         />
       )}
       {tab === "details" && (canManage ? (
-        <ProductForm
-          key={`${p?.id ?? "new"}:${formVersion}`}
-          product={p}
-          categories={categories.data ?? []}
-          busy={action.busy}
-          requireImage={isNew}
-          onDirtyChange={setHasUnsaved}
-          draftRef={isNew ? draftRef : undefined}
-          onStartFresh={isNew ? startFresh : undefined}
-          onCancel={() => requestLeave(() => navigate("/products"))}
-          onSubmit={async (fields, newImages) => {
-            if (isNew && newImages) {
-              const created = await action.run(
-                createWithPhotos(fields, newImages.files),
-                "Product created — now add variants",
-                "Could not create product"
-              );
-              if (created) {
-                setHasUnsaved(false);
-                setTab("variants");
-                navigate(`/products/${created.data.id}`, { replace: true });
-              }
-              return !!created;
-            } else {
-              const ok = await action.run(() => updateProduct(p!.id, fields), "Product saved", "Could not save product");
-              if (ok) product.reload();
-              return !!ok;
-            }
-          }}
-        />
+        p ? (
+          <EditDetails
+            key={`${p.id}:${formVersion}`}
+            product={p}
+            categories={categories.data ?? []}
+            busy={action.busy}
+            onDirtyChange={setHasUnsaved}
+            onCancel={() => requestLeave(() => navigate("/products"))}
+            onSaved={() => { setJustCreated((current) => (current?.problem ? { ...current, problem: null } : current)); product.reload(); }}
+          />
+        ) : (
+          <ProductForm
+            key={`new:${formVersion}`}
+            product={null}
+            categories={categories.data ?? []}
+            busy={action.busy}
+            onDirtyChange={setHasUnsaved}
+            draftRef={draftRef}
+            onStartFresh={startFresh}
+            onCancel={() => requestLeave(() => navigate("/products"))}
+            onSave={async (fields, files, sizes) => {
+              const created = await createWithPhotos(fields, files);
+              const problem = sizes ? await saveNewSizes(created, sizes) : null;
+              setHasUnsaved(false);
+              setJustCreated({ id: created.id, problem });
+              navigate(`/products/${created.id}`, { replace: true });
+              window.scrollTo?.({ top: 0 });
+              return [];
+            }}
+          />
+        )
       ) : p && <ReadOnlyDetails product={p} />)}
-      {p && tab === "images" && <ProductImages productId={p.id} canManage={canManage} />}
       {p && tab === "variants" && <VariantSection productId={p.id} canManage={canManage} />}
       {p && tab === "related" && <RelatedProducts productId={p.id} canManage={canManage} />}
       {p && tab === "reviews" && <ProductReviews productId={p.id} />}
@@ -185,6 +222,38 @@ function ProductManager() {
         onConfirm={discardLeave}
       />}
     </div>
+  );
+}
+
+// The saved sizes are read each time this opens, so the quantities shown are today's.
+function EditDetails({ product, categories, busy, onDirtyChange, onCancel, onSaved }: { product: Product; categories: Category[]; busy: boolean; onDirtyChange: (dirty: boolean) => void; onCancel: () => void; onSaved: () => void }) {
+  const variants = useApi<Variant[]>(() => listAllVariants(product.id), [product.id]);
+  const [keptSizes] = useState(() => readUnsavedSizes(product.id));
+  if (variants.error) return <div className="status status-error" role="alert">{variants.error}</div>;
+  if (!variants.data) return <div className="state">Loading…</div>;
+  const reloadVariants = async () => (await listAllVariants(product.id)).data;
+  return (
+    <ProductForm
+      product={product}
+      variants={variants.data}
+      keptSizes={keptSizes}
+      photos={<ProductImages productId={product.id} canManage />}
+      categories={categories}
+      busy={busy}
+      onDirtyChange={onDirtyChange}
+      onCancel={onCancel}
+      reloadVariants={reloadVariants}
+      onSave={async (fields, _files, sizes, saved) => {
+        await updateProduct(product.id, fields);
+        if (sizes) {
+          await saveSizes(product, sizes, saved);
+          clearUnsavedSizes(product.id);
+        }
+        const fresh = await reloadVariants();
+        onSaved();
+        return fresh;
+      }}
+    />
   );
 }
 

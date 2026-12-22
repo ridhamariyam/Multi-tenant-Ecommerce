@@ -1,8 +1,8 @@
 import type { InventoryMovement, InventoryStatus, Variant, VariantInput } from "../types/catalogue";
 import { request } from "./client";
 
-export const listVariants = (productId: string) =>
-  request<Variant[]>(`/catalogue/products/${productId}/variants`, { query: { page_size: 100 } });
+export const listVariants = (productId: string, page = 1) =>
+  request<Variant[]>(`/catalogue/products/${productId}/variants`, { query: { page, page_size: 100 } });
 export const createVariant = (productId: string, data: VariantInput & { initial_quantity: number; low_stock_threshold: number }) =>
   request<Variant>(`/catalogue/products/${productId}/variants`, { method: "POST", body: data });
 export const updateVariant = (id: string, data: Partial<VariantInput>) =>

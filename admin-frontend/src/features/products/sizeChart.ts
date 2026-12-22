@@ -11,7 +11,7 @@ export interface ChartState {
 
 export function chartFrom(product: Product | null): ChartState {
   const chart = product?.size_chart;
-  if (!chart) return { enabled: false, unit: "in", measurements: ["Bust", "Waist", "Length"], rows: [{ size: "S", values: {} }], note: "" };
+  if (!chart) return { enabled: false, unit: "in", measurements: ["Bust", "Waist", "Length"], rows: [], note: "" };
   return {
     enabled: true,
     unit: chart.unit,
@@ -19,6 +19,19 @@ export function chartFrom(product: Product | null): ChartState {
     rows: chart.rows.map((r) => ({ size: r.size, values: Object.fromEntries(Object.entries(chart.unit === "in" ? r.values_in : r.values_cm).map(([k, v]) => [k, String(v)])) })),
     note: chart.note ?? "",
   };
+}
+
+const sameSize = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The product's sizes that have no row in the chart yet. */
+export const missingFromChart = (chart: ChartState, sizes: string[]) =>
+  sizes.filter((size) => !chart.rows.some((row) => sameSize(row.size, size)));
+
+/** The chart with a row for each of these sizes, so nobody types them twice. Rows already filled in stay. */
+export function withSizes(chart: ChartState, sizes: string[]): ChartState {
+  const filled = chart.rows.filter((row) => row.size.trim() || Object.values(row.values).some((value) => value.trim()));
+  const rows = [...filled, ...missingFromChart({ ...chart, rows: filled }, sizes).map((size) => ({ size, values: {} }))];
+  return { ...chart, rows: rows.length ? rows : [{ size: "", values: {} }] };
 }
 
 export function chartPayload(c: ChartState): { chart: SizeChartInput | null; error: string | null } {

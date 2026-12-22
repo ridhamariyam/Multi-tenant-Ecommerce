@@ -2,10 +2,6 @@
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-export interface NewImages {
-  files: File[];
-}
-
 /** Why these photos can't be used, or null when they're fine. */
 export function checkNewImages(files: File[]): string | null {
   if (files.length === 0) return "Add at least one photo.";
