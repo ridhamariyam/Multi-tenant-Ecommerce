@@ -201,6 +201,11 @@ class ProductImporter:
                 continue
             seen_skus.add(sku)
 
+            size = (row.get("size") or "").strip()
+            if "," in size or ";" in size:
+                fail(f"Size '{size}' has more than one size: use one row for each size, with its own SKU and stock")
+                continue
+
             options = []
             if _blank(row.get("size")):
                 options.append(VariantOptionValue(name="Size", value=row["size"].strip()))

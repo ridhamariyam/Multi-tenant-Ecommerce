@@ -203,3 +203,13 @@ async def test_the_excel_template_has_the_columns(client, admin_headers):
     header = [c.value for c in next(load_workbook(BytesIO(response.content)).active.iter_rows(max_row=1))]
     assert response.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert header[:3] == ["product_name", "category", "sku"]
+
+
+async def test_several_sizes_in_one_row_are_refused(client, admin_headers, category):
+    data = _csv(f'Kids Tee,{category["name"]},KT-1,,379,10,"22,24,26",,ACTIVE,,https://cdn.example.com/k.jpg')
+
+    response = await _import(client, admin_headers, data, dry_run=True)
+
+    errors = response.json()["data"]["errors"]
+    assert errors[0]["row"] == 2
+    assert "one row for each size" in errors[0]["message"]
