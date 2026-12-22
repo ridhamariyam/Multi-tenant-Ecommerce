@@ -184,7 +184,6 @@ function BillingView({ initial }: { initial: Billing }) {
                 <li>{limit(plan.product_limit, "products")}</li>
                 <li>{limit(plan.monthly_order_limit, "orders a month")}</li>
                 <li>{limit(plan.staff_limit, plan.staff_limit === 1 ? "staff login" : "staff logins")}</li>
-                <li>{limit(plan.published_look_limit, "published lookbooks")}</li>
                 <li>{plan.monthly_message_quota.toLocaleString("en-IN")} WhatsApp/SMS messages a month</li>
                 {aiStudio && <li>{plan.monthly_ai_images.toLocaleString("en-IN")} AI try-on images a month</li>}
                 {data.features.map((f) => (

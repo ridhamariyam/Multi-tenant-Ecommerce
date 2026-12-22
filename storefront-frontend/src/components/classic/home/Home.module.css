@@ -1412,24 +1412,6 @@
   }
 }
 
-.pin {
-  position: absolute;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #111111;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-  transform: translate(-50%, -50%);
-}
-
 /* ------------------------------------------------------ app call-out */
 
 .app {

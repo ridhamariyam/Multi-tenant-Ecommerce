@@ -29,7 +29,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/orders", label: "Orders", permission: P.ordersView },
       { path: "/whatsapp-orders", label: "WhatsApp orders", permission: P.ordersView, feature: "whatsapp_order_requests", flag: "whatsapp_orders" },
       { path: "/customers", label: "Customers", permission: P.customersView, feature: "customer_accounts" },
-      { path: "/campaigns", label: "Email campaigns", permission: P.customersView, feature: "email_campaigns" },
+      { path: "/campaigns", label: "Email campaigns", permission: P.customersView, feature: "email_campaigns", flag: "paid_extras" },
       { path: "/payments", label: "Payments", permission: P.paymentsView },
       { path: "/cod", label: "Cash on delivery", permission: P.paymentsView },
       { path: "/online-payments", label: "Online payments", permission: P.settingsView },
@@ -40,8 +40,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Grow",
     items: [
       { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
-      { path: "/ads-tracking", label: "Ads tracking", adminOnly: true, brandOnly: true, feature: "ads_tracking" },
-      { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed" },
+      { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed", flag: "paid_extras" },
       { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
     ],
   },
@@ -53,7 +52,6 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { path: "/inventory", label: "Inventory", permission: P.catalogueView },
       { path: "/reviews", label: "Reviews", permission: P.reviewsView },
       { path: "/ai-studio", label: "AI studio", permission: P.catalogueView, brandOnly: true, flag: "ai_studio" },
-      { path: "/lookbooks", label: "Lookbooks", permission: P.catalogueView, feature: "lookbooks" },
     ],
   },
   {
@@ -119,6 +117,7 @@ export const BASIC_NAV: BasicEntry[] = [
       { path: "/inventory", label: "Stock", permission: P.catalogueView },
     ],
   },
+  { path: "/coupons", label: "Coupons", permission: P.couponsView, feature: "coupons" },
   { path: "/reviews", label: "Reviews", permission: P.reviewsView },
   {
     path: "/design", label: "My store", adminOnly: true, brandOnly: true,
@@ -153,9 +152,6 @@ export const BASIC_NAV: BasicEntry[] = [
 /** Pro's screens, listed on Basic with a lock: they open "Available on Pro". */
 export const BASIC_LOCKED: NavItem[] = [
   { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
-  { path: "/ads-tracking", label: "Ads tracking", adminOnly: true, brandOnly: true, feature: "ads_tracking" },
-  { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed" },
-  { path: "/coupons", label: "Coupons", permission: P.couponsView, feature: "coupons" },
   { path: "/customers", label: "Customer accounts", permission: P.customersView, feature: "customer_accounts" },
   { path: "/team", label: "Staff logins", adminOnly: true, brandOnly: true, feature: "team_roles" },
   { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
@@ -172,14 +168,12 @@ export interface LockedScreen {
 
 /** Screens that need a plan feature. Without it they show a lock instead (the API refuses them too). */
 export const FEATURE_SCREENS: LockedScreen[] = [
-  { paths: ["/ads-tracking"], feature: "ads_tracking", title: "Ads tracking", description: "Add your Meta Pixel and Google Analytics IDs so your Instagram, Facebook and Google ads can see who visits and buys." },
   { paths: ["/abandoned-carts"], feature: "abandoned_cart_list", title: "Abandoned carts", description: "See shoppers who left items in their cart, and message them on WhatsApp with one tap." },
-  { paths: ["/product-feed"], feature: "product_feed", title: "Instagram & Google product feed", description: "A product feed for Meta Commerce Manager and Google Merchant Center, on your own domain." },
+  { paths: ["/product-feed"], feature: "product_feed", title: "Instagram & Google product feed", description: "A product feed for Meta Commerce Manager and Google Merchant Center, on your own domain.", extra: true },
   { paths: ["/coupons", "/discounts"], feature: "coupons", title: "Coupons and discount codes", description: "Percentage or flat discounts with expiry dates, usage limits and minimum orders, applied at checkout." },
   { paths: ["/customers"], feature: "customer_accounts", title: "Customer accounts", description: "Shoppers sign in with Google or email and see their order history. Guest checkout keeps working." },
   { paths: ["/team", "/staff", "/users", "/roles"], feature: "team_roles", title: "Staff logins", description: "Give your team their own logins with the right permissions." },
   { paths: ["/domain"], feature: "custom_domains", title: "Your own domain", description: "Use your own web address (like yourshop.in). We set it up for you, and the \"Powered by\" line goes away." },
-  { paths: ["/lookbooks"], feature: "lookbooks", title: "Lookbooks", description: "Shoppable looks for your home page.", extra: true },
   { paths: ["/campaigns"], feature: "email_campaigns", title: "Email campaigns", description: "Emails to your customers.", extra: true },
   { paths: ["/whatsapp-orders"], feature: "whatsapp_order_requests", title: "WhatsApp orders", description: "Orders sent on WhatsApp, confirmed once paid.", extra: true },
 ];

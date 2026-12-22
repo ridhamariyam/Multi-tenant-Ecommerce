@@ -10,11 +10,11 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
   // workspace
   "profile", "settings", "notifications", "dashboard", "setup", "reports", "analytics",
   "orders", "whatsapp-orders", "customers", "campaigns", "payments", "cod", "coupons", "discounts",
-  "products", "categories", "inventory", "reviews", "ai-studio", "lookbooks",
+  "products", "categories", "inventory", "reviews", "ai-studio",
   "cms", "banners", "content", "delivery", "gst", "return-reasons", "integrations", "online-payments",
   "store", "customise", "design", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
   // Pro tools
-  "abandoned-carts", "ads-tracking", "product-feed", "domain",
+  "abandoned-carts", "product-feed", "domain",
   // Referral Partner portal home (its pages below)
   "partner",
 ]);

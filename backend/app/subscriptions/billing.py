@@ -39,7 +39,6 @@ from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, Sub
 from app.subscriptions.service import (
     SubscriptionService,
     add_period,
-    apply_plan_limits,
     grant_allowance,
     in_setup,
     lapsed,
@@ -390,7 +389,6 @@ async def confirm_checkout(
         subscription.status = SubscriptionStatus.ACTIVE.value
         subscription.current_period_start, subscription.current_period_end = kept
     await session.flush()
-    await apply_plan_limits(session, tenant_id)
     await grant_allowance(session, tenant_id, plan, subscription.current_period_start)
     await session.commit()
 

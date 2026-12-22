@@ -7,7 +7,6 @@ import type { ThemeDocument, ThemeSection } from '@/types/theme';
 
 import { InstagramGlyph, StarGlyph, TrustGlyph } from '../theme/icons';
 import HeroMedia from '../theme/HeroMedia';
-import { BannerGrid } from './home/Blocks';
 import { CardsCarousel, ProductsCarousel } from './home/Carousels';
 import { Hero } from './home/Hero';
 import styles from './home/Home.module.css';
@@ -22,7 +21,6 @@ import { StoreProductCard } from './home/ProductCards';
  *   category_grid  → content cards: portrait tiles in a looping row
  *   product_rail   → products carousel (or a 4-up grid)
  *   promo_banner   → contained strip in the accent colour
- *   lookbook       → banner grid: pictures, light heading, outline pill
  *   instagram      → the call-out band above the footer
  *   testimonials, trust_badges, rich_text → plain blocks in the same type
  *
@@ -133,36 +131,8 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     </section>
   ),
 
-  lookbook: (section, { data }) => {
-    const looks = data.looks.filter(look => look.cover).slice(0, section.settings.limit);
-    if (looks.length === 0) return null;
-    return (
-      <BannerGrid
-        label={section.settings.title}
-        columns={looks.length === 2 ? 2 : 3}
-        items={looks.map(look => ({
-          key: look.id,
-          // eslint-disable-next-line @next/next/no-img-element -- store uploads, any host
-          media: <img src={look.cover!} alt={look.title} loading="lazy" />,
-          overlay: look.pieces.map((piece, i) => (
-            <Link
-              key={piece.href + i}
-              href={piece.href}
-              className={styles.pin}
-              // Pin positions are per-look data, not styling.
-              style={{ left: `${piece.x * 100}%`, top: `${piece.y * 100}%` }}
-              aria-label={`${i + 1}: ${piece.name}`}>
-              {i + 1}
-            </Link>
-          )),
-          title: look.title,
-          text: look.description,
-          href: look.pieces[0]?.href ?? '/products',
-          cta: 'Shop Now',
-        }))}
-      />
-    );
-  },
+  // Lookbooks were removed (22 Dec 2026); a design saved with this section draws nothing.
+  lookbook: () => null,
 
   testimonials: (section, { data }) => {
     const reviews = data.reviews.slice(0, section.settings.limit);

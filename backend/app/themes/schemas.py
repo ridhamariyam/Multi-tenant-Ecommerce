@@ -87,7 +87,7 @@ class ProductRailSettings(_Closed):
 
 
 class LookbookSettings(_Closed):
-    """The store's published looks as shop-the-look cards. Hidden while it has none."""
+    """Lookbooks were removed (22 Dec 2026): kept so designs saved with this section still open. Draws nothing."""
 
     title: Title = "Shop the look"
     limit: int = Field(default=3, ge=1, le=12)

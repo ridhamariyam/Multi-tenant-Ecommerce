@@ -12,7 +12,6 @@ export interface Plan {
   /** Photos per product. */
   photo_limit?: number | null;
   staff_limit: number | null;
-  published_look_limit: number | null;
   monthly_message_quota: number;
   monthly_ai_images: number;
   /** Soft: orders over it are still accepted; null = unlimited. */
@@ -31,7 +30,7 @@ export interface FeatureInfo {
 }
 
 export interface LimitUsage {
-  key: "products" | "photos" | "staff" | "published_looks" | "messages" | "ai_images" | "orders";
+  key: "products" | "photos" | "staff" | "messages" | "ai_images" | "orders";
   label: string;
   used: number;
   limit: number | null;
@@ -206,7 +205,7 @@ export const keepSubscription = () => request<Billing>("/brand/billing/resume", 
 // Platform operators.
 export type PlanTerms = Pick<
   Plan,
-  | "monthly_price" | "yearly_price" | "setup_fee" | "product_limit" | "staff_limit" | "published_look_limit"
+  | "monthly_price" | "yearly_price" | "setup_fee" | "product_limit" | "staff_limit"
   | "monthly_message_quota" | "monthly_ai_images" | "monthly_order_limit" | "features"
 >;
 export interface PlatformSettings {

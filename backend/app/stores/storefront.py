@@ -62,24 +62,17 @@ class PlatformHomeRead(BaseModel):
     demo_url: str  # the demo store
 
 
-class StorefrontAdsRead(BaseModel):
-    meta_pixel_id: str | None = None
-    ga_measurement_id: str | None = None
-
-
 class StorefrontFeaturesRead(BaseModel):
     whatsapp_order_button: bool = False  # "Order on WhatsApp" on product pages
     whatsapp_number: str | None = None  # where that button sends the message
     powered_by_footer: bool = False  # small "Powered by Ecommee" in the footer
-    coupons: bool = False  # coupon field at checkout (Pro)
+    coupons: bool = False  # coupon field at checkout
     abandoned_cart_list: bool = False  # the checkout saves the contact the shopper types (Pro)
     whatsapp_order_requests: bool = False  # "Send order on WhatsApp" saves a WA- request the store confirms
     # Any ordering on WhatsApp at all (platform flag): off hides the no-payment WhatsApp fallbacks too.
     whatsapp_ordering: bool = False
     marketing_emails: bool = False  # the store sends offer emails (Custom extra): checkout may ask to opt in
     photo_limit: int | None = None  # photos per product shown (None = all)
-    # Pro and filled in: the storefront adds Meta Pixel / Google Analytics. None otherwise.
-    ads: StorefrontAdsRead | None = None
 
 
 class StorefrontResolveRead(BaseModel):
@@ -130,9 +123,6 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
     whatsapp = None
     if ent.has(Feature.WHATSAPP_ORDER_BUTTON):
         whatsapp = await session.scalar(select(SiteSettings.whatsapp_number).where(SiteSettings.tenant_id == tenant_id))
-    ads = None
-    if ent.has(Feature.ADS_TRACKING) and (store.meta_pixel_id or store.ga_measurement_id):
-        ads = StorefrontAdsRead(meta_pixel_id=store.meta_pixel_id, ga_measurement_id=store.ga_measurement_id)
     return StorefrontFeaturesRead(
         whatsapp_order_button=bool(whatsapp),
         whatsapp_number=whatsapp or None,
@@ -143,7 +133,6 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
         whatsapp_ordering=ordering,
         marketing_emails=ent.has(Feature.EMAIL_CAMPAIGNS),
         photo_limit=ent.limit(Limit.PHOTOS),
-        ads=ads,
     )
 
 

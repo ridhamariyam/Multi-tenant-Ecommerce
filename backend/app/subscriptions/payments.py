@@ -48,7 +48,7 @@ from app.subscriptions.models import (
     PlanRefund,
     SubscriptionPlan,
 )
-from app.subscriptions.service import add_period, apply_plan_limits, grant_allowance, plan_by_code
+from app.subscriptions.service import add_period, grant_allowance, plan_by_code
 
 REFUND_WINDOW = timedelta(days=7)
 OFFLINE = "offline"  # billing_provider of a plan paid by recorded (manual) payments
@@ -221,7 +221,6 @@ async def record_payment(
             sub.setup_fee_paid_at = paid_at
     await session.flush()
     if activate:
-        await apply_plan_limits(session, tenant_id)
         await grant_allowance(session, tenant_id, plan, period_start)
     from app.lifecycle import service as lifecycle
 
@@ -375,7 +374,6 @@ async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: da
     plan = await plan_by_code(session, last.plan_code)
     _activate(session, sub, tenant_id, plan, last.billing_period, first.period_start, last.period_end)
     await session.flush()
-    await apply_plan_limits(session, tenant_id)
     await grant_allowance(session, tenant_id, plan, first.period_start)
     from app.lifecycle import service as lifecycle
 

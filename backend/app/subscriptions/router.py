@@ -44,7 +44,6 @@ from app.subscriptions.constants import (
 from app.subscriptions.models import BrandSubscription, CustomPlanTerms, SubscriptionPlan
 from app.subscriptions.service import (
     SubscriptionService,
-    apply_plan_limits,
     ensure_default_plans,
     in_setup,
     lapsed,
@@ -69,7 +68,6 @@ class PlanRead(BaseModel):
     product_limit: int | None
     photo_limit: int | None = None  # photos per product
     staff_limit: int | None
-    published_look_limit: int | None
     monthly_message_quota: int
     monthly_ai_images: int
     monthly_order_limit: int | None = None  # soft: going over it never refuses an order
@@ -229,7 +227,7 @@ def plan_read(plan: SubscriptionPlan | CustomPlanTerms | None, *, base: Subscrip
         code=meta.code, name=meta.name, monthly_price=plan.monthly_price, yearly_price=plan.yearly_price,
         setup_fee=plan.setup_fee, currency=getattr(meta, "currency", "INR"), product_limit=plan.product_limit,
         photo_limit=getattr(plan, "photo_limit", None),
-        staff_limit=plan.staff_limit, published_look_limit=plan.published_look_limit,
+        staff_limit=plan.staff_limit,
         monthly_message_quota=plan.monthly_message_quota, monthly_ai_images=plan.monthly_ai_images,
         monthly_order_limit=plan.monthly_order_limit,
         features={f: bool((plan.features or {}).get(f)) for f in FEATURES},
@@ -244,7 +242,6 @@ def _effective_read(ent: entitlements.Entitlements, plan: SubscriptionPlan | Non
         code=plan.code, name=plan.name, monthly_price=ent.monthly_price, yearly_price=ent.yearly_price,
         setup_fee=ent.setup_fee, currency=plan.currency,
         product_limit=ent.limit(Limit.PRODUCTS), photo_limit=ent.limit(Limit.PHOTOS), staff_limit=ent.limit(Limit.STAFF),
-        published_look_limit=ent.limit(Limit.PUBLISHED_LOOKS),
         monthly_message_quota=ent.limit(Limit.MESSAGES) or 0, monthly_ai_images=ent.limit(Limit.AI_IMAGES) or 0,
         monthly_order_limit=ent.limit(Limit.ORDERS),
         features={f: ent.has(f) for f in FEATURES}, is_active=plan.is_active, is_public=plan.is_public,
@@ -551,7 +548,6 @@ class Terms(BaseModel):
     product_limit: int | None = Field(default=None, ge=0, le=10_000_000)
     photo_limit: int | None = Field(default=None, ge=1, le=100)
     staff_limit: int | None = Field(default=None, ge=1, le=10_000)
-    published_look_limit: int | None = Field(default=None, ge=0, le=100_000)
     monthly_message_quota: int = Field(ge=0, le=10_000_000)
     monthly_ai_images: int = Field(ge=0, le=1_000_000)
     monthly_order_limit: int | None = Field(default=None, ge=1, le=10_000_000)
@@ -605,7 +601,7 @@ class PlatformSettingsWrite(BaseModel):
 
 
 TERM_FIELDS = (
-    "monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "staff_limit", "published_look_limit",
+    "monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "staff_limit",
     "monthly_message_quota", "monthly_ai_images", "monthly_order_limit", "features",
 )  # fmt: skip
 
@@ -706,7 +702,6 @@ async def put_custom_terms(
     terms.updated_by = admin.email
     await session.flush()
     # A lower lookbook cap applies at once (data is kept, extra looks are hidden).
-    await apply_plan_limits(session, brand_id)
     summary = f"Custom plan terms for {tenant.name} changed"
     await record_platform_action(session, brand_id, admin.email, "plan.custom_terms", "subscription", brand_id, summary=summary, request=request)
     await record_platform_event(

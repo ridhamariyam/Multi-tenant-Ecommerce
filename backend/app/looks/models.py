@@ -1,4 +1,4 @@
-"""Interactive lookbooks: a hero image with product pins."""
+"""Lookbooks: a hero image with product pins. Removed on 22 Dec 2026; the tables keep what stores saved."""
 
 from __future__ import annotations
 

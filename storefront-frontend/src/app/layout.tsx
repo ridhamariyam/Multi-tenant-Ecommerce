@@ -3,7 +3,6 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
-import AdsTracking from '@/components/AdsTracking';
 import StorePaused from '@/components/StorePaused';
 import { BrandProvider } from '@/context/BrandContext';
 import { mediaUrl } from '@/lib/media';
@@ -95,7 +94,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </BrandProvider>
         )}
         {/* Pro only, and only when filled in: nothing loads for other stores. */}
-        {brand?.features.ads && <AdsTracking pixelId={brand.features.ads.metaPixelId} gaId={brand.features.ads.gaMeasurementId} />}
       </body>
     </html>
   );

@@ -1,10 +1,5 @@
 import { request } from "./client";
 
-export interface AdsTracking {
-  meta_pixel_id: string | null;
-  ga_measurement_id: string | null;
-}
-
 export interface AbandonedCart {
   id: string;
   name: string | null;
@@ -24,7 +19,5 @@ export interface ProductFeed {
   reason: string | null;
 }
 
-export const getAdsTracking = () => request<AdsTracking>("/brand/ads-tracking");
-export const saveAdsTracking = (body: AdsTracking) => request<AdsTracking>("/brand/ads-tracking", { method: "PUT", body });
 export const listAbandonedCarts = () => request<AbandonedCart[]>("/admin/abandoned-carts");
 export const getProductFeed = () => request<ProductFeed>("/brand/product-feed");

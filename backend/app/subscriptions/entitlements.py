@@ -69,7 +69,7 @@ class Entitlements:
     # The platform's demo store: no billing, no limits, never paused.
     exempt: bool = False
     # On Basic terms: the plan (or Custom quote) itself has none of Pro's tools.
-    # Per-store overrides don't count: a Basic store the team gave coupons is still Basic.
+    # Per-store overrides don't count: a Basic store the team gave a Pro tool is still Basic.
     basic_terms: bool = False
 
     @property
@@ -193,7 +193,6 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
     """Current use of every limit (messages/AI images: this calendar month)."""
     from app.catalogue.constants import CatalogueStatus
     from app.catalogue.models import Product, ProductImage
-    from app.looks.models import Look
     from app.users.models import User
 
     async def count(model, *where) -> int:
@@ -213,7 +212,6 @@ async def usage(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
     return {
         Limit.PRODUCTS.value: await count(Product, Product.status != CatalogueStatus.ARCHIVED.value),
         Limit.STAFF.value: await count(User, User.role.in_(STAFF_ROLES), User.status == UserStatus.ACTIVE.value),
-        Limit.PUBLISHED_LOOKS.value: await count(Look, Look.status == "PUBLISHED"),
         Limit.MESSAGES.value: metered.get("message", 0),
         Limit.AI_IMAGES.value: metered.get("ai_image", 0),
         Limit.ORDERS.value: await orders_this_month(session, tenant_id),
@@ -345,7 +343,7 @@ async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """Whether the brand is on Basic terms: a known plan with none of Pro's tools.
 
     True for the BASIC plan and for Custom quotes built on Basic, also when the
-    team switched a Pro tool on for the store (e.g. coupons): the store keeps the
+    team switched a Pro tool on for the store: the store keeps the
     simple console and the Basic billing page. A brand with no plan
     (unrestricted) is not Basic.
     """

@@ -226,8 +226,6 @@ export function TextBanner({
 export interface GridItem {
   key: string;
   media: ReactNode;
-  /** Extra layers over the picture (lookbook pins). */
-  overlay?: ReactNode;
   title: string;
   text?: string | null;
   href: string;
@@ -246,7 +244,6 @@ export function BannerGrid({ items, columns = 3, label }: { items: GridItem[]; c
               <Link href={item.href} tabIndex={-1} aria-hidden="true">
                 {item.media}
               </Link>
-              {item.overlay}
             </div>
             <div className={styles.gridBody}>
               <h3 className={styles.heading}>{item.title}</h3>

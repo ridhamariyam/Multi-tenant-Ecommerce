@@ -16,7 +16,6 @@ import BillingSection from "./features/billing/BillingSection";
 import SetupSection from "./features/setup/SetupSection";
 import CampaignsSection from "./features/marketing/CampaignsSection";
 import AiStudioSection from "./features/ai/AiStudioSection";
-import LooksSection from "./features/looks/LooksSection";
 import { Profile, Settings } from "./screens/Account";
 import Home from "./features/overview/Home";
 import StartWizard from "./features/onboarding/StartWizard";
@@ -40,7 +39,6 @@ import OnlinePayments from "./features/settings/OnlinePayments";
 import UserSection from "./features/users/UserSection";
 import AuditLogSection from "./features/audit/AuditLogSection";
 import AbandonedCarts from "./features/growth/AbandonedCarts";
-import AdsTracking from "./features/growth/AdsTracking";
 import OwnDomain from "./features/growth/OwnDomain";
 import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
@@ -132,11 +130,9 @@ export function AppRoutes() {
         <Route path="billing" element={<RequireBrand><BillingSection /></RequireBrand>} />
         <Route path="setup" element={<RequireBrand><SetupSection /></RequireBrand>} />
         <Route path="abandoned-carts" element={guard(P.ordersView, <AbandonedCarts />)} />
-        <Route path="ads-tracking" element={<RequireBrand><AdsTracking /></RequireBrand>} />
         <Route path="product-feed" element={<RequireBrand><ProductFeed /></RequireBrand>} />
         <Route path="domain" element={<RequireBrand><OwnDomain /></RequireBrand>} />
         <Route path="campaigns" element={guard(P.customersView, <CampaignsSection />)} />
-        <Route path="lookbooks" element={guard(P.catalogueView, <LooksSection />)} />
         <Route path="ai-studio" element={aiStudio ? <RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand> : <Navigate to="/" replace />} />
         <Route path="audit-logs" element={guard(P.audit, <AuditLogSection />)} />
         <Route path="*" element={<Navigate to="/" replace />} />

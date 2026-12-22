@@ -220,7 +220,6 @@ class SubscriptionService:
             subscription.plan_id = plan.id
             subscription.status = status.value
         await self.session.flush()
-        await apply_plan_limits(self.session, self.tenant_id)
         if status in {SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING}:
             await grant_allowance(self.session, self.tenant_id, plan, subscription.current_period_start)
         await self.session.commit()
@@ -308,34 +307,6 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
         return True  # paid by hand and cancelled by the merchant: closes when the paid period ends
     date = pause_date(subscription)
     return date is not None and date <= now
-
-
-async def apply_plan_limits(session: AsyncSession, tenant_id: uuid.UUID) -> list[uuid.UUID]:
-    """Bring a brand within its (new) plan without deleting anything.
-
-    Products over the limit stay live (only adding more is refused); custom
-    domains keep working; locked features are refused by their endpoints.
-    Published lookbooks over the limit are hidden (back to draft), newest
-    first, so the oldest allowed number stay published. Returns the hidden ids.
-    """
-    from app.looks.models import Look
-
-    cap = (await entitlements.get_entitlements(session, tenant_id)).limit(Limit.PUBLISHED_LOOKS)
-    if cap is None:
-        return []
-    published = (
-        await session.scalars(
-            select(Look)
-            .where(Look.tenant_id == tenant_id, Look.status == "PUBLISHED")
-            .order_by(Look.published_at.desc(), Look.created_at.desc())
-        )
-    ).all()
-    excess = published[: max(len(published) - cap, 0)]
-    for look in excess:
-        look.status, look.published_at = "DRAFT", None
-    if excess:
-        await session.flush()
-    return [look.id for look in excess]
 
 
 async def count_rows(session: AsyncSession, model, tenant_id: uuid.UUID, *where) -> int:

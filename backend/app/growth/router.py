@@ -1,6 +1,5 @@
-"""Pro tools that bring customers: ads tracking, the abandoned cart list and
-the Instagram / Google product feed. Each is gated by its plan feature; a
-Basic store gets 402 FEATURE_NOT_IN_PLAN and its storefront loads none of it.
+"""Tools that bring customers: the abandoned cart list (Pro) and the Instagram /
+Google product feed (an extra). Each is gated by its plan feature.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ from uuid import UUID
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,58 +30,9 @@ from app.tenants.resolver import CurrentTenant
 router = APIRouter(tags=["Pro tools"])
 storefront_router = APIRouter(prefix="/storefront", tags=["Storefront"])
 
-PIXEL = re.compile(r"^\d{6,20}$")
-GA = re.compile(r"^G-[A-Z0-9]{4,16}$")
 # A cart counts as abandoned once untouched this long.
 ABANDONED_AFTER = timedelta(hours=1)
 ABANDONED_WINDOW = timedelta(days=30)
-
-
-# ------------------------------------------------------------- ads tracking
-
-
-class AdsTracking(BaseModel):
-    meta_pixel_id: str | None = Field(default=None, max_length=20)
-    ga_measurement_id: str | None = Field(default=None, max_length=20)
-
-    @field_validator("meta_pixel_id")
-    @classmethod
-    def _pixel(cls, value: str | None) -> str | None:
-        value = (value or "").strip() or None
-        if value is not None and not PIXEL.match(value):
-            raise ValueError("A Meta Pixel ID is a number, like 123456789012345")
-        return value
-
-    @field_validator("ga_measurement_id")
-    @classmethod
-    def _ga(cls, value: str | None) -> str | None:
-        value = (value or "").strip().upper() or None
-        if value is not None and not GA.match(value):
-            raise ValueError("A Google Analytics ID looks like G-XXXXXXXXXX")
-        return value
-
-
-ADS = [feature_required(Feature.ADS_TRACKING)]
-
-
-@router.get("/brand/ads-tracking", response_model=ApiResponse[AdsTracking], dependencies=ADS, summary="Meta Pixel and Google Analytics IDs")
-async def get_ads(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
-    from app.stores.service import StoreService
-
-    store = await StoreService(session, tenant).get()
-    return ok(AdsTracking(meta_pixel_id=store.meta_pixel_id, ga_measurement_id=store.ga_measurement_id), message="Ads tracking")
-
-
-@router.put("/brand/ads-tracking", response_model=ApiResponse[AdsTracking], dependencies=ADS, summary="Save Meta Pixel and Google Analytics IDs")
-async def put_ads(data: AdsTracking, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
-    from app.audit.service import record_activity
-    from app.stores.service import StoreService
-
-    store = await StoreService(session, tenant).get()
-    store.meta_pixel_id, store.ga_measurement_id = data.meta_pixel_id, data.ga_measurement_id
-    await record_activity(session, user, "store.ads_tracking", "store", store.id, summary="Ads tracking IDs changed")
-    await session.commit()
-    return ok(data, message="Saved: your storefront now reports to these accounts")
 
 
 # --------------------------------------------------------- abandoned carts

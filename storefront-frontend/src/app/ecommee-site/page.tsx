@@ -76,7 +76,7 @@ export default async function EcommeeHomePage() {
         <div className={s.shell}>
           <div className={s.sectionHead}>
             <h2 id="plans" className={s.h2}>
-              Basic puts you online. Pro brings you customers.
+              Basic puts you online. Pro helps you grow.
             </h2>
             <p className={s.lead}>
               Start with Basic if you are new to selling online. If Instagram is already your main shop, Pro pays for

@@ -228,13 +228,13 @@ describe("password reset", () => {
 
 // Requirement 2026-12-08 (launch catalogue): Basic ₹699 / Growth ₹1,499 / Pro ₹2,999, yearly = 10 months, ₹500 setup fee,
 // prices final (no GST added while the plan tax setting is 0%). Since 22 Dec 2026 there is no free trial.
-const ALL = ["custom_domains", "lookbooks", "shiprocket", "email_campaigns", "abandoned_cart_emails", "review_request_emails",
+const ALL = ["custom_domains", "customer_tags", "shiprocket", "email_campaigns", "abandoned_cart_emails", "review_request_emails",
   "phone_otp", "sheets_export", "gst_cod_reports", "customer_tags", "team_roles", "audit_log", "ai_studio"];
 const PLAN = (code: string, name: string, price: number, products: number | null, full: boolean) => ({
   code, name, monthly_price: price, yearly_price: price * 10, setup_fee: 50000, currency: "INR",
-  product_limit: products, staff_limit: full ? 10 : 1, published_look_limit: full ? null : 2,
+  product_limit: products, staff_limit: full ? 10 : 1,
   monthly_message_quota: full ? 2000 : 0, monthly_ai_images: full ? 50 : 0, monthly_order_limit: full ? null : 100,
-  features: Object.fromEntries(ALL.map((f) => [f, full || f === "custom_domains" || f === "lookbooks"])),
+  features: Object.fromEntries(ALL.map((f) => [f, full || f === "custom_domains" || f === "customer_tags"])),
   is_active: true, is_public: true,
 });
 const BASIC = PLAN("BASIC", "Basic", 69900, 50, false);
@@ -243,7 +243,6 @@ const UNPAID = { status: "TRIALING", billing_provider: "manual", billing_period:
 const LIMITS = (plan: typeof BASIC) => [
   { key: "products", label: "products", used: 3, limit: plan.product_limit },
   { key: "staff", label: "staff logins", used: 1, limit: plan.staff_limit },
-  { key: "published_looks", label: "published lookbooks", used: 1, limit: plan.published_look_limit },
   { key: "messages", label: "messages a month", used: 0, limit: 0 },
   { key: "ai_images", label: "AI images a month", used: 0, limit: 0 },
   { key: "orders", label: "orders a month", used: 0, limit: plan.monthly_order_limit, soft: true },
@@ -251,7 +250,7 @@ const LIMITS = (plan: typeof BASIC) => [
 const FEATURE_INFO = ALL.map((key) => ({ key, label: key.replace(/_/g, " "), description: "" }));
 const billing = (plan = BASIC, extra: Record<string, unknown> = {}) => ({
   plan, effective_plan: plan, subscription: UNPAID,
-  usage: { products: 3, staff: 1, published_looks: 1, messages: 0, ai_images: 0 }, limits: LIMITS(plan), features: FEATURE_INFO,
+  usage: { products: 3, staff: 1, messages: 0, ai_images: 0 }, limits: LIMITS(plan), features: FEATURE_INFO,
   plans: [BASIC, PRO], online_billing: true,
   paused: false, not_paid_yet: true, trial_ends_at: null, trial_days_left: null, tax_percent: "0.00", ...extra,
 });
@@ -287,7 +286,6 @@ describe("plan & billing", () => {
     expect(screen.getByText(/Not paid yet/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/trial|days? left/i);
     expect(screen.getByText("Products").nextSibling).toHaveTextContent("3 / 50");
-    expect(screen.getByText("Published lookbooks").nextSibling).toHaveTextContent("1 / 2");
     const basic = screen.getByRole("region", { name: "Basic" });
     expect(basic).toHaveTextContent(/699\.00\/month/);
     expect(basic).not.toHaveTextContent(/GST/);

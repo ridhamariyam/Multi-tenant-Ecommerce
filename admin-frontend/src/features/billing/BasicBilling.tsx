@@ -132,7 +132,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         />
       )}
       {pro && plan.code !== "PRO" && (
-        <p className="muted">Pro brings you customers: ads tracking, abandoned carts, Instagram &amp; Google feed, coupons, your own domain and more.</p>
+        <p className="muted">Pro adds your own domain, abandoned carts, customer accounts, more templates, 2 staff logins and more.</p>
       )}
       {canCancel && (
         <ConfirmButton

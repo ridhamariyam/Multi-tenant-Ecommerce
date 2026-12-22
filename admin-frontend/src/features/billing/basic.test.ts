@@ -11,9 +11,9 @@ describe("isBasic", () => {
     expect(isBasic(withFeatures(null))).toBe(false);
   });
   it("is true for a plan with every feature off", () => {
-    expect(isBasic(withFeatures({ lookbooks: false, team_roles: false }))).toBe(true);
+    expect(isBasic(withFeatures({ customer_tags: false, team_roles: false }))).toBe(true);
   });
   it("is false once any feature is on", () => {
-    expect(isBasic(withFeatures({ lookbooks: false, team_roles: true }))).toBe(false);
+    expect(isBasic(withFeatures({ customer_tags: false, team_roles: true }))).toBe(false);
   });
 });

@@ -32,7 +32,7 @@ export default function Pricing({
   return (
     <>
       <p className={styles.sectionLead}>
-        <strong>Basic puts you online. Pro brings you customers.</strong> No commission on your sales: you pay only the
+        <strong>Basic puts you online. Pro helps you grow.</strong> No commission on your sales: you pay only the
         plan. Razorpay charges its own fee on online payments.
       </p>
 
@@ -48,7 +48,7 @@ export default function Pricing({
       <ul className={styles.plans}>
         {onSale.map(plan => (
           <li key={plan.code} className={`${styles.plan} ${plan.code === 'PRO' ? styles.planFeatured : ''}`}>
-            {plan.code === 'PRO' && <span className={styles.badge}>Brings you customers</span>}
+            {plan.code === 'PRO' && <span className={styles.badge}>Helps you grow</span>}
             <h3>{plan.name}</h3>
             <p className={styles.price}>
               {rupees(yearly ? plan.yearly_price : plan.monthly_price)}

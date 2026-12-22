@@ -9,7 +9,7 @@ keep the two in step.
 The designs:
 - classic: the size.co.uk layout (white, ink, signal orange; Inter only,
   square corners). Full-bleed hero, category cards, "Top Picks" carousel,
-  contained banner, banner grid (lookbook), "New In" carousel, orange
+  contained banner, "New In" carousel, orange
   Instagram band. Reviews and the trust strip are there but start off.
   The storefront draws it with components/classic/.
 - pulse: bold and product-led (white, ink, electric blue; one sans-serif,
@@ -67,8 +67,6 @@ _CLASSIC: dict[str, Any] = {
          "settings": {"title": "New in at {store}",
                       "text": "Fresh drops land every week. Be first in line.",
                       "button_label": "Shop Now", "link": "/products?sort=newest"}},
-        {"id": "lookbook", "type": "lookbook", "enabled": True,
-         "settings": {"title": "Shop the look", "limit": 3}},
         {"id": "new-in", "type": "product_rail", "enabled": True,
          "settings": {"title": "New In", "source": "newest", "layout": "carousel", "limit": 12,
                       "link": "/products?sort=newest"}},
@@ -140,7 +138,6 @@ _SOL = _doc(
         {"id": "promo", "type": "promo_banner", "enabled": True,
          "settings": {"title": "A little gift from {store}", "text": "Wrapped and ready, delivered across India.",
                       "button_label": "Shop gifts", "link": "/products"}},
-        {"id": "lookbook", "type": "lookbook", "enabled": True, "settings": {"title": "Shop the look", "limit": 3}},
         {"id": "testimonials", "type": "testimonials", "enabled": True, "settings": {"title": "Loved by our customers", "limit": 3}},
         {"id": "instagram", "type": "instagram", "enabled": True,
          "settings": {"title": "Say hello on Instagram", "text": "New launches and behind the scenes."}},
@@ -166,7 +163,6 @@ _LOOM = _doc(
         {"id": "promo", "type": "promo_banner", "enabled": True,
          "settings": {"title": "The limited edition", "text": "Small runs, made with care. Once they are gone, they are gone.",
                       "button_label": "Discover now", "link": "/products"}},
-        {"id": "lookbook", "type": "lookbook", "enabled": True, "settings": {"title": "Styled by {store}", "limit": 3}},
         {"id": "trust", "type": "trust_badges", "enabled": True, "settings": {"items": _TRUST}},
     ],
 )  # fmt: skip
@@ -178,7 +174,6 @@ _GALLERY = _doc(
     [
         {"id": "hero", "type": "hero_slider", "enabled": True,
          "settings": {"height": "tall", "autoplay": False, "button_label": "Shop", "layout": "stacked"}},
-        {"id": "lookbook", "type": "lookbook", "enabled": True, "settings": {"title": "Stories", "limit": 2}},
         {"id": "new-in", "type": "product_rail", "enabled": True,
          "settings": {"title": "New arrivals", "source": "newest", "layout": "grid", "limit": 4,
                       "link": "/products?sort=newest"}},
@@ -204,7 +199,6 @@ _RIVE = _doc(
          "settings": {"title": "Our collections", "style": "tiles", "limit": 4}},
         {"id": "story", "type": "rich_text", "enabled": True,
          "settings": {"title": "Our story", "text": None, "use_store_description": True}},
-        {"id": "lookbook", "type": "lookbook", "enabled": True, "settings": {"title": "The lookbook", "limit": 3}},
         {"id": "featured", "type": "product_rail", "enabled": True,
          "settings": {"title": "Favourites", "source": "featured", "layout": "carousel", "limit": 12, "link": "/products"}},
         {"id": "testimonials", "type": "testimonials", "enabled": True, "settings": {"title": "Kind words", "limit": 3}},

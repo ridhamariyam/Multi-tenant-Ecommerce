@@ -255,7 +255,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
       <section className={styles.final}>
         <div className={styles.inner}>
           <h2>Ready to open your store?</h2>
-          <p>Basic puts you online. Pro brings you customers.</p>
+          <p>Basic puts you online. Pro helps you grow.</p>
           <div className={styles.heroActions}>
             <Link href="/try" className={styles.ctaLight}>
               Try Basic with your store

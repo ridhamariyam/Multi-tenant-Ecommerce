@@ -18,9 +18,6 @@ import { brandName, getBrand, getStoreSite } from '@/lib/storefront/brand';
 import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 
 import { ProductJsonLd } from './productSeo';
-import AdsEvent from '@/components/AdsEvent';
-import { amount } from '@/lib/ads';
-import { STOREFRONT_CURRENCY } from '@/lib/currency';
 
 import homeStyles from '@/components/luxe/Home.module.css';
 import styles from '@/elements/SingleProductPage/luxe/ProductDetails.module.css';
@@ -95,12 +92,6 @@ const SingleProductPage = async ({
   return (
     <div className={homeStyles.page}>
       <ProductJsonLd product={product} summary={summary} storeName={storeName} />
-      <AdsEvent
-        event="view_item"
-        value={amount(product.price_from ?? product.variants[0]?.price)}
-        currency={STOREFRONT_CURRENCY}
-        items={[{ id: product.id, name: product.name, price: amount(product.price_from ?? product.variants[0]?.price), quantity: 1 }]}
-      />
       <div className={homeStyles.container}>
         <nav className={styles.crumb} aria-label="Breadcrumb">
           <Link href="/">Home</Link>

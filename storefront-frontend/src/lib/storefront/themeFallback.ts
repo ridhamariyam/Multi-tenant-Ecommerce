@@ -71,15 +71,6 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         }
       },
       {
-        id: "lookbook",
-        enabled: true,
-        type: "lookbook",
-        settings: {
-          title: "Shop the look",
-          limit: 3
-        }
-      },
-      {
         id: "new-in",
         enabled: true,
         type: "product_rail",
@@ -329,15 +320,6 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         }
       },
       {
-        id: "lookbook",
-        enabled: true,
-        type: "lookbook",
-        settings: {
-          title: "Shop the look",
-          limit: 3
-        }
-      },
-      {
         id: "testimonials",
         enabled: true,
         type: "testimonials",
@@ -443,15 +425,6 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
         }
       },
       {
-        id: "lookbook",
-        enabled: true,
-        type: "lookbook",
-        settings: {
-          title: "Styled by {store}",
-          limit: 3
-        }
-      },
-      {
         id: "trust",
         enabled: true,
         type: "trust_badges",
@@ -510,15 +483,6 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
           autoplay: false,
           button_label: "Shop",
           layout: "stacked"
-        }
-      },
-      {
-        id: "lookbook",
-        enabled: true,
-        type: "lookbook",
-        settings: {
-          title: "Stories",
-          limit: 2
         }
       },
       {
@@ -624,15 +588,6 @@ export const PRESETS: Record<ThemeTemplate, ThemeDocument> = {
           title: "Our story",
           text: null,
           use_store_description: true
-        }
-      },
-      {
-        id: "lookbook",
-        enabled: true,
-        type: "lookbook",
-        settings: {
-          title: "The lookbook",
-          limit: 3
         }
       },
       {

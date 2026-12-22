@@ -47,6 +47,7 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
       { icon: 'receipt', title: 'Orders in one list', text: 'Every order with the products, sizes, address and how it was paid.', plans: 'Every plan' },
       { icon: 'upload', title: 'Products, sizes and stock', text: 'Add, edit and remove products yourself, any time. Up to 100 products with 3 photos each on Basic; 1,000 with 6 photos on Pro.', plans: 'Every plan' },
       { icon: 'upload', title: 'Bulk upload from Excel', text: 'Add many products at once from a spreadsheet.', plans: 'Every plan' },
+      { icon: 'tag', title: 'Coupons and discount codes', text: 'For festival offers like Eid, Onam, Vishu and Christmas.', plans: 'Every plan' },
       { icon: 'chart', title: 'Your sales', text: 'See what you sold and how the business is doing.', plans: 'Every plan' },
       { icon: 'support', title: 'Priority support on WhatsApp', text: 'Every plan, Basic included.', plans: 'Every plan' },
     ],
@@ -56,10 +57,7 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
     title: 'Pro growth tools',
     lead: 'For businesses where online is already a main sales channel.',
     rows: [
-      { icon: 'globe', title: 'Instagram and Google selling', text: 'A product feed you connect to your Instagram shop and Google Merchant Center, so your products can appear on Instagram and Google Shopping.', plans: 'Pro and Custom' },
       { icon: 'bag', title: 'Abandoned carts', text: 'A list of customers who left items in their cart, with a one-tap WhatsApp button to follow up yourself.', plans: 'Pro and Custom' },
-      { icon: 'chart', title: 'Ads tracking', text: 'Meta Pixel and Google Analytics, for anyone running Instagram or Google ads.', plans: 'Pro and Custom' },
-      { icon: 'tag', title: 'Coupons and discount codes', text: 'For festival offers like Eid, Onam, Vishu and Christmas.', plans: 'Pro and Custom' },
       { icon: 'users', title: 'Customer accounts', text: 'Repeat buyers sign in with Google or email and find their orders.', plans: 'Pro and Custom' },
       { icon: 'store', title: 'Template gallery and 2 staff logins', text: 'Choose your design from the gallery, adapted to your brand, and give a second person access.', plans: 'Pro and Custom' },
     ],
@@ -72,7 +70,7 @@ export default async function FeaturesPage() {
     <>
       <PageHead
         title="Everything your clothing shop needs to sell online"
-        lead="Every plan gets a complete store with payments, cash on delivery and an order dashboard. Pro adds tools that bring you more customers."
+        lead="Every plan gets a complete store with payments, cash on delivery, coupons and an order dashboard. Pro adds your own domain and tools to win back and keep customers."
         path="/features"
         crumb="Features"
       >

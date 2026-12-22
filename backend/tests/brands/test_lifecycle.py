@@ -252,27 +252,18 @@ async def test_salespeople_earn_a_fixed_amount_per_payment_for_twelve_months(pla
 # ---------------------------------------------------------- Pro tools
 
 
-async def test_ads_tracking_is_pro_only_and_reaches_only_a_pro_storefront(platform, make_merchant, make_brand):
-    basic = await make_brand(await make_merchant("ads-basic@lifecycle.example.com"), "Ads Basic", plan="BASIC")
-    pro = await make_brand(await make_merchant("ads-pro@lifecycle.example.com"), "Ads Pro", plan="PRO")
+async def test_what_the_plan_switches_on_for_shoppers(platform, make_merchant, make_brand):
+    basic = await make_brand(await make_merchant("on-basic@lifecycle.example.com"), "On Basic", plan="BASIC")
+    pro = await make_brand(await make_merchant("on-pro@lifecycle.example.com"), "On Pro", plan="PRO")
     for brand in (basic, pro):
         await _publish(platform, brand)
-    ids = {"meta_pixel_id": "123456789012345", "ga_measurement_id": "G-ABC123XYZ"}
 
-    refused = await platform.put("/api/v1/brand/ads-tracking", json=ids, headers=basic.headers)
-    saved = await platform.put("/api/v1/brand/ads-tracking", json=ids, headers=pro.headers)
-    bad = await platform.put("/api/v1/brand/ads-tracking", json={"meta_pixel_id": "<script>"}, headers=pro.headers)
     pro_store = (await platform.get(RESOLVE, headers=_host(pro))).json()["data"]["features"]
     basic_store = (await platform.get(RESOLVE, headers=_host(basic))).json()["data"]["features"]
 
-    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
-    assert refused.json()["error"]["details"][0]["upgrade_plan"] == "PRO"
-    assert saved.status_code == 200 and bad.status_code == 422
-    assert pro_store["ads"] == ids
-    assert basic_store["ads"] is None
     assert basic_store["powered_by_footer"] is True and pro_store["powered_by_footer"] is False
     assert basic_store["photo_limit"] == 3 and pro_store["photo_limit"] == 6
-    assert basic_store["coupons"] is False and pro_store["coupons"] is True
+    assert basic_store["coupons"] is True and pro_store["coupons"] is True
 
 
 async def test_protected_stores_keep_their_storefront_switches_off(platform, session, make_merchant, make_brand):
@@ -285,7 +276,7 @@ async def test_protected_stores_keep_their_storefront_switches_off(platform, ses
 
     features = (await platform.get(RESOLVE, headers=_host(brand))).json()["data"]["features"]
 
-    assert features["whatsapp_order_button"] is False and features["powered_by_footer"] is False and features["ads"] is None
+    assert features["whatsapp_order_button"] is False and features["powered_by_footer"] is False
 
 
 async def test_the_abandoned_cart_list_has_a_whatsapp_link_on_pro_only(platform, session, make_merchant, make_brand):
@@ -313,10 +304,10 @@ async def test_the_abandoned_cart_list_has_a_whatsapp_link_on_pro_only(platform,
     assert refused.status_code == 403
 
 
-async def test_the_product_feed_needs_pro_and_a_verified_domain(platform, session, make_merchant, make_brand):
+async def test_the_product_feed_needs_the_extra_and_a_verified_domain(platform, session, make_merchant, make_brand):
     from app.tenants.models import TenantDomain
 
-    pro = await make_brand(await make_merchant("feed@lifecycle.example.com"), "Feed Pro", plan="PRO")
+    pro = await make_brand(await make_merchant("feed@lifecycle.example.com"), "Feed Pro", plan="PRO", features=("product_feed",))
     await _publish(platform, pro)
     await create_sellable_product(platform, pro, "Silk Saree", price="2499.00")
     before = (await platform.get("/api/v1/brand/product-feed", headers=pro.headers)).json()["data"]

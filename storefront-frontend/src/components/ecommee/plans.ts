@@ -15,9 +15,7 @@ export function planLines(plan: PublicPlan): string[] {
       'Choose from the template gallery, matched to your brand',
       'Your own domain',
       `${count(plan.staff_limit, 'staff logins')}`,
-      'Meta Pixel and Google Analytics for your ads',
       'Abandoned carts with a one-tap WhatsApp message',
-      'Product feed for Instagram and Google Shopping',
       'Coupons and discount codes',
       'Customer accounts with Google or email sign-in',
       'Bulk product upload from Excel',
@@ -33,6 +31,7 @@ export function planLines(plan: PublicPlan): string[] {
     'Online payments with your own Razorpay, and cash on delivery',
     'Guest checkout',
     'Order dashboard with your sales',
+    'Coupons and discount codes',
     'Bulk product upload from Excel',
     'Priority support on WhatsApp',
     '7 days setup, 1 free revision',
@@ -59,10 +58,9 @@ export const startingPayment = (plan: { setup_fee: number; monthly_price: number
 
 /** "Why choose Pro", from the plans document. */
 export const WHY_PRO = [
-  { title: 'Customers find you on Instagram and Google', text: 'A product feed you connect to your Instagram shop and Google Merchant Center, so your products can show up on Instagram and Google Shopping.' },
   { title: 'You win back lost sales', text: 'See who added a dress to the cart and left, and message them on WhatsApp in one tap.' },
-  { title: 'See how your ads do', text: 'Meta Pixel and Google Analytics receive product views, add-to-carts, checkouts and purchases from your store, for your ad reports.' },
   { title: 'You look like a big brand', text: 'Your own domain, your own design from the gallery, and no Ecommee branding.' },
-  { title: 'You run offers and keep regulars', text: 'Coupon codes for festival sales like Eid, Onam, Vishu and Christmas, and customer accounts for repeat buyers.' },
+  { title: 'You keep your regulars', text: 'Customer accounts let repeat buyers sign in and find their orders.' },
+  { title: 'Your team can help', text: '2 staff logins, so a second person can handle orders with their own login.' },
   { title: 'You never outgrow it', text: '1,000 products and 1,000 orders a month, so a big sale day never stops you.' },
 ];

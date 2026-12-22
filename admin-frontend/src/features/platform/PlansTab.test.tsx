@@ -9,19 +9,19 @@ import { savePlatformTokens } from "../../utils/storage";
 
 const FEATURES = [
   { key: "custom_domains", label: "Your own domain", description: "" },
-  { key: "lookbooks", label: "Lookbooks", description: "" },
+  { key: "customer_tags", label: "Customer tags", description: "" },
   { key: "shiprocket", label: "Shiprocket shipping", description: "" },
   { key: "ai_studio", label: "AI studio", description: "" },
 ];
 const plan = (code: string, name: string, monthly: number, extra: Record<string, unknown> = {}) => ({
   code, name, monthly_price: monthly, yearly_price: monthly * 10, setup_fee: 50000, currency: "INR",
-  product_limit: 50, staff_limit: 1, published_look_limit: 2, monthly_message_quota: 0, monthly_ai_images: 0, monthly_order_limit: 100,
-  features: { custom_domains: true, lookbooks: true, shiprocket: false, ai_studio: false },
+  product_limit: 50, staff_limit: 1, monthly_message_quota: 0, monthly_ai_images: 0, monthly_order_limit: 100,
+  features: { custom_domains: true, customer_tags: true, shiprocket: false, ai_studio: false },
   is_active: true, is_public: true, ...extra,
 });
 const PLANS = [
   plan("BASIC", "Basic", 69900),
-  plan("CUSTOM", "Custom", 0, { is_public: false, product_limit: null, staff_limit: null, published_look_limit: null }),
+  plan("CUSTOM", "Custom", 0, { is_public: false, product_limit: null, staff_limit: null }),
 ];
 const BRAND = {
   brand: { id: "b-9", name: "Big Chain", slug: "big-chain", description: null, logo_url: null, contact_email: null, phone: null, currency: "INR", status: "ACTIVE", owner_account_id: "a", created_at: "", updated_at: "" },
@@ -85,9 +85,9 @@ describe("operator Plans tab", () => {
     const saved = body(calls.find((c) => c.url.pathname.endsWith("/platform/admin/plans/BASIC"))!.init);
     expect(saved).toMatchObject({
       name: "Basic", monthly_price: 74950, yearly_price: 699000, setup_fee: 50000, product_limit: 50, staff_limit: 1,
-      published_look_limit: 2, monthly_message_quota: 50, monthly_ai_images: 0, monthly_order_limit: 100, is_active: true, is_public: true,
+     monthly_message_quota: 50, monthly_ai_images: 0, monthly_order_limit: 100, is_active: true, is_public: true,
     });
-    expect(saved.features).toEqual({ custom_domains: true, lookbooks: true, shiprocket: true, ai_studio: false });
+    expect(saved.features).toEqual({ custom_domains: true, customer_tags: true, shiprocket: true, ai_studio: false });
   });
 
   it("never lets Custom onto the public price list", async () => {

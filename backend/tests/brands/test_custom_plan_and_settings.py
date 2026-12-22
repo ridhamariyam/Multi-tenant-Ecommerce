@@ -13,7 +13,7 @@ BILLING = "/api/v1/brand/billing"
 
 TERMS = {
     "monthly_price": 1250000, "yearly_price": 12500000, "setup_fee": 0, "product_limit": 25000,
-    "staff_limit": 20, "published_look_limit": None, "monthly_message_quota": 20000, "monthly_ai_images": 200,
+    "staff_limit": 20, "monthly_message_quota": 20000, "monthly_ai_images": 200,
     "features": {f: f != "ai_studio" for f in FEATURES}, "note": "Wholesale chain, quoted 2026-11-21",
 }  # fmt: skip
 
@@ -38,9 +38,10 @@ async def test_an_operator_sets_a_custom_quote_and_it_applies_and_is_audited(pla
     assert effective["product_limit"] == 25000 and effective["staff_limit"] == 20
     # Extras can be switched on for a Custom client; features not offered right now
     # (Shiprocket, AI) and the first-month money-back never are.
-    assert effective["features"]["lookbooks"] is True and effective["features"]["email_campaigns"] is True
+    assert effective["features"]["customer_tags"] is True and effective["features"]["email_campaigns"] is True
     assert effective["features"]["ai_studio"] is False and effective["features"]["shiprocket"] is False
     assert effective["features"]["first_month_refund"] is False
+    assert effective["features"]["lookbooks"] is False and effective["features"]["ads_tracking"] is False  # removed
     assert billing["subscription"]["billing_period"] == "yearly"
     # Custom terms gate the API like any plan.
     assert (await platform.get("/api/v1/admin/ai/jobs", headers=brand.headers)).status_code == 403

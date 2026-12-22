@@ -23,7 +23,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const current = useBasicEntry();
   const allowed = (item: NavItem) =>
     (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
-  // On Basic, a Pro screen the team switched on for this store (e.g. coupons) is a normal entry, not a locked one.
+  // On Basic, a Pro screen the team switched on for this store is a normal entry, not a locked one.
   const proScreens = basic ? BASIC_LOCKED.filter(allowed) : [];
   const unlocked = proScreens.filter((item) => !!item.feature && hasFeature(billing, item.feature));
   const locked = proScreens.filter((item) => !unlocked.includes(item));

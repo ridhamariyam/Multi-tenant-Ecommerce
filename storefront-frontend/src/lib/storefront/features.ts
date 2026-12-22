@@ -18,8 +18,6 @@ export interface StorefrontFeatures {
   marketingEmails: boolean;
   /** Photos shown per product; null = all. */
   photoLimit: number | null;
-  /** Pro with IDs filled in: Meta Pixel / Google Analytics. Null otherwise. */
-  ads: { metaPixelId: string | null; gaMeasurementId: string | null } | null;
 }
 
 /** Before the API sends `features`: everything new stays off, and coupons keep showing as they did. */
@@ -33,5 +31,4 @@ export const NO_FEATURES: StorefrontFeatures = {
   whatsappOrdering: false,
   marketingEmails: false,
   photoLimit: null,
-  ads: null,
 };

@@ -64,7 +64,7 @@ async def test_billing_hides_parked_features_limits_and_packs(parked, platform, 
     pack = await platform.post("/api/v1/brand/billing/packs/AI_IMAGES_50/checkout", headers=brand.headers)
 
     keys = {f["key"] for f in data["features"]}
-    assert "shiprocket" not in keys and "ai_studio" not in keys and "lookbooks" in keys
+    assert "shiprocket" not in keys and "ai_studio" not in keys and "customer_tags" in keys
     assert "ai_images" not in {l["key"] for l in data["limits"]}
     assert {p["kind"] for p in data["packs"]} == {"message"}
     assert pack.status_code == 403 and pack.json()["error"]["code"] == "FEATURE_DISABLED"

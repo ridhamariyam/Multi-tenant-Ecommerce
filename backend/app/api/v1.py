@@ -37,8 +37,6 @@ from app.onboarding import admin_router as onboarding_admin
 from app.onboarding import router as onboarding
 from app.marketing import router as marketing
 from app.ai import router as ai_studio
-from app.looks import home as looks_home
-from app.looks import router as looks
 from app.payments import router as payments
 from app.pricing import router as pricing
 from app.ratings import router as ratings
@@ -100,9 +98,6 @@ for router in (
     marketing.public_router,
     ai_studio.router,
     ai_studio.webhook_router,
-    looks.router,
-    looks.public_router,
-    looks_home.router,
     payments.admin_router,
     pricing.shipping_router,
     pricing.tax_router,

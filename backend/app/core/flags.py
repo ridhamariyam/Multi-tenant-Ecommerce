@@ -43,6 +43,8 @@ class PlatformFlag(str, Enum):
     LATE_PAUSE = "late_pause"
     # Order confirmation emails to shoppers of Pro stores.
     SHOPPER_ORDER_EMAILS = "shopper_order_emails"
+    # Product feed and email campaigns: off until they can be billed as extras.
+    PAID_EXTRAS = "paid_extras"
 
 
 LABELS = {
@@ -58,6 +60,7 @@ LABELS = {
     PlatformFlag.WHATSAPP_ORDERS: "Ordering on WhatsApp",
     PlatformFlag.LATE_PAUSE: "Pausing stores that pay late",
     PlatformFlag.SHOPPER_ORDER_EMAILS: "Order emails to shoppers",
+    PlatformFlag.PAID_EXTRAS: "This extra",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.
@@ -66,6 +69,7 @@ PARKED_FEATURES: dict[PlatformFlag, tuple[str, ...]] = {
     PlatformFlag.AI_STUDIO: ("ai_studio", "ai_chat"),
     PlatformFlag.SMS_OTP: ("phone_otp",),
     PlatformFlag.WHATSAPP_ORDERS: ("whatsapp_order_button", "whatsapp_order_requests"),
+    PlatformFlag.PAID_EXTRAS: ("product_feed", "email_campaigns"),
     # Automatic WhatsApp/SMS messages to shoppers are what the message quota pays for.
 }
 # Metered limits and packs that a flag parks.

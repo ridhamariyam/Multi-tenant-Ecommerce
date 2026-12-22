@@ -17,6 +17,8 @@ export interface PlatformFlags {
   partners?: boolean;
   /** Ordering on WhatsApp (product-page button, WhatsApp orders): hidden for every client while off. */
   whatsapp_orders?: boolean;
+  /** Extras paid for on top of the plan (product feed, email campaigns): hidden until they can be billed. */
+  paid_extras?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

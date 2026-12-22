@@ -4,8 +4,6 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, useTransition } from 'react';
 
 import { addCartItem, clearCart, removeCartLine, setCartItemQuantity } from '@/lib/cart/actions';
-import { amount, trackAds } from '@/lib/ads';
-import { STOREFRONT_CURRENCY } from '@/lib/currency';
 import type { Cart, CartItem } from '@/types/cart';
 
 interface CartContextType {
@@ -44,8 +42,6 @@ export function CartProvider({ initialCart, children }: { initialCart: Cart; chi
   useEffect(() => {
     setCart(initialCart);
   }, [initialCart]);
-  const cartRef = useRef(cart);
-  cartRef.current = cart;
 
   async function run(mutation: Promise<{ cart: Cart; error: string | null }>, openDrawerOnSuccess = false) {
     setMutationCount(count => count + 1);
@@ -53,7 +49,6 @@ export function CartProvider({ initialCart, children }: { initialCart: Cart; chi
       const result = await mutation;
 
       setCart(result.cart);
-      cartRef.current = result.cart;
       setError(result.error);
       if (openDrawerOnSuccess && !result.error) setCartDrawerOpen(true);
 
@@ -67,18 +62,6 @@ export function CartProvider({ initialCart, children }: { initialCart: Cart; chi
     }
   }
 
-  /** "Added to cart" for a Pro store's ads, priced from the cart the API returned. */
-  function addedToCartForAds(variantId: string, quantity: number) {
-    const line = cartRef.current.items.find(item => item.variant_id === variantId);
-    if (!line) return;
-    const price = amount(line.unit_price);
-    trackAds('add_to_cart', {
-      value: price * quantity,
-      currency: STOREFRONT_CURRENCY,
-      items: [{ id: line.product_id, name: line.product_name, price, quantity }],
-    });
-  }
-
   return (
     <CartContext.Provider
       value={{
@@ -90,11 +73,7 @@ export function CartProvider({ initialCart, children }: { initialCart: Cart; chi
         cartDrawerOpen,
         openCartDrawer: () => setCartDrawerOpen(true),
         closeCartDrawer: () => setCartDrawerOpen(false),
-        addToCart: async (variantId, quantity, options) => {
-          const error = await run(addCartItem(variantId, quantity), options?.openDrawer ?? true);
-          if (!error) addedToCartForAds(variantId, quantity);
-          return error;
-        },
+        addToCart: (variantId, quantity, options) => run(addCartItem(variantId, quantity), options?.openDrawer ?? true),
         updateQuantity: (itemId, quantity) => run(setCartItemQuantity(itemId, quantity)),
         removeFromCart: itemId => run(removeCartLine(itemId)),
         clearCart: () => run(clearCart()),

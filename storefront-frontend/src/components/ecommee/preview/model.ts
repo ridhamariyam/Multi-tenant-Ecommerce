@@ -48,7 +48,7 @@ export const BASIC_PRODUCT_LIMIT = 50;
 export const PREVIEW_PRODUCTS = 12;
 export const PREVIEW_BANNERS = 3;
 
-/** The template a Basic store gets (Basic has no other template and no lookbooks). */
+/** The template a Basic store gets (Basic has no other template). */
 export const BASIC_THEME = PRESETS.classic;
 
 const S = '/images/ecommee/sample';
@@ -192,7 +192,6 @@ export function previewHome(store: PreviewStore, origin: string): HomeData {
     categories,
     featured: products.filter(p => p.is_featured),
     newest: [...products].reverse(),
-    looks: [], // Basic has no lookbooks
     reviews: [],
   };
 }

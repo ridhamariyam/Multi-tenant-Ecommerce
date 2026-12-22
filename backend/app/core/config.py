@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     feature_late_pause: bool = False
     # Order confirmations to shoppers (Pro stores) are sent even while EMAIL_AUDIENCE=clients.
     feature_shopper_order_emails: bool = False
+    # Extras a client pays for on top of the plan (product feed, email campaigns).
+    # Off until they can be billed: hidden everywhere, whatever a store has switched on.
+    feature_paid_extras: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

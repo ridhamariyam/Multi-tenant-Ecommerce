@@ -8,7 +8,6 @@ import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import type { Address } from '@/types/addresses';
 import type { Offer } from '@/types/orders';
 import Checkout from './_components/Checkout';
-import CheckoutAdsEvent from './_components/CheckoutAdsEvent';
 import GuestCheckout from './_components/GuestCheckout';
 
 /**
@@ -41,12 +40,7 @@ export default async function CheckoutPageRoute() {
   // Guests check out without an account (cash on delivery).
   if (!token) {
     const offers = await couponApi.listOffers().catch((): Offer[] => []);
-    return (
-      <>
-        <CheckoutAdsEvent />
-        <GuestCheckout availableOffers={offers} promises={promises} />
-      </>
-    );
+    return <GuestCheckout availableOffers={offers} promises={promises} />;
   }
 
   const [addresses, preview, offers] = await Promise.all([
@@ -55,10 +49,5 @@ export default async function CheckoutPageRoute() {
     couponApi.listOffers().catch((): Offer[] => []),
   ]);
 
-  return (
-    <>
-      <CheckoutAdsEvent />
-      <Checkout initialAddresses={addresses} initialPreview={preview} availableOffers={offers} promises={promises} />
-    </>
-  );
+  return <Checkout initialAddresses={addresses} initialPreview={preview} availableOffers={offers} promises={promises} />;
 }

@@ -159,43 +159,8 @@ const SECTIONS: { [T in ThemeSection['type']]: Renderer<T> } = {
     );
   },
 
-  lookbook: (section, { data, storeName }) => {
-    const looks = data.looks.filter(look => look.cover).slice(0, section.settings.limit);
-    if (looks.length === 0) return null;
-    return (
-      <section className={`${styles.section} ${styles.lookbook}`}>
-        <SectionHead title={named(section.settings.title, storeName)} />
-        <ul className={styles.lookGrid}>
-          {looks.map(look => (
-            <li key={look.id} className={styles.look}>
-              <div className={styles.lookMedia}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- store uploads, any host */}
-                <img src={look.cover!} alt={look.title} loading="lazy" />
-                {look.pieces.map((piece, i) => (
-                  <Link
-                    key={piece.href + i}
-                    href={piece.href}
-                    className={styles.lookPin}
-                    style={{ left: `${piece.x * 100}%`, top: `${piece.y * 100}%` }}
-                    aria-label={`${i + 1}: ${piece.name}`}>
-                    {i + 1}
-                  </Link>
-                ))}
-              </div>
-              <h3 className={styles.lookTitle}>{look.title}</h3>
-              <ol className={styles.lookPieces}>
-                {look.pieces.map((piece, i) => (
-                  <li key={piece.href + i}>
-                    <Link href={piece.href}>{piece.name}</Link>
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  },
+  // Lookbooks were removed (22 Dec 2026); a design saved with this section draws nothing.
+  lookbook: () => null,
 
   promo_banner: (section, { storeName }) => (
     <section className={styles.promo}>

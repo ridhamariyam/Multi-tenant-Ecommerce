@@ -7,7 +7,7 @@ import { clearAllSessions, savePlatformTokens, setBrandId } from "../../utils/st
 
 const ACCOUNT = { id: "acc-1", email: "o@x.example", name: "Owner", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-12-01T00:00:00Z" };
 const billing = (on: boolean) => {
-  const features = { lookbooks: on, email_campaigns: on };
+  const features = { customer_tags: on, email_campaigns: on };
   return {
     plan: { code: "BASIC", name: "Basic", features }, effective_plan: { code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, currency: "INR", features },
     subscription: null, usage: {}, limits: [], features: [], plans: [], online_billing: false, paused: false, trial_ends_at: null, trial_days_left: null, tax_percent: "0.00", packs: [],

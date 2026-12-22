@@ -31,14 +31,6 @@ export interface HomeCategory {
   imageAlt: string;
 }
 
-export interface HomeLook {
-  id: string;
-  title: string;
-  description: string | null;
-  cover: string | null;
-  pieces: { name: string; href: string; x: number; y: number }[];
-}
-
 export interface HomeReview {
   id: string;
   rating: number;
@@ -54,7 +46,6 @@ export interface HomeData {
   categories: HomeCategory[];
   featured: ProductSummaryStorefront[];
   newest: ProductSummaryStorefront[];
-  looks: HomeLook[];
   reviews: HomeReview[];
 }
 
@@ -70,14 +61,6 @@ interface CmsSection {
     cta_label: string | null;
     alt_text: string | null;
   }[];
-}
-
-interface LookResponse {
-  id: string;
-  title: string;
-  description: string | null;
-  cover_url: string | null;
-  pins: { product_name: string; product_slug: string; x: number; y: number }[];
 }
 
 interface HighlightResponse {
@@ -131,17 +114,6 @@ export async function loadCategories(limit: number): Promise<HomeCategory[]> {
   return tiles.filter((tile): tile is HomeCategory => tile !== null);
 }
 
-async function loadLooks(): Promise<HomeLook[]> {
-  const looks = await apiRequest<LookResponse[]>('/storefront/looks', { cache: 'no-store' }).catch(() => []);
-  return looks.map(look => ({
-    id: look.id,
-    title: look.title,
-    description: look.description,
-    cover: mediaUrl(look.cover_url),
-    pieces: look.pins.map(pin => ({ name: pin.product_name, href: productHref(pin.product_slug), x: pin.x, y: pin.y })),
-  }));
-}
-
 async function loadReviews(limit: number): Promise<HomeReview[]> {
   const rows = await apiRequest<HighlightResponse[]>(`/reviews/highlights?limit=${limit}`, { cache: 'no-store' }).catch(
     () => [],
@@ -168,19 +140,18 @@ export async function loadHome(sections: ThemeSection[]): Promise<HomeData> {
   const featuredLimit = railLimit('featured');
   const newestLimit = railLimit('newest');
 
-  const [banners, categories, featuredPage, newestPage, looks, reviews] = await Promise.all([
+  const [banners, categories, featuredPage, newestPage, reviews] = await Promise.all([
     has('hero_slider') ? loadBanners() : Promise.resolve([]),
     has('category_grid') ? loadCategories(max('category_grid', 6)) : Promise.resolve([]),
     featuredLimit ? catalogueApi.listProducts({ featured: true, page_size: featuredLimit }).catch(() => null) : null,
     newestLimit || featuredLimit
       ? catalogueApi.listProducts({ sort: 'newest', page_size: Math.max(newestLimit, featuredLimit) }).catch(() => null)
       : null,
-    has('lookbook') ? loadLooks() : Promise.resolve([]),
     has('testimonials') ? loadReviews(max('testimonials', 3)) : Promise.resolve([]),
   ]);
 
   const newest = newestPage?.items ?? [];
   // No featured products yet: the featured rail shows the newest ones rather than nothing.
   const featured = featuredPage?.items.length ? featuredPage.items : newest.slice(0, featuredLimit);
-  return { banners, categories, featured, newest, looks, reviews };
+  return { banners, categories, featured, newest, reviews };
 }

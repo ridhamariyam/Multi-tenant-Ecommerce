@@ -40,11 +40,9 @@ class Feature(str, Enum):
     POWERED_BY_FOOTER = "powered_by_footer"  # small "Powered by Ecommee" in the footer (Basic only)
     PRIORITY_SUPPORT = "priority_support"  # WhatsApp support button in the console
     AUDIT_LOG = "audit_log"  # internal: who changed what
-    # Pro (and Custom).
-    ADS_TRACKING = "ads_tracking"  # Meta Pixel + Google Analytics on the storefront
-    ABANDONED_CART_LIST = "abandoned_cart_list"  # carts left behind, one-tap WhatsApp follow-up
-    PRODUCT_FEED = "product_feed"  # Instagram / Google Merchant Center product feed
     COUPONS = "coupons"
+    # Pro (and Custom).
+    ABANDONED_CART_LIST = "abandoned_cart_list"  # carts left behind, one-tap WhatsApp follow-up
     CUSTOMER_ACCOUNTS = "customer_accounts"  # Google or email sign-in, order history
     BULK_UPLOAD = "bulk_upload"  # products from an Excel sheet
     CUSTOM_DOMAINS = "custom_domains"
@@ -52,11 +50,11 @@ class Feature(str, Enum):
     TEAM_ROLES = "team_roles"  # staff logins with permissions
     ORDER_EMAILS = "order_emails"  # order confirmation emails to shoppers
     # Extras outside the plans: off on Basic and Pro, switched on per Custom client.
-    LOOKBOOKS = "lookbooks"
+    PRODUCT_FEED = "product_feed"  # Instagram / Google Merchant Center product feed; waits for billing
     THEME_EDITOR = "theme_editor"
     THEME_CUSTOM_CSS = "theme_custom_css"
     THEME_ADVANCED_SECTIONS = "theme_advanced_sections"
-    EMAIL_CAMPAIGNS = "email_campaigns"
+    EMAIL_CAMPAIGNS = "email_campaigns"  # waits for billing, like the feed (flags.PAID_EXTRAS)
     ABANDONED_CART_EMAILS = "abandoned_cart_emails"
     REVIEW_REQUEST_EMAILS = "review_request_emails"
     CUSTOMER_TAGS = "customer_tags"
@@ -71,6 +69,9 @@ class Feature(str, Enum):
     AI_CHAT = "ai_chat"
     # Switched off completely (against Ecommee's terms): no plan has it.
     FIRST_MONTH_REFUND = "first_month_refund"
+    # Removed from every plan (22 Dec 2026). What stores saved (tracking IDs, looks) is kept in the database.
+    ADS_TRACKING = "ads_tracking"
+    LOOKBOOKS = "lookbooks"
 
 
 FEATURES = tuple(f.value for f in Feature)
@@ -142,13 +143,14 @@ FEATURE_DESCRIPTIONS = {
 # Basic: one brand-matched template on an Ecommee subdomain, guest checkout,
 # COD, Razorpay (the merchant's own account), Order on WhatsApp, order
 # dashboard with simple reports, priority WhatsApp support, "Powered by Ecommee",
-# bulk product upload from Excel (every plan since 2026-12-19).
+# bulk product upload from Excel (every plan since 2026-12-19), coupons (22 Dec 2026).
 BASIC_FEATURES: frozenset[Feature] = frozenset({
     Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER, Feature.PRIORITY_SUPPORT, Feature.AUDIT_LOG,
-    Feature.BULK_UPLOAD,
+    Feature.BULK_UPLOAD, Feature.COUPONS,
 })  # fmt: skip
+# A plan with none of these is on Basic terms (entitlements.is_basic): the simple dashboard, no GST.
 PRO_ONLY_FEATURES: frozenset[Feature] = frozenset({
-    Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED, Feature.COUPONS,
+    Feature.ABANDONED_CART_LIST,
     Feature.CUSTOMER_ACCOUNTS, Feature.CUSTOM_DOMAINS, Feature.THEME_TEMPLATES_ALL,
     Feature.TEAM_ROLES, Feature.ORDER_EMAILS,
 })  # fmt: skip
@@ -156,7 +158,7 @@ PRO_ONLY_FEATURES: frozenset[Feature] = frozenset({
 PRO_FEATURES: frozenset[Feature] = (BASIC_FEATURES - {Feature.POWERED_BY_FOOTER}) | PRO_ONLY_FEATURES
 # Outside every plan: off on Basic and Pro; the team switches each on per Custom client.
 EXTRA_FEATURES: frozenset[Feature] = frozenset({
-    Feature.LOOKBOOKS, Feature.THEME_EDITOR, Feature.THEME_CUSTOM_CSS, Feature.THEME_ADVANCED_SECTIONS,
+    Feature.PRODUCT_FEED, Feature.THEME_EDITOR, Feature.THEME_CUSTOM_CSS, Feature.THEME_ADVANCED_SECTIONS,
     Feature.EMAIL_CAMPAIGNS, Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS,
     Feature.CUSTOMER_TAGS, Feature.GST_COD_REPORTS, Feature.SHEETS_EXPORT, Feature.WHATSAPP_ORDER_REQUESTS,
 })  # fmt: skip
@@ -165,7 +167,9 @@ NOT_INCLUDED_FEATURES: frozenset[Feature] = frozenset({
     Feature.SHIPROCKET, Feature.PHONE_OTP, Feature.AI_STUDIO, Feature.AI_CHAT,
 })  # fmt: skip
 # Never offered, on any plan, Custom included.
-NEVER_FEATURES: frozenset[Feature] = frozenset({Feature.FIRST_MONTH_REFUND})
+NEVER_FEATURES: frozenset[Feature] = frozenset({
+    Feature.FIRST_MONTH_REFUND, Feature.ADS_TRACKING, Feature.LOOKBOOKS,
+})  # fmt: skip
 # What a Custom client may have switched on: Pro, plus the extras.
 CUSTOM_ALLOWED_FEATURES: frozenset[Feature] = PRO_FEATURES | EXTRA_FEATURES
 # Kept for older imports: features that were "coming soon" on Pro.
@@ -176,7 +180,6 @@ GROWTH_FEATURES = PRO_FEATURES
 class Limit(str, Enum):
     PRODUCTS = "products"
     STAFF = "staff"
-    PUBLISHED_LOOKS = "published_looks"
     MESSAGES = "messages"  # WhatsApp/SMS per calendar month
     AI_IMAGES = "ai_images"  # AI try-on images per calendar month
     ORDERS = "orders"  # shopper orders per calendar month: a SOFT limit (see SOFT_LIMITS)
@@ -186,7 +189,6 @@ class Limit(str, Enum):
 LIMIT_LABELS = {
     Limit.PRODUCTS.value: "products",
     Limit.STAFF.value: "staff logins",
-    Limit.PUBLISHED_LOOKS.value: "published lookbooks",
     Limit.MESSAGES.value: "messages a month",
     Limit.AI_IMAGES.value: "AI images a month",
     Limit.ORDERS.value: "orders a month",
@@ -200,7 +202,6 @@ SOFT_LIMITS = frozenset({Limit.ORDERS})
 LIMIT_COLUMNS = {
     Limit.PRODUCTS: "product_limit",
     Limit.STAFF: "staff_limit",
-    Limit.PUBLISHED_LOOKS: "published_look_limit",
     Limit.MESSAGES: "monthly_message_quota",
     Limit.AI_IMAGES: "monthly_ai_images",
     Limit.ORDERS: "monthly_order_limit",
@@ -230,25 +231,23 @@ INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FO
 # early on 19 Dec 2026 (migration e2b4c6d8f0a1); brands already paying yearly keep their price.
 # Growth was retired (2026-12-17): no plan has its code any more; it stays as
 # an inactive row for history and its stores moved to Pro.
-# Pro went on sale (f3a5b7c9d1e3) once ads tracking and the abandoned cart
-# list were built and tested.
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
         "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 769900, "setup_fee": 50000,
-        "product_limit": 100, "photo_limit": 3, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
+        "product_limit": 100, "photo_limit": 3, "staff_limit": 1, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },
     {
         "code": "GROWTH", "name": "Growth (retired)", "monthly_price": 149900, "yearly_price": 1499000, "setup_fee": 150000,
-        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 1, "is_active": False,
         "is_public": False, "features": _features(*PRO_FEATURES),
     },
     {
         "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1649900, "setup_fee": 50000,
-        "product_limit": 1000, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "product_limit": 1000, "photo_limit": 6, "staff_limit": 2, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": _features(*PRO_FEATURES),
     },
@@ -256,14 +255,14 @@ DEFAULT_PLANS: tuple[dict, ...] = (
     # (these are only the starting values the team edits).
     {
         "code": "CUSTOM", "name": "Custom", "monthly_price": 199900, "yearly_price": 1999000, "setup_fee": 999900,
-        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 3, "is_active": True,
         "is_public": False, "features": _features(*PRO_FEATURES),
     },
     # Not offered: the platform operator's own store.
     {
         "code": "PLATFORM", "name": "Platform (internal)", "monthly_price": 0, "yearly_price": 0, "setup_fee": 0,
-        "product_limit": None, "photo_limit": None, "staff_limit": None, "published_look_limit": None, "monthly_message_quota": 0,
+        "product_limit": None, "photo_limit": None, "staff_limit": None, "monthly_message_quota": 0,
         "monthly_order_limit": None, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 9, "is_active": False,
         "is_public": False, "features": INTERNAL_FEATURES,
     },

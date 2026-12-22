@@ -306,12 +306,11 @@ Feature keys added for this: `theme_templates_all`, `theme_editor` (Growth and a
 `theme_advanced_sections`, `theme_custom_css`, `priority_support` (Pro and above).
 `custom_domains` moved from every plan to Growth and above.
 
-Lookbooks start at Growth (2026-12-09: removed from Basic, migration `f1b3d5e7a9c2`) and are
-limited by count (`published_look_limit`: Basic 0, Growth 10, Pro unlimited). Creating, editing
-and publishing a look need `lookbooks`; listing and archiving stay open. A Basic store shows no
-looks, even ones still marked published (they come back on upgrade). The lookbook section is an
-ordinary section, not an advanced one; on Basic it renders nothing. Only video and size chart
-are Pro-only sections.
+**Since 22 Dec 2026** (migration `c5e7a9b1d3f6`): coupons are on Basic and Pro. Store Meta Pixel / Google
+Analytics and lookbooks are removed from every plan (`NEVER_FEATURES`): their screens, API and store code
+are gone, and the saved IDs (`stores`) and looks (`looks`, `look_items`) stay in the database, unread. A
+design saved with a `lookbook` section still opens and draws nothing. The product feed and email campaigns are extras, hidden
+everywhere while `FEATURE_PAID_EXTRAS` is off (the default) until they can be billed. Only video and size chart are Pro-only sections.
 
 **Enforcement is on the server** (`require_feature` / `check_limit`, error `FEATURE_NOT_IN_PLAN`
 or `PLAN_LIMIT_REACHED` with the cheapest plan that allows it). The console reads the brand's

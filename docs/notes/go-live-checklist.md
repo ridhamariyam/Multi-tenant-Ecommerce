@@ -9,8 +9,6 @@ For the Ecommee team, when a client's store goes live.
 
 ## Pro stores, in addition
 - Custom domain: the DNS check passes and the team has approved the domain.
-- Ads tracking: the client's Meta Pixel and Google Analytics IDs are saved, and they
-  appear in the store's page source.
 - **Google sign-in** (only once Google login is set up on production):
   1. Open Google Cloud Console → APIs & Services → Credentials → the Ecommee web client.
   2. Under **Authorised JavaScript origins**, add the store's exact address:

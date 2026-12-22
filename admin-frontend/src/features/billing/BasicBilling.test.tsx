@@ -8,7 +8,7 @@ import { mockFetch, ok, route } from "../../test/fetchMock";
 import BasicBilling from "./BasicBilling";
 import BillingSection from "./BillingSection";
 
-const NONE = { lookbooks: false, team_roles: false };
+const NONE = { customer_tags: false, team_roles: false };
 
 type Extra = { not_paid_yet?: boolean; self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
 function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
@@ -187,7 +187,7 @@ describe("Plan & billing in setup, not on Basic", () => {
   it("shows only the plan card: no plan grid, no packs, nothing to pay", async () => {
     const proPlan = { code: "PRO", name: "Pro", monthly_price: 149900, yearly_price: 1499000, setup_fee: 150000, is_public: true };
     const data = { ...billing(proPlan, { status: "TRIALING", end: "2026-12-28T00:00:00Z", setupPaid: true }, true, { in_setup: true, checkout_open: false, is_basic: false, trial_days_left: null }),
-      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, published_look_limit: null, monthly_message_quota: 0, monthly_ai_images: 0 }],
+      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, monthly_message_quota: 0, monthly_ai_images: 0 }],
       packs: [{ code: "MESSAGES_1000", label: "1,000 messages", kind: "message", credits: 1000, price: 39900 }] };
     mockFetch(
       route("GET", "/brand/billing", () => ok(data)),
@@ -250,7 +250,7 @@ describe("Plan & billing after go-live, on a month paid ahead", () => {
     return {
       ...base, payment_opens_at: opens, checkout_open: true,
       subscription: { ...base.subscription!, billing_provider: "offline" },
-      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, published_look_limit: null, monthly_message_quota: 0, monthly_ai_images: 0 }],
+      plans: [{ ...proPlan, currency: "INR", features: {}, product_limit: 500, monthly_order_limit: 1000, staff_limit: 2, monthly_message_quota: 0, monthly_ai_images: 0 }],
     } as unknown as Billing;
   };
 

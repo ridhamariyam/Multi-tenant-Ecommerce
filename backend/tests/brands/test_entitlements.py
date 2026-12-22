@@ -12,7 +12,6 @@ from app.lifecycle.service import went_live
 from app.subscriptions.constants import (
     ALL_FEATURES,
     BASIC_FEATURES,
-    CUSTOM_ALLOWED_FEATURES,
     EXTRA_FEATURES,
     NEVER_FEATURES,
     NOT_INCLUDED_FEATURES,
@@ -59,7 +58,6 @@ ENDPOINTS: dict[Feature, list[tuple[str, str, dict | None]]] = {
     # The body's domain is made unique per brand in the test.
     Feature.CUSTOM_DOMAINS: [("POST", "/api/v1/brand/domains", {"domain": "__brand__"})],
     Feature.THEME_TEMPLATES_ALL: [("PUT", "/api/v1/brand/store", {"theme": "pulse"})],
-    Feature.LOOKBOOKS: [("POST", "/api/v1/admin/looks", {"title": "Spring edit"})],
     Feature.COUPONS: [("GET", "/api/v1/admin/coupons", None)],
 }  # fmt: skip
 
@@ -70,7 +68,8 @@ JOB_ONLY = {Feature.ABANDONED_CART_EMAILS, Feature.REVIEW_REQUEST_EMAILS, Featur
 NO_ENDPOINT = {
     Feature.THEME_EDITOR, Feature.THEME_ADVANCED_SECTIONS, Feature.THEME_CUSTOM_CSS, Feature.PRIORITY_SUPPORT,
     Feature.AI_CHAT, Feature.FIRST_MONTH_REFUND, Feature.WHATSAPP_ORDER_BUTTON, Feature.POWERED_BY_FOOTER,
-    Feature.BULK_UPLOAD, Feature.ADS_TRACKING, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED,
+    Feature.BULK_UPLOAD, Feature.ABANDONED_CART_LIST, Feature.PRODUCT_FEED,
+    Feature.ADS_TRACKING, Feature.LOOKBOOKS,  # removed: test_phase1_features.py
     Feature.WHATSAPP_ORDER_REQUESTS,  # tests/orders/test_whatsapp_orders.py
 }  # fmt: skip
 
@@ -84,10 +83,10 @@ def test_each_plan_has_its_features():
     from app.subscriptions.constants import DEFAULT_PLANS
 
     on = {p["code"]: {k for k, v in p["features"].items() if v} for p in DEFAULT_PLANS}
-    assert on["BASIC"] == {"whatsapp_order_button", "powered_by_footer", "priority_support", "audit_log", "bulk_upload"}
+    assert on["BASIC"] == {"whatsapp_order_button", "powered_by_footer", "priority_support", "audit_log", "bulk_upload", "coupons"}
     assert on["PRO"] == {
-        "whatsapp_order_button", "priority_support", "audit_log", "ads_tracking", "abandoned_cart_list",
-        "product_feed", "coupons", "customer_accounts", "bulk_upload", "custom_domains", "theme_templates_all",
+        "whatsapp_order_button", "priority_support", "audit_log", "abandoned_cart_list",
+        "coupons", "customer_accounts", "bulk_upload", "custom_domains", "theme_templates_all",
         "team_roles", "order_emails",
     }  # fmt: skip
     assert on["CUSTOM"] == on["PRO"]  # a Custom quote starts as Pro; extras are switched on per client
@@ -109,14 +108,6 @@ def test_the_plan_numbers_match_the_document():
     assert PLAN_FREE_REVISIONS == {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 
 
-def test_lookbooks_are_an_extra_for_custom_clients_only():
-    from app.subscriptions.constants import DEFAULT_PLANS
-
-    plans = {p["code"]: p for p in DEFAULT_PLANS}
-    assert not any(plans[c]["features"][Feature.LOOKBOOKS.value] for c in ("BASIC", "PRO", "CUSTOM"))
-    assert Feature.LOOKBOOKS in EXTRA_FEATURES and Feature.LOOKBOOKS in CUSTOM_ALLOWED_FEATURES
-
-
 MATRIX = set(ENDPOINTS)
 PLANS = {
     # plan setup -> features it must allow
@@ -127,7 +118,7 @@ PLANS = {
     # Terms written straight to the database (the terms API refuses features not
     # offered right now; tests switch the platform flags on, so they pass here).
     "CUSTOM_ALL": MATRIX - NEVER_FEATURES,
-    "CUSTOM_LOOKBOOKS_ONLY": {Feature.LOOKBOOKS},
+    "CUSTOM_TAGS_ONLY": {Feature.CUSTOMER_TAGS},
 }
 
 CASES = [
@@ -144,7 +135,7 @@ async def _brand_on(plan: str, platform, session, make_merchant, make_brand):
         return await make_brand(owner, f"{plan} Brand", plan="TRIAL")
     if plan.startswith("CUSTOM"):
         brand = await make_brand(owner, f"{plan} Brand", plan="CUSTOM")
-        features = ALL_FEATURES if plan == "CUSTOM_ALL" else {f: f == Feature.LOOKBOOKS.value for f in ALL_FEATURES}
+        features = ALL_FEATURES if plan == "CUSTOM_ALL" else {f: f == Feature.CUSTOMER_TAGS.value for f in ALL_FEATURES}
         session.add(CustomPlanTerms(
             tenant_id=brand.id, monthly_price=900000, yearly_price=9000000, setup_fee=0, product_limit=None,
             staff_limit=5, published_look_limit=None, monthly_message_quota=100, monthly_ai_images=10, features=features,
@@ -200,7 +191,7 @@ async def test_an_anonymous_caller_gets_no_plan_hint(platform, make_merchant, ma
 
 async def test_an_upgrade_unlocks_at_once_and_a_downgrade_locks_again(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("flip@entitlements.example.com"), "Flip Brand", plan="BASIC")
-    path = "/api/v1/admin/coupons"
+    path = "/api/v1/admin/abandoned-carts"
     assert (await platform.get(path, headers=brand.headers)).status_code == 403
 
     await SubscriptionService(session, brand.id).change_plan("PRO", SubscriptionStatus.ACTIVE)

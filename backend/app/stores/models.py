@@ -52,7 +52,7 @@ class Store(IdMixin, TenantMixin, TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Pro: ads tracking IDs, put on the storefront only while the plan has ads_tracking.
+    # Store Pixel / Analytics was removed on 22 Dec 2026: kept as saved, read by nothing.
     meta_pixel_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
     ga_measurement_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # The design (home, menu, header logo) comes from a code template the Ecommee

@@ -10,8 +10,6 @@ import type { Order } from '@/types/orders';
 
 import styles from './OrderSuccess.module.css';
 import PayNowButton from './PayNowButton';
-import AdsEvent from '@/components/AdsEvent';
-import { amount } from '@/lib/ads';
 import { taxLabel } from '@/lib/money';
 
 export type OrderProductImages = Record<string, { url: string; alt_text: string | null } | null | undefined>;
@@ -90,19 +88,8 @@ export default function OrderSuccess({
   const invoiceHref = `/account/invoices/${encodeURIComponent(order.id)}/pdf`;
   const address = order.delivery_address;
 
-  // A sale for the store's ads once it is real: placed as cash on delivery, or paid online.
-  const countsAsSale = !stopped && !paymentFailed && (isCashOrder || order.payment_status === 'PAID');
   return (
     <main className={styles.page}>
-      {countsAsSale && (
-        <AdsEvent
-          event="purchase"
-          orderNumber={order.order_number}
-          value={amount(order.total_amount)}
-          currency={order.currency}
-          items={order.items.map(i => ({ id: i.product_id, price: amount(i.unit_price), quantity: i.quantity }))}
-        />
-      )}
       <div className={`${homeStyles.container} ${styles.container}`}>
         <nav className={styles.breadcrumb} aria-label="Breadcrumb">
           <Link href="/">Home</Link><span aria-hidden="true">/</span><Link href="/account/orders">My Orders</Link>

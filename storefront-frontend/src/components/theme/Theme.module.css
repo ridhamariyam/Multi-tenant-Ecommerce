@@ -721,73 +721,6 @@
   display: none;
 }
 
-/* Lookbook */
-
-.lookGrid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 28px;
-}
-
-.look {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lookMedia {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  border-radius: var(--t-radius-card);
-  background: var(--t-surface);
-}
-
-.lookMedia img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.lookPin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--t-bg);
-  color: var(--t-text);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-bg) 40%, transparent);
-}
-
-.lookTitle {
-  margin: 6px 0 0;
-  font-family: var(--t-font-heading);
-  font-size: 22px;
-  font-weight: 500;
-}
-
-.lookPieces {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--t-muted);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.lookPieces a {
-  color: inherit;
-  text-underline-offset: 3px;
-}
-
 /* Promo */
 
 .promo {
@@ -1078,7 +1011,6 @@
     flex-basis: 30%;
   }
 
-  .lookGrid,
   .quoteGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1837,10 +1769,6 @@
   font-size: clamp(20px, 2.4vw, 28px);
   line-height: 1.4;
   color: var(--t-text);
-}
-
-:global(body[data-template='gallery']) .lookGrid {
-  gap: 0;
 }
 
 :global(body[data-template='gallery']) .tileName,

@@ -7,25 +7,23 @@ the call that reaches the limit and the one past it go through the API.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert
 
 from app.catalogue.models import Category, Product
-from app.looks.models import Look
 from app.subscriptions.constants import ALL_FEATURES, SubscriptionStatus
 from app.subscriptions.models import CustomPlanTerms
 from app.subscriptions.service import SubscriptionService
 from app.users.models import User
-from tests.brands.conftest import create_look, create_product, create_sellable_product
+from tests.brands.conftest import create_product
 
 PRODUCTS = "/api/v1/catalogue/products"
 
 # The plans document: products 50 / 500, staff logins 1 / 2; Custom is set per client.
 PRODUCT_LIMITS = {"BASIC": 100, "PRO": 1000, "CUSTOM": 7}
 STAFF_LIMITS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
-LOOK_LIMITS = {"CUSTOM": 3}  # lookbooks are an extra, for Custom clients only
 
 
 async def _brand(plan, session, make_merchant, make_brand, label="limits"):
@@ -34,7 +32,7 @@ async def _brand(plan, session, make_merchant, make_brand, label="limits"):
         session.add(CustomPlanTerms(
             tenant_id=brand.id, monthly_price=300000, yearly_price=3000000, setup_fee=0,
             product_limit=PRODUCT_LIMITS["CUSTOM"], staff_limit=STAFF_LIMITS["CUSTOM"],
-            published_look_limit=LOOK_LIMITS["CUSTOM"], monthly_message_quota=0, monthly_ai_images=0,
+            monthly_message_quota=0, monthly_ai_images=0,
             features=ALL_FEATURES,
         ))  # fmt: skip
         await session.commit()
@@ -140,57 +138,12 @@ async def test_legacy_staff_logins_count_against_the_limit_too(platform, session
     assert response.status_code == 403 and response.json()["error"]["code"] == "PLAN_LIMIT_REACHED"
 
 
-async def _fill_looks(platform, session, brand, count: int) -> None:
-    """`count` published looks sharing one uploaded cover."""
-    product = await create_sellable_product(platform, brand, "Pinned piece")
-    draft = (await create_look(platform, brand, "Cover holder", [product["id"]], publish=False)).json()["data"]
-    holder = await session.scalar(select(Look).where(Look.id == uuid.UUID(draft["id"])))
-    now = datetime.now(timezone.utc)
-    for i in range(count):
-        session.add(Look(
-            tenant_id=brand.id, title=f"Filler {i}", slug=f"filler-{i}", status="PUBLISHED",
-            published_at=now - timedelta(days=count - i), cover_asset_id=holder.cover_asset_id,
-        ))  # fmt: skip
-    await session.commit()
-    return product
-
-
-async def _publish_new_look(platform, brand, product, title):
-    return await create_look(platform, brand, title, [product["id"]])
-
-
-@pytest.mark.parametrize("plan", list(LOOK_LIMITS))
-async def test_the_published_lookbook_limit_boundary(plan, platform, session, make_merchant, make_brand):
-    limit = LOOK_LIMITS[plan]
-    brand = await _brand(plan, session, make_merchant, make_brand)
-    product = await _fill_looks(platform, session, brand, limit - 1)
-
-    last = await _publish_new_look(platform, brand, product, "Last allowed")
-    over = await _publish_new_look(platform, brand, product, "One too many")
-    drafts_still_fine = await create_look(platform, brand, "Saved as draft", [product["id"]], publish=False)
-
-    assert last.status_code == 200, last.text
-    assert over.status_code == 403
-    detail = over.json()["error"]["details"][0]
-    assert over.json()["error"]["code"] == "PLAN_LIMIT_REACHED"
-    assert (detail["limit"], detail["max"], detail["current"]) == ("published_looks", limit, limit)
-    assert drafts_still_fine.status_code == 201  # drafts and hidden looks don't count
-
-
-async def test_pro_has_no_lookbooks(platform, session, make_merchant, make_brand):
-    brand = await _brand("PRO", session, make_merchant, make_brand)
-
-    refused = await platform.post("/api/v1/admin/looks", json={"title": "On Pro"}, headers=brand.headers)
-
-    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
-
-
-async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_features(
+async def test_a_downgrade_keeps_data_and_locks_features(
     platform, session, make_merchant, make_brand
 ):
     brand = await _brand("CUSTOM", session, make_merchant, make_brand, "downgrade")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
-    product = await _fill_looks(platform, session, brand, 4)  # Filler 0 (oldest) .. Filler 3 (newest)
+    await create_product(platform, brand, "Kept piece")
     await _fill_products(session, brand.id, 120)  # over Basic's 100
     domain = (await platform.post("/api/v1/brand/domains", json={"domain": "shop.downgrade.example"}, headers=brand.headers)).json()["data"]
     from app.tenants.models import TenantDomain
@@ -201,9 +154,6 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
 
     await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
 
-    published = (await session.scalars(select(Look.title).where(Look.tenant_id == brand.id, Look.status == "PUBLISHED"))).all()
-    assert published == []  # Basic has no lookbooks: every look went back to draft, nothing deleted
-    assert len((await session.scalars(select(Look).where(Look.tenant_id == brand.id))).all()) == 5
     products = (await platform.get(f"{PRODUCTS}?page_size=1", headers=brand.headers)).json()
     assert products["meta"]["total_items"] >= 121  # every product kept
     assert (await _add_product(platform, brand, "New after downgrade")).status_code == 403
@@ -216,30 +166,6 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     assert (await _add_product(platform, brand, "New after upgrade")).status_code == 201
     await SubscriptionService(session, brand.id).change_plan("CUSTOM", SubscriptionStatus.ACTIVE)
     assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 200
-    assert product is not None
-
-
-async def test_a_basic_store_shows_no_looks_even_ones_still_published(platform, session, make_merchant, make_brand):
-    """Looks published before Basic lost lookbooks stay in the database but never reach shoppers."""
-    brand = await _brand("CUSTOM", session, make_merchant, make_brand, "basic-looks")
-    await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
-    product = await create_sellable_product(platform, brand, "Pinned shirt")
-    assert (await create_look(platform, brand, "Old look", [product["id"]])).status_code == 200
-    store = {"Host": f"{brand.subdomain}.localhost"}
-    assert len((await platform.get("/api/v1/storefront/looks", headers=store)).json()["data"]) == 1
-
-    await SubscriptionService(session, brand.id).change_plan("BASIC", SubscriptionStatus.ACTIVE)
-    # As if published before this rule: put it back on the store by hand.
-    look = await session.scalar(select(Look).where(Look.tenant_id == brand.id))
-    look.status, look.published_at = "PUBLISHED", datetime.now(timezone.utc)
-    await session.commit()
-
-    assert (await platform.get("/api/v1/storefront/looks", headers=store)).json()["data"] == []
-    assert (await platform.get("/api/v1/storefront/home", headers=store)).json()["data"]["layout"] == "products"
-    refused = await platform.post("/api/v1/admin/looks", json={"title": "New on Basic"}, headers=brand.headers)
-    assert refused.status_code == 403 and refused.json()["error"]["code"] == "FEATURE_NOT_IN_PLAN"
-    # Archiving an old look is still allowed on Basic.
-    assert (await platform.delete(f"/api/v1/admin/looks/{look.id}", headers=brand.headers)).status_code == 200
 
 
 async def test_basic_job_features_are_skipped_by_the_background_jobs(session, make_merchant, make_brand):

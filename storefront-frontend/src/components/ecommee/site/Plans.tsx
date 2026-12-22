@@ -21,7 +21,7 @@ export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans
             {rupees(basic.monthly_price)}
             <small> a month</small>
           </p>
-          <p>Your store online, with payments, cash on delivery and your order dashboard. {rupees(basic.setup_fee)} one-time setup, {rupees(startingPayment(basic))} to start.</p>
+          <p>Your store online, with payments, cash on delivery, coupons and your order dashboard. {rupees(basic.setup_fee)} one-time setup, {rupees(startingPayment(basic))} to start.</p>
         </li>
       )}
       {pro && (
@@ -31,7 +31,7 @@ export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans
             {rupees(pro.monthly_price)}
             <small> a month</small>
           </p>
-          <p>Everything in Basic, plus your own domain, Instagram and Google selling, abandoned carts and coupons. {rupees(pro.setup_fee)} one-time setup, {rupees(startingPayment(pro))} to start.</p>
+          <p>Everything in Basic, plus your own domain, the template gallery, abandoned carts and customer accounts. {rupees(pro.setup_fee)} one-time setup, {rupees(startingPayment(pro))} to start.</p>
         </li>
       )}
       <li className={s.teaserCard}>

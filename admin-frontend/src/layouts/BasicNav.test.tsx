@@ -6,8 +6,8 @@ import { renderApp } from "../test/renderApp";
 import { clearAllSessions, savePlatformTokens, setBrandId } from "../utils/storage";
 
 const ALL = Object.values(P);
-const BASIC_FEATURES = { lookbooks: false, team_roles: false, audit_log: false };
-const PRO_FEATURES = { lookbooks: true, team_roles: true, audit_log: true };
+const BASIC_FEATURES = { team_roles: false, audit_log: false };
+const PRO_FEATURES = { team_roles: true, audit_log: true };
 const ACCOUNT = { id: "acc-1", email: "o@x.example", name: "Owner", phone: null, status: "ACTIVE", is_platform_admin: false, created_at: "2026-12-01T00:00:00Z" };
 
 function billing(features: Record<string, boolean>) {
@@ -86,13 +86,29 @@ describe("Basic console menu", () => {
     expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Settings", "Setup checklist"]);
   });
 
-  it("lists a Pro screen the team switched on for the store (coupons) as a normal entry, the rest under More on Pro", async () => {
+  it("lists Coupons with Basic's own screens", async () => {
     const nav = await setup("/orders", { billingExtra: { is_basic: true, enabled_features: ["coupons", "priority_support", "audit_log"] } });
     await waitFor(() => expect(within(nav).getByRole("link", { name: "My store" })).toBeInTheDocument());
     const labels = within(nav).getAllByRole("link").map((a) => a.textContent?.trim());
-    expect(labels).toEqual([...BASIC_MENU, "Coupons", MORE_ON_PRO]);
+    expect(labels).toEqual(["Home", "Orders", "Products", "Coupons", ...BASIC_MENU.slice(3), MORE_ON_PRO]);
     expect(within(nav).getByRole("link", { name: /^Coupons/ })).not.toHaveClass("nav-locked");
     expect(within(nav).queryByText("Sales")).not.toBeInTheDocument();
+  });
+
+  it("lists a Pro screen the team switched on for the store as a normal entry, the rest under More on Pro", async () => {
+    const nav = await setup("/orders", { billingExtra: { is_basic: true, enabled_features: ["coupons", "abandoned_cart_list"] } });
+    const carts = await within(nav).findByRole("link", { name: "Abandoned carts" });
+    expect(carts).not.toHaveClass("nav-locked");
+    expect(within(nav).getByRole("link", { name: /^More on Pro/ })).toBeInTheDocument();
+  });
+
+  it("has no Ads tracking or Lookbooks, and hides the extras that can't be billed yet, on Pro and for staff", async () => {
+    // Staff without billing access: the plan is unknown, so only the platform switch can hide these.
+    const nav = await setup("/orders", { features: null });
+    expect(await within(nav).findByRole("link", { name: "Coupons" })).toBeInTheDocument();
+    for (const name of [/ads tracking/i, /lookbooks/i, /instagram & google/i, /email campaigns/i]) {
+      expect(within(nav).queryByRole("link", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("puts Products, Categories and Stock on one tab strip", async () => {
