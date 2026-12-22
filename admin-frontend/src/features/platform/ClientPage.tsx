@@ -5,8 +5,10 @@ import {
   clientChangeRequests,
   getClient,
   listSalespeople,
+  makeClientLive,
   pauseClient,
   saveClientRazorpay,
+  saveLatePayment,
   saveOverrides,
   unpauseClient,
   updateChangeRequest,
@@ -23,6 +25,7 @@ import { useApi } from "../../hooks/useApi";
 import type { PlatformBrand } from "../../types/platform";
 import { clientStatus, day, daysToPay } from "./ClientsTab";
 import EmailsList from "./EmailsList";
+import MakeLiveButton from "./MakeLiveButton";
 import { PlanPicker, RecordPaymentDialog, SuspendDialog, TemplatePicker } from "./PlatformConsole";
 
 const STAGES: { key: Stage; label: string }[] = [
@@ -117,6 +120,7 @@ export default function ClientPage() {
             <h2>Money received outside checkout</h2>
             <p className="muted">Got a UPI or bank payment from this client? Record it here: it extends their plan and sends a receipt.</p>
             <div><button type="button" className="primary" disabled={!b?.plan_code} onClick={() => setPaying(true)}>Record a payment</button></div>
+            <LatePaymentSection client={c} onSaved={refresh} />
             <SwitchesSection client={c} onSaved={refresh} />
           </div>
         )}
@@ -193,7 +197,7 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
     };
     const toReview = form.stage === "REVIEW" && client.setup.stage !== "REVIEW";
     const done = toReview && client.owner_email
-      ? `Saved. We emailed ${client.owner_email}: their store is ready to review, how to sign in, and how to pay.`
+      ? `Saved. We emailed ${client.owner_email}: their store is ready to review and how to sign in.`
       : "Saved.";
     const saved = await action.run(() => updateSetup(client.tenant_id, body), done, "Could not save");
     if (saved) {
@@ -211,13 +215,22 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
           </li>
         ))}
       </ol>
-      <p className="muted">Moving to <strong>Review</strong> emails the client that their store is ready, and lets them pay their first month from their dashboard.</p>
+      {(client.preview_url || client.setup.stage !== "LIVE") && (
+        <div className="sa-row">
+          {client.preview_url && <a className="btn" href={client.preview_url} target="_blank" rel="noreferrer">Preview the store ↗</a>}
+          {client.setup.stage !== "LIVE" && (
+            <MakeLiveButton action={action} run={(confirmUnpaid) => makeClientLive(client.tenant_id, confirmUnpaid)} onDone={(c) => { setForm((f) => ({ ...f, stage: c.setup.stage })); onSaved(); }} />
+          )}
+        </div>
+      )}
+      <p className="muted"><strong>Make live</strong> opens the store, starts the paid month, moves the stage to Live and emails the owner.</p>
+      <p className="muted">Moving to <strong>Review</strong> emails the client that their store is ready. If their first month isn't paid yet, they can pay it from their dashboard.</p>
       <StatusMessage status={action.status} />
       {invite && <InviteLink link={invite} client={client} />}
       <div className="platform-plan-grid">
         <label>Stage
           <select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value as Stage })}>
-            {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            {STAGES.filter((s) => s.key !== "LIVE" || client.setup.stage === "LIVE").map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
         <label>Setup deadline<input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} /></label>
@@ -244,7 +257,7 @@ function InviteLink({ link, client }: { link: string; client: Client }) {
     `Hi ${client.owner_name || ""}, your store ${client.name} is ready for your review.`,
     `Dashboard: ${link.split("/reset-password")[0]}/signin`,
     `Sign in with ${client.owner_email}. Choose your password here (works once, for 7 days): ${link}`,
-    "You can change it later under Profile. Then pay your first month from Plan & billing to go live.",
+    "You can change it later under Profile. Have a look at your store and tell us if anything needs changing.",
   ].join("\n");
   return (
     <div className="panel sa-invite" role="region" aria-label="Sign-in link">
@@ -255,6 +268,40 @@ function InviteLink({ link, client }: { link: string; client: Client }) {
         {client.owner_phone && <a className="btn sa-wa" href={`${waLink(client.owner_phone)}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a>}
       </div>
     </div>
+  );
+}
+
+/** What happens when a payment is late: the pause date, extra days, or never pausing by itself. */
+function LatePaymentSection({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const [days, setDays] = useState("");
+  const count = Number(days);
+  if (client.billing_exempt) return null;
+  return (
+    <>
+      <h2>If they pay late</h2>
+      <StatusMessage status={action.status} />
+      <p className="muted">
+        {client.pause_on
+          ? `If nothing is paid, the store pauses by itself on ${day(client.pause_on)}.`
+          : "This store doesn't pause by itself. You're told in the Inbox when a payment is missed."}
+      </p>
+      {client.pause_on && (
+        <form className="sa-row" onSubmit={async (e) => {
+          e.preventDefault();
+          if (await action.run(() => saveLatePayment(client.tenant_id, { extra_days: count }), "Extra days given.", "Could not give extra days")) { setDays(""); onSaved(); }
+        }}>
+          <label>Extra days<input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></label>
+          <button className="btn" disabled={action.busy || !Number.isInteger(count) || count < 1 || count > 60}>Give extra days</button>
+        </form>
+      )}
+      <label className="checkbox">
+        <input type="checkbox" checked={!!client.never_auto_pause} disabled={action.busy} onChange={async (e) => {
+          if (await action.run(() => saveLatePayment(client.tenant_id, { never_auto_pause: e.target.checked }), "Saved.", "Could not save")) onSaved();
+        }} />
+        Never pause this store automatically (we get an Inbox item and an email instead)
+      </label>
+    </>
   );
 }
 

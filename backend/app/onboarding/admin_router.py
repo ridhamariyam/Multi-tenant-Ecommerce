@@ -14,6 +14,8 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
+from app.lifecycle import go_live
+from app.lifecycle.router import GoLiveRequest
 from app.merchants.dependencies import PlatformAdmin
 from app.merchants.models import MerchantAccount
 from app.notifications import email
@@ -119,26 +121,14 @@ async def set_up_store(brand_id: UUID, request: Request, admin: PlatformAdmin, s
 
 
 @router.post("/{brand_id}/live", response_model=ApiResponse[ApplicationDetail], summary="Publish the store and tell the owner")
-async def make_live(brand_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+async def make_live(
+    brand_id: UUID, request: Request, admin: PlatformAdmin, data: GoLiveRequest | None = None, session: AsyncSession = Depends(get_db)
+):
     app = await _get(session, brand_id)
-    if app.status == LIVE:
-        raise ConflictError("This store is already live.")
-    now = datetime.now(timezone.utc)
-    store = await session.scalar(select(Store).where(Store.tenant_id == brand_id))
-    if store is not None and not store.published:
-        store.published, store.published_at = True, now
-    app.status, app.live_at, app.review_note = LIVE, now, None
-    # The first month paid at sign-up starts today, not on the day it was paid.
-    from app.subscriptions.payments import start_prepaid_plan
-
-    await start_prepaid_plan(session, brand_id, now)
-    row = await _row(session, app)
-    address = f"https://{row.subdomain}.{get_settings().platform_root_domain}" if row.subdomain else None
-    await _tell_owner(session, row, "application-live", f"{row.brand_name} is live",
-                      [f"Good news: {row.brand_name} is live.", *( [f"Your store: {address}"] if address else []),
-                       "Sign in to your console to add more products and manage orders."], "live")  # fmt: skip
-    await record_platform_event(session, admin.email, "application.live", "brand", str(brand_id),
-                                f"Store {row.brand_name} made live", tenant_id=brand_id, request=request)  # fmt: skip
+    if await go_live.make_live(session, brand_id, confirm_unpaid=bool(data and data.confirm_unpaid)):
+        row = await _row(session, app)
+        await record_platform_event(session, admin.email, "application.live", "brand", str(brand_id),
+                                    f"Store {row.brand_name} made live", tenant_id=brand_id, request=request)  # fmt: skip
     await session.commit()
     return ok(await _detail(session, app), message="Store is live")
 

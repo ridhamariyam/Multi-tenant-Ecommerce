@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { useAuth } from "../../auth/AuthContext";
 import type { Application } from "../../api/onboarding";
+import StoreProgress from "../lifecycle/StoreProgress";
 import "./onboarding.css";
 
 /** The page a client sees after sending their details, and every time they sign in until the store is live. */
@@ -21,7 +22,8 @@ export default function InReview({ application }: { application: Application }) 
         ) : (
           <>
             <h1 id="in-review-title">Your brand is registered</h1>
-            <p>It's in review and we're making your store live. Please wait — we'll message you on WhatsApp. Come back later.</p>
+            <p>Thank you. We're building your store now. Preview it below, ask for changes, and we'll message you on WhatsApp when it's ready.</p>
+            <StoreProgress support={false} />
             <p className="muted">Questions? <SupportWhatsApp className="btn" /></p>
           </>
         )}

@@ -23,6 +23,8 @@
 .onboarding-total strong { font-size: 1.8rem; }
 .onboarding-done { text-align: center; justify-items: center; padding: 40px 28px; }
 .onboarding-done p { max-width: 46ch; margin: 0; }
+.onboarding-done .store-progress { width: 100%; text-align: left; }
+.onboarding-done .store-progress p { max-width: none; }
 .onboarding-tick { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 2rem; color: #fff; background: linear-gradient(135deg, #00b894, #257de0); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .onboarding-skip { margin: 0; }

@@ -121,16 +121,36 @@ def _checkout(row: SignupOrder, plan_name: str) -> dict[str, Any]:
         "billing_period": row.billing_period,
         "setup_fee": row.setup_fee,
         "first_month": row.subscription_amount,  # the first period's price (a year's, for yearly)
-        "label": f"{plan_name}: one-time setup + first {'year' if row.billing_period == 'yearly' else 'month'}",
+        "label": f"{plan_name}: {'one-time setup + ' if row.setup_fee else ''}first {'year' if row.billing_period == 'yearly' else 'month'}",
     }
 
 
-async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str, billing_period: str = SIGN_UP_PERIOD) -> dict[str, Any]:
-    """The Razorpay order for the brand's sign-up payment: its open one if the terms still match, else a new one."""
+async def _settled(session: AsyncSession, tenant_id: uuid.UUID, sub: BrandSubscription | None, setup_fee: int) -> bool:
+    """Whether what an order pays for is already paid: an order without a setup fee pays only the first period."""
+    from app.subscriptions.payments import first_period_paid
+
+    if setup_fee > 0:
+        return await already_paid(session, tenant_id, sub)
+    return await first_period_paid(session, tenant_id)
+
+
+async def start_checkout(
+    session: AsyncSession, tenant: Tenant, plan_code: str, billing_period: str = SIGN_UP_PERIOD, *, before_go_live: bool = False
+) -> dict[str, Any]:
+    """The Razorpay order for the brand's sign-up payment: its open one if the terms still match, else a new one.
+
+    before_go_live: paid from Plan & billing before the store is open. A brand whose
+    setup fee is already in then pays its first period alone.
+    """
     sub = await _subscription(session, tenant.id, lock=True)  # one checkout at a time per brand
-    if await already_paid(session, tenant.id, sub):
+    period_only = before_go_live and sub is not None and sub.setup_fee_paid_at is not None
+    if await _settled(session, tenant.id, sub, 0 if period_only else 1):
         raise AlreadyPaid("Your sign-up payment is already received.", error_code=BillingErrorCode.ALREADY_PAID)
     plan, first, setup = await _prices(session, tenant, sub, plan_code, billing_period)
+    if period_only:
+        from app.subscriptions.payments import quote
+
+        setup = (await quote(session, tenant.id, plan.code, billing_period)).setup_fee  # 0, or a dearer plan's difference
     _, amount = await with_plan_tax(session, setup + first)
 
     open_row = await session.scalar(
@@ -144,7 +164,9 @@ async def start_checkout(session: AsyncSession, tenant: Tenant, plan_code: str, 
         if open_row.status != OPEN:
             await session.commit()
             raise AlreadyPaid("Your sign-up payment is already received.", error_code=BillingErrorCode.ALREADY_PAID)
-        same = (open_row.plan_code, open_row.billing_period, open_row.amount) == (plan.code, billing_period, amount)
+        same = (open_row.plan_code, open_row.billing_period, open_row.amount, open_row.setup_fee) == (
+            plan.code, billing_period, amount, setup,
+        )  # fmt: skip
         if same:
             await session.commit()
             return _checkout(open_row, plan.name)
@@ -234,13 +256,16 @@ async def _adopt(session: AsyncSession, order_id: str) -> SignupOrder | None:
 
 
 async def _record(session: AsyncSession, row: SignupOrder, payment: dict[str, Any], paid_at: datetime) -> PlanPayment:
+    from app.lifecycle.go_live import is_live
     from app.subscriptions.payments import record_charge, record_payment
 
     if row.subscription_amount > 0:
+        what = "setup fee and first period" if row.setup_fee else "first period"
         return await record_payment(
             session, row.tenant_id, plan_code=row.plan_code, billing_period=row.billing_period, amount=row.amount,
             paid_at=paid_at, reference=str(payment["id"]), provider="razorpay",
-            note="Paid online at sign-up: setup fee and first period", setup_fee_amount=row.setup_fee, prepaid=True,
+            note=f"Paid online before going live: {what}", setup_fee_amount=row.setup_fee,
+            prepaid=not await is_live(session, row.tenant_id),  # made live while the client was paying: starts now
         )  # fmt: skip
     return await record_charge(
         session, row.tenant_id, kind=PaymentKind.SETUP_FEE, amount=row.amount, paid_at=paid_at,
@@ -302,7 +327,7 @@ async def process_payment(
     if seen is not None:  # recorded before signup_orders existed
         row.status, row.razorpay_payment_id, row.paid_at, row.paid_via, row.plan_payment_id = PAID, str(payment["id"])[:64], paid_at, via, seen
         return "duplicate", None, row.tenant_id
-    if row.status in (PAID, DUPLICATE) or await already_paid(session, row.tenant_id, sub):
+    if row.status in (PAID, DUPLICATE) or await _settled(session, row.tenant_id, sub, row.setup_fee):
         if row.status in (PAID, DUPLICATE):
             # A second payment on one order (Razorpay normally refuses it): still money received.
             from app.core.observability import send_alert

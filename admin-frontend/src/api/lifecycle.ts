@@ -30,6 +30,8 @@ export interface ChangeRequest {
 
 export interface MerchantLifecycle extends StageInfo {
   preview_url: string | null;
+  /** The first month (or year) is paid: waiting for go-live, or already running. */
+  first_payment_done?: boolean;
   paused: boolean;
   razorpay_connected: boolean;
   razorpay_help_open: boolean;

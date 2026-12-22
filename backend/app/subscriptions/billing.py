@@ -264,6 +264,19 @@ async def start_checkout(
             # team for now (days already paid and the setup-fee difference are worked out by hand).
             raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
 
+    from app.onboarding.rules import under_review
+    from app.subscriptions.payments import waits_for_go_live
+
+    if await waits_for_go_live(session, tenant.id) and (
+        in_setup(subscription) or await under_review(session, tenant.id)
+    ):
+        # Not open yet: a one-time payment for the first period, which starts at go-live. A Razorpay
+        # subscription would date every later charge from today instead of from the live date;
+        # automatic payments are set up near the end of the first period, charging on its last day.
+        from app.subscriptions import setup_fee
+
+        return await setup_fee.start_checkout(session, tenant, plan.code, billing_period, before_go_live=True)
+
     razorpay_plan_id = (
         await _custom_razorpay_plan(session, tenant, plan, billing_period)
         if custom
@@ -272,8 +285,6 @@ async def start_checkout(
     due = await quote(session, tenant.id, plan.code, billing_period)
     now = datetime.now(timezone.utc)
     # Paying during the free trial: the first charge waits for the trial's end.
-    from app.onboarding.rules import under_review
-
     # A brand signing up on ecommee.online pays now, with its setup fee: no trial delay.
     # So does a store the team built (setup fee paid, now at its review): "Pay ₹699" charges ₹699
     # straight away, not a ₹5 card check with the first month held until the trial's end.
@@ -447,6 +458,15 @@ async def resume(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscripti
 async def _downgrade(session: AsyncSession, subscription: BrandSubscription) -> None:
     """The paid subscription ended: the brand is paused on its plan until it pays again."""
     now = datetime.now(timezone.utc)
+    if subscription.never_auto_pause and not subscription.cancel_at_period_end:
+        # Razorpay ended it (the owner did not cancel) and this store never pauses by itself:
+        # it stays open, owing its payment, and the team is told (missed_payment_notices).
+        subscription.status = SubscriptionStatus.PAST_DUE.value
+        subscription.past_due_since = subscription.past_due_since or now
+        subscription.billing_provider = "offline"
+        subscription.external_subscription_id = None
+        subscription.provider_event_at = None
+        return
     subscription.status = SubscriptionStatus.CANCELLED.value
     subscription.billing_provider = "manual"
     subscription.external_subscription_id = None

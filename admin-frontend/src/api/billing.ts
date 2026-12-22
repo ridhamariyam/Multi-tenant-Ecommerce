@@ -161,6 +161,9 @@ export interface BillingCheckout {
   first_charge_at: string | null;
 }
 
+/** Before the store is open: one payment for the first period, which starts at go-live. */
+export type FirstPeriodCheckout = Pick<PackCheckout, "order_id" | "key_id" | "amount" | "label">;
+
 export const getBilling = () => request<Billing>("/brand/billing");
 
 export interface Referral {
@@ -178,7 +181,7 @@ export interface Referrals {
 }
 export const getReferrals = () => request<Referrals>("/brand/referrals");
 export const startCheckout = (planCode: string, billingPeriod?: "monthly" | "yearly") =>
-  request<BillingCheckout>("/brand/billing/checkout", {
+  request<BillingCheckout | FirstPeriodCheckout>("/brand/billing/checkout", {
     method: "POST",
     body: billingPeriod ? { plan_code: planCode, billing_period: billingPeriod } : { plan_code: planCode },
   });

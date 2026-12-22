@@ -2,7 +2,8 @@
 
     python -m app.commands.missed_payments   # one pass (the scheduler runs it hourly)
 
-Stores billed by hand are never paused automatically: the team decides.
+Stores billed by hand pause by themselves only while FEATURE_LATE_PAUSE is on, and never
+when set to never pause automatically: then the team decides.
 """
 
 from __future__ import annotations

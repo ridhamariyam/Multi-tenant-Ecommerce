@@ -75,7 +75,7 @@ async def test_make_live_publishes_and_tells_the_owner(platform, session, make_m
     admin = await make_merchant("live@review.example.com", platform_admin=True)
     brand = await _submitted(platform, make_merchant, make_brand, "golive@review.example.com")
 
-    live = await platform.post(f"{ADMIN}/{brand.id}/live", headers=admin.headers)
+    live = await platform.post(f"{ADMIN}/{brand.id}/live", json={"confirm_unpaid": True}, headers=admin.headers)
     summary = (await platform.get(f"{ADMIN}/summary", headers=admin.headers)).json()["data"]
     mine = (await platform.get(APP, headers=brand.headers)).json()["data"]
 

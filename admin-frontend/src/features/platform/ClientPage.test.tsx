@@ -71,4 +71,59 @@ describe("super admin clients", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Plan & payments" }));
     expect(await screen.findByRole("button", { name: "Record a payment" })).toBeEnabled();
   });
+
+  const base = (client: unknown) => [
+    route("GET", "/platform/auth/me", () => ok(OPERATOR)),
+    route("GET", "/platform/auth/two-step", () => ok({ enabled: true, enabled_at: "2026-12-01T00:00:00Z", required: true })),
+    route("GET", "/platform/admin/overview", () => ok(OVERVIEW)),
+    route("GET", `/platform/admin/clients/${CLIENT.tenant_id}`, () => ok(client)),
+    route("GET", "/platform/admin/clients", () => ok([client])),
+    route("GET", "/platform/admin/brands", () => ({ body: { success: true, message: "OK", data: [BRAND], meta } })),
+    (_url: URL, init: RequestInit) => ((init.method ?? "GET") === "GET" ? ok([]) : undefined),
+  ] as Parameters<typeof mockFetch>;
+  const open = () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    render(<AuthProvider><MemoryRouter initialEntries={[`/clients/${CLIENT.tenant_id}`]}><SuperAdminRoutes /></MemoryRouter></AuthProvider>);
+  };
+
+  it("warns before making a store live with no first payment, and opens it once confirmed", async () => {
+    const bodies: unknown[] = [];
+    const reviewing = { ...CLIENT, published: false, preview_url: "https://camaleonpayyans.ecommee.online/?preview=t", setup: { ...CLIENT.setup, stage: "REVIEW" } };
+    mockFetch(
+      route("POST", `/platform/admin/clients/${CLIENT.tenant_id}/live`, (_url, init) => {
+        const body = JSON.parse(String(init.body ?? "{}"));
+        bodies.push(body);
+        return body.confirm_unpaid ? ok(reviewing) : { status: 409, body: { success: false, message: "No first payment is recorded for Camaleon Payyans. Make it live anyway?", error: { code: "FIRST_PAYMENT_MISSING", message: "No first payment is recorded for Camaleon Payyans. Make it live anyway?", details: [] } } };
+      }),
+      ...base(reviewing),
+    );
+    open();
+    expect(await screen.findByRole("link", { name: /Preview/ })).toHaveAttribute("href", "https://camaleonpayyans.ecommee.online/?preview=t");
+    // One way to go live: the stage list no longer offers it.
+    expect(within(screen.getByLabelText("Stage")).queryByRole("option", { name: "Live" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Make live" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("No first payment is recorded for Camaleon Payyans");
+    expect(bodies).toEqual([{ confirm_unpaid: false }]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Make live without payment" }));
+    expect(await screen.findByText(/The store is live/)).toBeInTheDocument();
+    expect(bodies).toEqual([{ confirm_unpaid: false }, { confirm_unpaid: true }]);
+  });
+
+  it("gives extra days, and sets a store never to pause by itself", async () => {
+    const bodies: unknown[] = [];
+    const live = { ...CLIENT, in_setup: false, subscription_status: "ACTIVE", billing_provider: "offline", pause_on: "2027-01-30T06:30:00Z", never_auto_pause: false, setup: { ...CLIENT.setup, stage: "LIVE" } };
+    mockFetch(
+      route("PUT", `/platform/admin/clients/${CLIENT.tenant_id}/late-payment`, (_url, init) => { bodies.push(JSON.parse(String(init.body))); return ok(live); }),
+      ...base(live),
+    );
+    open();
+    await userEvent.click(await screen.findByRole("tab", { name: "Plan & payments" }));
+    expect(screen.getByText(/pauses by itself on 30 Jan 2027/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Extra days"), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Give extra days" }));
+    expect(await screen.findByText("Extra days given.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Never pause this store automatically/ }));
+    expect(bodies).toEqual([{ extra_days: 5 }, { never_auto_pause: true }]);
+  });
 });

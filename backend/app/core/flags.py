@@ -39,6 +39,10 @@ class PlatformFlag(str, Enum):
     PARTNERS = "partners"
     # Ordering on WhatsApp: "Order on WhatsApp" button, WhatsApp checkout, WA- order requests.
     WHATSAPP_ORDERS = "whatsapp_orders"
+    # Stores billed by hand pause 7 days after the due date (the team can give extra days).
+    LATE_PAUSE = "late_pause"
+    # Order confirmation emails to shoppers of Pro stores.
+    SHOPPER_ORDER_EMAILS = "shopper_order_emails"
 
 
 LABELS = {
@@ -52,6 +56,8 @@ LABELS = {
     PlatformFlag.REFERRALS: "Referral rewards",
     PlatformFlag.PARTNERS: "Referral Partner Program",
     PlatformFlag.WHATSAPP_ORDERS: "Ordering on WhatsApp",
+    PlatformFlag.LATE_PAUSE: "Pausing stores that pay late",
+    PlatformFlag.SHOPPER_ORDER_EMAILS: "Order emails to shoppers",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

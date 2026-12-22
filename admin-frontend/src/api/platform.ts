@@ -151,7 +151,7 @@ export const getApplicationDetail = (brandId: string) =>
   request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}`, { session: "platform" });
 export const setUpApplicationStore = (brandId: string) =>
   request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/setup`, { method: "POST", session: "platform" });
-export const makeApplicationLive = (brandId: string) =>
-  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/live`, { method: "POST", session: "platform" });
+export const makeApplicationLive = (brandId: string, confirmUnpaid = false) =>
+  request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/live`, { method: "POST", body: { confirm_unpaid: confirmUnpaid }, session: "platform" });
 export const askForChanges = (brandId: string, note: string) =>
   request<ApplicationDetail>(`${APPS}/${encodeURIComponent(brandId)}/changes`, { method: "POST", body: { note }, session: "platform" });

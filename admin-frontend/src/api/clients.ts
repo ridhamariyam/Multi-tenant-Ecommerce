@@ -17,6 +17,11 @@ export interface Client {
   billing_exempt: boolean;
   feature_overrides: Record<string, boolean>;
   in_setup: boolean;
+  /** The private review link, while the store isn't public. */
+  preview_url?: string | null;
+  /** When the store pauses by itself if nothing is paid (null: it doesn't). */
+  pause_on?: string | null;
+  never_auto_pause?: boolean;
   paused: boolean;
   paused_by_team: boolean;
   paused_reason: string | null;
@@ -133,6 +138,10 @@ export interface CommissionReport {
 export const getClient = (id: string) => request<Client>(`/platform/admin/clients/${id}`, P);
 export const listClients = () => request<Client[]>("/platform/admin/clients", P);
 export const updateSetup = (id: string, body: SetupUpdate) => request<Client>(`/platform/admin/clients/${id}/setup`, { ...P, method: "PUT", body });
+export const makeClientLive = (id: string, confirmUnpaid = false) =>
+  request<Client>(`/platform/admin/clients/${id}/live`, { ...P, method: "POST", body: { confirm_unpaid: confirmUnpaid } });
+export const saveLatePayment = (id: string, body: { extra_days?: number; never_auto_pause?: boolean }) =>
+  request<Client>(`/platform/admin/clients/${id}/late-payment`, { ...P, method: "PUT", body });
 export const pauseClient = (id: string, reason: string) => request<Client>(`/platform/admin/clients/${id}/pause`, { ...P, method: "POST", body: { reason } });
 export const unpauseClient = (id: string) => request<Client>(`/platform/admin/clients/${id}/unpause`, { ...P, method: "POST" });
 export const saveOverrides = (id: string, body: { billing_exempt: boolean; feature_overrides: Record<string, boolean> }) =>

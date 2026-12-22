@@ -285,8 +285,8 @@ async def prepaid_payment(session: AsyncSession, tenant_id: uuid.UUID, *, lock: 
 async def pre_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """Whether the store has not gone live yet, so a plan payment now must wait for go-live.
 
-    Pre-live: the store's setup record is at REGISTERED, SETUP_FEE_PAID, IN_SETUP
-    or REVIEW, with no first payment or go-live recorded. Not pre-live once any
+    Pre-live: the store's setup record is at REGISTERED, SETUP_FEE_PAID, IN_SETUP,
+    REVIEW or FIRST_PAYMENT, with no go-live recorded. Not pre-live once any
     plan period has started, once the team made it live (application or stage),
     and for older stores with no setup record.
     """
@@ -309,10 +309,25 @@ async def pre_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     if setup is None:
         return False  # no setup record: an older store, billed as before (period from the payment)
     return (
-        setup.stage in (lm.REGISTERED, lm.SETUP_FEE_PAID, lm.IN_SETUP, lm.REVIEW)
+        setup.stage in (lm.REGISTERED, lm.SETUP_FEE_PAID, lm.IN_SETUP, lm.REVIEW, lm.FIRST_PAYMENT)
         and setup.live_at is None
-        and setup.first_paid_at is None
     )
+
+
+async def waits_for_go_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether a period paid online now starts later, when the store opens to shoppers."""
+    from app.stores.models import Store
+
+    published = await session.scalar(select(Store.published).where(Store.tenant_id == tenant_id))
+    return not published and await pre_live(session, tenant_id)
+
+
+async def first_period_paid(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether any plan payment (not only a setup fee) was ever recorded for this store."""
+    paid = await session.scalar(
+        select(PlanPayment.id).where(PlanPayment.tenant_id == tenant_id, PlanPayment.kind == PaymentKind.PLAN.value).limit(1)
+    )
+    return paid is not None
 
 
 async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> PlanPayment | None:

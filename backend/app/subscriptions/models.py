@@ -128,6 +128,10 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     # storefront shows "temporarily unavailable"; the console keeps working.
     paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     paused_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Extra days given by the team: the store does not pause for a late payment before this.
+    grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Never pauses by itself, however it pays: the team is told instead and decides.
+    never_auto_pause: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class BillingWebhookEvent(IdMixin, Base):

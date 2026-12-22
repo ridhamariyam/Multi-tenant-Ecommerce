@@ -12,6 +12,7 @@ deleted and the brand's staff keep access; paying reopens the store.
 from __future__ import annotations
 
 import uuid
+from calendar import monthrange
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
@@ -36,17 +37,15 @@ from app.subscriptions.models import BrandSubscription, SubscriptionPlan
 
 
 
-def _add_month(moment: datetime) -> datetime:
-    year, month = (moment.year + 1, 1) if moment.month == 12 else (moment.year, moment.month + 1)
-    day = min(moment.day, 28)
-    return moment.replace(year=year, month=month, day=day)
-
-
 def add_period(moment: datetime, billing_period: str) -> datetime:
-    """The end of one paid period starting at `moment` (a month or a year)."""
+    """The end of one paid period starting at `moment`: the same day a month or a year later,
+    or that month's last day when it has no such day (31 Jan -> 28 Feb)."""
+    year, month = moment.year, moment.month
     if billing_period == BillingPeriod.YEARLY.value:
-        return moment.replace(year=moment.year + 1, day=min(moment.day, 28))
-    return _add_month(moment)
+        year += 1
+    else:
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return moment.replace(year=year, month=month, day=min(moment.day, monthrange(year, month)[1]))
 
 
 async def ensure_default_plans(session: AsyncSession) -> None:
@@ -229,12 +228,39 @@ def in_setup(subscription: BrandSubscription | None) -> bool:
     )
 
 
-def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool:
-    """Whether the brand is paused: trial over and unpaid, cancelled, or unpaid too long.
+def pause_date(subscription: BrandSubscription) -> datetime | None:
+    """When the store pauses by itself if nothing more is paid; None: it never does.
 
-    Stores billed by hand (in setup, or paid by recorded payments) never pause
-    by themselves: the team pauses them by hand when a payment is missed.
+    Late payments get PAST_DUE_GRACE_DAYS, or longer if the team gave extra days.
+    Stores billed by hand pause only while FEATURE_LATE_PAUSE is on. A plan the
+    team set with no payment expected ("manual") rolls on and never pauses.
     """
+    from app.core.flags import PlatformFlag, enabled
+
+    if getattr(subscription, "billing_exempt", False) or getattr(subscription, "never_auto_pause", False):
+        return None
+    if in_setup(subscription):
+        return None
+    grace = timedelta(days=PAST_DUE_GRACE_DAYS)
+    end, provider = subscription.current_period_end, subscription.billing_provider
+    if subscription.status == SubscriptionStatus.PAST_DUE.value:
+        date = (subscription.past_due_since or end) + grace
+    elif subscription.status == SubscriptionStatus.TRIALING.value:
+        # Razorpay: paid for during the trial and charged at its end; allow for retries.
+        date = end + grace if provider == "razorpay" else end
+    elif subscription.status == SubscriptionStatus.ACTIVE.value and provider == "razorpay":
+        # A paid period that ended with no renewal reported (webhook lost or charge never made).
+        date = end + grace
+    elif subscription.status == SubscriptionStatus.ACTIVE.value and provider == "offline" and enabled(PlatformFlag.LATE_PAUSE):
+        date = end + grace
+    else:
+        return None
+    extra = getattr(subscription, "grace_until", None)
+    return max(date, extra) if extra is not None else date
+
+
+def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool:
+    """Whether the brand is paused: by the team, cancelled, trial over and unpaid, or unpaid too long (pause_date)."""
     now = now or datetime.now(timezone.utc)
     if getattr(subscription, "billing_exempt", False):
         return False  # the platform's demo store: never paused
@@ -250,23 +276,8 @@ def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool
         and subscription.current_period_end <= now
     ):
         return True  # paid by hand and cancelled by the merchant: closes when the paid period ends
-    if subscription.status == SubscriptionStatus.PAST_DUE.value:
-        since = subscription.past_due_since or subscription.current_period_end
-        return now - since > timedelta(days=PAST_DUE_GRACE_DAYS)
-    if subscription.status == SubscriptionStatus.TRIALING.value:
-        if subscription.billing_provider == "razorpay":
-            # Paid for during the trial: Razorpay charges at its end; allow for retries.
-            return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
-        return subscription.current_period_end <= now
-    if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "offline":
-        # Paid by a recorded (manual) payment: never paused automatically; the
-        # team pauses the store by hand if a payment is missed.
-        return False
-    if subscription.status == SubscriptionStatus.ACTIVE.value and subscription.billing_provider == "razorpay":
-        # A paid period that ended with no renewal reported (webhook lost or charge
-        # never made): pause after the grace period rather than stay open forever.
-        return now - subscription.current_period_end > timedelta(days=PAST_DUE_GRACE_DAYS)
-    return False
+    date = pause_date(subscription)
+    return date is not None and date <= now
 
 
 async def apply_plan_limits(session: AsyncSession, tenant_id: uuid.UUID) -> list[uuid.UUID]:

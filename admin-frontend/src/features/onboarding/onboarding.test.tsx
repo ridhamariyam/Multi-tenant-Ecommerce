@@ -62,8 +62,28 @@ describe("Review gate", () => {
     brandOpen(application("SUBMITTED"));
     show("/orders");
     expect(await screen.findByRole("heading", { name: "Your brand is registered" })).toBeInTheDocument();
-    expect(screen.getByText(/It's in review and we're making your store live/)).toBeInTheDocument();
+    expect(screen.getByText(/we're building your store/i)).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Admin sections" })).not.toBeInTheDocument();
+  });
+
+  it("shows the preview and takes change requests while the store is still with the team", async () => {
+    const stages = ["REGISTERED", "SETUP_FEE_PAID", "IN_SETUP", "REVIEW", "FIRST_PAYMENT", "LIVE"].map((key) => ({ key, label: key }));
+    const mocked = brandOpen(
+      application("SUBMITTED"),
+      route("GET", "/brand/lifecycle", () => ok({
+        stage: "REVIEW", stage_label: "Review", stages, setup_started_at: null, setup_deadline: null, deadline_days_left: null, free_revisions: 1, revisions_used: 0,
+        review_at: null, first_paid_at: null, live_at: null, build_price: null, preview_url: "https://x.ecommee.online/?preview=t", first_payment_done: true,
+        paused: false, razorpay_connected: false, razorpay_help_open: false, domain_request_open: false, change_requests: [], support_whatsapp: "919999999999",
+      })),
+      route("POST", "/brand/change-requests", () => ok({ id: "c1" })),
+    );
+    show("/orders");
+    expect(await screen.findByRole("link", { name: "Preview your store" })).toHaveAttribute("href", "https://x.ecommee.online/?preview=t");
+    expect(screen.queryByText(/pay the first month/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("What would you like changed?"), "Bigger logo");
+    await userEvent.click(screen.getByRole("button", { name: "Request a change" }));
+    expect(await screen.findByText("Change request sent.")).toBeInTheDocument();
+    expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/change-requests"))).toBe(true);
   });
 
   it("sends a client whose details need changes back to the steps, with the team's note", async () => {

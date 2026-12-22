@@ -92,7 +92,7 @@ async def went_live(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | 
 
 
 async def _start_prepaid_month(session: AsyncSession, tenant_id: uuid.UUID, at: datetime | None = None) -> None:
-    """The first month paid at sign-up starts when the store moves to first payment or live."""
+    """The first period paid before go-live starts when the store goes live."""
     from app.subscriptions.payments import start_prepaid_plan
 
     await start_prepaid_plan(session, tenant_id, at)
@@ -106,7 +106,7 @@ async def set_stage(session: AsyncSession, tenant_id: uuid.UUID, stage: str) -> 
     if stage == m.IN_SETUP and setup.setup_started_at is None:
         setup.stage = m.REGISTERED
         setup = await start_setup(session, tenant_id)
-    if stage in (m.FIRST_PAYMENT, m.LIVE):
+    if stage == m.LIVE:  # never earlier: the paid period runs from the live date
         await _start_prepaid_month(session, tenant_id)
         setup = await get_setup(session, tenant_id, lock=True)
     setup.stage = stage
@@ -158,9 +158,16 @@ async def notify(
 
 
 async def missed_payment_notices(session: AsyncSession, now: datetime | None = None) -> int:
-    """Clients billed by hand whose paid period has ended: tell the team (they pause by hand)."""
+    """Payments not received: tell the team once per due date, and what happens next.
+
+    Clients billed by hand, and stores that never pause by themselves (Razorpay
+    ones too, a day late so a slow renewal is not reported). For the latter the
+    team is also emailed, since nothing else will happen on its own.
+    """
+    from app.notifications.client_notices import payment_missed_team
     from app.subscriptions.constants import SubscriptionStatus
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
+    from app.subscriptions.service import pause_date
     from app.tenants.models import Tenant
 
     now = now or _now()
@@ -173,22 +180,35 @@ async def missed_payment_notices(session: AsyncSession, now: datetime | None = N
                 SubscriptionPlan.code != "PLATFORM",
                 BrandSubscription.billing_exempt.is_(False),
                 BrandSubscription.paused_at.is_(None),
-                BrandSubscription.status == SubscriptionStatus.ACTIVE.value,
-                BrandSubscription.billing_provider.in_(("manual", "offline")),
-                BrandSubscription.current_period_end < now,
+                BrandSubscription.cancel_at_period_end.is_(False),
+                BrandSubscription.status.in_((SubscriptionStatus.ACTIVE.value, SubscriptionStatus.PAST_DUE.value)),
             )
         )
     ).all()
     sent = 0
     for sub, name in rows:
+        due = sub.past_due_since if sub.status == SubscriptionStatus.PAST_DUE.value and sub.past_due_since else sub.current_period_end
+        if sub.billing_provider == "razorpay":
+            if not sub.never_auto_pause or due + timedelta(days=1) > now:
+                continue
+        elif due >= now:
+            continue
         if sub.billing_provider == "manual" and not await _has_paid_plan(session, sub.tenant_id):
             continue  # a plan the team set with no payment ever expected (rolls on by itself)
-        due = sub.current_period_end
-        sent += await notify(
-            session, m.NOTE_MISSED_PAYMENT, sub.tenant_id, f"{name}: payment due {due.astimezone(IST):%d %b %Y} not received",
-            "The paid period has ended and no payment has been recorded. Pause the store from the client's page if needed.",
+        pauses = pause_date(sub)
+        if pauses is not None:
+            then = f"The store pauses by itself on {pauses.astimezone(IST):%d %b %Y}. Give extra days from the client's page if needed."
+        else:
+            then = "The store stays open: it does not pause by itself. Pause it from the client's page if needed."
+        title = f"{name}: payment due {due.astimezone(IST):%d %b %Y} not received"
+        new = await notify(
+            session, m.NOTE_MISSED_PAYMENT, sub.tenant_id, title,
+            f"The paid period has ended and no payment has been recorded. {then}",
             key=f"missed:{sub.tenant_id}:{due:%Y-%m-%d}",
         )  # fmt: skip
+        if new and sub.never_auto_pause:
+            await payment_missed_team(session, sub.tenant_id, title, due)
+        sent += new
     return sent
 
 

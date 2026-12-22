@@ -37,6 +37,8 @@ def razorpay_billing(monkeypatch):
         calls.append((method, path, body))
         if path == "/plans":
             return {"id": f"plan_{body['notes']['plan_code']}"}
+        if path == "/orders":
+            return {"id": "order_1", **body}
         if method == "POST" and path == "/subscriptions":
             sub_id = f"sub_{len(subs) + 1}"
             subs[sub_id] = {"id": sub_id, "notes": body["notes"], "start_at": body.get("start_at"), "short_url": "https://rzp.io/x"}
@@ -371,14 +373,21 @@ async def test_a_self_registered_store_without_a_setup_fee_keeps_the_trial(platf
 async def test_a_store_built_by_the_team_pays_its_first_month_now_at_its_review(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
-    """"Pay ₹699" at the review charges ₹699 now: no ₹5 card check with the month held to the trial's end."""
+    """"Pay ₹699" at the review charges ₹699 now: no ₹5 card check with the month held to the trial's end.
+
+    For a store already open to shoppers. One that isn't open yet pays once and its month waits
+    for go-live: tests/brands/test_phase1_fixes.py.
+    """
     from app.lifecycle import service as lifecycle
+    from app.stores.models import Store
 
     brand = await make_brand(await make_merchant("built@brands.example.com"), "Built Brand", plan="TRIAL")
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
     sub.billing_provider = "manual"
     sub.setup_fee_paid_at = datetime.now(timezone.utc)
     assert sub.current_period_end > datetime.now(timezone.utc)  # trial not over yet
+    store = await session.scalar(select(Store).where(Store.tenant_id == brand.id))
+    store.published, store.published_at = True, datetime.now(timezone.utc)
     await lifecycle.set_stage(session, brand.id, "REVIEW")
     await session.commit()
 

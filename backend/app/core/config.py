@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     # Ordering on WhatsApp (product-page button, checkout WhatsApp orders, WA- order requests).
     # Off: hidden for every client whatever their plan or switches say.
     feature_whatsapp_orders: bool = False
+    # Stores billed by hand pause by themselves 7 days after a missed due date (reminders first).
+    # Off: only the team pauses them.
+    feature_late_pause: bool = False
+    # Order confirmations to shoppers (Pro stores) are sent even while EMAIL_AUDIENCE=clients.
+    feature_shopper_order_emails: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

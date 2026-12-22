@@ -66,7 +66,7 @@ async def test_after_make_live_the_owner_can_unpublish_and_publish_again(platfor
     brand = await _signed_up(platform, make_merchant, make_brand, "live@guard.example.com", "SUBMITTED")
     ops = await make_merchant("ops-live@guard.example.com", platform_admin=True)
 
-    live = await platform.post(f"{ADMIN}/applications/{brand.id}/live", headers=ops.headers)
+    live = await platform.post(f"{ADMIN}/applications/{brand.id}/live", json={"confirm_unpaid": True}, headers=ops.headers)
     off = await platform.post(PUBLISH, json={"published": False}, headers=brand.headers)
     on = await platform.post(PUBLISH, json={"published": True}, headers=brand.headers)
 

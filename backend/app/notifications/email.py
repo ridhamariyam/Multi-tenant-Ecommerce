@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,6 +59,7 @@ CLIENT_KINDS = frozenset({
     "new-order", "monthly-summary", "order-limit", "order-limit-80", "usage-products-80", "usage-products-100",
     "quota-80", "quota-100", "smtp-check", "plan-cancelled", "plan-cancelled-team",
     "site-enquiry",  # ecommee.online enquiry form, to the Ecommee team itself
+    "payment-missed-team",  # a store that never pauses by itself has not paid, to the team
     "ready-for-review",  # the team moved the store to Review: sign-in link and first payment
     "salesperson-invite",  # a salesperson's dashboard login
     "partner-invite",  # a partner the team added: set-password link
@@ -71,7 +72,17 @@ def clients_only() -> bool:
 
 def allowed(kind: str) -> bool:
     """Whether this kind of email is queued and sent at all (EMAIL_AUDIENCE)."""
-    return not clients_only() or kind in CLIENT_KINDS
+    return not clients_only() or kind in CLIENT_KINDS or (kind == ORDER_KIND and _order_emails_on())
+
+
+ORDER_KIND = "order-confirmation"  # queued only for stores whose plan has order emails (Pro)
+ORDER_MAX_AGE = timedelta(days=3)  # held back longer than this: too late to be useful to the shopper
+
+
+def _order_emails_on() -> bool:
+    from app.core.flags import PlatformFlag, enabled
+
+    return enabled(PlatformFlag.SHOPPER_ORDER_EMAILS)
 
 
 async def enqueue(
@@ -480,7 +491,10 @@ async def send_due(session: AsyncSession, *, limit: int = 50) -> dict[str, int]:
     expired = await skip_expired(session, now)
     due = [OutboxEmail.status == EmailStatus.PENDING, OutboxEmail.send_after <= now]
     if clients_only():  # shopper emails queued earlier stay PENDING, unsent
-        due.append(OutboxEmail.kind.in_(CLIENT_KINDS))
+        sendable = OutboxEmail.kind.in_(CLIENT_KINDS)
+        if _order_emails_on():
+            sendable = or_(sendable, and_(OutboxEmail.kind == ORDER_KIND, OutboxEmail.created_at > now - ORDER_MAX_AGE))
+        due.append(sendable)
     rows = (
         await session.scalars(
             select(OutboxEmail)

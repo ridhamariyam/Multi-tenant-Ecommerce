@@ -192,6 +192,13 @@ class StoreService:
         # published_at keeps the first publication date across unpublishing.
         if published and store.published_at is None:
             store.published_at = datetime.now(timezone.utc)
+        if published:
+            # A store the team built, opened by its owner: a period already paid starts today.
+            from app.lifecycle.service import went_live
+            from app.subscriptions.payments import prepaid_payment
+
+            if await prepaid_payment(self.session, store.tenant_id) is not None:
+                await went_live(self.session, store.tenant_id)
         await self.session.commit()
         await self.session.refresh(store)
         return store

@@ -4,7 +4,7 @@ the Ecommee team's client list, inbox, overrides, salespeople and commissions.""
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -21,7 +21,7 @@ from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.lifecycle import models as m
-from app.lifecycle import service
+from app.lifecycle import go_live, service
 from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNotification
 from app.lifecycle.preview import make_token
 from app.merchants.dependencies import CurrentAccount, PlatformAdmin
@@ -65,6 +65,7 @@ class ChangeRequestRead(BaseModel):
 
 class MerchantLifecycleRead(StageRead):
     preview_url: str | None
+    first_payment_done: bool = False  # the first month (or year) is paid, waiting for go-live or already running
     paused: bool
     razorpay_connected: bool
     razorpay_help_open: bool
@@ -109,6 +110,11 @@ class ClientRead(BaseModel):
     feature_overrides: dict[str, bool]
     limit_overrides: dict[str, int] = {}
     in_setup: bool
+    # The private review link, while the store isn't public.
+    preview_url: str | None = None
+    # When the store pauses by itself if nothing is paid (None: it doesn't).
+    pause_on: datetime | None = None
+    never_auto_pause: bool = False
     paused: bool
     paused_by_team: bool
     paused_reason: str | None
@@ -130,6 +136,7 @@ class ClientRead(BaseModel):
 
 class SetupUpdate(BaseModel):
     stage: str | None = None
+    confirm_unpaid: bool = False  # with stage LIVE: see GoLiveRequest
     setup_deadline: date | None = None
     free_revisions: int | None = Field(default=None, ge=0, le=20)
     revisions_used: int | None = Field(default=None, ge=0, le=100)
@@ -146,6 +153,17 @@ class SetupUpdate(BaseModel):
         if value is not None and value not in m.STAGES:
             raise ValueError("Unknown stage")
         return value
+
+
+class GoLiveRequest(BaseModel):
+    # The team has seen that no first payment is recorded and opens the store anyway.
+    confirm_unpaid: bool = False
+
+
+class LatePaymentUpdate(BaseModel):
+    # Added to the date the store would pause (or to now, if that has passed).
+    extra_days: int | None = Field(default=None, ge=1, le=60)
+    never_auto_pause: bool | None = None
 
 
 class PauseRequest(BaseModel):
@@ -412,6 +430,7 @@ async def my_lifecycle(tenant: CurrentTenant, user: BrandManager, session: Async
     from app.payments import gateway
     from app.stores.models import Store
     from app.subscriptions.constants import SUPPORT_WHATSAPP
+    from app.subscriptions.payments import first_period_paid
     from app.subscriptions.service import SubscriptionService
 
     setup = await service.get_setup(session, tenant.id)
@@ -424,6 +443,7 @@ async def my_lifecycle(tenant: CurrentTenant, user: BrandManager, session: Async
     data = MerchantLifecycleRead(
         **_stage_read(setup),
         preview_url=preview_url(store.subdomain if store else None, tenant.id) if not (store and store.published) else None,
+        first_payment_done=await first_period_paid(session, tenant.id),
         paused=await SubscriptionService(session, tenant.id).paused(),
         razorpay_connected=await gateway.public_key_id(session, tenant.id) is not None,
         razorpay_help_open=await _open(session, tenant.id, m.NOTE_RAZORPAY_HELP),
@@ -478,7 +498,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
     from app.payments import gateway
     from app.stores.models import Store
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
-    from app.subscriptions.service import in_setup, lapsed
+    from app.subscriptions.service import in_setup, lapsed, pause_date
 
     setup = await service.get_setup(session, tenant.id)
     store = await session.scalar(select(Store).where(Store.tenant_id == tenant.id))
@@ -512,7 +532,10 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         subscription_status=sub.status if sub else None, billing_provider=sub.billing_provider if sub else None,
         billing_exempt=bool(sub and sub.billing_exempt), feature_overrides=dict(sub.feature_overrides or {}) if sub else {},
         limit_overrides=dict(sub.limit_overrides or {}) if sub else {},
-        in_setup=in_setup(sub), paused=bool(sub and lapsed(sub)) or not tenant.is_active,
+        in_setup=in_setup(sub),
+        preview_url=preview_url(store.subdomain, tenant.id) if store and not store.published else None,
+        pause_on=pause_date(sub) if sub else None, never_auto_pause=bool(sub and sub.never_auto_pause),
+        paused=bool(sub and lapsed(sub)) or not tenant.is_active,
         paused_by_team=bool(sub and sub.paused_at), paused_reason=sub.paused_reason if sub else None,
         next_payment_at=next_payment, razorpay_connected=await gateway.public_key_id(session, tenant.id) is not None,
         salesperson_id=setup.salesperson_id, salesperson=person.name if person else None,
@@ -551,7 +574,10 @@ async def update_setup(
     invite_link: str | None = None
     if data.stage is not None and data.stage != setup.stage:
         changes["stage"] = {"from": setup.stage, "to": data.stage}
-        setup = await service.set_stage(session, tenant_id, data.stage)
+        if data.stage == m.LIVE:  # the same as the Make live button
+            await go_live.make_live(session, tenant_id, confirm_unpaid=data.confirm_unpaid)
+        else:
+            setup = await service.set_stage(session, tenant_id, data.stage)
     for field in ("setup_deadline", "free_revisions", "revisions_used", "build_price", "note"):
         value = getattr(data, field)
         if value is not None and value != getattr(setup, field):
@@ -583,6 +609,44 @@ async def update_setup(
     data = await client_read(session, tenant)
     data.set_password_link = invite_link
     return ok(data, message="Saved")
+
+
+@router.post("/platform/admin/clients/{tenant_id}/live", response_model=ApiResponse[ClientRead], summary="Make a store live")
+async def make_client_live(
+    tenant_id: UUID, request: Request, admin: PlatformAdmin, data: GoLiveRequest | None = None, session: AsyncSession = Depends(get_db)
+):
+    """Opens the store, starts the paid period, sets the stage to Live and emails the owner."""
+    tenant = await _tenant(session, tenant_id)
+    unpaid = bool(data and data.confirm_unpaid)
+    if await go_live.make_live(session, tenant_id, confirm_unpaid=unpaid):
+        await record_platform_event(session, admin.email, "client.live", "brand", str(tenant_id), f"{tenant.name} made live", {"confirmed_unpaid": unpaid}, tenant_id=tenant_id, request=request)  # fmt: skip
+    await session.commit()
+    return ok(await client_read(session, tenant), message="Store is live")
+
+
+@router.put("/platform/admin/clients/{tenant_id}/late-payment", response_model=ApiResponse[ClientRead], summary="Extra days, or never pause by itself")
+async def update_late_payment(
+    tenant_id: UUID, data: LatePaymentUpdate, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
+):
+    from app.subscriptions.service import pause_date
+
+    tenant = await _tenant(session, tenant_id)
+    sub = await _subscription(session, tenant_id)
+    changes: dict[str, Any] = {}
+    if data.never_auto_pause is not None and data.never_auto_pause != sub.never_auto_pause:
+        changes["never_auto_pause"] = {"from": sub.never_auto_pause, "to": data.never_auto_pause}
+        sub.never_auto_pause = data.never_auto_pause
+    if data.extra_days is not None:
+        date = pause_date(sub)
+        if date is None:
+            raise ValidationError("This store doesn't pause by itself, so it needs no extra days.")
+        until = max(date, datetime.now(timezone.utc)) + timedelta(days=data.extra_days)
+        changes["grace_until"] = {"from": str(sub.grace_until), "to": str(until), "days": data.extra_days}
+        sub.grace_until = until
+    if changes:
+        await record_platform_event(session, admin.email, "client.late_payment", "brand", str(tenant_id), f"{tenant.name}: late payment settings changed", changes, tenant_id=tenant_id, request=request)  # fmt: skip
+    await session.commit()
+    return ok(await client_read(session, tenant), message="Saved")
 
 
 @router.post("/platform/admin/clients/{tenant_id}/pause", response_model=ApiResponse[ClientRead], summary="Pause a store (storefront only)")

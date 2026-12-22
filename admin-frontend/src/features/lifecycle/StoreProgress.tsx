@@ -11,10 +11,10 @@ import "./lifecycle.css";
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** Where the store is, in simple words: setup, review, first payment, live. Hidden once live. */
-export default function StoreProgress() {
+export default function StoreProgress({ support = true }: { support?: boolean }) {
   const life = useApi(getLifecycle, []);
-  if (!life.data || life.data.stage === "LIVE") return null;
-  return <Progress data={life.data} reload={life.reload} />;
+  if (!life.data?.stage || life.data.stage === "LIVE") return null;
+  return <Progress data={life.data} reload={life.reload} support={support} />;
 }
 
 /** Home: where the store is, in one line, linking to the full progress under Settings › Setup checklist. */
@@ -37,7 +37,9 @@ const SIMPLE: Record<string, string> = {
   FIRST_PAYMENT: "First payment received. Your store goes live within 24 hours, with cash on delivery and WhatsApp ordering on.",
 };
 
-function Progress({ data, reload }: { data: MerchantLifecycle; reload: () => void }) {
+const REVIEW_PAID = "Your store is ready for you to review. Check everything and ask for any changes. Your first payment is already in, and your paid time starts the day your store goes live.";
+
+function Progress({ data, reload, support }: { data: MerchantLifecycle; reload: () => void; support: boolean }) {
   const [text, setText] = useState("");
   const action = useAction();
   const steps = data.stages.filter((s) => s.key !== "SETUP_FEE_PAID");
@@ -52,7 +54,7 @@ function Progress({ data, reload }: { data: MerchantLifecycle; reload: () => voi
           <li key={s.key} className={i < at ? "done" : i === at ? "current" : undefined} aria-current={i === at ? "step" : undefined}>{s.label}</li>
         ))}
       </ol>
-      <p>{SIMPLE[data.stage] ?? ""}</p>
+      <p>{data.stage === "REVIEW" && data.first_payment_done ? REVIEW_PAID : SIMPLE[data.stage] ?? ""}</p>
       {data.stage === "IN_SETUP" && data.setup_deadline && (
         <p className="muted">
           Ready by <strong>{day(data.setup_deadline)}</strong>
@@ -103,7 +105,7 @@ function Progress({ data, reload }: { data: MerchantLifecycle; reload: () => voi
           )}
         </div>
       )}
-      <SupportWhatsApp number={data.support_whatsapp} />
+      {support && <SupportWhatsApp number={data.support_whatsapp} />}
     </section>
   );
 }

@@ -236,6 +236,7 @@ class BillingErrorCode(ErrorCode):
     PAYMENT_NOT_DUE = "PAYMENT_NOT_DUE"
     ALREADY_PAID = "ALREADY_PAID"
     DUPLICATE_PAYMENT = "DUPLICATE_PAYMENT"
+    FIRST_PAYMENT_MISSING = "FIRST_PAYMENT_MISSING"
 
 
 class IntegrationErrorCode(ErrorCode):

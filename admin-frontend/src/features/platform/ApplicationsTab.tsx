@@ -6,6 +6,7 @@ import type { ApplicationDetail, ApplicationRow } from "../../api/platform";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import MakeLiveButton from "./MakeLiveButton";
 
 const STATUS_LABELS: Record<ApplicationRow["status"], string> = {
   DRAFT: "Still filling in", SUBMITTED: "Waiting for review", CHANGES_REQUESTED: "Changes asked", LIVE: "Live",
@@ -119,7 +120,7 @@ function ApplicationPanel({ brandId, onChanged }: { brandId: string; onChanged: 
       {d.status !== "LIVE" && (
         <div className="application-actions">
           <button type="button" className="secondary" disabled={action.busy} onClick={() => act(() => setUpApplicationStore(brandId), "Store set up from the answers. Products were added as drafts: add sizes and stock, then publish them.")}>Set up store</button>
-          <button type="button" className="primary" disabled={action.busy} onClick={() => act(() => makeApplicationLive(brandId), "The store is live and the owner has been emailed.")}>Make live</button>
+          <MakeLiveButton action={action} run={(confirmUnpaid) => makeApplicationLive(brandId, confirmUnpaid)} onDone={(next) => { setDetail(next); onChanged(); }} />
           <label className="field">
             <span className="field-label">What should they change?</span>
             <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

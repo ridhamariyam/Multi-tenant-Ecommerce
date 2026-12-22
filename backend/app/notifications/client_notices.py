@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 NEW_ORDER_WINDOW = timedelta(days=1)  # older sales never get a "new order" email
 TRIAL_WARN_DAYS = (3, 1)
 RENEWAL_WARN_DAYS = 5
+LATE_REMIND_DAYS = (0, 3, 6)  # days after the due date
 USAGE_THRESHOLDS = (80, 100)
 
 
@@ -110,9 +111,11 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
 
         prepaid = await prepaid_payment(session, payment.tenant_id)
         if prepaid is not None and prepaid.id == payment.id:  # sign-up: the month starts at go-live
+            setup = f"One-time setup fee: {rupees(payment.setup_fee_amount)}. " if payment.setup_fee_amount else ""
+            first = "First year" if payment.billing_period == "yearly" else "First month"
             detail = (
-                f"One-time setup fee: {rupees(payment.setup_fee_amount)}. First month of {plan_name}: "
-                f"{rupees(payment.subscription_amount)}, starting on the day your store goes live."
+                f"{setup}{first} of {plan_name}: {rupees(payment.subscription_amount)}, "
+                "starting on the day your store goes live."
             )
         else:
             period = f"{payment.period_start:%d %b %Y} to {payment.period_end:%d %b %Y}"
@@ -132,6 +135,35 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
     )  # fmt: skip
 
 
+async def store_live(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    """The team made the store live. Sent once per store. Caller commits."""
+    from app.stores.models import Store
+    from app.stores.service import store_url
+
+    to, brand = await owner_address(session, tenant_id)
+    if not to:
+        return
+    store = await session.scalar(select(Store).where(Store.tenant_id == tenant_id))
+    await _send(
+        session, kind="application-live", key=f"application-live:{tenant_id}:live", to=to, headline=f"{brand} is live",
+        paragraphs=[f"Good news: {brand} is live.", *([f"Your store: {store_url(store)}"] if store is not None else []),
+                    "Sign in to your console to add more products and manage orders."],
+        button=("Open your console", _console("/")), tenant_id=tenant_id,
+    )  # fmt: skip
+
+
+async def payment_missed_team(session: AsyncSession, tenant_id: uuid.UUID, title: str, due: datetime) -> None:
+    """To the team: a store that never pauses by itself has not paid. Caller commits."""
+    team = (get_settings().email_from_address or "").strip()
+    if team:
+        await _send(
+            session, kind="payment-missed-team", key=f"payment-missed-team:{tenant_id}:{due:%Y-%m-%d}", to=team, headline=title,
+            paragraphs=["This store is set to never pause by itself, so it stays open.",
+                        "Contact the client, or pause the store from its page in Super admin."],
+            button=None, tenant_id=tenant_id,
+        )  # fmt: skip
+
+
 async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: datetime) -> str | None:
     """The team moved the store to Review: how to sign in, then look it over and pay the first month.
 
@@ -145,7 +177,7 @@ async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: date
     from app.stores.models import Store
     from app.stores.service import store_url
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
-    from app.subscriptions.payments import quote
+    from app.subscriptions.payments import first_period_paid, quote
 
     to, brand = await owner_address(session, tenant_id)
     owner = await session.scalar(
@@ -169,6 +201,13 @@ async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: date
     store = await session.scalar(select(Store).where(Store.tenant_id == tenant_id))
     link = set_password_link(session, owner)
     first = "first year" if period == "yearly" else "first month"
+    if sub.billing_provider == "razorpay" or await first_period_paid(session, tenant_id):
+        pay = f"When you're happy, tell us and we'll open your store. Your {first} is already paid and starts the day your store goes live."
+    else:
+        pay = (
+            f"When you're happy, start your journey by paying your {first} ({rupees(amount)}) from your dashboard: "
+            "Plan & billing, then Pay. You can pay by UPI, card or net banking."
+        )
     paragraphs = [
         f"Hi {owner.name or 'there'},",
         f"Good news: {brand} is ready for you to review.",
@@ -179,8 +218,7 @@ async def ready_for_review(session: AsyncSession, tenant_id: uuid.UUID, at: date
         "whenever you like. If you already know your password, just sign in.",
         "Have a look at your store and check your products, prices and photos. "
         "If anything needs changing, ask us from your dashboard (Settings, then Setup checklist).",
-        f"When you're happy, start your journey by paying your {first} ({rupees(amount)}) from your dashboard: "
-        "Plan & billing, then Pay. You can pay by UPI, card or net banking.",
+        pay,
     ]
     await _send(
         session, kind="ready-for-review", key=f"ready-for-review:{tenant_id}:{at:%Y%m%d%H%M%S}", to=owner.email,
@@ -278,7 +316,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
     from app.subscriptions.constants import PAST_DUE_GRACE_DAYS, SubscriptionStatus
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
     from app.subscriptions.payments import quote
-    from app.subscriptions.service import in_setup
+    from app.subscriptions.service import in_setup, pause_date
 
     queued = 0
     rows = (await session.execute(select(BrandSubscription, SubscriptionPlan).join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id))).all()
@@ -350,15 +388,18 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
             continue  # a plan set by hand rolls on by itself; a cancelled plan just ends: nothing to warn about
         if sub.status == SubscriptionStatus.PAST_DUE.value or active:  # active here: the paid period has ended
             since = sub.past_due_since or end
-            pause_on = since + timedelta(days=PAST_DUE_GRACE_DAYS)
-            if pause_on <= now:
-                continue  # already paused (or, billed by hand, reminded once already); the console says so
-            if sub.billing_provider == "razorpay":
+            pause_on = pause_date(sub)
+            if (pause_on or since + timedelta(days=PAST_DUE_GRACE_DAYS)) <= now:
+                continue  # already paused, or (never pausing by itself) reminded enough; the console says so
+            # Billed by hand and pausing by itself: on the day, 3 and 6 days late. Otherwise once.
+            late_days = LATE_REMIND_DAYS if pause_on is not None and pays_by_hand else (0,)
+            mark = max(d for d in late_days if d <= max(0, (now - since).days))
+            if pause_on is not None:
                 last = f"Pay by {pause_on:%d %b %Y} to keep your store open. After that it's paused (nothing is deleted)."
-            else:  # paid by hand: never paused automatically; the team follows up
+            else:  # never paused automatically; the team follows up
                 last = "Please pay as soon as you can to keep your store open. Questions? Reply to this email."
             queued += await _send(
-                session, kind="payment-overdue", key=f"payment-overdue:{tid}:{since:%Y-%m-%d}", to=to,
+                session, kind="payment-overdue", key=f"payment-overdue:{tid}:{since:%Y-%m-%d}" + (f":{mark}" if mark else ""), to=to,
                 headline=f"{brand}: your payment is overdue",
                 paragraphs=[f"Your {plan.name} plan's payment was due on {since:%d %b %Y}.", last],
                 button=billing, tenant_id=tid,
