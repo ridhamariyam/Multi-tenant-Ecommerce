@@ -1,7 +1,7 @@
 """The sign-up payment: the one-time setup fee and the first period, together.
 
 Sign-up takes both in one Razorpay order on the platform's own account
-(Basic ₹500 + ₹699 = ₹1,199; Pro ₹1,500 + ₹1,499 = ₹2,999; Custom: the
+(Basic ₹500 + ₹699 = ₹1,199; Pro ₹500 + ₹1,499 = ₹1,999; Custom: the
 brand's own quote, e.g. ₹9,999 + ₹1,999 = ₹11,998), plus the platform's plan
 tax (0% by default). It is recorded as one plan payment with the setup fee and
 the subscription kept apart. The period is prepaid: it starts when the store
@@ -147,6 +147,10 @@ async def start_checkout(
     if await _settled(session, tenant.id, sub, 0 if period_only else 1):
         raise AlreadyPaid("Your sign-up payment is already received.", error_code=BillingErrorCode.ALREADY_PAID)
     plan, first, setup = await _prices(session, tenant, sub, plan_code, billing_period)
+    if not period_only:
+        from app.subscriptions.payments import note_not_open_yet
+
+        await note_not_open_yet(session, tenant.id)
     if period_only:
         from app.subscriptions.payments import quote
 

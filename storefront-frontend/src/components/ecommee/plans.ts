@@ -21,7 +21,7 @@ export function planLines(plan: PublicPlan): string[] {
       'Coupons and discount codes',
       'Customer accounts with Google or email sign-in',
       'Bulk product upload from Excel',
-      '10 days setup, 2 free revisions',
+      '7 days setup, 2 free revisions',
     ];
   }
   return [
@@ -53,8 +53,9 @@ export function customLines(custom: CustomStart): string[] {
 /** Custom's seeded starting prices, for when the API can't be reached. */
 export const CUSTOM_FALLBACK: CustomStart = { monthly_price: 199900, setup_fee: 999900 };
 
-/** What a new client pays at sign-up: the setup fee and the first month together. */
-export const startingPayment = (plan: { setup_fee: number; monthly_price: number }) => plan.setup_fee + plan.monthly_price;
+/** What a new client pays at sign-up: the setup fee and the first month (or year) together. */
+export const startingPayment = (plan: { setup_fee: number; monthly_price: number; yearly_price?: number }, yearly = false) =>
+  plan.setup_fee + (yearly && plan.yearly_price ? plan.yearly_price : plan.monthly_price);
 
 /** "Why choose Pro", from the plans document. */
 export const WHY_PRO = [
@@ -63,5 +64,5 @@ export const WHY_PRO = [
   { title: 'See how your ads do', text: 'Meta Pixel and Google Analytics receive product views, add-to-carts, checkouts and purchases from your store, for your ad reports.' },
   { title: 'You look like a big brand', text: 'Your own domain, your own design from the gallery, and no Ecommee branding.' },
   { title: 'You run offers and keep regulars', text: 'Coupon codes for festival sales like Eid, Onam, Vishu and Christmas, and customer accounts for repeat buyers.' },
-  { title: 'You never outgrow it', text: '500 products and 1,000 orders a month, so a big sale day never stops you.' },
+  { title: 'You never outgrow it', text: '1,000 products and 1,000 orders a month, so a big sale day never stops you.' },
 ];

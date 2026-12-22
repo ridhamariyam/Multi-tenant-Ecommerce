@@ -162,17 +162,16 @@ operator console is not implemented.
   `https://caddy-production-e45f33ac.up.railway.app/health/ready`, Sentry DSN,
   `ALERT_WEBHOOK_URL` (backup failures and job failures post there once set).
 
-## 8. Plans, trial and pausing
+## 8. Plans, unpaid stores and pausing
 
-- Plans, prices and limits: see `docs/platform-architecture.md` §8 (launch catalogue
-  2026-12-08: Basic ₹699, Growth ₹1,499, Pro ₹2,999 a month, yearly = 10 months, ₹500
-  setup fee once; prices final while the plan tax setting is 0%). Operators edit them in
+- Plans, prices and limits: see `docs/platform-architecture.md` §8 (since 22 Dec 2026:
+  Basic ₹699 a month or ₹7,699 a year, Pro ₹1,499 or ₹16,499, ₹500 setup fee once on both; prices final while the plan tax setting is 0%). Operators edit them in
   the Plans tab (a new price creates a new Razorpay plan; existing subscribers keep theirs).
   Plan refunds: 7 days (setup fee not refundable).
-- Every new brand starts on **Basic, 7-day free trial, no payment details**
-  (`platform_settings.trial_days`). Paying during the trial sets Razorpay's first charge
-  to the trial's end.
-- **Paused** = trial over and unpaid, subscription cancelled/ended, or a
+- There is no free trial. A new brand starts on **Basic with nothing paid**: its dashboard
+  is open and its store private, with no deadline, until it pays (or the team makes it live).
+  Paying charges straight away; the paid period starts on the live date.
+- **Paused** = subscription cancelled/ended, or a
   failed renewal unpaid for 7 days. The storefront and every shopper API
   answer "store unavailable" (`app/tenants/resolver.py`); the console shows
   only Plan & billing and Orders. Nothing is deleted; paying reopens at once.

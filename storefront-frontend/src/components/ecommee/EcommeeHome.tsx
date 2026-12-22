@@ -20,10 +20,10 @@ const BASIC_HAS = [
 
 /** How a store gets made, from the plans document. */
 const STEPS = [
-  { title: 'Register', text: 'Create your account and add your products and details.' },
-  { title: 'Choose a plan', text: 'Pay the one-time setup fee. We start building your store, matched to your brand.' },
-  { title: 'Review your store', text: 'In 7 days (10 on Pro) you see the complete working store before paying anything more.' },
-  { title: 'Go live', text: 'Pay the first month and your store goes live within 24 hours, with cash on delivery.' },
+  { title: 'Register', text: 'Register free and add your products and details. Pay when you’re ready.' },
+  { title: 'Choose a plan', text: 'Pay the one-time setup fee and your first month together. We start building your store, matched to your brand.' },
+  { title: 'Review your store', text: 'In 7 days you see the complete working store and ask for changes.' },
+  { title: 'Go live', text: 'Your store goes live within 24 hours, with cash on delivery. Your first month starts that day.' },
 ];
 
 /** The templates on offer. Basic draws Classic; Pro chooses any. */

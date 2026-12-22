@@ -90,17 +90,17 @@ async def test_free_revisions_then_charged_change_requests_reach_the_team(platfo
     assert (await platform.get(f"{ADMIN}/notifications", headers=brand.owner.headers)).status_code == 403
 
 
-async def test_a_pro_store_gets_ten_days_and_two_revisions(platform, make_merchant, make_brand):
+async def test_a_pro_store_gets_seven_days_and_two_revisions(platform, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant("pro-setup@lifecycle.example.com"), "Pro Setup", plan="TRIAL")
     await platform.put(f"{ADMIN}/brands/{brand.id}/plan", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=admin.headers)
-    await _pay(platform, admin, brand, amount=150000, kind="setup_fee", ref="UPI-PRO-SETUP")
+    await _pay(platform, admin, brand, amount=50000, kind="setup_fee", ref="UPI-PRO-SETUP")
 
     data = (await platform.get("/api/v1/brand/lifecycle", headers=brand.headers)).json()["data"]
 
     started = datetime.fromisoformat(data["setup_started_at"])
     assert data["free_revisions"] == 2
-    assert data["setup_deadline"] == str((started + timedelta(hours=5, minutes=30)).date() + timedelta(days=10))
+    assert data["setup_deadline"] == str((started + timedelta(hours=5, minutes=30)).date() + timedelta(days=7))
 
 
 # ----------------------------------------------------------- pause / exempt
@@ -453,7 +453,7 @@ async def test_the_team_gives_one_store_more_products_and_no_other_store_changes
 
     saved = await platform.put(
         f"{ADMIN}/clients/{cam.id}/overrides",
-        json={"billing_exempt": False, "feature_overrides": {"coupons": True}, "limit_overrides": {"products": 100}},
+        json={"billing_exempt": False, "feature_overrides": {"coupons": True}, "limit_overrides": {"products": 150}},
         headers=admin.headers,
     )
     # Saving switches without limit_overrides leaves the limit alone.
@@ -467,8 +467,8 @@ async def test_the_team_gives_one_store_more_products_and_no_other_store_changes
     )
     session.expire_all()
 
-    assert saved.status_code == 200 and saved.json()["data"]["limit_overrides"] == {"products": 100}
-    assert kept.json()["data"]["limit_overrides"] == {"products": 100}
+    assert saved.status_code == 200 and saved.json()["data"]["limit_overrides"] == {"products": 150}
+    assert kept.json()["data"]["limit_overrides"] == {"products": 150}
     assert bad.status_code == 422
-    assert (await get_entitlements(session, cam.id)).limit(Limit.PRODUCTS) == 100
-    assert (await get_entitlements(session, other.id)).limit(Limit.PRODUCTS) == plan_cap != 100
+    assert (await get_entitlements(session, cam.id)).limit(Limit.PRODUCTS) == 150
+    assert (await get_entitlements(session, other.id)).limit(Limit.PRODUCTS) == plan_cap != 150

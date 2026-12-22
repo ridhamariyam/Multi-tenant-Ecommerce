@@ -103,7 +103,7 @@ export default function PlatformConsole() {
         <Route path="/emails" element={<Page title="Emails" hint="Everything Ecommee emailed to clients, newest first. Delivery details are in Resend."><EmailsList /></Page>} />
         <Route path="/inbox" element={<Page title="Inbox" hint="Requests from clients: Razorpay help, domains, changes, missed payments."><InboxTab /></Page>} />
         <Route path="/sales" element={<Page title="Sales" hint="Salespeople and their commission."><SalesTab /></Page>} />
-        <Route path="/plans" element={<Page title="Plans & prices" hint="Prices, limits and features of each plan, trial length and Custom quotes."><PlansTab /></Page>} />
+        <Route path="/plans" element={<Page title="Plans & prices" hint="Prices, limits and features of each plan, plan tax and Custom quotes."><PlansTab /></Page>} />
         <Route path="/domains" element={<Page title="Custom domains" hint="Clients' own web addresses waiting to be checked."><DomainsTab /></Page>} />
         <Route path="/applications" element={<Page title="Sign-ups" hint="Shops that signed up on ecommee.online."><ApplicationsTab /></Page>} />
         <Route path="/partners" element={<Page title="Partners"><PartnersTab /></Page>} />
@@ -398,7 +398,7 @@ export function ClientStoreDialog({ onClose }: { onClose: () => void }) {
     return (
       <Modal title={`${made.brand.brand.name} is set up`} onClose={onClose}>
         <div className="form">
-          {store && <p>Store: <a href={store.url} target="_blank" rel="noreferrer">{store.url.replace(/^https?:\/\//, "")} ↗</a> (on trial until you set the plan below).</p>}
+          {store && <p>Store: <a href={store.url} target="_blank" rel="noreferrer">{store.url.replace(/^https?:\/\//, "")} ↗</a> (private until it is paid for, or you set the plan below).</p>}
           {made.set_password_link ? (
             <>
               <p>
@@ -866,7 +866,7 @@ function TermsFields({ id, form, setForm, features }: { id: string; form: TermsF
   );
 }
 
-/** Plans, platform settings (trial length, plan tax) and per-brand Custom quotes. Every change is audited. */
+/** Plans, platform settings (plan tax) and per-brand Custom quotes. Every change is audited. */
 export function PlansTab() {
   const plans = useApi(() => listPlans(), []);
   const features = useApi(() => listPlanFeatures(), []);
@@ -932,7 +932,7 @@ function SettingsEditor() {
 }
 
 function SettingsForm({ initial }: { initial: PlatformSettings }) {
-  const [form, setForm] = useState({ trial: String(initial.trial_days), tax: String(Number(initial.plan_tax_percent)) });
+  const [form, setForm] = useState({ tax: String(Number(initial.plan_tax_percent)) });
   const action = useAction();
   return (
     <form
@@ -941,19 +941,18 @@ function SettingsForm({ initial }: { initial: PlatformSettings }) {
       onSubmit={async (e) => {
         e.preventDefault();
         await action.run(
-          () => savePlatformSettings({ trial_days: count(form.trial), plan_tax_percent: form.tax.trim() || "0" }),
+          () => savePlatformSettings({ plan_tax_percent: form.tax.trim() || "0" }),
           "Settings saved.",
           "Could not save",
         );
       }}
     >
-      <h3>Trial and tax</h3>
+      <h3>Tax</h3>
       <StatusMessage status={action.status} />
       <div className="platform-plan-grid">
-        <label>Free trial (days)<input inputMode="numeric" value={form.trial} onChange={(e) => setForm({ ...form, trial: e.target.value })} /></label>
         <label>Tax on plan prices (%)<input inputMode="decimal" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })} /></label>
       </div>
-      <p className="muted">0% means plan prices are final and receipts show no tax lines. New brands get the trial length set here.</p>
+      <p className="muted">0% means plan prices are final and receipts show no tax lines. New stores stay private until they are paid for.</p>
       <button className="primary" disabled={action.busy}>Save settings</button>
     </form>
   );

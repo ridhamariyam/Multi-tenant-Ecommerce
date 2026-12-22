@@ -9,7 +9,7 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'When do I pay the monthly plan?',
-    a: 'The first month is paid at sign-up, together with the setup fee, and it starts the day your store goes live, so the days we spend building it are not charged. After that you pay every month (or once a year) in advance.',
+    a: 'The first month (or year) is paid at sign-up, together with the setup fee, and it starts the day your store goes live, so the days we spend building it are not charged. After that you pay every month (or once a year) in advance.',
   },
   {
     q: 'What happens if I miss a monthly payment?',
@@ -21,7 +21,7 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'How much does it cost to move from Basic to Pro?',
-    a: 'Message us on WhatsApp and we move you over. You pay the Pro plan, plus the difference in setup fees (₹1,000).',
+    a: 'You pay the Pro plan. There is no setup charge for moving. Message us on WhatsApp and we move you over.',
   },
   {
     q: 'Are there any other costs?',

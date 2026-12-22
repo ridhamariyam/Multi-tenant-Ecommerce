@@ -498,7 +498,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
     from app.payments import gateway
     from app.stores.models import Store
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
-    from app.subscriptions.service import in_setup, lapsed, pause_date
+    from app.subscriptions.service import in_setup, lapsed, never_paid, pause_date
 
     setup = await service.get_setup(session, tenant.id)
     store = await session.scalar(select(Store).where(Store.tenant_id == tenant.id))
@@ -523,7 +523,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         .where(BrandMember.tenant_id == tenant.id, BrandMember.role == "OWNER", BrandMember.status == "ACTIVE")
     )
     next_payment = None
-    if sub is not None and not sub.billing_exempt and plan.code != "PLATFORM" and not in_setup(sub):
+    if sub is not None and not sub.billing_exempt and plan.code != "PLATFORM" and not in_setup(sub) and not never_paid(sub):
         next_payment = sub.current_period_end
     return ClientRead(
         tenant_id=tenant.id, name=tenant.name, slug=tenant.slug, subdomain=store.subdomain if store else None,

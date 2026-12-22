@@ -19,7 +19,7 @@ import { useFlag } from "../../flags/FlagsContext";
 import "./billing.css";
 
 const STATUS_TEXT: Record<string, string> = {
-  TRIALING: "Free trial",
+  TRIALING: "First payment to come",
   ACTIVE: "Active",
   PAST_DUE: "Payment failed — Razorpay is retrying",
   CANCELLED: "Ended",
@@ -100,9 +100,11 @@ function BillingView({ initial }: { initial: Billing }) {
               ? data.first_month_prepaid
                 ? "In setup: your first month is paid and starts the day your store goes live"
                 : "In setup: the first month is paid after you review your store"
-              : STATUS_TEXT[sub.status] ?? sub.status}
-            {sub.status === "TRIALING" && !paid && !data.in_setup && <> until {date(sub.current_period_end)} ({data.trial_days_left ?? 0} days left) — no payment details needed yet</>}
-            {sub.status === "TRIALING" && paid && <> until {date(sub.current_period_end)} — your first charge is that day</>}
+              : data.not_paid_yet
+                ? "Not paid yet: your store is private until you pay"
+                : sub.status === "TRIALING" && paid
+                  ? `Authorised: first payment on ${date(sub.current_period_end)}`
+                  : STATUS_TEXT[sub.status] ?? sub.status}
             {sub.status === "ACTIVE" && paid && !sub.cancel_at_period_end && <> · renews {date(sub.current_period_end)}</>}
             {sub.cancel_at_period_end && <> · ends {date(sub.current_period_end)}, then your store pauses</>}
           </p>
@@ -141,7 +143,7 @@ function BillingView({ initial }: { initial: Billing }) {
             title="Cancel your subscription?"
             confirmLabel="Cancel subscription"
             message={sub?.status === "TRIALING"
-              ? "Nothing has been charged yet. Your free trial continues until it ends; then your store pauses until you choose a plan."
+              ? "Nothing has been charged yet, and nothing will be. Your store is then private until you pay."
               : "You keep your plan until the end of the period you've paid for. Then your store pauses (shoppers can't see it) until you choose a plan again. Nothing is deleted."}
             onConfirm={async () => {
               const r = await action.run(() => cancelSubscription(), "Subscription cancelled.", "Could not cancel");
@@ -162,7 +164,7 @@ function BillingView({ initial }: { initial: Billing }) {
       {!closed && <div className="billing-plans">
         {data.plans.map((plan) => {
           const isCurrent = plan.code === current?.code;
-          // On the free trial (or paused) the current plan still needs paying for; a period paid by hand
+          // Not paid yet (or paused): the current plan still needs paying for; a period paid by hand
           // opens for renewal a few days before it ends (the API refuses earlier charges too).
           const notDue = !!data.payment_opens_at || (data.in_setup && !!data.first_month_prepaid);
           const payable = !isCurrent || data.paused || (!paid && !notDue);
@@ -210,7 +212,9 @@ function BillingView({ initial }: { initial: Billing }) {
           ? data.first_month_prepaid
             ? "We're building your store. Your first month is paid and starts the day it goes live. "
             : "We're building your store; you pay the first month after you've reviewed it. "
-          : "Every brand starts with a free trial of Basic, no payment details needed; if you choose a plan during the trial, the first charge is on the day the trial ends. "}
+          : data.not_paid_yet
+            ? "Pay when you're ready: your first month starts the day your store goes live. "
+            : ""}
         Each store pays a one-time setup fee once, with its first payment.
         Plans renew until you cancel. Your store always keeps its brandname.ecommee.online address.
       </p>

@@ -34,7 +34,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const due = next ? next.total : price + setup;
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
-  // A period already paid for opens for payment on its due date (a trial may be paid ahead: it starts at the trial's end).
+  // A period already paid for opens for payment on its due date (a store that has not paid yet can pay any time).
   const notDueYet = !data.paused && sub?.status === "ACTIVE"
     && (!!data.payment_opens_at || new Date(sub.current_period_end).getTime() > openedAt);
   // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
@@ -44,7 +44,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   // Cancelled: the store stays open until the paid period ends, then closes.
   const ending = !data.paused && !!sub?.cancel_at_period_end;
   // Anything running and billed can be cancelled here; a store still being built is not billed yet.
-  const canCancel = !!sub && !data.paused && !data.in_setup && !sub.cancel_at_period_end
+  const unpaid = !!data.not_paid_yet;
+  const canCancel = !!sub && !unpaid && !data.paused && !data.in_setup && !sub.cancel_at_period_end
     && (sub.status === "ACTIVE" || sub.status === "TRIALING" || sub.status === "PAST_DUE");
 
   async function cancelPlan() {
@@ -60,7 +61,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   if (data.paused) status = "Your store is paused until you pay";
   else if (ending) status = `Cancelled: your store stays open until ${day(sub!.current_period_end)}, then closes`;
   else if (data.in_setup) status = "In setup: we're building your store";
-  else if (sub?.status === "TRIALING") status = `Free trial until ${day(sub.current_period_end)}`;
+  else if (unpaid) status = "Not paid yet: your store is private until you pay";
+  else if (sub?.status === "TRIALING") status = `First payment on ${day(sub.current_period_end)}`;
   else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
 
   return (
@@ -82,7 +84,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         </div>
       ) : sub && !ending && (
         <div className="basic-billing-due">
-          <span>{data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
+          <span>{unpaid ? "Pay when you're ready" : data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
           {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup fee (non-refundable)</span>}
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}

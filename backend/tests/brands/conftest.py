@@ -68,12 +68,22 @@ async def make_merchant(session: AsyncSession):
     return _make
 
 
+async def open_store(session: AsyncSession, brand: Brand) -> None:
+    """Mark the store published in the database: one already open to shoppers (e.g. from before 22 Dec 2026)."""
+    from sqlalchemy import func, update
+
+    from app.stores.models import Store
+
+    await session.execute(update(Store).where(Store.tenant_id == brand.id).values(published=True, published_at=func.now()))
+    await session.commit()
+
+
 @pytest_asyncio.fixture(loop_scope="session")
 async def make_brand(platform: AsyncClient, session: AsyncSession):
     async def _make(owner: Merchant, name: str, *, plan: str = "PRO", features: tuple[str, ...] = (), **extra) -> Brand:
         """A new brand. Most tests are not about plans, so it gets Pro (active) unless asked.
 
-        plan="TRIAL" keeps what registration gives: the free Basic trial.
+        plan="TRIAL" keeps what registration gives: Basic, nothing paid yet (there is no free trial).
         features: extra features switched on for this store only (feature_overrides),
         e.g. the extras and the parked "not included" features their own tests need.
         """

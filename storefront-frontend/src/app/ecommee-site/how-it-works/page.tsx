@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { freeLabel, rupees } from '@/components/ecommee/contact';
+import { rupees, savingLabel } from '@/components/ecommee/contact';
 import { siteLinks } from '@/components/ecommee/site/data';
 import { Parcel } from '@/components/ecommee/site/Illustrations';
 import { pageMeta } from '@/components/ecommee/site/meta';
@@ -20,7 +20,7 @@ export const metadata = pageMeta({
 /** The steps, with the prices the API sells at (the plans document's numbers when it can't be reached). */
 function steps(plans: PublicPlan[], custom: CustomStart) {
   const basic = plans.find(p => p.code === 'BASIC') ?? { setup_fee: 50000, monthly_price: 69900 };
-  const pro = plans.find(p => p.code === 'PRO') ?? { setup_fee: 150000, monthly_price: 149900 };
+  const pro = plans.find(p => p.code === 'PRO') ?? { setup_fee: 50000, monthly_price: 149900 };
   const start = (p: { setup_fee: number; monthly_price: number }) =>
     `${rupees(startingPayment(p))} (${rupees(p.setup_fee)} setup + ${rupees(p.monthly_price)} first month)`;
   return [
@@ -31,7 +31,7 @@ function steps(plans: PublicPlan[], custom: CustomStart) {
       meta: 'Setup fee + first month',
     },
     { title: 'Send us your material', text: 'Your logo, brand colours, product photos, product names, prices, sizes and business details. You can also add products yourself.' },
-    { title: 'We build your store', text: 'We match the design to your brand and improve weak product photos.', meta: '7 days on Basic, 10 days on Pro' },
+    { title: 'We build your store', text: 'We match the design to your brand and improve weak product photos.', meta: '7 days on Basic and Pro' },
     { title: 'Review your store', text: 'On the last setup day you see the complete working store and your dashboard.' },
     { title: 'Ask for changes', text: 'One free round of changes on Basic, two on Pro and Custom. More changes are quoted before we make them.' },
     { title: 'Go live within 24 hours', text: 'Your store opens with cash on delivery, ready to share on Instagram and WhatsApp. Your first month starts that day.' },
@@ -46,14 +46,17 @@ function costs(plans: PublicPlan[], custom: CustomStart) {
   const plan = (code: string) => plans.find(p => p.code === code);
   const basic = plan('BASIC');
   const pro = plan('PRO');
-  const money = (p: PublicPlan | undefined, key: 'setup_fee' | 'monthly_price' | 'yearly_price', fallback: string) =>
+  const money = (p: PublicPlan | undefined, key: 'setup_fee' | 'monthly_price', fallback: string) =>
     p ? rupees(p[key]) : fallback;
-  const free = basic ? freeLabel(basic) : '';
+  const yearly = (p: PublicPlan | undefined, name: string, price: string, saving: string) => {
+    const saved = p ? savingLabel(p) : saving;
+    return `${p ? rupees(p.yearly_price) : price} ${name}${saved ? ` (${saved.toLowerCase()})` : ''}`;
+  };
   return [
-    { item: 'Setup fee', amount: `${money(basic, 'setup_fee', '₹500')} Basic, ${money(pro, 'setup_fee', '₹1,500')} Pro, from ${rupees(custom.setup_fee)} Custom`, when: 'At sign-up, with the first month. Not refundable.' },
+    { item: 'Setup fee', amount: `${money(basic, 'setup_fee', '₹500')} Basic, ${money(pro, 'setup_fee', '₹500')} Pro, from ${rupees(custom.setup_fee)} Custom`, when: 'At sign-up, with the first month. Not refundable.' },
     { item: 'First month', amount: `${money(basic, 'monthly_price', '₹699')} Basic, ${money(pro, 'monthly_price', '₹1,499')} Pro, from ${rupees(custom.monthly_price)} Custom`, when: 'At sign-up, with the setup fee. It starts the day your store goes live.' },
     { item: 'Monthly plan', amount: 'Same as the first month', when: 'Every month, in advance.' },
-    { item: `Yearly plan (instead of monthly${free ? `, ${free}` : ''})`, amount: `${money(basic, 'yearly_price', '₹6,990')} Basic, ${money(pro, 'yearly_price', '₹14,990')} Pro`, when: 'Once a year, in advance.' },
+    { item: 'Yearly plan (instead of monthly)', amount: `${yearly(basic, 'Basic', '₹7,699', 'Save ₹689 a year')}, ${yearly(pro, 'Pro', '₹16,499', 'Save ₹1,489 a year')}`, when: 'Once a year, in advance.' },
     { item: 'Changes after your free revisions', amount: 'Quoted per request', when: 'Before the change is made.' },
     { item: 'Your own domain (Pro and Custom)', amount: 'The domain’s own yearly cost', when: 'Paid by you; we set it up.' },
     { item: 'Razorpay fees', amount: 'Razorpay’s own fee on each online payment', when: 'Taken by Razorpay.' },
@@ -67,7 +70,7 @@ export default async function HowItWorksPage() {
     <>
       <PageHead
         title="From first call to a live store in about 8 days"
-        lead="About 8 days on Basic and 11 on Pro. You pay the setup fee and your first month to start, and the month begins the day your store goes live."
+        lead="About 8 days on Basic and Pro. You pay the setup fee and your first month to start, and the month begins the day your store goes live."
         path="/how-it-works"
         crumb="How it works"
       />

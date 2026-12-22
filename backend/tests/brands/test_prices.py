@@ -1,5 +1,5 @@
-"""Prices from 19 Dec 2026: Basic ₹699 + ₹500 setup (₹1,199 to start), Pro ₹1,499 + ₹1,500 setup
-(₹2,999), Custom from ₹1,999 + ₹9,999 setup (₹11,998). Yearly is 11 months (one month free); the
+"""Prices from 22 Dec 2026: Basic ₹699 + ₹500 setup (₹1,199 to start), Pro ₹1,499 + ₹500 setup
+(₹1,999), Custom from ₹1,999 + ₹9,999 setup (₹11,998). Yearly saves ₹689 / ₹1,489; the
 December 2026 offer and its scheduler job are gone."""
 
 from __future__ import annotations
@@ -24,15 +24,15 @@ async def test_the_public_price_list(platform, session):
     pro = (await _plans(session))["PRO"]
 
     assert list(plans) == ["BASIC", "PRO"]  # Basic and Pro on sale (f3a5b7c9d1e3)
-    assert (plans["BASIC"]["monthly_price"], plans["BASIC"]["yearly_price"], plans["BASIC"]["setup_fee"]) == (69900, 768900, 50000)
-    assert (pro.monthly_price, pro.yearly_price, pro.setup_fee, pro.is_public) == (149900, 1648900, 150000, True)
+    assert (plans["BASIC"]["monthly_price"], plans["BASIC"]["yearly_price"], plans["BASIC"]["setup_fee"]) == (69900, 769900, 50000)
+    assert (pro.monthly_price, pro.yearly_price, pro.setup_fee, pro.is_public) == (149900, 1649900, 50000, True)
 
 
 async def test_what_a_new_client_pays_to_start(session):
     plans = await _plans(session)
 
     starts = {code: p.setup_fee + p.monthly_price for code, p in plans.items()}
-    assert starts == {"BASIC": 119900, "PRO": 299900, "CUSTOM": 1199800}
+    assert starts == {"BASIC": 119900, "PRO": 199900, "CUSTOM": 1199800}
 
 
 async def test_custom_starting_prices_are_public(platform, session):

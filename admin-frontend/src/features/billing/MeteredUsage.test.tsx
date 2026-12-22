@@ -56,12 +56,12 @@ describe("usage bars", () => {
     expect(onBuy).toHaveBeenCalledWith(PACKS[0]);
   });
 
-  it("offers no packs on a free trial, which has no messages or images", () => {
+  it("offers no packs before the first payment, when there are no messages or images", () => {
     const trial = billing([0, 0], [0, 0]);
     trial.subscription = { ...trial.subscription!, status: "TRIALING" };
     render(<MeteredUsage data={trial} busy={false} onBuy={() => undefined} />);
 
-    expect(screen.getByText(/free trial includes no messages or AI images/)).toBeInTheDocument();
+    expect(screen.getByText("Messages and AI images start with a paid plan.")).toBeInTheDocument();
     for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
   });
 });

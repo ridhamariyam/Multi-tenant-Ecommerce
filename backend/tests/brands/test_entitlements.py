@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.lifecycle.service import went_live
 from app.subscriptions.constants import (
     ALL_FEATURES,
     BASIC_FEATURES,
@@ -21,6 +22,7 @@ from app.subscriptions.constants import (
 )
 from app.subscriptions.models import CustomPlanTerms
 from app.subscriptions.service import SubscriptionService
+from tests.brands.conftest import open_store
 
 PERIOD = "start_date=2026-11-01&end_date=2026-11-30"
 
@@ -100,10 +102,10 @@ def test_the_plan_numbers_match_the_document():
 
     plans = {p["code"]: p for p in DEFAULT_PLANS}
     keys = ("monthly_price", "yearly_price", "setup_fee", "product_limit", "photo_limit", "monthly_order_limit", "staff_limit")
-    assert {k: plans["BASIC"][k] for k in keys} == dict(zip(keys, (69900, 768900, 50000, 50, 3, 100, 1)))
-    assert {k: plans["PRO"][k] for k in keys} == dict(zip(keys, (149900, 1648900, 150000, 500, 6, 1000, 2)))
+    assert {k: plans["BASIC"][k] for k in keys} == dict(zip(keys, (69900, 769900, 50000, 100, 3, 100, 1)))
+    assert {k: plans["PRO"][k] for k in keys} == dict(zip(keys, (149900, 1649900, 50000, 1000, 6, 1000, 2)))
     assert (plans["CUSTOM"]["monthly_price"], plans["CUSTOM"]["setup_fee"]) == (199900, 999900)  # "from" prices
-    assert PLAN_SETUP_DAYS["BASIC"] == 7 and PLAN_SETUP_DAYS["PRO"] == 10
+    assert PLAN_SETUP_DAYS["BASIC"] == 7 and PLAN_SETUP_DAYS["PRO"] == 7
     assert PLAN_FREE_REVISIONS == {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 
 
@@ -159,7 +161,10 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
     headers = dict(brand.headers)
     if feature in (Feature.PHONE_OTP, Feature.CUSTOMER_ACCOUNTS):
         # Shoppers sign in on the store's own host, without a brand token.
-        await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
+        await open_store(session, brand)
+        if plan == "TRIAL":  # shoppers can't reach an unpaid store unless the team opened it
+            await went_live(session, brand.id)
+            await session.commit()
         headers = {"Host": f"{brand.subdomain}.localhost"}
     if feature is Feature.PHONE_OTP:
         body = {"access_token": msg91.token_for("+919811122233")}

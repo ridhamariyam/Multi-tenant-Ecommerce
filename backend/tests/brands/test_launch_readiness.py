@@ -192,7 +192,7 @@ async def test_a_second_paid_order_is_kept_as_a_duplicate_not_charged_twice(plat
     assert dup.status_code == 409 and dup.json()["error"]["code"] == "DUPLICATE_PAYMENT"
     assert dup_again.status_code == 200
     payments = await _payments(session, brand.id)
-    assert [(p.plan_code, p.amount, p.setup_fee_amount) for p in payments] == [("PRO", 299900, 150000)]
+    assert [(p.plan_code, p.amount, p.setup_fee_amount) for p in payments] == [("PRO", 199900, 50000)]
     rows = {o.razorpay_order_id: o for o in await _orders(session, brand.id)}
     assert rows[pro].status == "PAID" and rows[basic].status == "DUPLICATE"
     assert rows[basic].razorpay_payment_id == "pay_basic" and rows[basic].resolved_at is None
@@ -214,7 +214,7 @@ async def test_the_team_lists_and_settles_duplicate_payments(platform, session, 
     await platform.post(f"{FEE}/confirm", json=_signed(b, "pay_b"), headers=brand.headers)
 
     listed = (await platform.get(f"{ADMIN}/billing/duplicate-payments", headers=admin.headers)).json()["data"]
-    assert [(d["razorpay_payment_id"], d["amount"]) for d in listed] == [("pay_b", 299900)]
+    assert [(d["razorpay_payment_id"], d["amount"]) for d in listed] == [("pay_b", 199900)]
     no_ref = await platform.post(f"{ADMIN}/billing/duplicate-payments/{listed[0]['id']}/resolve", json={"resolution": "refunded"}, headers=admin.headers)
     done = await platform.post(
         f"{ADMIN}/billing/duplicate-payments/{listed[0]['id']}/resolve",
@@ -297,7 +297,7 @@ async def test_the_webhook_records_a_sign_up_payment_without_notes(platform, ses
     assert captured.json()["data"]["result"] == "applied", captured.text
     assert paid.json()["data"]["result"] == "ignored"  # already recorded from the first event
     payments = await _payments(session, brand.id)
-    assert [(p.plan_code, p.amount, p.reference) for p in payments] == [("PRO", 299900, "pay_nonotes")]
+    assert [(p.plan_code, p.amount, p.reference) for p in payments] == [("PRO", 199900, "pay_nonotes")]
     assert in_setup(await _sub(session, brand.id))
 
 
@@ -357,7 +357,7 @@ async def test_reconcile_records_a_payment_nobody_reported(platform, session, ma
 # ---------------------------------------------- 2. the prepaid month, then no early charge
 
 
-@pytest.mark.parametrize("plan_code,total", [("BASIC", 119900), ("PRO", 299900)])
+@pytest.mark.parametrize("plan_code,total", [("BASIC", 119900), ("PRO", 199900)])
 async def test_the_first_month_starts_at_go_live_and_nothing_is_due_after(plan_code, total, platform, session, make_merchant, make_brand, rzp):
     brand = await _brand(session, make_merchant, make_brand, f"Golive{plan_code}")
     order_id = (await platform.post(f"{FEE}/checkout", json={"plan_code": plan_code}, headers=brand.headers)).json()["data"]["order_id"]

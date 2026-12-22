@@ -35,12 +35,14 @@ async def _sum(session: AsyncSession, partner_id: uuid.UUID, *where) -> int:
 
 
 def _plan_status(sub) -> str:
-    from app.subscriptions.service import in_setup, lapsed
+    from app.subscriptions.service import in_setup, lapsed, never_paid
 
     if sub is None:
         return "unknown"
     if in_setup(sub):
         return "in setup"
+    if never_paid(sub):
+        return "not paid yet"
     if lapsed(sub):
         return "paused"
     if sub.cancel_at_period_end:

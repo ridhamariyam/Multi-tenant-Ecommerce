@@ -28,7 +28,7 @@ export default async function PricingPage() {
       <JsonLd data={[softwareJsonLd(plans), faqJsonLd(PRICING_FAQ)]} />
       <PageHead
         title="Simple plans. No commission on your sales."
-        lead="Pay the one-time setup fee and your first month to start. We build your store, and your month starts the day it goes live. Then pay monthly or yearly. That is the whole deal."
+        lead="Register free. Pay when you’re ready: the one-time setup fee and your first month together. We build your store, and your month starts the day it goes live. Then pay monthly or yearly. That is the whole deal."
         path="/pricing"
         crumb="Pricing"
       />
@@ -49,8 +49,8 @@ export default async function PricingPage() {
               Setup fees and setup time
             </h2>
             <p className={s.lead}>
-              The setup fee is paid once, before we start building. It is not refunded. You pay the first month only after
-              you have seen your store working.{' '}
+              The setup fee is paid once, together with your first month (or year), before we start building. The setup fee is
+              not refunded. Your month starts the day your store goes live.{' '}
               <Link href="/how-it-works" className={s.textLink}>
                 How setup works
               </Link>
@@ -76,8 +76,8 @@ export default async function PricingPage() {
                 </tr>
                 <tr>
                   <th scope="row">Pro</th>
-                  <td>{pro ? rupees(pro.setup_fee) : '₹1,500'}</td>
-                  <td>10 days</td>
+                  <td>{pro ? rupees(pro.setup_fee) : '₹500'}</td>
+                  <td>7 days</td>
                   <td>2 rounds</td>
                 </tr>
                 <tr>

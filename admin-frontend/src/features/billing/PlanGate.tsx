@@ -53,8 +53,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * Merchant mode only: a trial countdown on every screen and, when the brand
- * is paused (trial over and unpaid, or subscription ended), a "choose a plan"
+ * Merchant mode only: a line on every screen while nothing is paid yet and, when
+ * the brand is paused (unpaid too long, or subscription ended), a "choose a plan"
  * screen in place of everything except billing and orders. The server is the
  * authority (the storefront is closed there); this only explains it.
  */
@@ -63,24 +63,22 @@ export default function PlanGate({ children }: { children: ReactNode }) {
   const { billing } = usePlanState();
   const open = OPEN_WHEN_PAUSED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const inSetup = Boolean(billing?.in_setup);
-  const trialing = !inSetup && billing?.subscription?.status === "TRIALING" && billing.subscription.billing_provider === "manual";
 
   return (
     <>
       {/* Home shows the store's stage in its own line; the banner would say it twice there. */}
       {billing && !billing.paused && inSetup && pathname !== "/" && (
         <div className="plan-banner" role="status">
-          <span>Your store is being set up. You&apos;ll review it before paying the first month.</span>
+          <span>
+            {billing.first_month_prepaid
+              ? "Your store is being set up. Your first month is paid and starts the day it goes live."
+              : "Your store is being set up. You'll review it before paying the first month."}
+          </span>
         </div>
       )}
-      {billing && !billing.paused && trialing && billing.trial_days_left !== null && (
+      {billing && !billing.paused && billing.not_paid_yet && (
         <div className="plan-banner" role="status">
-          <span>
-            {billing.trial_days_left === 0
-              ? "Your free trial ends today."
-              : `${billing.trial_days_left} ${billing.trial_days_left === 1 ? "day" : "days"} left in your free trial.`}{" "}
-            After that your store pauses until you choose a plan.
-          </span>
+          <span>Your store is private until you choose a plan and pay. Pay when you&apos;re ready.</span>
           {pathname !== "/billing" && <Link className="btn primary" to="/billing">Choose a plan</Link>}
         </div>
       )}
@@ -116,7 +114,7 @@ export default function PlanGate({ children }: { children: ReactNode }) {
           <Link className="btn primary" to="/billing">Choose a plan</Link>
         </div>
       )}
-      {billing?.paused && !billing.paused_by_team && !open ? <Paywall billing={billing} /> : children}
+      {billing?.paused && !billing.paused_by_team && !open ? <Paywall /> : children}
     </>
   );
 }
@@ -128,13 +126,12 @@ function nearLimit(billing: Billing) {
   return orders;
 }
 
-function Paywall({ billing }: { billing: Billing }) {
-  const ended = billing.subscription?.status === "TRIALING" ? "Your free trial has ended." : "Your subscription has ended.";
+function Paywall() {
   return (
     <section className="panel plan-paywall" aria-labelledby="paywall-title">
       <h2 id="paywall-title">Choose a plan to reopen your store</h2>
       <p>
-        {ended} Your store is paused, so shoppers can't see it or place orders. Nothing has been deleted: your
+        Your plan has ended. Your store is paused, so shoppers can't see it or place orders. Nothing has been deleted: your
         products, orders and settings are all here and come back the moment you pay.
       </p>
       <p className="muted">You can still open Orders to fulfil orders you already have.</p>

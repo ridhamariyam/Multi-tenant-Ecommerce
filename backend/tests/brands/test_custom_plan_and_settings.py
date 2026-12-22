@@ -1,4 +1,4 @@
-"""Operators: the Custom plan per brand, plan editing, trial length and plan tax. All audited."""
+"""Operators: the Custom plan per brand, plan editing and plan tax. All audited."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ async def test_editing_a_plan_is_audited(platform, session, make_merchant):
     assert event.entity_id == "GROWTH" and event.changes == {"monthly_message_quota": {"from": 0, "to": 1500}}
 
 
-async def test_the_trial_length_and_plan_tax_are_platform_settings(platform, session, make_merchant, make_brand):
+async def test_the_plan_tax_is_a_platform_setting_and_there_is_no_trial(platform, session, make_merchant, make_brand):
     admin = await make_merchant("ops4@platform.example.com", platform_admin=True)
     defaults = (await platform.get(f"{ADMIN}/settings", headers=admin.headers)).json()["data"]
 
@@ -93,6 +93,6 @@ async def test_the_trial_length_and_plan_tax_are_platform_settings(platform, ses
 
     assert defaults == {"trial_days": 7, "plan_tax_percent": "0.00", "default_commission": 15000}
     assert saved.status_code == 200
-    assert billing["trial_days_left"] == 10
+    assert (billing["trial_days_left"], billing["not_paid_yet"]) == (None, True)
     event = await session.scalar(select(PlatformAuditEvent).where(PlatformAuditEvent.action == "settings.updated"))
     assert event.changes["trial_days"] == {"from": 7, "to": 10}

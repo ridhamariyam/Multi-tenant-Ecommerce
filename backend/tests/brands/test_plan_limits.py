@@ -23,7 +23,7 @@ from tests.brands.conftest import create_look, create_product, create_sellable_p
 PRODUCTS = "/api/v1/catalogue/products"
 
 # The plans document: products 50 / 500, staff logins 1 / 2; Custom is set per client.
-PRODUCT_LIMITS = {"BASIC": 50, "PRO": 500, "CUSTOM": 7}
+PRODUCT_LIMITS = {"BASIC": 100, "PRO": 1000, "CUSTOM": 7}
 STAFF_LIMITS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 LOOK_LIMITS = {"CUSTOM": 3}  # lookbooks are an extra, for Custom clients only
 
@@ -191,7 +191,7 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     brand = await _brand("CUSTOM", session, make_merchant, make_brand, "downgrade")
     await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
     product = await _fill_looks(platform, session, brand, 4)  # Filler 0 (oldest) .. Filler 3 (newest)
-    await _fill_products(session, brand.id, 80)  # over Basic's 50
+    await _fill_products(session, brand.id, 120)  # over Basic's 100
     domain = (await platform.post("/api/v1/brand/domains", json={"domain": "shop.downgrade.example"}, headers=brand.headers)).json()["data"]
     from app.tenants.models import TenantDomain
 
@@ -205,7 +205,7 @@ async def test_a_downgrade_keeps_data_hides_the_newest_extra_looks_and_locks_fea
     assert published == []  # Basic has no lookbooks: every look went back to draft, nothing deleted
     assert len((await session.scalars(select(Look).where(Look.tenant_id == brand.id))).all()) == 5
     products = (await platform.get(f"{PRODUCTS}?page_size=1", headers=brand.headers)).json()
-    assert products["meta"]["total_items"] >= 81  # every product kept
+    assert products["meta"]["total_items"] >= 121  # every product kept
     assert (await _add_product(platform, brand, "New after downgrade")).status_code == 403
     assert (await platform.get("/api/v1/admin/shipping/provider/account", headers=brand.headers)).status_code == 403
     assert (await platform.get("/api/v1/admin/marketing/campaigns", headers=brand.headers)).status_code == 403

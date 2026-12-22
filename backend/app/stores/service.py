@@ -41,20 +41,30 @@ AWAITING_REVIEW_REASONS = {
 }
 
 
+UNPAID_REASON = "Choose a plan and pay in Plan & billing first. Your store stays private until then."
+
+
 async def publish_blocked(session: AsyncSession, store: Store) -> str | None:
     """Why the owner may not publish, or None.
 
     A brand that signed up on ecommee.online goes live the first time only
     through the platform team's Make live (onboarding admin_router.make_live).
-    Brands the team set up (no sign-up row) and stores already live once
-    publish and unpublish freely.
+    A store nothing was paid for stays private until its owner pays. Other brands
+    the team set up (no sign-up row) and stores already live once publish and
+    unpublish freely.
     """
     if store.published_at is not None:
         return None
     from app.onboarding.models import StoreApplication
 
     status = await session.scalar(select(StoreApplication.status).where(StoreApplication.tenant_id == store.tenant_id))
-    return AWAITING_REVIEW_REASONS.get(status) if status else None
+    if status and status in AWAITING_REVIEW_REASONS:
+        return AWAITING_REVIEW_REASONS[status]
+    from app.subscriptions.models import BrandSubscription
+    from app.subscriptions.service import never_paid
+
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == store.tenant_id))
+    return UNPAID_REASON if never_paid(sub) else None
 
 
 def store_read(store: Store, *, blocked: str | None = None) -> StoreRead:

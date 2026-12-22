@@ -121,7 +121,7 @@ async def checklist(session: AsyncSession, tenant: Tenant) -> list[SetupItem]:
         SetupItem("plan", "Plan", "Plan paid",
                   ("Your first month is paid. It starts when your store goes live." if prepaid
                    else "Your first month is paid after you review your finished store.")
-                  if in_setup(sub) else "Choose Basic or Pro before the free trial ends, or your store pauses.",
+                  if in_setup(sub) else "Choose Basic or Pro and pay when you're ready. Your store stays private until then.",
                   paid or comped or prepaid, True, "/billing"),
         SetupItem("publish", "Store", "Store published",
                   "Make the storefront public once the items above are done.",

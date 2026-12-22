@@ -20,7 +20,7 @@ export default function MeteredUsage({
       <h3 id="billing-metered-title">This month's usage</h3>
       {trialing && (
         <p className="muted">
-          {data.in_setup ? "Messages and AI images start once your first month is paid." : "A free trial includes no messages or AI images. They start with a paid plan."}
+          {data.in_setup ? "Messages and AI images start once your first month is paid." : "Messages and AI images start with a paid plan."}
         </p>
       )}
       {metered.map((l) => (

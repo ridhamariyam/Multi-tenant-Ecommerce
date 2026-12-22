@@ -275,7 +275,7 @@ async def test_operators_see_usage_per_brand(platform, session, make_merchant, m
     assert (await platform.get("/api/v1/platform/admin/usage", headers=brand.owner.headers)).status_code == 403
 
 
-async def test_the_usage_table_never_calls_a_store_in_setup_a_trial(platform, session, make_merchant, make_brand):
+async def test_the_usage_table_never_calls_any_store_a_trial(platform, session, make_merchant, make_brand):
     from datetime import datetime, timedelta, timezone
 
     from app.subscriptions.models import BrandSubscription
@@ -293,7 +293,7 @@ async def test_the_usage_table_never_calls_a_store_in_setup_a_trial(platform, se
     rows = {r["brand_id"]: r for r in (await platform.get("/api/v1/platform/admin/usage", headers=admin.headers)).json()["data"]}
 
     assert rows[str(building.id)]["stage"] == "in setup"
-    assert rows[str(trial.id)]["stage"] == "trial"
+    assert rows[str(trial.id)]["stage"] == "not paid yet"
     assert rows[str(demo.id)]["stage"] == "exempt"
 
 

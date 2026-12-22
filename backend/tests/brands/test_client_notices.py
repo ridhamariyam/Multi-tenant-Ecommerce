@@ -1,4 +1,4 @@
-"""Ecommee -> client account emails: welcome, payment received, trial / renewal / overdue, products used up."""
+"""Ecommee -> client account emails: welcome, payment received, renewal / overdue, products used up."""
 
 from __future__ import annotations
 
@@ -55,21 +55,6 @@ async def test_a_recorded_payment_sends_a_receipt_email(platform, session, make_
     assert "₹1,199.00" in row.text_body and "Basic" in row.text_body
 
 
-async def test_trial_ending_is_sent_at_three_days_and_one_day(session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("owner@trial.example.com"), "Trial Co", plan="TRIAL")
-    now = datetime.now(timezone.utc)
-    sub = await _sub(session, brand)
-    sub.current_period_end = now + timedelta(days=2, hours=12)
-    await session.commit()
-
-    await queue_account_notices(session, now=now)
-    await queue_account_notices(session, now=now + timedelta(hours=1))  # same window: no repeat
-    assert len(await _emails(session, "trial-ending")) == 1
-    await queue_account_notices(session, now=now + timedelta(days=2))
-    rows = await _emails(session, "trial-ending")
-    assert len(rows) == 2 and any("1 day left" in r.subject for r in rows)
-
-
 async def test_a_manual_plan_gets_a_payment_due_email_with_the_amount(session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("owner@renew.example.com"), "Renew Co", plan="BASIC")
     now = datetime.now(timezone.utc)
@@ -122,27 +107,14 @@ async def test_products_used_up_warns_at_80_and_100_percent(platform, session, m
 
 
 async def test_the_demo_owner_never_gets_mail(session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("demo-owner@ecomme.invalid"), "Demo Co", plan="TRIAL")
+    brand = await make_brand(await make_merchant("demo-owner@ecomme.invalid"), "Demo Co", plan="BASIC")
     sub = await _sub(session, brand)
     sub.current_period_end = datetime.now(timezone.utc) + timedelta(days=1)
     await session.commit()
 
     await queue_account_notices(session)
 
-    assert not await _emails(session, "trial-ending")
-
-
-async def test_an_unpaid_trial_that_ended_says_the_store_is_paused(session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("owner@ended.example.com"), "Ended Co", plan="TRIAL")
-    now = datetime.now(timezone.utc)
-    sub = await _sub(session, brand)
-    sub.current_period_start, sub.current_period_end = now - timedelta(days=8), now - timedelta(hours=3)
-    await session.commit()
-
-    await queue_account_notices(session, now=now)
-
-    (row,) = await _emails(session, "payment-overdue")
-    assert row.subject == "Ended Co's free trial has ended" and "paused" in row.text_body
+    assert not await _emails(session, "renewal-due")
 
 
 async def test_a_plan_set_by_hand_gets_a_payment_due_email(session, make_merchant, make_brand):
@@ -245,22 +217,6 @@ async def test_a_store_in_setup_gets_no_trial_emails_before_or_after_its_date(se
     rows = (await session.scalars(select(OutboxEmail).where(OutboxEmail.to_address == "owner@setup.example.com"))).all()
     assert [r for r in rows if r.kind in ("trial-ending", "payment-overdue", "renewal-due")] == []
     assert not any("trial" in (r.subject + r.text_body).lower() for r in rows)
-
-
-async def test_a_self_registered_trial_without_a_setup_fee_still_gets_trial_emails(session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("owner@selfreg.example.com"), "Selfreg Co", plan="TRIAL")
-    sub = await _sub(session, brand)
-    assert sub.setup_fee_paid_at is None
-    now = datetime.now(timezone.utc)
-    sub.current_period_end = now + timedelta(days=2, hours=12)
-    await session.commit()
-
-    await queue_account_notices(session, now=now)
-    await queue_account_notices(session, now=now + timedelta(days=3))
-
-    assert len(await _emails(session, "trial-ending", "owner@selfreg.example.com")) == 1
-    (ended,) = await _emails(session, "payment-overdue", "owner@selfreg.example.com")
-    assert "free trial has ended" in ended.subject and "paused" in ended.text_body
 
 
 async def test_moving_a_store_to_review_emails_the_owner_to_review_and_pay(platform, session, make_merchant, make_brand):

@@ -38,7 +38,7 @@ export default function TermsPage() {
 
       <h2>3. Setup and changes</h2>
       <ul>
-        <li>Setup takes about 7 days on Basic and 10 days on Pro from when we have everything we need from you (logo, photos, product details).</li>
+        <li>Setup takes about 7 days on Basic and Pro from when we have everything we need from you (logo, photos, product details).</li>
         <li>Free revisions during setup: one round on Basic, two on Pro and Custom. Further changes are quoted before we make them and paid before work starts.</li>
         <li>Each plan includes only the features listed for it. Anything outside the plan is a Custom project.</li>
       </ul>

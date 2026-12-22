@@ -114,6 +114,7 @@ describe("Start your store", () => {
     show("/start");
     expect(await screen.findByRole("heading", { name: "You" })).toBeInTheDocument();
     expect(screen.getByText("Step 1 of 6")).toBeInTheDocument();
+    expect(screen.getByText(/Register free\. Pay when you're ready\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(screen.getByText("Enter your name.")).toBeInTheDocument();
     expect(screen.getByText("Enter your WhatsApp number.")).toBeInTheDocument();
@@ -195,7 +196,7 @@ describe("Start your store", () => {
     await userEvent.click(basic);
     expect(screen.getByText("₹1,199", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText(/₹500 one-time setup \+ ₹699 first month, which starts the day your store goes live\. Then ₹699\/month/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Yearly (save ₹1,398 a year)" }));
     expect(screen.getByText("₹7,490", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText(/₹500 one-time setup \+ ₹6,990 first year/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Pro ₹16,990\/year/ })).toBeInTheDocument();

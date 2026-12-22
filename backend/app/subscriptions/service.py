@@ -1,6 +1,6 @@
 """Plans, a brand's subscription, plan limits and the monthly AI allowance.
 
-Every new brand starts on Basic with a free trial (no payment details).
+Every new brand starts on Basic, unpaid: its dashboard is open and its store private.
 Brands pay through Razorpay Subscriptions (app.subscriptions.billing); the
 platform team can also set a plan by hand (billing_provider = "manual").
 A lapsed subscription (trial over and unpaid, cancelled, or unpaid past the
@@ -81,9 +81,9 @@ async def with_plan_tax(session: AsyncSession, price: int) -> tuple[int, int]:
 
 
 async def start_trial(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
-    """A new brand's subscription: Basic, free for the platform's trial days, no payment details.
+    """A new brand's subscription: Basic, nothing paid yet (see never_paid). There is no free trial.
 
-    Added to the caller's transaction. The trial is used up once given.
+    Added to the caller's transaction. The row still needs a period, which nothing reads until it pays.
     """
     plan = await plan_by_code(session, NEW_BRAND_PLAN)
     trial_days = (await entitlements.platform_settings(session)).trial_days
@@ -171,6 +171,21 @@ class SubscriptionService:
         )
         return row is not None and lapsed(row)
 
+    async def closed_to_shoppers(self) -> bool:
+        """Whether shoppers are turned away: paused, or never paid for (unless the team made it live)."""
+        row = await self.session.scalar(
+            select(BrandSubscription).where(BrandSubscription.tenant_id == self.tenant_id)
+        )
+        if row is None:
+            return False
+        if lapsed(row):
+            return True
+        if not never_paid(row):
+            return False
+        from app.lifecycle.go_live import is_live
+
+        return not await is_live(self.session, self.tenant_id)
+
     async def require_feature(self, feature: Feature) -> None:
         await entitlements.require_feature(self.session, self.tenant_id, feature)
 
@@ -218,13 +233,28 @@ def in_setup(subscription: BrandSubscription | None) -> bool:
 
     It is not on a free trial (Ecommee gives no free months): the first month is
     paid after the client reviews the finished store. It never pauses by itself.
-    A self-registered store that has not paid a setup fee is still on its trial.
+    A store that has not paid a setup fee either is never_paid.
     """
     return (
         subscription is not None
         and subscription.status == SubscriptionStatus.TRIALING.value
         and subscription.billing_provider == "manual"
         and subscription.setup_fee_paid_at is not None
+    )
+
+
+def never_paid(subscription: BrandSubscription | None) -> bool:
+    """Registered, and nothing paid yet. There is no free trial and no deadline.
+
+    The dashboard stays open; shoppers can't see the store until it is paid for
+    and live, or the team makes it live unpaid (SubscriptionService.closed_to_shoppers).
+    """
+    return (
+        subscription is not None
+        and subscription.status == SubscriptionStatus.TRIALING.value
+        and subscription.billing_provider == "manual"
+        and subscription.setup_fee_paid_at is None
+        and not getattr(subscription, "billing_exempt", False)
     )
 
 
@@ -239,14 +269,14 @@ def pause_date(subscription: BrandSubscription) -> datetime | None:
 
     if getattr(subscription, "billing_exempt", False) or getattr(subscription, "never_auto_pause", False):
         return None
-    if in_setup(subscription):
+    if in_setup(subscription) or never_paid(subscription):
         return None
     grace = timedelta(days=PAST_DUE_GRACE_DAYS)
     end, provider = subscription.current_period_end, subscription.billing_provider
     if subscription.status == SubscriptionStatus.PAST_DUE.value:
         date = (subscription.past_due_since or end) + grace
     elif subscription.status == SubscriptionStatus.TRIALING.value:
-        # Razorpay: paid for during the trial and charged at its end; allow for retries.
+        # Authorised with Razorpay, first charge at the period's end; allow for retries.
         date = end + grace if provider == "razorpay" else end
     elif subscription.status == SubscriptionStatus.ACTIVE.value and provider == "razorpay":
         # A paid period that ended with no renewal reported (webhook lost or charge never made).
@@ -260,7 +290,7 @@ def pause_date(subscription: BrandSubscription) -> datetime | None:
 
 
 def lapsed(subscription: BrandSubscription, now: datetime | None = None) -> bool:
-    """Whether the brand is paused: by the team, cancelled, trial over and unpaid, or unpaid too long (pause_date)."""
+    """Whether the brand is paused: by the team, cancelled, or unpaid too long (pause_date)."""
     now = now or datetime.now(timezone.utc)
     if getattr(subscription, "billing_exempt", False):
         return False  # the platform's demo store: never paused

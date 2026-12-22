@@ -167,11 +167,11 @@ async def resolve_tenant(
             candidate, public = found
             paused = False
             if public:
-                # A brand paused for non-payment is closed like an unpublished store
+                # A brand paused for non-payment, or never paid for, is closed like an unpublished store
                 # (the storefront shows a polite "temporarily unavailable" page).
                 from app.subscriptions.service import SubscriptionService
 
-                paused = await SubscriptionService(session, candidate.id).paused()
+                paused = await SubscriptionService(session, candidate.id).closed_to_shoppers()
                 public = not paused
             # An unpublished or paused store is hidden from the public, not from its
             # own staff, nor from the client holding its private review link.

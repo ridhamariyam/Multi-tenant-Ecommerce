@@ -80,8 +80,10 @@ export interface Billing {
   online_billing: boolean;
   /** The storefront is closed to shoppers until the brand pays. */
   paused: boolean;
-  /** Billed by hand, setup fee paid, first month due after the review: being built, not a free trial. */
+  /** Billed by hand, setup fee paid, first month due after the review: being built. */
   in_setup?: boolean;
+  /** Registered, nothing paid: the dashboard is open, the store private, with no deadline. */
+  not_paid_yet?: boolean;
   /** The platform's demo store: no billing, no limits, never paused. */
   exempt?: boolean;
   /** Basic terms (none of Pro's tools): the simple console, Pro screens locked. */
@@ -135,7 +137,7 @@ export interface BrandUsage {
   brand_name: string;
   plan: string | null;
   status: string | null;
-  /** "exempt", "in setup", "paused", "trial" (self sign-ups only) or null. */
+  /** "exempt", "in setup", "paused", "not paid yet" or null. */
   stage?: string | null;
   period: string;
   messages_used: number;
@@ -208,7 +210,6 @@ export type PlanTerms = Pick<
   | "monthly_message_quota" | "monthly_ai_images" | "monthly_order_limit" | "features"
 >;
 export interface PlatformSettings {
-  trial_days: number;
   plan_tax_percent: string;
   /** Salesperson commission per client payment, paise (first 12 months). */
   default_commission?: number;

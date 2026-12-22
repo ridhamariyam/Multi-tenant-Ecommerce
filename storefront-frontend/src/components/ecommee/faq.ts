@@ -1,11 +1,11 @@
 // Plain data, not a client module: the server-rendered home page maps over it.
 // (Exported from a 'use client' file it arrives as a client reference, not an array.)
 
-/** "Common client questions", word for word from the plans document. */
+/** "Common client questions". */
 export const FAQ = [
   {
     q: 'Do I pay before I see the store?',
-    a: 'Only the setup fee. You see the full working store before paying the first month.',
+    a: 'Yes. Registering is free. To start, you pay the setup fee and your first month (or year) together. We build your store and you check all of it before it opens. Your month starts only the day your store goes live.',
   },
   {
     q: 'Do you take a cut of my sales?',

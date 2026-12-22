@@ -1,9 +1,10 @@
 """A store that signed up on ecommee.online goes live the first time only through the
-platform team's Make live; stores the team set up publish freely; AUTO_LIVE_SUBDOMAINS
+platform team's Make live; stores the team set up publish freely once something is paid; AUTO_LIVE_SUBDOMAINS
 only applies to the team's "set up a store for a client" action."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from urllib.parse import unquote
 
 import pytest
@@ -75,9 +76,16 @@ async def test_after_make_live_the_owner_can_unpublish_and_publish_again(platfor
     assert on.json()["data"]["published"] is True and on.json()["data"]["publish_blocked"] is None
 
 
-async def test_a_store_the_team_set_up_publishes_freely(platform, make_merchant, make_brand):
+async def _setup_fee_paid(platform, admin, brand_id):
+    body = {"kind": "setup_fee", "plan_code": "BASIC", "billing_period": "monthly", "amount": 50000, "reference": f"UPI-{brand_id}", "paid_at": datetime.now(timezone.utc).isoformat()}
+    paid = await platform.post(f"{ADMIN}/brands/{brand_id}/payments", json=body, headers=admin.headers)
+    assert paid.status_code == 201, paid.text
+
+
+async def test_a_store_the_team_set_up_publishes_freely_once_paid(platform, make_merchant, make_brand):
     # No sign-up row: brands made by the platform team (or before sign-up existed).
     brand = await make_brand(await make_merchant("plain@guard.example.com"), "Plain Shop", plan="TRIAL")
+    await _setup_fee_paid(platform, await make_merchant("ops-plain@guard.example.com", platform_admin=True), brand.id)
 
     store = (await platform.get(STORE, headers=brand.headers)).json()["data"]
     response = await platform.post(PUBLISH, json={"published": True}, headers=brand.headers)
@@ -94,6 +102,8 @@ async def test_an_operator_created_client_store_can_publish(platform, make_merch
     body = created.json()["data"]
     assert body["brand"]["store"]["published"] is False  # not listed in AUTO_LIVE_SUBDOMAINS
     token = unquote(body["set_password_link"].split("token=", 1)[1])
+
+    await _setup_fee_paid(platform, ops, body["brand"]["brand"]["id"])
 
     # The client sets a password from the link, signs in and publishes the store themselves.
     assert (await platform.post(f"{AUTH}/password/reset", json={"token": token, "password": NEW_PASSWORD})).status_code == 200

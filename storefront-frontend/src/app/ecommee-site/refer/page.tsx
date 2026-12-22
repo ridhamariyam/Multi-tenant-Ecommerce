@@ -43,7 +43,7 @@ export default async function ReferPage() {
               </li>
               <li className={s.step}>
                 <h3>They set up their store</h3>
-                <p>They sign up with your link, pay their setup fee and we build their store.</p>
+                <p>They sign up with your link, pay the setup fee and first month, and we build their store.</p>
               </li>
               <li className={s.step}>
                 <h3>They go live and pay their first month</h3>

@@ -8,7 +8,7 @@ Event emails are queued inside the caller's transaction:
 The sweeps run from the scheduler and are safe to repeat (every email has a
 dedupe key, so each goes out once):
   queue_new_order_alerts  one email per new sale (COD placed, or online paid)
-  queue_account_notices   trial ending, renewal due, payment overdue,
+  queue_account_notices   renewal due, payment overdue,
                           products used up, last month's order summary
 
 All of them go to the owner's merchant email (platform_emails.owner_address).
@@ -32,7 +32,6 @@ from app.notifications.platform_emails import owner_address, rupees
 log = logging.getLogger(__name__)
 
 NEW_ORDER_WINDOW = timedelta(days=1)  # older sales never get a "new order" email
-TRIAL_WARN_DAYS = (3, 1)
 RENEWAL_WARN_DAYS = 5
 LATE_REMIND_DAYS = (0, 3, 6)  # days after the due date
 USAGE_THRESHOLDS = (80, 100)
@@ -295,7 +294,7 @@ async def queue_new_order_alerts(session: AsyncSession, *, limit: int = 200, now
 
 
 async def queue_account_notices(session: AsyncSession, *, now: datetime | None = None) -> int:
-    """Trial, renewal, overdue, product-usage and monthly-summary emails. Commits."""
+    """Renewal, overdue, product-usage and monthly-summary emails. Commits."""
     now = now or datetime.now(timezone.utc)
     queued = 0
     for job in (_subscription_notices, _product_usage_notices, _monthly_summaries):
@@ -316,7 +315,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
     from app.subscriptions.constants import PAST_DUE_GRACE_DAYS, SubscriptionStatus
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
     from app.subscriptions.payments import quote
-    from app.subscriptions.service import in_setup, pause_date
+    from app.subscriptions.service import pause_date
 
     queued = 0
     rows = (await session.execute(select(BrandSubscription, SubscriptionPlan).join(SubscriptionPlan, SubscriptionPlan.id == BrandSubscription.plan_id))).all()
@@ -338,29 +337,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
         pays_by_hand = sub.billing_provider != "razorpay"
 
         if trialing:
-            if in_setup(sub):
-                continue  # being built: no trial (none is given); the first month is paid after the review
-            if sub.billing_provider == "razorpay" or sub.cancel_at_period_end:
-                continue  # paid for during the trial (Razorpay charges when it ends), or cancelled
-            if end > now:
-                mark = next((d for d in sorted(TRIAL_WARN_DAYS) if left <= d), None)
-                if mark is not None:
-                    queued += await _send(
-                        session, kind="trial-ending", key=f"trial-ending:{tid}:{end:%Y-%m-%d}:{mark}", to=to,
-                        headline=f"{left} day{'s' if left != 1 else ''} left in {brand}'s free trial",
-                        paragraphs=[f"Your free trial ends on {due_on}.",
-                                    "Choose a plan and pay before then so your store stays open."],
-                        button=billing, tenant_id=tid,
-                    )  # fmt: skip
-            elif now - end <= timedelta(days=PAST_DUE_GRACE_DAYS):  # an unpaid trial pauses the store at once
-                queued += await _send(
-                    session, kind="payment-overdue", key=f"trial-ended:{tid}:{end:%Y-%m-%d}", to=to,
-                    headline=f"{brand}'s free trial has ended",
-                    paragraphs=[f"Your free trial ended on {due_on}, so your store is paused (nothing is deleted).",
-                                "Choose a plan and pay to open it again."],
-                    button=billing, tenant_id=tid,
-                )  # fmt: skip
-            continue
+            continue  # nothing paid yet, or being built: there is no trial and no deadline to warn about
 
         if active and end > now:
             if left > RENEWAL_WARN_DAYS or sub.cancel_at_period_end:

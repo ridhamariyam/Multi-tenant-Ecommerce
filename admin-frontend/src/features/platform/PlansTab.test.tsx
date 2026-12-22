@@ -99,19 +99,17 @@ describe("operator Plans tab", () => {
     expect(within(custom).getByLabelText("On the public price list")).toBeDisabled();
   });
 
-  it("saves the trial length and plan tax", async () => {
+  it("saves the plan tax, with no free trial to set", async () => {
     const { calls } = routes();
     renderPlans();
     await userEvent.click(await screen.findByRole("link", { name: "Plans & prices" }));
     const settings = await screen.findByRole("form", { name: "Platform settings" });
-    const trial = within(settings).getByLabelText("Free trial (days)");
-    await userEvent.clear(trial);
-    await userEvent.type(trial, "10");
+    expect(settings.textContent).not.toMatch(/trial/i);
     await userEvent.click(within(settings).getByRole("button", { name: "Save settings" }));
 
     expect(await within(settings).findByText("Settings saved.")).toBeInTheDocument();
     expect(body(calls.find((c) => c.url.pathname.endsWith("/platform/admin/settings") && c.init.method === "PUT")!.init))
-      .toEqual({ trial_days: 10, plan_tax_percent: "0" });
+      .toEqual({ plan_tax_percent: "0" });
   });
 
   it("sets a Custom brand's own quote", async () => {

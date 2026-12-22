@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 
 from app.ai.models import AiUsageLedger
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription
+from tests.brands.conftest import open_store
 from tests.brands.test_billing import BILLING, WEBHOOK_SECRET, _signed, razorpay_billing  # noqa: F401
 
 HOOK = "/api/v1/billing/razorpay/webhook"
@@ -29,8 +30,10 @@ async def _send(platform, event: str, sub_id: str, *, event_id: str, created_at:
     return response.json()["data"]["result"]
 
 
-async def _paid_brand(platform, make_merchant, make_brand, email: str, plan: str = "BASIC"):
+async def _paid_brand(platform, session, make_merchant, make_brand, email: str, plan: str = "BASIC"):
+    """A store already open to shoppers, paying by Razorpay subscription (one not open yet pays a one-time order)."""
     brand = await make_brand(await make_merchant(email), email.split("@")[0], plan="TRIAL")
+    await open_store(session, brand)
     started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": plan}, headers=brand.headers)).json()["data"]
     confirmed = await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", started["subscription_id"]), headers=brand.headers)
     assert confirmed.status_code == 200, confirmed.text
@@ -50,7 +53,7 @@ async def _billing(platform, brand) -> dict:
 async def test_a_delayed_charge_after_cancellation_keeps_the_brand_cancelled(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "late@brands.example.com")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "late@brands.example.com")
     t = int(time.time())
     month = 30 * 86400
 
@@ -76,7 +79,7 @@ async def test_a_charge_reporting_a_cancelled_subscription_is_rejected(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
     """Owner cancels at period end; a charge event whose payload says cancelled cannot reactivate."""
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "endof@brands.example.com")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "endof@brands.example.com")
     t = int(time.time())
     await _send(platform, "subscription.charged", sub_id, event_id="evt_paid", created_at=t,
                 current_start=t, current_end=t + 30 * 86400, status="active")  # fmt: skip
@@ -91,7 +94,7 @@ async def test_a_charge_reporting_a_cancelled_subscription_is_rejected(
 
 
 async def test_duplicate_cancellations_are_no_ops(platform, session, make_merchant, make_brand, razorpay_billing):
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "twice@brands.example.com")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "twice@brands.example.com")
     t = int(time.time())
 
     first = await _send(platform, "subscription.cancelled", sub_id, event_id="evt_x", created_at=t, status="cancelled")
@@ -108,7 +111,7 @@ async def test_a_new_subscription_after_cancellation_activates(
     platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale
 ):
     await put_on_sale("PRO")
-    brand, old_id = await _paid_brand(platform, make_merchant, make_brand, "back@brands.example.com")
+    brand, old_id = await _paid_brand(platform, session, make_merchant, make_brand, "back@brands.example.com")
     t = int(time.time())
     await _send(platform, "subscription.cancelled", old_id, event_id="evt_end", created_at=t + 1000, status="cancelled")
 
@@ -127,7 +130,7 @@ async def test_a_new_subscription_after_cancellation_activates(
 async def test_out_of_order_events_do_not_overwrite_newer_state(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "order@brands.example.com")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "order@brands.example.com")
     t = int(time.time())
 
     # The renewal succeeded (t+100), but the earlier halt (t) is delivered after it.
@@ -157,7 +160,7 @@ async def test_webhook_retries_do_not_duplicate_credit_grants(
         update(SubscriptionPlan).where(SubscriptionPlan.code == "GROWTH").values(monthly_ai_images=10, monthly_ai_credits=10)
     )
     await session.commit()
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "credits@brands.example.com", plan="GROWTH")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "credits@brands.example.com", plan="GROWTH")
     t = int(time.time())
     period = {"current_start": t + 86400 * 14, "current_end": t + 86400 * 44, "status": "active"}
 
@@ -174,14 +177,14 @@ async def test_webhook_retries_do_not_duplicate_credit_grants(
         )
     )
     assert results == ["applied", "duplicate", "applied"]
-    # One grant for the trial period (at confirm) and one for the first paid period.
+    # One grant for the period opened at confirm and one for the period Razorpay reports.
     assert grants == 2
 
 
 async def test_an_event_naming_another_brand_is_rejected(
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
-    brand, sub_id = await _paid_brand(platform, make_merchant, make_brand, "own@brands.example.com")
+    brand, sub_id = await _paid_brand(platform, session, make_merchant, make_brand, "own@brands.example.com")
     other = await make_brand(await make_merchant("thief@brands.example.com"), "Thief", plan="TRIAL")
     t = int(time.time())
 

@@ -222,10 +222,11 @@ INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FO
 # team edits them in the console). These are only the seed values.
 # Sign-up pays the setup fee and the first month together (setup_fee.py).
 # Basic ₹699 a month, setup ₹500 (₹1,199 at sign-up), 7 days, 1 free revision.
-# Pro ₹1,499 a month, setup ₹1,500 (₹2,999 at sign-up), 10 days, 2 free revisions.
+# Pro ₹1,499 a month, setup ₹500 (₹1,999 at sign-up), 7 days, 2 free revisions.
 # Custom: quoted per client (custom_plan_terms), from ₹1,999 a month and a ₹9,999
 # setup (₹11,998 to start), 2 free revisions.
-# Yearly = 11 months (one month free). The December 2026 offer (10 months) ended
+# Yearly: Basic ₹7,699 (saves ₹689), Pro ₹16,499 (saves ₹1,489), since migration
+# b3d5f7a9c1e4 (22 Dec 2026). The December 2026 offer (10 months) ended
 # early on 19 Dec 2026 (migration e2b4c6d8f0a1); brands already paying yearly keep their price.
 # Growth was retired (2026-12-17): no plan has its code any more; it stays as
 # an inactive row for history and its stores moved to Pro.
@@ -234,8 +235,8 @@ INTERNAL_FEATURES = _features(*(CUSTOM_ALLOWED_FEATURES - {Feature.POWERED_BY_FO
 
 DEFAULT_PLANS: tuple[dict, ...] = (
     {
-        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 768900, "setup_fee": 50000,
-        "product_limit": 50, "photo_limit": 3, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
+        "code": "BASIC", "name": "Basic", "monthly_price": 69900, "yearly_price": 769900, "setup_fee": 50000,
+        "product_limit": 100, "photo_limit": 3, "staff_limit": 1, "published_look_limit": 0, "monthly_message_quota": 0,
         "monthly_order_limit": 100, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 0, "is_active": True,
         "is_public": True, "features": _features(*BASIC_FEATURES),
     },
@@ -246,8 +247,8 @@ DEFAULT_PLANS: tuple[dict, ...] = (
         "is_public": False, "features": _features(*PRO_FEATURES),
     },
     {
-        "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1648900, "setup_fee": 150000,
-        "product_limit": 500, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
+        "code": "PRO", "name": "Pro", "monthly_price": 149900, "yearly_price": 1649900, "setup_fee": 50000,
+        "product_limit": 1000, "photo_limit": 6, "staff_limit": 2, "published_look_limit": None, "monthly_message_quota": 0,
         "monthly_order_limit": 1000, "monthly_ai_images": 0, "monthly_ai_credits": 0, "store_limit": 1, "sort_order": 2, "is_active": True,
         "is_public": True, "features": _features(*PRO_FEATURES),
     },
@@ -269,7 +270,7 @@ DEFAULT_PLANS: tuple[dict, ...] = (
 )  # fmt: skip
 
 # Setup time and free revision rounds per plan (Custom: set per project).
-PLAN_SETUP_DAYS = {"BASIC": 7, "PRO": 10, "CUSTOM": 30}
+PLAN_SETUP_DAYS = {"BASIC": 7, "PRO": 7, "CUSTOM": 30}
 PLAN_FREE_REVISIONS = {"BASIC": 1, "PRO": 2, "CUSTOM": 2}
 RETIRED_TO = {"GROWTH": "PRO"}  # plan code -> where its stores moved
 # Ecommee's WhatsApp support number (merchant console button, upgrade prompts).
@@ -279,9 +280,9 @@ PUBLIC_PLAN_CODES = ("BASIC",)
 # Plans a client moves between without a quote (upgrade prompts name the cheapest that fits).
 UPGRADE_PLAN_CODES = ("BASIC", "PRO")
 CUSTOM_PLAN = "CUSTOM"
-# Every new brand starts here, on a free trial with no payment details.
+# Every new brand starts here, unpaid: private to its owner until it pays (service.never_paid).
 NEW_BRAND_PLAN = "BASIC"
-DEFAULT_TRIAL_DAYS = 7  # operators can change it (platform_settings.trial_days)
+DEFAULT_TRIAL_DAYS = 7  # no longer used for anything a client sees: there is no free trial
 # A renewal that failed (or a period paid by hand that ran out) keeps the
 # store open this long before it pauses.
 PAST_DUE_GRACE_DAYS = 7

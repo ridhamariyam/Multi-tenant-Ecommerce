@@ -10,7 +10,7 @@ import BillingSection from "./BillingSection";
 
 const NONE = { lookbooks: false, team_roles: false };
 
-type Extra = { self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
+type Extra = { not_paid_yet?: boolean; self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
 function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
   return {
     plan: { ...plan, currency: "INR", features: NONE }, effective_plan: { ...plan, currency: "INR", features: NONE },
@@ -23,12 +23,14 @@ function billing(plan: { code: string; name: string; monthly_price: number; year
 const show = (data: Billing) => render(<AuthProvider><MemoryRouter><BasicBilling data={data} /></MemoryRouter></AuthProvider>);
 
 describe("Plan & billing on Basic", () => {
-  it("shows only the plan, the trial end and what is due, with a Pay button", () => {
-    show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: false }));
+  it("shows a store that has not paid as private, with what to pay and no date, trial or cancel button", () => {
+    const { container } = show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "TRIALING", end: "2026-12-19T10:35:30Z", setupPaid: false }, true, { not_paid_yet: true }));
     expect(screen.getByRole("heading", { name: "Basic" })).toBeInTheDocument();
     expect(screen.getByText("₹799/month")).toBeInTheDocument();
-    expect(screen.getByText("Free trial until 19 Dec 2026")).toBeInTheDocument();
-    expect(screen.getByText("Due on 19 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("Not paid yet: your store is private until you pay")).toBeInTheDocument();
+    expect(screen.getByText("Pay when you're ready")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/trial|19 Dec/i);
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pay ₹799" })).toBeInTheDocument();
     expect(screen.queryByText(/Pro/)).not.toBeInTheDocument();
     expect(screen.queryByText(/refer/i)).not.toBeInTheDocument();

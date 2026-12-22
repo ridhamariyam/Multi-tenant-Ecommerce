@@ -113,7 +113,7 @@ export function FinalCta({
           <h2 id="final-cta" className={s.h2}>
             {title}
           </h2>
-          <p className={s.lead}>Pay the setup fee, we build your store in 7 days, and you see all of it working before the first month is due.</p>
+          <p className={s.lead}>Register free. Pay when you’re ready. We build your store in 7 days, and your first month starts the day it goes live.</p>
         </div>
         <div>
           <MainActions demoUrl={demoUrl} basicUrl={basicUrl} light />

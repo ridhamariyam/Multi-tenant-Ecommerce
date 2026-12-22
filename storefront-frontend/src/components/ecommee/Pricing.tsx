@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
-import { freeLabel, rupees, SALES_WHATSAPP } from './contact';
+import { rupees, savingLabel, SALES_WHATSAPP } from './contact';
 import { CUSTOM_FALLBACK, customLines, planLines as lines, startingPayment } from './plans';
 import defaultStyles from './Ecommee.module.css';
 
@@ -28,8 +28,6 @@ export default function Pricing({
 }>) {
   const [yearly, setYearly] = useState(false);
   const onSale = plans.filter(p => p.code === 'BASIC' || p.code === 'PRO');
-  // "1 month free" on yearly.
-  const free = onSale.length ? freeLabel(onSale[0]) : '';
 
   return (
     <>
@@ -43,7 +41,7 @@ export default function Pricing({
           Monthly
         </button>
         <button type="button" aria-pressed={yearly} onClick={() => setYearly(true)}>
-          Yearly {free && <small>{free}</small>}
+          Yearly
         </button>
       </div>
 
@@ -58,10 +56,10 @@ export default function Pricing({
             </p>
             <p className={styles.yearly}>
               {yearly
-                ? `${rupees(plan.monthly_price)} a month if paid monthly. `
-                : `or ${rupees(plan.yearly_price)} a year${freeLabel(plan) ? ` (${freeLabel(plan)})` : ''}. `}
+                ? `${savingLabel(plan) ? `${savingLabel(plan)}. ` : ''}${rupees(plan.monthly_price)} a month if paid monthly. `
+                : `or ${rupees(plan.yearly_price)} a year${savingLabel(plan) ? ` (${savingLabel(plan)})` : ''}. `}
               {plan.setup_fee > 0 &&
-                `${rupees(plan.setup_fee)} one-time setup fee (non-refundable). To start: ${rupees(startingPayment(plan))}, the setup fee and your first month.`}
+                `${rupees(plan.setup_fee)} one-time setup fee (non-refundable). To start: ${rupees(startingPayment(plan, yearly))}, the setup fee and your first ${yearly ? 'year' : 'month'}.`}
             </p>
             <ul className={styles.planLines}>
               {lines(plan).map(line => (

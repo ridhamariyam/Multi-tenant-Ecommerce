@@ -271,6 +271,9 @@ operators edit prices, limits and features in the operator console (Plans), and 
 brand's quote in its Custom terms. Prices are integer paise, final while the plan tax
 setting is 0%. Yearly = 10 × monthly. A ₹500 setup fee is charged once, with the first payment.
 
+**Since 22 Dec 2026** (migration `b3d5f7a9c1e4`): Basic ₹699 / ₹7,699 a year, 100 products; Pro ₹1,499 /
+₹16,499 a year, 1,000 products; ₹500 setup on both; Growth is retired. The table below is the 8 Dec 2026 launch.
+
 | | Basic | Growth | Pro | Custom |
 |---|---|---|---|---|
 | Monthly | ₹699 | ₹1,499 | ₹2,999 | Quoted |

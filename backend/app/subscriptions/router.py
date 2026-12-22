@@ -48,8 +48,8 @@ from app.subscriptions.service import (
     ensure_default_plans,
     in_setup,
     lapsed,
+    never_paid,
     plan_by_code,
-    with_plan_tax,
 )
 from app.tenants.models import Tenant
 from app.tenants.resolver import CurrentTenant
@@ -168,6 +168,8 @@ class BillingRead(BaseModel):
     # Billed by hand, setup fee paid, first month due after the client's review:
     # being built, not on a free trial (no trial dates are sent).
     in_setup: bool = False
+    # Registered, nothing paid: the dashboard is open, the store private, no deadline.
+    not_paid_yet: bool = False
     # The platform's demo store: no billing, no limits, never paused.
     exempt: bool = False
     # Basic terms (none of Pro's tools): the console shows the simple menu and
@@ -285,7 +287,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
             q = await quote(session, tenant_id, plan_row.code, sub.billing_period)
             next_payment = NextPaymentRead(
                 plan_code=q.plan_code, billing_period=q.billing_period, subscription_amount=q.subscription_amount,
-                setup_fee=q.setup_fee, tax=q.tax, total=q.total, due_at=sub.current_period_end,
+                setup_fee=q.setup_fee, tax=q.tax, total=q.total, due_at=None if never_paid(sub) else sub.current_period_end,
             )  # fmt: skip
         except (ValidationError, NotFoundError):  # a Custom brand without a quote yet
             next_payment = None
@@ -300,8 +302,8 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         except (ValidationError, NotFoundError):
             upgrade = None
     now = datetime.now(timezone.utc)
-    setting_up = in_setup(sub)
-    trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value and not setting_up
+    setting_up, unpaid = in_setup(sub), never_paid(sub)
+    trialing = sub is not None and sub.status == SubscriptionStatus.TRIALING.value and not setting_up and not unpaid
     trial_end = sub.current_period_end if trialing else None
     from app.subscriptions.order_limit import notice as order_limit_notice
 
@@ -314,6 +316,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
         in_setup=setting_up,
+        not_paid_yet=unpaid,
         first_month_prepaid=prepaid,
         payment_opens_at=billing.payment_opens_at(sub),
         exempt=bool(sub and sub.billing_exempt),
@@ -595,7 +598,8 @@ class PlatformSettingsRead(BaseModel):
 
 
 class PlatformSettingsWrite(BaseModel):
-    trial_days: int = Field(ge=1, le=90)
+    # There is no free trial any more; still accepted from older dashboards.
+    trial_days: int | None = Field(default=None, ge=1, le=90)
     plan_tax_percent: Decimal = Field(ge=0, le=28, decimal_places=2)
     default_commission: int | None = Field(default=None, ge=0, le=10_000_000)
 
@@ -638,9 +642,11 @@ async def update_plan(
         raise ValidationError("The Custom plan is quoted per brand and is never on the public price list.")
     values = data.model_dump()
     changes = _diff(plan, values)
-    if "monthly_price" in changes or "yearly_price" in changes:
-        # Razorpay plans have a fixed amount: the next checkout creates a new one.
+    # Razorpay plans have a fixed amount: the next checkout at a changed price creates a new one.
+    if "monthly_price" in changes:
         plan.razorpay_plan_id = None
+    if "yearly_price" in changes:
+        plan.razorpay_yearly_plan_id = None
     for key, value in values.items():
         setattr(plan, key, value)
     await record_platform_event(
@@ -710,20 +716,22 @@ async def put_custom_terms(
     return ok(plan_read(terms, base=await plan_by_code(session, CUSTOM_PLAN)), message="Custom terms saved")
 
 
-@router.get("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Trial length and plan tax")
+@router.get("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Plan tax and default commission")
 async def get_platform_settings(admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
     row = await entitlements.platform_settings(session)
     await session.commit()
     return ok(PlatformSettingsRead(trial_days=row.trial_days, plan_tax_percent=row.plan_tax_percent, default_commission=row.default_commission), message="Settings")
 
 
-@router.put("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Change trial length and plan tax")
+@router.put("/platform/admin/settings", response_model=ApiResponse[PlatformSettingsRead], summary="Change the plan tax and default commission")
 async def put_platform_settings(
     data: PlatformSettingsWrite, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)
 ):
     row = await entitlements.platform_settings(session)
     changes = _diff(row, data.model_dump(exclude_none=True))
-    row.trial_days, row.plan_tax_percent, row.updated_by = data.trial_days, data.plan_tax_percent, admin.email
+    row.plan_tax_percent, row.updated_by = data.plan_tax_percent, admin.email
+    if data.trial_days is not None:
+        row.trial_days = data.trial_days
     if data.default_commission is not None:
         row.default_commission = data.default_commission
     await record_platform_event(session, admin.email, "settings.updated", "settings", "1", "Platform settings changed", changes, request=request)
@@ -740,7 +748,7 @@ class BrandUsageRead(BaseModel):
     brand_name: str
     plan: str | None
     status: str | None
-    # Plain words for the team: "exempt", "in setup", "paused", "trial" (self sign-ups only) or None.
+    # Plain words for the team: "exempt", "in setup", "paused", "not paid yet" or None.
     stage: str | None = None
     period: str
     messages_used: int
@@ -770,8 +778,8 @@ async def usage_per_brand(admin: PlatformAdmin, session: AsyncSession = Depends(
                 stage = "paused"
             elif in_setup(sub):
                 stage = "in setup"
-            elif sub.status == SubscriptionStatus.TRIALING.value:
-                stage = "trial"
+            elif never_paid(sub):
+                stage = "not paid yet"
         rows.append(BrandUsageRead(
             brand_id=tenant.id, brand_name=tenant.name, plan=ent.plan_code, status=ent.status, stage=stage, period=period,
             messages_used=used.get("message", 0), messages_allowance=ent.limit(Limit.MESSAGES),

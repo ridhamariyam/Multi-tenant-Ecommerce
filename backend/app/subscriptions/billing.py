@@ -1,6 +1,6 @@
 """Brands pay for their plan with Razorpay Subscriptions (the platform's account).
 
-Every brand starts on a free Basic trial with no payment details. Flow: the
+Every brand starts on Basic with nothing paid (service.never_paid). Flow: the
 console asks for a checkout (a Razorpay subscription is created; if the trial
 is still running, its first charge is at the trial's end) → the owner
 authorises it in Razorpay Checkout → the signed result is verified here and
@@ -43,6 +43,7 @@ from app.subscriptions.service import (
     grant_allowance,
     in_setup,
     lapsed,
+    never_paid,
     plan_by_code,
     with_plan_tax,
 )
@@ -265,10 +266,13 @@ async def start_checkout(
             raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
 
     from app.onboarding.rules import under_review
-    from app.subscriptions.payments import waits_for_go_live
+    from app.subscriptions.payments import note_not_open_yet, waits_for_go_live
+
+    if never_paid(subscription):
+        await note_not_open_yet(session, tenant.id)
 
     if await waits_for_go_live(session, tenant.id) and (
-        in_setup(subscription) or await under_review(session, tenant.id)
+        in_setup(subscription) or never_paid(subscription) or await under_review(session, tenant.id)
     ):
         # Not open yet: a one-time payment for the first period, which starts at go-live. A Razorpay
         # subscription would date every later charge from today instead of from the live date;
@@ -284,15 +288,14 @@ async def start_checkout(
     )
     due = await quote(session, tenant.id, plan.code, billing_period)
     now = datetime.now(timezone.utc)
-    # Paying during the free trial: the first charge waits for the trial's end.
-    # A brand signing up on ecommee.online pays now, with its setup fee: no trial delay.
-    # So does a store the team built (setup fee paid, now at its review): "Pay ₹699" charges ₹699
-    # straight away, not a ₹5 card check with the first month held until the trial's end.
+    # Paying charges straight away: there is no free trial. The one exception is a store that has
+    # authorised a Razorpay subscription not charged yet (changing plan): its first charge date stays.
     trial_end = (
         subscription.current_period_end
         if subscription.status == SubscriptionStatus.TRIALING.value
         and subscription.current_period_end > now
         and not in_setup(subscription)
+        and not never_paid(subscription)
         and not await under_review(session, tenant.id)
         else None
     )
@@ -412,6 +415,8 @@ async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscripti
     if subscription is None or lapsed(subscription):
         raise ConflictError("There is no plan to cancel.")
     if subscription.billing_provider != "razorpay":
+        if never_paid(subscription):
+            raise ConflictError("Nothing has been paid yet, so there is nothing to cancel.")
         if in_setup(subscription):
             raise ConflictError("Your store is still being built. Message us on WhatsApp if you don't want to go ahead.")
         if subscription.billing_exempt:
@@ -424,7 +429,7 @@ async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscripti
     if not subscription.external_subscription_id:
         raise ConflictError("There is no paid subscription to cancel.")
     if subscription.status == SubscriptionStatus.TRIALING.value:
-        # Nothing has been charged yet: drop the mandate; the free trial runs on.
+        # Nothing has been charged yet: drop the mandate; the store is unpaid again.
         await _call("POST", f"/subscriptions/{subscription.external_subscription_id}/cancel", {"cancel_at_cycle_end": 0})
         subscription.billing_provider = "manual"
         subscription.external_subscription_id = None

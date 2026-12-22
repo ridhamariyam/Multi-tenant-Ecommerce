@@ -2,7 +2,7 @@
 
 - Every brand pays its plan's list price (a Custom brand: its own quote).
   There are no discounts or launch prices.
-- The one-time setup fee (per plan: ₹500 on Basic, ₹1,500 on Pro) is due
+- The one-time setup fee (per plan: ₹500 on Basic and Pro) is due
   with the first payment on a plan that has one, once per brand: a Basic
   brand moving to Pro pays it then.
 - Sign-up (from 19 Dec 2026) takes the setup fee and the first month in one
@@ -114,7 +114,7 @@ async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: Subscrip
 async def setup_paid(session: AsyncSession, tenant_id: uuid.UUID, sub: BrandSubscription) -> int:
     """What the brand has paid toward setup fees (before tax).
 
-    Moving up a plan charges only the difference (Basic -> Pro: Rs 1,500 - Rs 500).
+    Moving up a plan charges only the difference (none from Basic to Pro: both are Rs 500).
     A fee paid before the ledger kept it counts as the current plan's fee.
     """
     paid = await session.scalar(
@@ -312,6 +312,19 @@ async def pre_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
         setup.stage in (lm.REGISTERED, lm.SETUP_FEE_PAID, lm.IN_SETUP, lm.REVIEW, lm.FIRST_PAYMENT)
         and setup.live_at is None
     )
+
+
+async def note_not_open_yet(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    """Before a store's sign-up payment: make sure it has a setup record, so its period waits for go-live.
+
+    The record is otherwise made when someone first opens its progress. A store
+    already open to shoppers is left alone: its period runs from the payment.
+    """
+    from app.lifecycle.service import get_setup
+    from app.stores.models import Store
+
+    if not await session.scalar(select(Store.published).where(Store.tenant_id == tenant_id)):
+        await get_setup(session, tenant_id)
 
 
 async def waits_for_go_live(session: AsyncSession, tenant_id: uuid.UUID) -> bool:

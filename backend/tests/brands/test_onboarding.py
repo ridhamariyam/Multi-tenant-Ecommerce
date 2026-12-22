@@ -117,9 +117,11 @@ async def test_paying_at_sign_up_charges_now_with_the_setup_fee(platform, make_m
 
     started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
 
-    create = next(c for c in razorpay_billing if c[1] == "/subscriptions")
-    assert "start_at" not in create[2] and started["trial_days"] == 0
-    assert started["first_charge"] == 69900 + 50000
+    # Not open yet: one payment for the setup fee and first month, which starts at go-live. No subscription yet.
+    order = next(c for c in razorpay_billing if c[1] == "/orders")
+    assert order[2]["amount"] == started["amount"] == 69900 + 50000
+    assert (started["setup_fee"], started["first_month"]) == (50000, 69900)
+    assert not [c for c in razorpay_billing if c[1] == "/subscriptions"]
 
 
 async def test_a_store_that_is_already_open_cannot_start_a_sign_up(platform, session, make_merchant, make_brand):

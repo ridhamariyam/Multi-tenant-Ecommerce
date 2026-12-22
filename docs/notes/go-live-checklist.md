@@ -27,8 +27,8 @@ per-store Google step. Not built yet.
 ## Moving a Basic store to Pro (until self-upgrade is switched on)
 Merchants can't upgrade themselves for now (`MERCHANT_SELF_UPGRADE` is off). They see
 "Want Pro? Message us on WhatsApp". The team records the Pro payment in the console.
-The amount is (Pro − Basic) × days left ÷ days in the period, plus the ₹1,000
-setup-fee difference, with tax as for any plan payment. Work it out by hand for now.
+The amount is (Pro − Basic) × days left ÷ days in the period (no setup charge:
+both plans' setup fee is ₹500), with tax as for any plan payment. Work it out by hand for now.
 
 Known gap until the next update: switching the plan in the console (or recording a Pro
 payment) starts a fresh full period from the switch day. It does not keep the old

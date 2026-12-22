@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.subscriptions import billing
 from app.subscriptions.models import BrandSubscription
+from tests.brands.conftest import open_store
 from app.subscriptions.constants import DEFAULT_PLANS
 from tests.brands.conftest import create_product
 
@@ -74,11 +75,6 @@ def at(brand) -> dict:
     return {"Host": f"{brand.subdomain}.localhost"}
 
 
-async def _publish(platform, brand) -> None:
-    r = await platform.post("/api/v1/brand/store/publish", json={"published": True}, headers=brand.headers)
-    assert r.status_code == 200, r.text
-
-
 async def _expire_trial(session, brand) -> None:
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
     sub.current_period_start = datetime.now(timezone.utc) - timedelta(days=15)
@@ -86,33 +82,28 @@ async def _expire_trial(session, brand) -> None:
     await session.commit()
 
 
-async def test_a_new_brand_starts_a_7_day_basic_trial(platform, make_merchant, make_brand):
-    # Requirement 2026-11-21: 7-day trial (was 14), three public plans at final
-    # prices with no GST on top (was Basic ₹4,999 / Pro ₹8,999 + 18% GST).
+async def test_a_new_brand_starts_on_basic_with_nothing_paid(platform, make_merchant, make_brand):
+    # 22 Dec 2026: no free trial. The dashboard is open, the store private, with no countdown.
     brand = await make_brand(await make_merchant("new@brands.example.com"), "New Brand", plan="TRIAL")
-    await _publish(platform, brand)
 
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
 
-    assert data["plan"]["code"] == "BASIC" and data["subscription"]["status"] == "TRIALING"
+    assert data["plan"]["code"] == "BASIC" and data["not_paid_yet"] is True
     assert data["subscription"]["billing_provider"] == "manual"  # no payment details needed
-    assert data["trial_days_left"] == 7 and data["paused"] is False
-    # Requirement 2026-12-12 (revised): Basic ₹699 + ₹500 setup, Pro ₹1,699 + ₹999 setup; yearly is
-    # eleven months (the December offer ended early, 19 Dec 2026); Growth hidden. Only Basic is on sale for now.
+    assert data["trial_days_left"] is None and data["paused"] is False
     assert [p["code"] for p in data["plans"]] == ["BASIC", "PRO"]
     basic = data["plans"][0]
-    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 768900, 50000)
+    assert (basic["monthly_price"], basic["yearly_price"], basic["setup_fee"]) == (69900, 769900, 50000)
     pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
-    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (149900, 1648900, 150000, True)
+    assert (pro["monthly_price"], pro["yearly_price"], pro["setup_fee"], pro["is_public"]) == (149900, 1649900, 50000, True)
     assert data["tax_percent"] == "0.00"
     # The AI studio is coming soon: on no plan on sale (2026-12-12).
     assert basic["features"]["ai_studio"] is False and pro["features"]["ai_studio"] is False
-    assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200
 
 
-async def test_an_unpaid_trial_pauses_the_store_but_not_the_console(platform, session, make_merchant, make_brand):
+async def test_an_unpaid_store_is_closed_to_shoppers_but_not_to_its_team(platform, session, make_merchant, make_brand):
     brand = await make_brand(await make_merchant("lapse@brands.example.com"), "Lapse Brand", plan="TRIAL")
-    await _publish(platform, brand)
+    await open_store(session, brand)
     await _expire_trial(session, brand)
 
     public = await platform.get(RESOLVE, headers=at(brand))
@@ -120,11 +111,11 @@ async def test_an_unpaid_trial_pauses_the_store_but_not_the_console(platform, se
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
     orders = await platform.get("/api/v1/admin/orders", headers=brand.headers)
 
-    # A paused store answers STORE_PAUSED, so the storefront shows "temporarily unavailable".
+    # Answers STORE_PAUSED, so the storefront shows "temporarily unavailable".
     assert public.status_code == 404 and public.json()["error"]["code"] == "STORE_PAUSED"
     assert staff_preview.status_code == 200
-    assert data["paused"] is True and data["subscription"]["lapsed"] is True
-    assert orders.status_code == 200  # existing orders stay manageable
+    assert data["paused"] is False and data["subscription"]["lapsed"] is False
+    assert orders.status_code == 200
 
 
 async def test_the_product_limit_is_enforced(platform, session, make_merchant, make_brand):
@@ -176,12 +167,9 @@ async def test_basic_has_no_ai_studio(session, make_merchant, make_brand):
         await SubscriptionService(session, brand.id).require_feature("ai_studio")
 
 
-async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
-    platform, session, make_merchant, make_brand, razorpay_billing
-):
+async def test_paying_for_an_open_store_charges_today_at_the_list_price(platform, session, make_merchant, make_brand, razorpay_billing):
     brand = await make_brand(await make_merchant("early@brands.example.com"), "Early Brand", plan="TRIAL")
-    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
-    trial_end = int(sub.current_period_end.timestamp())
+    await open_store(session, brand)
 
     started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
     plan_call = next(c for c in razorpay_billing if c[1] == "/plans")
@@ -191,7 +179,7 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     assert plan_call[2]["item"]["amount"] == 69900  # Basic, ₹699
     assert started["amount"] == 69900 and started["amount_before_tax"] == 69900
     assert started["setup_fee"] == 50000 and started["first_charge"] == 119900
-    assert create[2]["start_at"] == trial_end and started["trial_days"] in (6, 7)
+    assert "start_at" not in create[2] and started["trial_days"] == 0  # charged now: there is no free trial
     assert create[2]["notes"]["tenant_id"] == str(brand.id)
 
     forged = {**_signed("pay_1", started["subscription_id"]), "razorpay_signature": "0" * 64}
@@ -199,11 +187,7 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     confirmed = await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", started["subscription_id"]), headers=brand.headers)
     data = confirmed.json()["data"]
     assert confirmed.status_code == 200, confirmed.text
-    assert data["subscription"]["status"] == "TRIALING" and data["subscription"]["billing_provider"] == "razorpay"
-
-    # Trial over, Razorpay's first charge not reported yet: still open (grace).
-    await _expire_trial(session, brand)
-    assert (await platform.get(BILLING, headers=brand.headers)).json()["data"]["paused"] is False
+    assert data["subscription"]["status"] == "ACTIVE" and data["subscription"]["billing_provider"] == "razorpay"
 
     now = int(time.time())
     assert (await _webhook(platform, "subscription.charged", started["subscription_id"], current_start=now, current_end=now + 30 * 86400)).json()["data"]["result"] == "applied"
@@ -211,10 +195,10 @@ async def test_paying_during_the_trial_charges_from_its_end_at_the_list_price(
     assert data["subscription"]["status"] == "ACTIVE" and data["paused"] is False
 
 
-async def test_paying_after_the_trial_reopens_the_store(platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale):
+async def test_paying_opens_an_unpaid_published_store(platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale):
     await put_on_sale("PRO")
     brand = await make_brand(await make_merchant("late@brands.example.com"), "Late Brand", plan="TRIAL")
-    await _publish(platform, brand)
+    await open_store(session, brand)
     await _expire_trial(session, brand)
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 404
 
@@ -232,7 +216,7 @@ async def test_failed_renewals_keep_the_store_open_during_grace_then_cancellatio
     platform, session, make_merchant, make_brand, razorpay_billing
 ):
     brand = await make_brand(await make_merchant("renew@brands.example.com"), "Renew Brand", plan="TRIAL")
-    await _publish(platform, brand)
+    await open_store(session, brand)
     await _expire_trial(session, brand)
     started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
     await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", started["subscription_id"]), headers=brand.headers)
@@ -248,22 +232,25 @@ async def test_failed_renewals_keep_the_store_open_during_grace_then_cancellatio
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 404
 
 
-async def test_cancelling_during_the_trial_keeps_the_trial(platform, session, make_merchant, make_brand, razorpay_billing):
+async def test_cancelling_before_the_first_razorpay_charge_leaves_the_store_unpaid(platform, session, make_merchant, make_brand, razorpay_billing):
+    # Authorised during the old free trial, first charge still to come.
     brand = await make_brand(await make_merchant("undo@brands.example.com"), "Undo Brand", plan="TRIAL")
-    started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
-    await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", started["subscription_id"]), headers=brand.headers)
+    sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
+    sub.billing_provider, sub.external_subscription_id = "razorpay", "sub_old"
+    await session.commit()
 
     cancelled = await platform.post(f"{BILLING}/cancel", headers=brand.headers)
 
     data = cancelled.json()["data"]
-    assert ("POST", f"/subscriptions/{started['subscription_id']}/cancel", {"cancel_at_cycle_end": 0}) in razorpay_billing
-    assert data["subscription"]["status"] == "TRIALING" and data["subscription"]["billing_provider"] == "manual"
-    assert data["paused"] is False and data["trial_days_left"] >= 6  # the 7-day trial runs on
+    assert ("POST", "/subscriptions/sub_old/cancel", {"cancel_at_cycle_end": 0}) in razorpay_billing
+    assert data["subscription"]["billing_provider"] == "manual" and data["not_paid_yet"] is True
+    assert data["paused"] is False and data["trial_days_left"] is None
 
 
 async def test_switching_plans_cancels_the_old_subscription(platform, session, make_merchant, make_brand, razorpay_billing, put_on_sale):
     await put_on_sale("PRO")
     brand = await make_brand(await make_merchant("again@brands.example.com"), "Again Brand", plan="TRIAL")
+    await open_store(session, brand)
     first = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
     await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", first["subscription_id"]), headers=brand.headers)
 
@@ -275,8 +262,9 @@ async def test_switching_plans_cancels_the_old_subscription(platform, session, m
     assert ("POST", f"/subscriptions/{first['subscription_id']}/cancel", {"cancel_at_cycle_end": 0}) in razorpay_billing
 
 
-async def test_a_subscription_cannot_be_confirmed_by_another_brand(platform, make_merchant, make_brand, razorpay_billing):
+async def test_a_subscription_cannot_be_confirmed_by_another_brand(platform, session, make_merchant, make_brand, razorpay_billing):
     a = await make_brand(await make_merchant("a1@brands.example.com"), "A One", plan="TRIAL")
+    await open_store(session, a)
     b = await make_brand(await make_merchant("b1@brands.example.com"), "B One", plan="TRIAL")
     started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=a.headers)).json()["data"]
 
@@ -321,8 +309,8 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
 
     basic = data["plans"][0]
     pro = next(p for p in DEFAULT_PLANS if p["code"] == "PRO")
-    # The plans document: products 50 / 500, photos 3 / 6, orders a month 100 / 1,000 (soft).
-    assert [p["product_limit"] for p in (basic, pro)] == [50, 500]
+    # The plans document: products 100 / 1,000, photos 3 / 6, orders a month 100 / 1,000 (soft).
+    assert [p["product_limit"] for p in (basic, pro)] == [100, 1000]
     assert [p["photo_limit"] for p in (basic, pro)] == [3, 6]
     assert [p["monthly_order_limit"] for p in (basic, pro)] == [100, 1000]
     # Pro's messages and AI images are 0 until phone OTP and the AI studio work live (2026-12-12).
@@ -340,7 +328,7 @@ async def test_the_launch_catalogue_limits_and_the_soft_order_limit(platform, ma
 async def test_a_store_in_setup_stays_open_after_its_date_and_shows_no_trial(platform, session, make_merchant, make_brand):
     """Billed by hand with the setup fee paid: being built, not on a free trial, never paused automatically."""
     brand = await make_brand(await make_merchant("setup@brands.example.com"), "Setup Brand", plan="TRIAL")
-    await _publish(platform, brand)
+    await open_store(session, brand)
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == brand.id))
     sub.setup_fee_paid_at = datetime.now(timezone.utc) - timedelta(days=3)
     await session.commit()
@@ -354,20 +342,6 @@ async def test_a_store_in_setup_stays_open_after_its_date_and_shows_no_trial(pla
     assert data["in_setup"] is True and data["paused"] is False and data["subscription"]["lapsed"] is False
     assert data["trial_ends_at"] is None and data["trial_days_left"] is None
     assert "trial" not in json.dumps(setup).lower()
-
-
-async def test_a_self_registered_store_without_a_setup_fee_keeps_the_trial(platform, session, make_merchant, make_brand):
-    brand = await make_brand(await make_merchant("selfreg@brands.example.com"), "Selfreg Brand", plan="TRIAL")
-    await _publish(platform, brand)
-
-    before = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
-    await _expire_trial(session, brand)
-    after = (await platform.get(BILLING, headers=brand.headers)).json()["data"]
-    public = await platform.get(RESOLVE, headers=at(brand))
-
-    assert before["in_setup"] is False and before["trial_days_left"] is not None
-    assert after["in_setup"] is False and after["paused"] is True
-    assert public.status_code == 404
 
 
 async def test_a_store_built_by_the_team_pays_its_first_month_now_at_its_review(

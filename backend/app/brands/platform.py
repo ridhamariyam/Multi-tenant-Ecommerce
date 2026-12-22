@@ -403,6 +403,10 @@ async def create_client_store(
         publish=data.subdomain.lower() in get_settings().auto_live_subdomain_set,
     )  # commits the account and brand together
     tenant = await _brand(session, registered.brand.id)
+    if registered.store.published:  # opened by the team: shoppers see it before anything is paid
+        from app.lifecycle.service import went_live
+
+        await went_live(session, tenant.id)
     link = None if existing else await password_reset.invite(session, account, tenant.name)
     summary = f"Store {tenant.name} set up for {data.owner_email} by the platform team"
     await record_platform_action(session, tenant.id, admin.email, "brand.created_for_client", "brand", tenant.id, summary=summary, request=request)

@@ -178,7 +178,7 @@ function AccountStep({ onDone }: { onDone: () => void }) {
     <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} aria-invalid={!!errors[key]} {...props} />
   );
   return (
-    <Step title="You" lead="Let's set up your account. You'll use it to log in to your store." busy={busy} error={error} onSubmit={(e) => {
+    <Step title="You" lead="Register free. Pay when you're ready. You'll use this account to log in to your store." busy={busy} error={error} onSubmit={(e) => {
       e.preventDefault();
       const local: Errors = {};
       if (!form.name.trim()) local.name = "Enter your name.";
@@ -432,6 +432,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
   }, []);
   const chosen = plans?.find((p) => p.code === plan);
   const yearly = period === "yearly";
+  const saves = chosen ? chosen.monthly_price * 12 - chosen.yearly_price : 0;
   const priceOf = (p: Plan) => (yearly ? `${rupees(p.yearly_price)}/year` : `${rupees(p.monthly_price)}/month`);
   // Sign-up takes the one-time setup fee and the first month (or year) in one payment; the month starts
   // when the store goes live. Nothing is charged again once paid (or recorded by the team).
@@ -504,7 +505,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
       <fieldset className="onboarding-choices">
         <legend className="field-label">Billing</legend>
         <label><input type="radio" name="period" checked={period === "monthly"} onChange={() => setPeriod("monthly")} /> Monthly</label>
-        <label><input type="radio" name="period" checked={yearly} onChange={() => setPeriod("yearly")} /> Yearly</label>
+        <label><input type="radio" name="period" checked={yearly} onChange={() => setPeriod("yearly")} /> {saves > 0 ? `Yearly (save ${rupees(saves)} a year)` : "Yearly"}</label>
       </fieldset>
       {chosen && (
         <div className="onboarding-total">

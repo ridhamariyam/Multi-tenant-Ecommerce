@@ -97,14 +97,14 @@ async def test_signing_up_pays_the_setup_fee_and_first_month_together(platform, 
     confirmed = await platform.post(f"{FEE}/confirm", json=_signed(data["order_id"], "pay_fee_1"), headers=brand.headers)
 
     assert confirmed.status_code == 200, confirmed.text
-    assert (data["amount"], data["setup_fee"], data["first_month"]) == (299900, 150000, 149900)  # ₹2,999 = ₹1,500 + ₹1,499
+    assert (data["amount"], data["setup_fee"], data["first_month"]) == (199900, 50000, 149900)  # ₹1,999 = ₹500 + ₹1,499
     assert razorpay["orders"][data["order_id"]]["notes"] == {
         "purpose": "signup", "tenant_id": str(brand.id), "plan_code": "PRO", "billing_period": "monthly",
-        "setup_fee": "150000", "subscription": "149900",
+        "setup_fee": "50000", "subscription": "149900",
     }  # fmt: skip
     sub, payments = await _state(session, brand.id)
     assert [(p.kind, p.amount, p.setup_fee_amount, p.subscription_amount, p.tax_amount, p.plan_code, p.billing_period)
-            for p in payments] == [("plan", 299900, 150000, 149900, 0, "PRO", "monthly")]  # fmt: skip
+            for p in payments] == [("plan", 199900, 50000, 149900, 0, "PRO", "monthly")]  # fmt: skip
     assert sub.setup_fee_paid_at is not None and in_setup(sub)  # still being built: the month has not started
     body = confirmed.json()["data"]
     assert body["subscription"]["setup_fee_paid"] is True and body["first_month_prepaid"] is True
@@ -237,6 +237,6 @@ async def test_yearly_sign_up_takes_the_setup_fee_and_first_year(platform, sessi
     _pay(razorpay, data["order_id"], "pay_year")
     await platform.post(f"{FEE}/confirm", json=_signed(data["order_id"], "pay_year"), headers=brand.headers)
 
-    assert (data["amount"], data["setup_fee"], data["first_month"]) == (50000 + 768900, 50000, 768900)
+    assert (data["amount"], data["setup_fee"], data["first_month"]) == (50000 + 769900, 50000, 769900)
     _, payments = await _state(session, brand.id)
-    assert [(p.billing_period, p.setup_fee_amount, p.subscription_amount) for p in payments] == [("yearly", 50000, 768900)]
+    assert [(p.billing_period, p.setup_fee_amount, p.subscription_amount) for p in payments] == [("yearly", 50000, 769900)]
