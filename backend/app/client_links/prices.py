@@ -25,6 +25,7 @@ LEVELS = {
 FIRST_PRICES = {
     "level:classic": 50000, "level:premium": 70000, "level:pro": 100000,
     "domain:BASIC": 49900, "domain:PRO": 0,
+    "extra:monthly": 24900, "extra:yearly": 249900,
 }  # fmt: skip
 
 
@@ -32,6 +33,8 @@ def item_name(key: str) -> str:
     kind, _, name = key.partition(":")
     if kind == "level":
         return f"{LEVELS[name][0]} template" if name != "pro" else "Pro design template"
+    if kind == "extra":
+        return "Each extra, a year" if name == "yearly" else "Each extra, a month"
     return f"Connect own domain ({'Pro' if name == 'PRO' else 'Basic'})"
 
 

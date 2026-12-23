@@ -82,7 +82,11 @@ class StoreAddon(IdMixin, TenantMixin, TimestampMixin, Base):
     key: Mapped[str] = mapped_column(String(40), nullable=False)  # own_domain, template, or an extra's code
     detail: Mapped[str | None] = mapped_column(String(40), nullable=True)  # a template's level
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
-    price: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))  # paise paid
+    price: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))  # paise paid for it on its own
     one_time: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    # Extras only: the paid time, and how many the next period has (NULL: the same, 0: it ends).
+    paid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(10), nullable=False, default=ACTIVE, server_default=text("'active'"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

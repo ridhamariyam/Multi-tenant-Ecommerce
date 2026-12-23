@@ -34,6 +34,7 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.payments import razorpay
+from app.subscriptions import extras
 from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
 from app.subscriptions.models import BillingWebhookEvent, BrandSubscription, SubscriptionPlan
 from app.subscriptions.service import (
@@ -121,18 +122,23 @@ async def ensure_razorpay_plan(session: AsyncSession, plan: SubscriptionPlan, bi
     return str(created["id"])
 
 
-async def _custom_razorpay_plan(session: AsyncSession, tenant: Tenant, plan: SubscriptionPlan, billing_period: str) -> str:
-    """A Razorpay plan at this brand's own Custom price.
+async def priced_plan(session: AsyncSession, tenant: Tenant, plan: SubscriptionPlan, billing_period: str, price: int) -> str:
+    """The Razorpay plan that charges `price` (before tax) each period: the list plan, or one made for this brand."""
+    listed = plan.yearly_price if billing_period == "yearly" else plan.monthly_price
+    if plan.code != CUSTOM_PLAN and price == listed:
+        return await ensure_razorpay_plan(session, plan, billing_period)
+    return await _own_razorpay_plan(session, tenant, plan, billing_period, price)
 
-    Made fresh for each checkout and never stored on the shared Custom plan row:
-    every Custom brand has its own price, and a changed quote must be charged
+
+async def _own_razorpay_plan(session: AsyncSession, tenant: Tenant, plan: SubscriptionPlan, billing_period: str, price: int) -> str:
+    """A Razorpay plan at this brand's own price: Custom, or a plan with extras.
+
+    Made fresh for each checkout and never stored on the shared plan row:
+    every such brand has its own price, and a changed quote must be charged
     on the next checkout.
     """
-    from app.subscriptions.payments import plan_price
-
-    price, _ = await plan_price(session, tenant.id, plan, billing_period)
     if price <= 0:
-        raise ValidationError("This brand's Custom price is not set.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
+        raise ValidationError("This brand's price is not set.", error_code=BillingErrorCode.PLAN_NOT_FOUND)
     _, amount = await with_plan_tax(session, price)
     created = await _call(
         "POST",
@@ -257,9 +263,13 @@ async def start_checkout(
     ):
         raise ConflictError(f"You are already on the {plan.name} plan.")
     # Nothing paid yet: choosing Pro instead of Basic is a first choice, not an upgrade to work out by hand.
-    if not get_settings().merchant_self_upgrade and subscription.plan_id != plan.id and not never_paid(subscription):
+    if subscription.plan_id != plan.id and not never_paid(subscription):
         current = await session.get(SubscriptionPlan, subscription.plan_id)
-        if current is not None and current.code == "BASIC" and plan.code == "PRO":
+        to_pro = current is not None and current.code == "BASIC" and plan.code == "PRO"
+        running = subscription.status == SubscriptionStatus.ACTIVE.value and subscription.current_period_end > datetime.now(timezone.utc)
+        if to_pro and running and get_settings().merchant_self_upgrade:
+            raise ValidationError("Choose Move to Pro in Plan & billing: your unused days are taken off.")
+        if to_pro and not get_settings().merchant_self_upgrade:
             # A Basic store (paid, on trial or after its review) moves to Pro through the
             # team for now (days already paid and the setup-fee difference are worked out by hand).
             raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
@@ -284,12 +294,10 @@ async def start_checkout(
 
     await autopay.release_failed(session, tenant.id)  # never a second one while Razorpay may still charge the first
 
-    razorpay_plan_id = (
-        await _custom_razorpay_plan(session, tenant, plan, billing_period)
-        if custom
-        else await ensure_razorpay_plan(session, plan, billing_period)
-    )
     due = await quote(session, tenant.id, plan.code, billing_period)
+    razorpay_plan_id = await priced_plan(session, tenant, plan, billing_period, due.subscription_amount)
+    held = await session.get(SubscriptionPlan, subscription.plan_id)
+    wanted = await extras.next_period(session, tenant.id, from_plan=held.code if held else None, plan_code=plan.code)
     now = datetime.now(timezone.utc)
     # Paying charges straight away: there is no free trial. The one exception is a store that has
     # authorised a Razorpay subscription not charged yet (changing plan): its first charge date stays.
@@ -329,7 +337,8 @@ async def start_checkout(
     # The new subscription replaces the stored id only once it is authorised.
     pending_id = str(created["id"])
     await autopay.remember(  # matched later even if the browser closes
-        session, tenant.id, plan.code, billing_period, pending_id, razorpay_plan_id=razorpay_plan_id, first_charge=due.total
+        session, tenant.id, plan.code, billing_period, pending_id, razorpay_plan_id=razorpay_plan_id, first_charge=due.total,
+        change={"extras": wanted} if wanted else None,
     )
     await session.commit()
     return {
@@ -373,8 +382,15 @@ async def confirm_checkout(
     await session.commit()
     await autopay.stop(linked.cancel, tenant_id)  # a plan this one replaces, or a second payment for the same plan
     if linked.state == autopay.DUPLICATE:
+        await autopay.fetch_pay_now(session, row)
         raise ConflictError(autopay.DUPLICATE_MESSAGE, error_code=BillingErrorCode.DUPLICATE_PAYMENT)
+    await autopay.fetch_pay_now(session, row)
     return linked.subscription
+
+
+async def _not_charged_yet(subscription_id: str) -> bool:
+    remote = await _call("GET", f"/subscriptions/{subscription_id}")
+    return str(remote.get("status") or "").lower() == "authenticated"
 
 
 async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscription:
@@ -409,6 +425,16 @@ async def cancel(session: AsyncSession, tenant_id: uuid.UUID) -> BrandSubscripti
         subscription.external_subscription_id = None
         subscription.provider_event_at = None
         subscription.cancel_at_period_end = False
+    elif subscription.current_period_end > datetime.now(timezone.utc) and await _not_charged_yet(subscription.external_subscription_id):
+        # Approved, with its first charge at the end of the period already paid: there is no cycle to
+        # end, so it is stopped now and the store stays open for the time it has paid for.
+        old = subscription.external_subscription_id
+        subscription.billing_provider = "offline"  # let go of it first: its "cancelled" message must not close the store
+        subscription.external_subscription_id = subscription.provider_event_at = None
+        subscription.cancel_at_period_end = True
+        await session.flush()
+        await _call("POST", f"/subscriptions/{old}/cancel", {"cancel_at_cycle_end": 0})
+        await client_notices.plan_cancelled(session, subscription)
     else:
         await _call("POST", f"/subscriptions/{subscription.external_subscription_id}/cancel", {"cancel_at_cycle_end": 1})
         if not subscription.cancel_at_period_end:
@@ -622,7 +648,7 @@ async def handle_webhook(
     async def record(tenant: uuid.UUID, plan_code: str, period: str) -> None:
         await autopay.record_charge(
             session, tenant_id=tenant, plan_code=plan_code, billing_period=period, payment=payment,
-            start=ts("current_start"), end=ts("current_end"), paid_at=event_at or datetime.now(timezone.utc),
+            start=ts("current_start"), end=ts("current_end"), paid_at=event_at or datetime.now(timezone.utc), subscription_id=external_id,
         )  # fmt: skip
 
     replaced: str | None = None
@@ -657,6 +683,7 @@ async def handle_webhook(
                 await autopay.tell_duplicate(session, row, payment)
             outcome = await finish("applied" if paid else "ignored", "second automatic payment: stopped, for refund", row.tenant_id)
             await autopay.stop(linked.cancel, linked.subscription.tenant_id)
+            await autopay.fetch_pay_now(session, row)
             return outcome
         if linked.state == autopay.ENDED:
             if not paid:
@@ -667,8 +694,10 @@ async def handle_webhook(
         subscription, replaced = linked.subscription, linked.cancel
         if name not in _ACTIVATING:  # authorised, first charge on a later date
             subscription.provider_event_at = event_at
-            outcome = await finish("applied", None, subscription.tenant_id)
-            await autopay.stop(replaced, subscription.tenant_id)
+            owner = subscription.tenant_id
+            outcome = await finish("applied", None, owner)
+            await autopay.stop(replaced, owner)
+            await autopay.fetch_pay_now(session, row)
             return outcome
     tenant_id = subscription.tenant_id
 
@@ -695,13 +724,16 @@ async def handle_webhook(
         subscription.status = SubscriptionStatus.ACTIVE.value
         subscription.past_due_since = subscription.autopay_halted_at = None
         start, end = ts("current_start"), ts("current_end")
-        if start and end and end > start:
+        checkout, _ = await autopay.covers(session, external_id)
+        waiting = autopay.not_started(checkout, start)  # a change just approved: the period already paid for stays
+        if start and end and end > start and not waiting:
             subscription.current_period_start, subscription.current_period_end = start, end
         await session.flush()
         if paid:
             await autopay.record_charge(
                 session, tenant_id=tenant_id, plan_code=plan.code, billing_period=subscription.billing_period, payment=payment,
                 start=subscription.current_period_start, end=subscription.current_period_end, paid_at=event_at or datetime.now(timezone.utc),
+                subscription_id=external_id,
             )  # fmt: skip
         # Unique per plan and period: a retried charge grants nothing twice.
         await grant_allowance(session, tenant_id, plan, subscription.current_period_start)

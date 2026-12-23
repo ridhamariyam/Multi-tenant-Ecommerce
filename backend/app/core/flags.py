@@ -43,7 +43,7 @@ class PlatformFlag(str, Enum):
     LATE_PAUSE = "late_pause"
     # Order confirmation emails to shoppers of Pro stores.
     SHOPPER_ORDER_EMAILS = "shopper_order_emails"
-    # Product feed and email campaigns: off until they can be billed as extras.
+    # Extras on the plan's bill (app.subscriptions.extras), and the product feed and email campaigns they sell.
     PAID_EXTRAS = "paid_extras"
     # Create a client and send them a private link (app.client_links), with its price list.
     CLIENT_LINKS = "client_links"

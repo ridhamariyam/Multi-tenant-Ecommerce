@@ -38,7 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.error_codes import BillingErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
-from app.subscriptions import entitlements
+from app.subscriptions import entitlements, extras
 from app.subscriptions.constants import CUSTOM_PLAN, BillingPeriod, Feature, SubscriptionStatus
 from app.subscriptions.models import (
     BrandSubscription,
@@ -61,6 +61,7 @@ class Quote:
     subscription_amount: int
     setup_fee: int
     tax: int
+    extras: int = 0  # the part of subscription_amount that is extras
 
     @property
     def total(self) -> int:
@@ -137,7 +138,10 @@ async def quote(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, bil
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
     setup_due = max(0, setup - await setup_paid(session, tenant_id, sub)) if sub and sub.setup_fee_paid_at else setup
     percent = (await entitlements.platform_settings(session)).plan_tax_percent
-    return Quote(plan.code, billing_period, price, setup_due, _tax(price + setup_due, percent))
+    current = await session.get(SubscriptionPlan, sub.plan_id) if sub else None
+    wanted = await extras.next_period(session, tenant_id, from_plan=current.code if current else None, plan_code=plan.code)
+    more = await extras.total(session, wanted, billing_period)
+    return Quote(plan.code, billing_period, price + more, setup_due, _tax(price + more + setup_due, percent), extras=more)
 
 
 def receipt_number(paid_at: datetime) -> str:
@@ -161,12 +165,16 @@ async def record_payment(
     period_end: datetime | None = None,
     activate: bool = True,
     prepaid: bool = False,
+    covered: dict[str, int] | None = None,
 ) -> PlanPayment:
     """Record money received and (for manual payments) put the brand on the plan it paid for.
 
     Splits the amount: tax at the platform rate, the setup fee on the first
     payment, the rest is the subscription. Idempotent per (provider, reference).
     Does not commit.
+
+    covered: the extras this payment is for (an automatic payment knows; for one recorded
+    by hand, all of them if the amount is enough).
 
     prepaid: paid before the store went live (the sign-up payment, or a
     payment the team records during setup). The money is recorded (paid_at is
@@ -184,6 +192,10 @@ async def record_payment(
         return _same_payment(existing, tenant_id)
     plan = await plan_by_code(session, plan_code)
     expected = await quote(session, tenant_id, plan.code, billing_period)
+    before = await session.scalar(
+        select(SubscriptionPlan.code).join(BrandSubscription, BrandSubscription.plan_id == SubscriptionPlan.id).where(BrandSubscription.tenant_id == tenant_id)
+    )
+    wanted = await extras.next_period(session, tenant_id, from_plan=before, plan_code=plan.code)
     percent = (await entitlements.platform_settings(session)).plan_tax_percent
     tax = _tax_inside(amount, percent)
     setup = expected.setup_fee if setup_fee_amount is None else setup_fee_amount
@@ -222,6 +234,10 @@ async def record_payment(
     await session.flush()
     if activate:
         await grant_allowance(session, tenant_id, plan, period_start)
+    if not prepaid:
+        if covered is None:
+            covered = wanted if amount >= expected.total - expected.setup_fee + setup else {}
+        await extras.tell_dropped(session, tenant_id, await extras.period_paid(session, tenant_id, period_end, covered), reference)
     from app.lifecycle import service as lifecycle
 
     if setup > 0:
@@ -373,6 +389,7 @@ async def start_prepaid_plan(session: AsyncSession, tenant_id: uuid.UUID, at: da
     first, last = waiting[0], waiting[-1]
     plan = await plan_by_code(session, last.plan_code)
     _activate(session, sub, tenant_id, plan, last.billing_period, first.period_start, last.period_end)
+    await extras.went_live(session, tenant_id, last.period_end)
     await session.flush()
     await grant_allowance(session, tenant_id, plan, first.period_start)
     from app.lifecycle import service as lifecycle

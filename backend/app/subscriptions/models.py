@@ -391,6 +391,11 @@ class SubscriptionCheckout(IdMixin, TenantMixin, TimestampMixin, Base):
     # What it would charge: an unpaid one is offered again only while this is still right.
     razorpay_plan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_charge: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The extras it pays for each period and, for a change to a running plan, what it changes (app.subscriptions.changes).
+    change: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # A change's own amount, taken with the approval; the payment id once it is recorded.
+    pay_now: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    paid_now_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     linked_via: Mapped[str | None] = mapped_column(String(10), nullable=True)  # confirm | webhook | reconcile
     stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # seen ended at Razorpay

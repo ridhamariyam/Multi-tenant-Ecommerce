@@ -72,13 +72,14 @@ async def tell_team(session: AsyncSession, key: str, title: str, body: str, tena
 
 
 async def remember(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, billing_period: str, subscription_id: str, *,
-    razorpay_plan_id: str | None = None, first_charge: int | None = None,
+    razorpay_plan_id: str | None = None, first_charge: int | None = None, pay_now: int = 0, change: dict[str, Any] | None = None,
 ) -> None:  # fmt: skip
     await session.execute(
         insert(SubscriptionCheckout)
         .values(
             id=uuid.uuid4(), tenant_id=tenant_id, plan_code=plan_code, billing_period=billing_period,
             razorpay_subscription_id=subscription_id, status=OPEN, razorpay_plan_id=razorpay_plan_id, first_charge=first_charge,
+            pay_now=pay_now, change=change,
         )
         .on_conflict_do_nothing(constraint="uq_subscription_checkouts_razorpay_subscription_id")
     )  # fmt: skip
@@ -222,6 +223,8 @@ async def link(session: AsyncSession, row: SubscriptionCheckout, *, start_at: An
 
     plan = await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == row.plan_code))
     now = datetime.now(timezone.utc)
+    if row.change and row.change.get("kind"):
+        return await _link_change(session, row, subscription, plan, now, via)
     first_charge = _moment(start_at)
     waiting = first_charge is not None and first_charge > now
     by_razorpay = subscription.billing_provider == "razorpay" and bool(subscription.external_subscription_id)
@@ -262,18 +265,101 @@ async def link(session: AsyncSession, row: SubscriptionCheckout, *, start_at: An
     return Linked(LINKED, subscription, cancel=previous)
 
 
+async def _link_change(
+    session: AsyncSession, row: SubscriptionCheckout, subscription: BrandSubscription, plan: SubscriptionPlan, now: datetime, via: str
+) -> Linked:
+    """An approved change (app.subscriptions.changes): it replaces the running automatic payment, which is then stopped."""
+    from app.subscriptions import changes
+
+    remote_id = row.razorpay_subscription_id
+    if not await changes.approved(session, subscription, plan, row.change, now):
+        row.status, row.linked_via = DUPLICATE, via  # the store has changed since: this one is stopped
+        return Linked(DUPLICATE, subscription, cancel=remote_id)
+    previous = subscription.external_subscription_id if subscription.billing_provider == "razorpay" else None
+    subscription.plan_id, subscription.pending_plan_id = plan.id, None
+    subscription.billing_provider, subscription.billing_period = "razorpay", row.billing_period
+    subscription.external_subscription_id, subscription.provider_event_at = remote_id, None
+    subscription.trial_used = True
+    row.status, row.linked_at, row.linked_via = LINKED, now, via
+    await session.flush()
+    if row.change["kind"] == changes.UPGRADE:
+        await grant_allowance(session, row.tenant_id, plan, subscription.current_period_start)
+    return Linked(LINKED, subscription, cancel=previous)
+
+
+def not_started(row: SubscriptionCheckout | None, start: datetime | None) -> bool:
+    """A change's automatic payment before its first full period: Razorpay's dates are for that later period."""
+    return bool(row is not None and row.change and row.change.get("kind") and start and start > datetime.now(timezone.utc) + timedelta(hours=1))
+
+
+async def take_pay_now(session: AsyncSession, row: SubscriptionCheckout, payment: dict[str, Any], paid_at: datetime) -> bool:
+    """Record the amount taken with a change's approval, once. False: this payment is something else. Does not commit."""
+    from app.subscriptions import changes
+    from app.subscriptions.models import PaymentKind
+    from app.subscriptions.payments import record_charge as one_time
+    from app.subscriptions.payments import record_payment
+
+    reference = str(payment.get("id") or "")
+    if not row.pay_now or not reference:
+        return False
+    if row.paid_now_reference is not None:
+        return row.paid_now_reference == reference
+    if int(payment.get("amount") or 0) != row.pay_now or paid_at > datetime.fromisoformat(row.change["next_at"]) - timedelta(hours=1):
+        return False
+    row.paid_now_reference = reference[:100]
+    if row.change["kind"] == changes.UPGRADE:
+        await record_payment(
+            session, row.tenant_id, plan_code=row.plan_code, billing_period=row.billing_period, amount=row.pay_now, paid_at=paid_at, reference=reference,
+            provider="razorpay", activate=False, setup_fee_amount=0, period_start=min(row.linked_at or paid_at, paid_at),
+            period_end=datetime.fromisoformat(row.change["next_at"]), covered={}, note="Moved to Pro, less the unused days on Basic",
+        )  # fmt: skip
+    else:
+        await one_time(session, row.tenant_id, kind=PaymentKind.EXTRA, amount=row.pay_now, paid_at=paid_at, reference=reference, provider="razorpay",
+                       note="Extras until the next plan payment")  # fmt: skip
+    return True
+
+
+async def fetch_pay_now(session: AsyncSession, row: SubscriptionCheckout | None) -> None:
+    """Ask Razorpay for the payment taken with an approval, and record it. The regular check tries again. Commits."""
+    if row is None or row.status not in (LINKED, DUPLICATE) or not row.pay_now or row.paid_now_reference is not None:
+        return
+    row_id = row.id
+    try:
+        invoices = await _paid_invoices(row.razorpay_subscription_id)
+    except (AppError, ServiceUnavailableError):
+        return
+    row = await session.scalar(select(SubscriptionCheckout).where(SubscriptionCheckout.id == row_id).with_for_update().execution_options(populate_existing=True))
+    for invoice in invoices:
+        payment = {"id": str(invoice["payment_id"]), "amount": int(invoice["amount_paid"])}
+        if row.status == DUPLICATE:
+            row.paid_now_reference = payment["id"][:100]
+            await tell_duplicate(session, row, payment)
+        elif await take_pay_now(session, row, payment, _moment(invoice.get("paid_at")) or datetime.now(timezone.utc)):
+            break
+    await session.commit()
+
+
+async def covers(session: AsyncSession, subscription_id: str | None) -> tuple[SubscriptionCheckout | None, dict[str, int]]:
+    """The record of an automatic payment, and the extras each of its full payments is for."""
+    row = await session.scalar(select(SubscriptionCheckout).where(SubscriptionCheckout.razorpay_subscription_id == str(subscription_id)))
+    return row, dict((row.change or {}).get("extras") or {}) if row is not None else {}
+
+
 async def record_charge(
     session: AsyncSession, *, tenant_id: uuid.UUID, plan_code: str, billing_period: str, payment: dict[str, Any],
-    start: datetime | None, end: datetime | None, paid_at: datetime,
+    start: datetime | None, end: datetime | None, paid_at: datetime, subscription_id: str | None = None,
 ) -> None:  # fmt: skip
     """Money Razorpay took, into the payment ledger: once per payment id, whatever reports it."""
     from app.subscriptions.payments import record_payment
 
+    row, covered = await covers(session, subscription_id)
+    if row is not None and await take_pay_now(session, row, payment, paid_at):
+        return
     if not (start and end and end > start):
         start, end = paid_at, add_period(paid_at, billing_period)
     await record_payment(
         session, tenant_id, plan_code=plan_code, billing_period=billing_period, amount=int(payment["amount"]), paid_at=paid_at,
-        reference=str(payment["id"]), provider="razorpay", activate=False, period_start=start, period_end=end,
+        reference=str(payment["id"]), provider="razorpay", activate=False, period_start=start, period_end=end, covered=covered,
     )  # fmt: skip
 
 
@@ -339,7 +425,7 @@ async def _check(session: AsyncSession, row: SubscriptionCheckout) -> int:
     remote = await billing._call("GET", f"/subscriptions/{row.razorpay_subscription_id}")
     status = str(remote.get("status") or "").lower()
     start_at = _moment(remote.get("start_at"))
-    invoices = await _paid_invoices(row.razorpay_subscription_id) if int(remote.get("paid_count") or 0) > 0 or status == "active" else []
+    invoices = await _paid_invoices(row.razorpay_subscription_id) if int(remote.get("paid_count") or 0) > 0 or status == "active" or row.pay_now else []
     authorised = bool(invoices) or status == "active" or (status == "authenticated" and start_at is not None and start_at > datetime.now(timezone.utc))
     if not authorised:
         if status in billing._TERMINAL_REMOTE_STATES and row.status == OPEN:
@@ -366,13 +452,14 @@ async def _check(session: AsyncSession, row: SubscriptionCheckout) -> int:
         await record_charge(
             session, tenant_id=row.tenant_id, plan_code=row.plan_code, billing_period=row.billing_period, payment=payment,
             start=start, end=end, paid_at=_moment(invoice.get("paid_at")) or datetime.now(timezone.utc),
+            subscription_id=row.razorpay_subscription_id,
         )  # fmt: skip
         recorded += 1
         if state == ENDED:
             await tell_ended(session, row, payment)
     if state == LINKED and status == "active" and invoices:
         start, end = _moment(remote.get("current_start")), _moment(remote.get("current_end"))
-        if start and end and end > start and (recorded or end > subscription.current_period_end):
+        if start and end and end > start and not not_started(row, start) and (recorded or end > subscription.current_period_end):
             subscription.status = SubscriptionStatus.ACTIVE.value
             subscription.past_due_since = subscription.autopay_halted_at = None
             subscription.current_period_start, subscription.current_period_end = start, end
@@ -428,6 +515,13 @@ async def reconcile(session: AsyncSession, now: datetime | None = None, limit: i
         SubscriptionCheckout.stopped_at.is_(None), not_lately,
         (SubscriptionCheckout.status == DUPLICATE) | ((SubscriptionCheckout.status == LINKED) & ~current.exists()),
     )  # fmt: skip
+    # Approved changes whose own payment is not recorded yet (its message or the browser said nothing of it).
+    unrecorded = select(SubscriptionCheckout.id).where(
+        SubscriptionCheckout.status.in_((LINKED, DUPLICATE)), SubscriptionCheckout.pay_now > 0, SubscriptionCheckout.paid_now_reference.is_(None),
+        SubscriptionCheckout.created_at > now - WATCH, not_lately,
+    )  # fmt: skip
+    for row_id in (await session.scalars(unrecorded.limit(limit))).all():
+        await fetch_pay_now(session, await session.get(SubscriptionCheckout, row_id, populate_existing=True))
     to_stop = set((await session.scalars(leftover.limit(limit))).all())
     ids = [*to_stop, *(await session.scalars(waiting.order_by(SubscriptionCheckout.created_at).limit(limit))).all(), *(await session.scalars(overdue.limit(limit))).all()]
     for row_id in ids:

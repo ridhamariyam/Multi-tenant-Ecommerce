@@ -163,23 +163,31 @@ async def get_entitlements(session: AsyncSession, tenant_id: uuid.UUID) -> Entit
     custom = None
     if plan.code == CUSTOM_PLAN:
         custom = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == tenant_id))
-    return _with_addons(_entitlements(sub, plan, custom), await _addon_keys(session, tenant_id))
+    return _with_addons(_entitlements(sub, plan, custom), await _addons(session, tenant_id))
 
 
-# What an add-on lets a store do, whatever its plan.
-ADDON_FEATURES = {"own_domain": Feature.CUSTOM_DOMAINS}
-
-
-async def _addon_keys(session: AsyncSession, tenant_id: uuid.UUID) -> list[str]:
+async def _addons(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, int]:
+    """The add-ons this store can use now, and how many of each."""
     from app.charges.models import ACTIVE, StoreAddon
+    from app.subscriptions.extras import running
 
-    return list((await session.scalars(select(StoreAddon.key).where(StoreAddon.tenant_id == tenant_id, StoreAddon.status == ACTIVE))).all())
+    rows = (await session.scalars(select(StoreAddon).where(StoreAddon.tenant_id == tenant_id, StoreAddon.status == ACTIVE))).all()
+    return {a.key: a.quantity for a in rows if running(a)}
 
 
-def _with_addons(ent: Entitlements, keys: list[str]) -> Entitlements:
-    """basic_terms is untouched: a Basic store with its own domain is still on Basic."""
-    extra = {ADDON_FEATURES[key].value for key in keys if key in ADDON_FEATURES}
-    return replace(ent, features=ent.features | extra) if extra else ent
+def _with_addons(ent: Entitlements, addons: dict[str, int]) -> Entitlements:
+    """What the add-ons let a store do. basic_terms is untouched: a Basic store with an extra is still on Basic."""
+    from app.core import flags
+    from app.subscriptions.extras import EXTRAS, STAFF_LOGIN
+
+    if not addons:
+        return ent
+    gives = {"own_domain": Feature.CUSTOM_DOMAINS, **{k: e.feature for k, e in EXTRAS.items()}}
+    extra = {gives[key].value for key in addons if gives.get(key)} - flags.disabled_features()
+    limits, staff = dict(ent.limits), Limit.STAFF.value
+    if limits.get(staff) is not None:
+        limits[staff] += addons.get(STAFF_LOGIN, 0)
+    return replace(ent, features=ent.features | extra, limits=limits)
 
 
 def _require_not_parked(feature: Feature) -> None:

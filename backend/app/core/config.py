@@ -103,7 +103,7 @@ class Settings(BaseSettings):
     # Merchants may type Razorpay API keys themselves (off: the team enters them).
     merchant_razorpay_keys: bool = False
     # Basic merchants may move themselves to Pro from the console (off: they
-    # message the team, who switch the plan; mid-period pricing comes later).
+    # message the team). Unused days are taken off the first Pro payment (app.subscriptions.changes).
     merchant_self_upgrade: bool = False
     # "Connect with Razorpay" partner app (empty until Razorpay approves Ecommee).
     razorpay_oauth_client_id: str | None = None

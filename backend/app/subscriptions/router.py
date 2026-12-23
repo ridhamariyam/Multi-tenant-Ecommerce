@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -19,10 +19,10 @@ from app.brands.dependencies import BrandManager
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import PlatformAdmin
-from app.subscriptions import billing, choice, entitlements
+from app.subscriptions import billing, changes, choice, entitlements
 from app.subscriptions.audit import record_platform_event
 from app.subscriptions.constants import (
     BILLING_PERIODS,
@@ -174,6 +174,26 @@ class PlanChoiceRead(BaseModel):
     options: list[NextPaymentRead]
 
 
+class ExtraRead(BaseModel):
+    key: str
+    name: str
+    text: str
+    most: int
+    quantity: int  # now
+    next_quantity: int  # from the next payment
+    paid_until: datetime | None
+    # False: no longer sold on this plan, but this store has it until it ends.
+    offered: bool
+
+
+class ExtrasRead(BaseModel):
+    """Extras on the plan's bill. None while they are switched off."""
+
+    items: list[ExtraRead]
+    price: int  # each, per billing period
+    basic_limit: bool  # Basic: one extra at most
+
+
 class BillingRead(BaseModel):
     plan: PlanRead | None
     # What actually applies (a Custom brand's own terms, trial quotas at zero).
@@ -226,6 +246,7 @@ class BillingRead(BaseModel):
     payment_opens_at: datetime | None = None
     payment_due: PaymentDueRead | None = None
     order_limit: OrderLimitNotice | None = None
+    extras: ExtrasRead | None = None
 
 
 class CheckoutCreate(BaseModel):
@@ -397,7 +418,28 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         self_upgrade=get_settings().merchant_self_upgrade,
         checkout_open=open_for_checkout,
         order_limit=OrderLimitNotice(**over) if over else None,
+        extras=await _extras_read(session, tenant_id, sub, plan_row),
     )
+
+
+async def _extras_read(session: AsyncSession, tenant_id: UUID, sub, plan) -> ExtrasRead | None:
+    from app.subscriptions import extras
+
+    if sub is None or plan is None or sub.billing_exempt or plan.code == "PLATFORM" or not flags.enabled(flags.PlatformFlag.PAID_EXTRAS):
+        return None
+    have = {k: a for k, a in (await extras.rows(session, tenant_id)).items() if extras.running(a)}
+    sold = extras.offered(plan.code)
+    items = []
+    for key, extra in extras.EXTRAS.items():
+        row = have.get(key)
+        if key not in sold and row is None:
+            continue
+        now_have = row.quantity if row else 0
+        items.append(ExtraRead(
+            key=key, name=extra.name, text=extra.text, most=extra.most, quantity=now_have, offered=key in sold,
+            next_quantity=now_have if row is None or row.next_quantity is None else row.next_quantity, paid_until=row.paid_until if row else None,
+        ))  # fmt: skip
+    return ExtrasRead(items=items, price=await extras.price(session, sub.billing_period), basic_limit=plan.code == "BASIC")
 
 
 def _payment_read(p, refunded: int, refundable_until: datetime | None) -> PaymentRead:
@@ -482,6 +524,69 @@ async def choose_plan(data: PlanChoiceWrite, tenant: CurrentTenant, user: BrandM
 @router.post("/brand/billing/checkout", response_model=ApiResponse[dict[str, Any]], summary="Start paying for a plan")
 async def checkout(data: CheckoutCreate, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     return ok(await billing.start_checkout(session, tenant, data.plan_code, data.billing_period), message="Checkout ready")
+
+
+class ChangeRequest(BaseModel):
+    """Move to Pro, or have exactly these extras. There is no price field: the server works it out."""
+
+    model_config = {"extra": "forbid"}
+
+    upgrade: Literal["monthly", "yearly"] | None = None
+    extras: dict[str, int] | None = Field(default=None, max_length=10)
+
+
+class ChangeStart(ChangeRequest):
+    # The amounts the client was shown: if they no longer match, nothing starts.
+    pay_now: int
+    recurring: int
+
+
+class ChangeLine(BaseModel):
+    label: str
+    amount: int
+
+
+class ChangeRead(BaseModel):
+    kind: str
+    plan_name: str
+    billing_period: str
+    lines: list[ChangeLine]
+    credit: int
+    tax: int
+    pay_now: int
+    recurring: int
+    next_at: datetime
+    needs_approval: bool
+
+
+class ChangeResult(BaseModel):
+    checkout: dict[str, Any] | None  # None: saved, nothing to approve
+    billing: BillingRead | None
+
+
+async def _change(session: AsyncSession, tenant_id: UUID, data: ChangeRequest, *, lock: bool = False) -> changes.Change:
+    if (data.upgrade is None) == (data.extras is None):
+        raise ValidationError("Choose one change.")
+    if data.upgrade is not None:
+        return await changes.upgrade(session, tenant_id, data.upgrade, lock=lock)
+    return await changes.change_extras(session, tenant_id, data.extras, lock=lock)
+
+
+@router.post("/brand/billing/change/preview", response_model=ApiResponse[ChangeRead], summary="What a change costs today and after that")
+async def preview_change(data: ChangeRequest, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    c = await _change(session, tenant.id, data)
+    read = ChangeRead(**{k: v for k, v in c.__dict__.items() if k in ChangeRead.model_fields and k != "lines"}, lines=[ChangeLine(label=a, amount=b) for a, b in c.lines])
+    await session.commit()
+    return ok(read, message="Preview")
+
+
+@router.post("/brand/billing/change", response_model=ApiResponse[ChangeResult], summary="Start a change: the new automatic payment to approve")
+async def start_change(data: ChangeStart, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    c = await _change(session, tenant.id, data, lock=True)
+    if (c.pay_now, c.recurring) != (data.pay_now, data.recurring):
+        raise ConflictError("The amount has changed since you opened this. Please check it again.")
+    started = await changes.start(session, tenant, c)
+    return ok(ChangeResult(checkout=started, billing=None if started else await _billing_read(session, tenant.id)), message="Ready" if started else "Saved")
 
 
 @router.post("/brand/billing/confirm", response_model=ApiResponse[BillingRead], summary="Confirm an authorised subscription")
