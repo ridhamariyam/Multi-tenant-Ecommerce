@@ -19,6 +19,8 @@ export interface PlatformFlags {
   whatsapp_orders?: boolean;
   /** Extras paid for on top of the plan (product feed, email campaigns): hidden until they can be billed. */
   paid_extras?: boolean;
+  /** Anyone can register a store on the website. Off: new clients come only through a private link. */
+  public_signup?: boolean;
   /** Create a client and send them a private link. */
   client_links?: boolean;
   /** Expiry dates and reminders for own domains. */

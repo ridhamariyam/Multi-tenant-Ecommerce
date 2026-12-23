@@ -43,3 +43,9 @@ async def test_the_platform_store_on_its_own_subdomain_is_a_shop(platform, platf
 
     assert response.status_code == 200, response.text
     assert response.json()["data"]["platform_home"] is None
+
+
+async def test_the_website_has_no_sign_up_address_while_sign_up_is_closed(platform, platform_store, monkeypatch):
+    monkeypatch.setattr(get_settings(), "feature_public_signup", False)
+    response = await platform.get(RESOLVE, headers={"Host": "localhost:3000"})
+    assert response.json()["data"]["platform_home"]["signup_url"] is None

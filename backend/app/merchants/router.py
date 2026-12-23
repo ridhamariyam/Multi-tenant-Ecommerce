@@ -4,9 +4,11 @@ from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import rate_limit
+from app.core import flags, rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.error_codes import MerchantErrorCode
+from app.core.exceptions import PermissionDeniedError
 from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import CurrentAccount
@@ -52,6 +54,11 @@ async def register(
     request: Request, data: MerchantRegister, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[MerchantSession]:
     await _throttle(request, "merchant-register", data.email)
+    if not flags.enabled(flags.PlatformFlag.PUBLIC_SIGNUP):
+        raise PermissionDeniedError(
+            "Stores are set up by our team. Message us on WhatsApp and we'll send you a private link.",
+            error_code=MerchantErrorCode.SIGNUP_CLOSED,
+        )
     return ok(await MerchantAuthService(session).register(data), message="Account created")
 
 

@@ -192,10 +192,13 @@ function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
 }
 
 function LinksSection() {
+  const signupOpen = useFlag("public_signup");
   const state = useLoad(getLinks);
   return (
     <>
-      <Head title="Share & invite" lead="Businesses who sign up through your link are linked to you. Share it on WhatsApp, print the QR, or read out your code." />
+      <Head title="Share & invite" lead={signupOpen
+        ? "Businesses who sign up through your link are linked to you. Share it on WhatsApp, print the QR, or read out your code."
+        : "Businesses reach us on WhatsApp through your link, with your code in the message. Share it, print the QR, or read out your code."} />
       <Loading state={state}>
         {(l: Links) => {
           const customerText = `I use Ecommee to sell online. Get your own store, made for you: ${l.customer_link}`;
@@ -203,7 +206,7 @@ function LinksSection() {
             <div className="pp-grid">
               <section className="pp-card">
                 <h2>Your customer link</h2>
-                <p className="muted">For businesses: they sign up and pay through it.</p>
+                <p className="muted">{signupOpen ? "For businesses: they sign up and pay through it." : "For businesses: it opens a WhatsApp chat with us. We then send them their private link to start."}</p>
                 <div className="pp-link"><code>{l.customer_link}</code></div>
                 <div className="pp-actions">
                   <Copy text={l.customer_link} label="Copy link" />

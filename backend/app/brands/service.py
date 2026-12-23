@@ -226,6 +226,16 @@ class BrandService:
             for member, tenant, store in rows
         ]
 
+    async def is_unfinished_signup(self) -> bool:
+        """An account with no store, past or present, that isn't a salesperson's or the team's login."""
+        from app.lifecycle.models import Salesperson
+
+        if self.account.is_platform_admin:
+            return False
+        member = select(BrandMember.id).where(BrandMember.account_id == self.account.id)
+        seller = select(Salesperson.id).where(Salesperson.account_id == self.account.id)
+        return await self.session.scalar(member.limit(1)) is None and await self.session.scalar(seller.limit(1)) is None
+
     async def owns_a_basic_brand(self) -> bool:
         """Whether this account owns (actively) any brand on Basic terms."""
         from app.subscriptions.entitlements import is_basic

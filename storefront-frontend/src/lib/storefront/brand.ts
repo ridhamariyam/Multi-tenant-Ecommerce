@@ -56,7 +56,8 @@ export type { StorefrontFeatures } from '@/lib/storefront/features';
 
 /** Where the Ecommee website's buttons go (from the API, so they match each environment). */
 export interface PlatformHome {
-  signupUrl: string;
+  /** Public sign-up, or null while it is closed: then the buttons open WhatsApp and the team sends a private link. */
+  signupUrl: string | null;
   consoleUrl: string;
   demoUrl: string;
 }
@@ -84,7 +85,7 @@ interface ResolveResponse {
   payments?: { online: boolean; razorpay_key_id: string | null; cod?: boolean };
   /** Absent from an API older than the theme engine. */
   theme?: ThemeDocument;
-  platform_home?: { signup_url: string; console_url: string; demo_url: string } | null;
+  platform_home?: { signup_url: string | null; console_url: string; demo_url: string } | null;
   /** Absent from an API older than the Basic guest-only rule. */
   customer_accounts?: boolean;
   preview?: boolean;

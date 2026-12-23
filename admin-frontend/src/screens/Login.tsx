@@ -6,6 +6,7 @@ import { ApiError, STOREFRONT_ORIGIN } from "../api/client";
 import { TWO_STEP_REQUIRED } from "../api/platform";
 import { TwoStepCodeField } from "../features/platform/TwoStep";
 import { useAuth } from "../auth/AuthContext";
+import { useFlag } from "../flags/FlagsContext";
 import AuthShell from "../features/ecommee-auth/AuthShell";
 
 type Mode = "merchant" | LoginRole;
@@ -18,6 +19,7 @@ const MODES: { key: Mode; label: string }[] = [
 
 function Login() {
   const { user, merchant, login, merchantLogin, notice } = useAuth();
+  const signupOpen = useFlag("public_signup");
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setMode] = useState<Mode>("merchant");
@@ -66,7 +68,7 @@ function Login() {
       title="Welcome back."
       lead="Log in to see if your store is live, get updates from our team, and run your store."
       points={["See your store's progress, from setup to live", "Orders, products and payments in one place", "Help on WhatsApp in Malayalam or English"]}
-      aside={<>New to Ecommee? <Link to="/start">Sign up</Link></>}
+      aside={signupOpen ? <>New to Ecommee? <Link to="/start">Sign up</Link></> : undefined}
     >
       <form className="eauth-card" onSubmit={submit} noValidate>
         <div>
@@ -125,7 +127,7 @@ function Login() {
             <Link to="/forgot-password">Forgot password?</Link>
           </p>
         )}
-        {mode === "merchant" && (
+        {mode === "merchant" && signupOpen && (
           <p className="eauth-foot">
             New business? <Link to="/start">Sign up and start your store</Link>
           </p>

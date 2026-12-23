@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Icon, WhatsAppIcon } from './icons';
 import MobileMenu from './MobileMenu';
 import NavLinks from './NavLinks';
+import { startAction } from '../start';
 import { LEGAL, NAV, TEAM_EMAIL, WHATSAPP_LABEL, whatsappLink } from './site';
 import s from './site.module.css';
 import { fontVars } from './fonts';
@@ -19,12 +20,13 @@ export default function SiteChrome({
 }: Readonly<{
   children: ReactNode;
   consoleUrl: string;
-  /** Where a new client creates their account (the console's sign-up). */
-  signupUrl: string;
+  /** Where a new client creates their account; null while sign-up is closed (WhatsApp only). */
+  signupUrl: string | null;
   /** Pages that are on only sometimes (Refer & earn). */
   extraNav?: Links;
 }>) {
   const nav: Links = [...NAV, ...extraNav];
+  const start = startAction(signupUrl, 'Sign up: create your store');
   const year = new Date().getFullYear();
   return (
     <div className={`${s.site} ${fontVars}`}>
@@ -42,13 +44,29 @@ export default function SiteChrome({
             <a href={consoleUrl} className={s.signIn}>
               Log in
             </a>
-            <a href={signupUrl} className={`${s.btn} ${s.btnPrimary} ${s.btnSmall} ${s.signUp}`}>
-              Sign up
-            </a>
-            <a href={whatsappLink()} className={`${s.btn} ${s.btnWaSolid} ${s.btnSmall}`} target="_blank" rel="noopener" aria-label="WhatsApp us">
+            {signupUrl && (
+              <a href={signupUrl} className={`${s.btn} ${s.btnPrimary} ${s.btnSmall} ${s.signUp}`}>
+                Sign up
+              </a>
+            )}
+            <a
+              href={whatsappLink()}
+              className={`${s.btn} ${s.btnWaSolid} ${s.btnSmall}`}
+              target="_blank"
+              rel="noopener"
+              aria-label={signupUrl ? 'WhatsApp us' : 'Talk to us on WhatsApp'}
+            >
               <WhatsAppIcon />
               <span className={s.waLabel}>
-                WhatsApp<span className={s.wideOnly}> us</span>
+                {signupUrl ? (
+                  <>
+                    WhatsApp<span className={s.wideOnly}> us</span>
+                  </>
+                ) : (
+                  <>
+                    <span className={s.waLong}>Talk to us on </span>WhatsApp
+                  </>
+                )}
               </span>
             </a>
             <MobileMenu
@@ -66,8 +84,8 @@ export default function SiteChrome({
                   </Link>
                 ))}
                 <a href={consoleUrl}>Log in to your dashboard</a>
-                <a href={signupUrl} className={s.menuSignUp}>
-                  Sign up: create your store
+                <a {...start.link} className={s.menuSignUp}>
+                  {start.label}
                 </a>
               </div>
             </MobileMenu>

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { PlatformHome, StoreSite } from '@/lib/storefront/brand';
 
 import { SALES_PHONE_LABEL, SALES_TEL } from './contact';
+import { startAction } from './start';
 import styles from './Ecommee.module.css';
 
 const NAV = [
@@ -22,6 +23,8 @@ export default function EcommeeSite({
   site,
   children,
 }: Readonly<{ home: PlatformHome; site: StoreSite; children: React.ReactNode }>) {
+  const start = startAction(home.signupUrl, 'Start with Basic', { plan: 'Basic' });
+  const create = startAction(home.signupUrl, 'Create your store');
   const year = new Date().getFullYear();
   return (
     <div className={styles.site}>
@@ -41,8 +44,8 @@ export default function EcommeeSite({
             <a href={home.consoleUrl} className={styles.signIn}>
               Log in
             </a>
-            <a href={home.signupUrl} className={styles.ctaSmall}>
-              Start with Basic
+            <a {...start.link} className={styles.ctaSmall}>
+              {start.label}
             </a>
           </div>
         </div>
@@ -67,7 +70,7 @@ export default function EcommeeSite({
           </div>
           <div className={styles.footerCol}>
             <h2>For store owners</h2>
-            <a href={home.signupUrl}>Create your store</a>
+            <a {...create.link}>{create.label}</a>
             <a href={home.consoleUrl}>Log in to your dashboard</a>
           </div>
           <div className={styles.footerCol}>

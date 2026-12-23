@@ -47,6 +47,8 @@ class PlatformFlag(str, Enum):
     PAID_EXTRAS = "paid_extras"
     # Create a client and send them a private link (app.client_links), with its price list.
     CLIENT_LINKS = "client_links"
+    # Anyone can register a store on the website; off: only through a private client link.
+    PUBLIC_SIGNUP = "public_signup"
     # Expiry dates of own domains, and reminders to renew them (app.stores.expiry).
     DOMAIN_REMINDERS = "domain_reminders"
     # The owner's daily summary, GST invoices numbered in order, and Quick answers (Pro).
@@ -71,6 +73,7 @@ LABELS = {
     PlatformFlag.SHOPPER_ORDER_EMAILS: "Order emails to shoppers",
     PlatformFlag.PAID_EXTRAS: "This extra",
     PlatformFlag.CLIENT_LINKS: "Client links",
+    PlatformFlag.PUBLIC_SIGNUP: "Sign-up on the website",
     PlatformFlag.DOMAIN_REMINDERS: "Domain expiry reminders",
     PlatformFlag.DAILY_SUMMARY: "The daily summary",
     PlatformFlag.GST_INVOICES: "Numbered GST invoices",

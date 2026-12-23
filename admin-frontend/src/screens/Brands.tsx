@@ -5,6 +5,8 @@ import { ApiError } from "../api/client";
 import { mySales } from "../api/clients";
 import { listMyBrands, registerBrand } from "../api/platform";
 import { useAuth } from "../auth/AuthContext";
+import SupportWhatsApp from "../components/common/SupportWhatsApp";
+import { useFlag } from "../flags/FlagsContext";
 import { useApi } from "../hooks/useApi";
 import type { BrandMembership } from "../types/platform";
 import { forgetReferral, partnerCode, referralCode } from "../features/referrals/referralCode";
@@ -26,6 +28,7 @@ const suggestSubdomain = (name: string) =>
 /** The merchant's brands: open one, or create a new brand with its store. */
 function Brands() {
   const { merchant, checking, openBrand, logout } = useAuth();
+  const signupOpen = useFlag("public_signup");
   const navigate = useNavigate();
   const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome;
   const brands = useApi(() => listMyBrands(), [merchant?.id]);
@@ -71,7 +74,7 @@ function Brands() {
         <h1>{firstRun ? (welcome ? "Welcome to Ecommee" : "Create your first brand") : "Your brands"}</h1>
         <p className="muted">
           {firstRun
-            ? "A brand gets its own store, products, orders, customers and team. You can add more brands later."
+            ? "A brand gets its own store, products, orders, customers and team."
             : "Choose a brand to manage. Each brand's data is kept separate."}
         </p>
         {error && <div className="status status-error" role="alert">{error}</div>}
@@ -86,8 +89,12 @@ function Brands() {
           </ul>
         )}
 
-        {brands.data !== null && !ownsBasic && <CreateBrand open={firstRun} onCreated={(id, token) => open(id, token)} />}
-        {ownsBasic && <p className="muted">Basic includes one store.</p>}
+        {/* Sign-up closed: only a first store, for someone who had already started. Another one comes through a private link. */}
+        {brands.data !== null && !ownsBasic && (signupOpen || firstRun) && <CreateBrand open={firstRun} onCreated={(id, token) => open(id, token)} />}
+        {ownsBasic && signupOpen && <p className="muted">Basic includes one store.</p>}
+        {list.length > 0 && !signupOpen && (
+          <p className="muted">Want another store? <SupportWhatsApp className="btn" label="Talk to us on WhatsApp" message="Hi Ecommee, I would like another store." /></p>
+        )}
       </main>
     </div>
   );

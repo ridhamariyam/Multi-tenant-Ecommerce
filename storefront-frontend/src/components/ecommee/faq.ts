@@ -5,7 +5,7 @@
 export const FAQ = [
   {
     q: 'Do I pay before I see the store?',
-    a: 'Yes. Registering is free. To start, you pay the setup fee and your first month (or year) together. We build your store and you check all of it before it opens. Your month starts only the day your store goes live.',
+    a: 'Yes. To start, you pay the setup fee and your first month (or year) together. We build your store and you check all of it before it opens. Your month starts only the day your store goes live.',
   },
   {
     q: 'Do you take a cut of my sales?',

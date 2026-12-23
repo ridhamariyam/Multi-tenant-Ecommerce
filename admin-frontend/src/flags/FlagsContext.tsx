@@ -9,7 +9,7 @@ const ALL_OFF: PlatformFlags = { shiprocket: false, ai_studio: false };
 const FlagsContext = createContext<PlatformFlags>(ALL_OFF);
 
 /** Every parked feature on: what the console tests run with (the API tests force them on too). */
-export const ALL_ON: PlatformFlags = { shiprocket: true, ai_studio: true };
+export const ALL_ON: PlatformFlags = { shiprocket: true, ai_studio: true, public_signup: true };
 
 /** Loads the flags once. `fixed` skips the request (tests, previews). */
 export function FlagsProvider({ children, fixed }: { children: ReactNode; fixed?: PlatformFlags }) {

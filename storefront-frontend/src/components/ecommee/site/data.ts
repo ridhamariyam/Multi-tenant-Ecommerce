@@ -21,7 +21,8 @@ export const siteLinks = cache(async () => {
   return {
     demoUrl: demo,
     consoleUrl: home?.consoleUrl ?? 'https://app.ecommee.online/',
-    signupUrl: home?.signupUrl ?? 'https://app.ecommee.online/start',
+    /** null: sign-up is closed (or the API can't say), so the buttons open WhatsApp. */
+    signupUrl: home?.signupUrl ?? null,
   };
 });
 

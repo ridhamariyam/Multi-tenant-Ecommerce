@@ -162,7 +162,7 @@ export function LaunchingSoon({ keys }: Readonly<{ keys: string[] }>) {
 }
 
 /** The plan cards with the monthly/yearly switch: the shared Pricing component in the website's look. */
-export function PlanCards({ plans, signupUrl, custom, soon }: Readonly<{ plans: PublicPlan[]; signupUrl: string; custom?: CustomStart; soon?: string[] }>) {
+export function PlanCards({ plans, signupUrl, custom, soon }: Readonly<{ plans: PublicPlan[]; signupUrl: string | null; custom?: CustomStart; soon?: string[] }>) {
   const look = { ...s, cta: s.planCta, ghostDark: s.ghostDark } as Record<string, string>;
   return <Pricing plans={plans} signupUrl={signupUrl} custom={custom} soon={soon} styles={look} />;
 }

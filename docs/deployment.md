@@ -63,7 +63,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production \
     run --rm api python -m app.commands.bootstrap
 
 # Make your merchant account a platform administrator (register it first at
-# https://app.<root>/admin/register):
+# https://app.<root>/admin/register, with FEATURE_PUBLIC_SIGNUP=true for this step only):
 docker compose -f docker-compose.prod.yml --env-file .env.production \
     run --rm api python -m app.commands.platform_admin grant you@example.com
 ```

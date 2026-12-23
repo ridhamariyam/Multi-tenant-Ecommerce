@@ -41,6 +41,7 @@ settings.feature_partners = True
 settings.feature_whatsapp_orders = True
 settings.feature_paid_extras = True
 settings.feature_client_links = True
+settings.feature_public_signup = True
 settings.feature_domain_reminders = True
 settings.feature_daily_summary = True
 settings.feature_gst_invoices = True

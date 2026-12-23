@@ -29,11 +29,11 @@ const PLANS = [
 ];
 const BILLING = { plans: PLANS, online_billing: false, plan: null, effective_plan: null, subscription: null, usage: {}, limits: [], features: [], paused: false, trial_ends_at: null, trial_days_left: null, tax_percent: "0.00", packs: [] };
 
-function show(path: string) {
+function show(path: string, signupOpen = true) {
   return render(
     <AuthProvider>
       <MemoryRouter initialEntries={[path]}>
-        <FlagsProvider fixed={ALL_ON}><AppRoutes /></FlagsProvider>
+        <FlagsProvider fixed={{ ...ALL_ON, public_signup: signupOpen }}><AppRoutes /></FlagsProvider>
       </MemoryRouter>
     </AuthProvider>,
   );
@@ -318,5 +318,47 @@ describe("Start your store", () => {
     expect(mocked.calls.filter((c) => c.url.pathname.endsWith("/setup-fee/checkout"))).toHaveLength(1);
     expect(mocked.calls.some((c) => c.url.pathname.endsWith("/brand/billing/checkout"))).toBe(false);
     delete (window as unknown as { Razorpay?: unknown }).Razorpay;
+  });
+});
+
+describe("Sign-up closed", () => {
+  const signedOut = () => mockFetch((_url, init) => ((init.method ?? "GET") === "GET" ? { status: 401, body: { success: false, error: { code: "AUTH", message: "no" } } } : undefined));
+  const chat = async () => decodeURIComponent((await screen.findByRole("link", { name: "Talk to us on WhatsApp" })).getAttribute("href")!);
+
+  it("the old sign-up addresses say the team sets stores up, with the plan and partner code in the message", async () => {
+    signedOut();
+    show("/register?plan=pro&partner=epabc1234", false);
+    expect(await screen.findByRole("heading", { name: "Stores are set up by our team" })).toBeInTheDocument();
+    expect(await chat()).toContain("on the Pro plan.\nPartner code: EPABC1234");
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+  });
+
+  it("the login page has no sign-up", async () => {
+    signedOut();
+    show("/signin", false);
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /sign up/i })).not.toBeInTheDocument();
+  });
+
+  it("someone who had started carries on with their details", async () => {
+    brandOpen(application("DRAFT", { shop: COMPLETE.shop, look: COMPLETE.look }, { missing: ["Products: add at least 3 products"] }));
+    show("/start", false);
+    expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
+  });
+
+  it("an account with no store yet can still make its first one", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    mockFetch(route("GET", "/platform/auth/me", () => ok(ACCOUNT)), route("GET", "/brands/me", () => ok([])));
+    show("/brands", false);
+    expect(await screen.findByRole("button", { name: "Create brand" })).toBeInTheDocument();
+  });
+
+  it("an owner cannot create another brand, and is shown who to ask", async () => {
+    savePlatformTokens("platform-access", "platform-refresh");
+    const store = { url: "https://camaleon.example", published: true };
+    mockFetch(route("GET", "/platform/auth/me", () => ok(ACCOUNT)), route("GET", "/brands/me", () => ok([{ membership_id: "m0", role: "OWNER", basic: false, brand: { id: "brand-1", name: "Camaleon", status: "ACTIVE" }, store }])));
+    show("/brands", false);
+    expect(await chat()).toContain("I would like another store.");
+    expect(screen.queryByRole("button", { name: /Create/ })).not.toBeInTheDocument();
   });
 });

@@ -180,7 +180,8 @@ Then:
    needs your key on the account (`railway ssh keys add`). This machine's SSH
    agent also holds a key for a different Railway account, so pass the right
    one explicitly: `SSH_AUTH_SOCK= railway ssh -i ~/.ssh/id_ed25519_railway -s api -- …`.
-2. **Operator account:** register at `https://app.ecommee.online/admin/register`
+2. **Operator account:** (sign-up is closed by default: set `FEATURE_PUBLIC_SIGNUP=true` on the api
+   service for this step, then back to `false`) register at `https://app.ecommee.online/admin/register`
    with your email, then
    `railway ssh -s api -- python -m app.commands.platform_admin grant <your email>`.
 3. **Email check:** `railway ssh -s api -- python -m app.commands.smtp_check --to <your email>`.

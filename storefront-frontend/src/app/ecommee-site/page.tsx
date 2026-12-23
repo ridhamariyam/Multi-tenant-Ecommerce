@@ -2,10 +2,11 @@ import Link from 'next/link';
 
 import { siteLinks } from '@/components/ecommee/site/data';
 import { pageMeta } from '@/components/ecommee/site/meta';
-import { basicSignupUrl, FinalCta, MainActions, Phone, Tick } from '@/components/ecommee/site/Parts';
+import { FinalCta, MainActions, Phone, Tick } from '@/components/ecommee/site/Parts';
 import { PlanTeaser, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
 import { rupees } from '@/components/ecommee/contact';
+import { startAction } from '@/components/ecommee/start';
 import { customPlan, listPlans, siteOffers } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
 
@@ -27,7 +28,7 @@ export default async function EcommeeHomePage() {
   const [{ demoUrl, signupUrl }, plans, custom, { addons }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
   const template = addons.find(a => a.key === 'classic');
   const extra = addons.find(a => a.key === 'extra');
-  const basicUrl = basicSignupUrl(signupUrl);
+  const basic = startAction(signupUrl, 'Start with Basic plan', { plan: 'Basic' });
   return (
     <>
       <JsonLd data={softwareJsonLd(plans)} />
@@ -43,7 +44,7 @@ export default async function EcommeeHomePage() {
               <strong>Stop taking orders in DMs.</strong> Shoppers pick a size, pay by UPI, card or cash on delivery,
               and the order lands in your dashboard. We build the store for you.
             </p>
-            <MainActions demoUrl={demoUrl} basicUrl={basicUrl} />
+            <MainActions demoUrl={demoUrl} basic={basic} />
             <ul className={s.proofList} role="list">
               {PROOF.map(line => (
                 <li key={line} className={s.proof}>
@@ -106,7 +107,7 @@ export default async function EcommeeHomePage() {
         </div>
       </section>
 
-      <FinalCta demoUrl={demoUrl} basicUrl={basicUrl} />
+      <FinalCta demoUrl={demoUrl} basic={basic} />
     </>
   );
 }

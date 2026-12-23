@@ -7,6 +7,7 @@ import type { PlatformHome } from '@/lib/storefront/brand';
 
 import styles from '../Ecommee.module.css';
 import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP } from '../contact';
+import { startAction } from '../start';
 import {
   BASIC_PRODUCT_LIMIT,
   type PreviewBanner,
@@ -146,7 +147,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
   const width = device === 'desktop' ? DESKTOP_WIDTH : PHONE_WIDTH;
   const scale = stageWidth ? Math.min(1, stageWidth / width) : 0;
   const left = Math.max(0, (stageWidth - width * scale) / 2);
-  const buyUrl = `${home.signupUrl}?store=${encodeURIComponent(store.name.trim())}`;
+  const buy = startAction(home.signupUrl, 'Start with Basic', { plan: 'Basic', store: store.name.trim() });
   const price = basic ? rupees(basic.monthly_price) : null;
   const setup = basic && basic.setup_fee > 0 ? rupees(basic.setup_fee) : null;
 
@@ -398,12 +399,12 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
               <strong>Like it? Get this store on Basic.</strong>
               <p>
                 {price ? `${price} a month` : 'Basic'}
-                {setup ? `, plus ${setup} one-time setup` : ''}. Register free, then add your products and pay from
-                Plan &amp; billing in your dashboard. Your first month starts the day your store goes live.
+                {setup ? `, plus ${setup} one-time setup` : ''}. Message us and we&apos;ll send you a private link to add
+                your products and pay. Your first month starts the day your store goes live.
               </p>
             </div>
-            <a href={buyUrl} className={styles.cta}>
-              Start with Basic
+            <a {...buy.link} className={styles.cta}>
+              {buy.label}
             </a>
           </div>
           <p className={styles.tryOther}>

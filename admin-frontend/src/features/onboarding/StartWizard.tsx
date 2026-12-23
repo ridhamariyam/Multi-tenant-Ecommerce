@@ -13,6 +13,7 @@ import { payOrder } from "../billing/razorpayCheckout";
 import { useFlag } from "../../flags/FlagsContext";
 import { forgetReferral, partnerCode, referralCode, rememberPartnerCode, rememberReferral } from "../referrals/referralCode";
 import InReview from "./InReview";
+import SignupClosed from "./SignupClosed";
 import "./onboarding.css";
 import AuthShell from "../ecommee-auth/AuthShell";
 
@@ -53,6 +54,7 @@ export default function StartWizard() {
   const [live, setLive] = useState(false);
   const [registered, setRegistered] = useState<{ name: string; subdomain: string } | null>(null);
   const tenant = user?.tenant_id ?? null;
+  const signupOpen = useFlag("public_signup");
   const navigate = useNavigate();
 
   useEffect(() => { rememberReferral(params.toString()); rememberPartnerCode(params.toString()); rememberPlan(params.toString()); }, [params]);
@@ -85,6 +87,8 @@ export default function StartWizard() {
   if (live) return <Navigate to="/" replace />;
   if (done) return <InReview application={done} />;
   if (step === null) return <div className="state" role="status">Loading…</div>;
+  // Closed to new people; whoever already has an account carries on.
+  if (step === 0 && !signupOpen) return <SignupClosed />;
 
   const save = async (part: Partial<Answers>, extra: { plan_code?: string; billing_period?: string } = {}) => {
     const saved = await saveApplication({ answers: part, ...extra });

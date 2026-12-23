@@ -31,7 +31,7 @@ export default async function PricingPage() {
       <JsonLd data={[softwareJsonLd(plans), faqJsonLd(PRICING_FAQ)]} />
       <PageHead
         title="Simple plans. No commission on your sales."
-        lead="Register free. Pay when you’re ready: the one-time setup fee and your first month together. We build your store, and your month starts the day it goes live. Then pay monthly or yearly. That is the whole deal."
+        lead="Message us and we’ll send you a private link to start. You pay the one-time setup fee and your first month together. We build your store, and your month starts the day it goes live. Then pay monthly or yearly. That is the whole deal."
         path="/pricing"
         crumb="Pricing"
       />

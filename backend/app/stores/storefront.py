@@ -57,7 +57,8 @@ class StorefrontPaymentsRead(BaseModel):
 class PlatformHomeRead(BaseModel):
     """Where the Ecommee website's buttons go."""
 
-    signup_url: str  # "Start your store": sign-up, details, payment, review
+    # "Start your store": sign-up, details, payment, review. None while public sign-up is closed.
+    signup_url: str | None
     console_url: str  # the console's sign-in
     demo_url: str  # the demo store
 
@@ -96,6 +97,8 @@ class StorefrontResolveRead(BaseModel):
 
 
 def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
+    from app.core import flags
+
     settings = get_settings()
     if tenant.slug != settings.seed_tenant_slug:
         return None
@@ -106,7 +109,8 @@ def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
         return None
     console = settings.console_base_url
     demo = "http://demo.localhost:3000" if local or root == "localhost" else f"https://demo.{root}"
-    return PlatformHomeRead(signup_url=f"{console}/start", console_url=f"{console}/", demo_url=demo)
+    signup = f"{console}/start" if flags.enabled(flags.PlatformFlag.PUBLIC_SIGNUP) else None
+    return PlatformHomeRead(signup_url=signup, console_url=f"{console}/", demo_url=demo)
 
 
 async def storefront_features(session: AsyncSession, tenant_id, store) -> StorefrontFeaturesRead:

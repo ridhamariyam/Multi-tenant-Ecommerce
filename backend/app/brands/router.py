@@ -19,11 +19,11 @@ from app.brands.schemas import (
     MemberUpdate,
 )
 from app.brands.service import BrandService
-from app.core import rate_limit
+from app.core import flags, rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.error_codes import BrandErrorCode
-from app.core.exceptions import ConflictError
+from app.core.error_codes import BrandErrorCode, MerchantErrorCode
+from app.core.exceptions import ConflictError, PermissionDeniedError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import CurrentAccount
 
@@ -49,6 +49,13 @@ async def register_brand(
         window_seconds=settings.brand_registration_rate_limit_window_seconds,
     )
     service = BrandService(session, account)
+    # Sign-up closed: only someone who made their account before it closed, and has no store yet, may finish.
+    # (Client links and the team's own set-up do not go through here.)
+    if not flags.enabled(flags.PlatformFlag.PUBLIC_SIGNUP) and not await service.is_unfinished_signup():
+        raise PermissionDeniedError(
+            "New stores are set up by our team. Message us on WhatsApp and we'll send you a private link.",
+            error_code=MerchantErrorCode.SIGNUP_CLOSED,
+        )
     # Basic includes one store. (The platform team's client-store setup does not go through here.)
     if await service.owns_a_basic_brand():
         raise ConflictError(

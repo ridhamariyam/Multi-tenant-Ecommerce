@@ -7,6 +7,7 @@ import { rupees, SALES_PHONE_LABEL, SALES_TEL, SALES_WHATSAPP } from './contact'
 import styles from './Ecommee.module.css';
 import { FAQ } from './faq';
 import Pricing from './Pricing';
+import { startAction } from './start';
 
 /** What every plan has, Basic included ("Ecommee plans and how it works"). */
 const BASIC_HAS = [
@@ -20,7 +21,7 @@ const BASIC_HAS = [
 
 /** How a store gets made, from the plans document. */
 const STEPS = [
-  { title: 'Register', text: 'Register free and add your products and details. Pay when you’re ready.' },
+  { title: 'Talk to us', text: 'Message us on WhatsApp. We send you a private link to add your products and details.' },
   { title: 'Choose a plan', text: 'Pay the one-time setup fee and your first month together. We start building your store, matched to your brand.' },
   { title: 'Review your store', text: 'In 7 days you see the complete working store and ask for changes.' },
   { title: 'Go live', text: 'Your store goes live within 24 hours, with cash on delivery. Your first month starts that day.' },
@@ -43,6 +44,7 @@ const TEMPLATES = [
 ];
 
 export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHome; plans: PublicPlan[] }>) {
+  const register = startAction(home.signupUrl, 'Register your store');
   const basic = plans.find(p => p.code === 'BASIC') ?? null;
   // Pro's gallery shows only once Pro is on sale (listed by the API).
   const othersOnSale = plans.some(p => p.code === 'PRO');
@@ -260,8 +262,8 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
             <Link href="/try" className={styles.ctaLight}>
               Try Basic with your store
             </Link>
-            <a href={home.signupUrl} className={styles.ghost}>
-              Register your store
+            <a {...register.link} className={styles.ghost}>
+              {register.label}
             </a>
           </div>
         </div>

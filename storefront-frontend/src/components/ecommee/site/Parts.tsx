@@ -5,6 +5,7 @@ import { preload } from 'react-dom';
 import { JsonLd } from '@/lib/seo';
 
 import { Icon, WhatsAppIcon } from './icons';
+import type { StartAction } from '../start';
 import { SITE_URL, whatsappLink } from './site';
 import s from './site.module.css';
 
@@ -65,21 +66,17 @@ export function faqJsonLd(items: readonly { q: string; a: string }[]) {
   };
 }
 
-/** The sign-up link with Basic already chosen. */
-export function basicSignupUrl(signupUrl: string): string {
-  return `${signupUrl}${signupUrl.includes('?') ? '&' : '?'}plan=basic`;
-}
-
 /**
- * The two calls to action used across the site. With `basicUrl` (the home page)
- * the second one is "Start with Basic"; elsewhere it is WhatsApp.
+ * The two calls to action used across the site. With `basic` (the home page)
+ * the first one starts a Basic store; elsewhere the second is WhatsApp.
  */
-export function MainActions({ demoUrl, basicUrl, light = false }: Readonly<{ demoUrl: string; basicUrl?: string; light?: boolean }>) {
-  if (basicUrl) {
+export function MainActions({ demoUrl, basic, light = false }: Readonly<{ demoUrl: string; basic?: StartAction; light?: boolean }>) {
+  if (basic) {
     return (
       <div className={s.actions}>
-        <a href={basicUrl} className={`${s.btn} ${light ? s.btnLight : s.btnPrimary}`}>
-          Start with Basic plan
+        <a {...basic.link} className={`${s.btn} ${basic.open ? (light ? s.btnLight : s.btnPrimary) : s.btnWaSolid}`}>
+          {!basic.open && <WhatsAppIcon />}
+          {basic.label}
         </a>
         <a href={demoUrl} className={`${s.btn} ${light ? s.btnGhost : s.btnOutline}`}>
           See the demo store
@@ -103,9 +100,9 @@ export function MainActions({ demoUrl, basicUrl, light = false }: Readonly<{ dem
 /** The closing band on every page. */
 export function FinalCta({
   demoUrl,
-  basicUrl,
+  basic,
   title = 'Your store, built for you. Ready in 7 days.',
-}: Readonly<{ demoUrl: string; basicUrl?: string; title?: string }>) {
+}: Readonly<{ demoUrl: string; basic?: StartAction; title?: string }>) {
   return (
     <section className={`${s.section} ${s.sectionNight}`} aria-labelledby="final-cta">
       <div className={`${s.shell} ${s.cta}`}>
@@ -113,12 +110,12 @@ export function FinalCta({
           <h2 id="final-cta" className={s.h2}>
             {title}
           </h2>
-          <p className={s.lead}>Register free. Pay when you’re ready. We build your store in 7 days, and your first month starts the day it goes live.</p>
+          <p className={s.lead}>Message us and we’ll send you a private link to add your details and pay. We build your store in 7 days, and your first month starts the day it goes live.</p>
         </div>
         <div>
-          <MainActions demoUrl={demoUrl} basicUrl={basicUrl} light />
+          <MainActions demoUrl={demoUrl} basic={basic} light />
           <p className={s.ctaNote}>
-            {basicUrl ? (
+            {basic?.open ? (
               <>
                 Questions first?{' '}
                 <a href={whatsappLink()} target="_blank" rel="noopener" className={s.ctaNoteLink}>

@@ -6,6 +6,7 @@ import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees, savingLabel, SALES_WHATSAPP } from './contact';
 import { CUSTOM_FALLBACK, customLines, planLines as lines, smallestCustom, SOON_LINE, soonItems, startingPayment } from './plans';
+import { startAction } from './start';
 import defaultStyles from './Ecommee.module.css';
 
 /**
@@ -21,7 +22,8 @@ export default function Pricing({
   soon = [],
 }: Readonly<{
   plans: PublicPlan[];
-  signupUrl: string;
+  /** null while sign-up is closed: the buttons open WhatsApp. */
+  signupUrl: string | null;
   /** Custom's starting prices (customPlan()). */
   custom?: CustomStart;
   /** Announced for Pro (siteOffers().soon). */
@@ -76,9 +78,7 @@ export default function Pricing({
               </p>
             )}
             <div className={styles.planActions}>
-              <a href={signupUrl} className={plan.code === 'PRO' ? styles.cta : styles.ghostDark}>
-                Start with {plan.name}
-              </a>
+              <StartButton signupUrl={signupUrl} plan={plan.name} className={plan.code === 'PRO' ? styles.cta : styles.ghostDark} />
             </div>
           </li>
         ))}
@@ -119,5 +119,14 @@ export default function Pricing({
         </li>
       </ul>
     </>
+  );
+}
+
+function StartButton({ signupUrl, plan, className }: Readonly<{ signupUrl: string | null; plan: string; className: string }>) {
+  const start = startAction(signupUrl, `Start with ${plan}`, { plan });
+  return (
+    <a {...start.link} className={className}>
+      {start.label}
+    </a>
   );
 }
