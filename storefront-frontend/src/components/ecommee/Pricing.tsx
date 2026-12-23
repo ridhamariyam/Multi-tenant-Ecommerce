@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
-import { rupees, savingLabel, SALES_WHATSAPP } from './contact';
+import { rupees, savingLabel } from './contact';
 import { CUSTOM_FALLBACK, customLines, planLines as lines, smallestCustom, SOON_LINE, soonItems, startingPayment } from './plans';
 import { startAction } from './start';
 import defaultStyles from './Ecommee.module.css';
@@ -112,9 +112,8 @@ export default function Pricing({
             ))}
           </ul>
           <div className={styles.planActions}>
-            <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer" className={styles.ghostDark}>
-              Talk to us on WhatsApp
-            </a>
+            {/* Custom is always arranged with the team. */}
+            <StartButton signupUrl={null} plan="Custom" className={styles.ghostDark} />
           </div>
         </li>
       </ul>
