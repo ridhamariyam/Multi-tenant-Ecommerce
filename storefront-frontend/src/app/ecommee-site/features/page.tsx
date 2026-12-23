@@ -5,7 +5,7 @@ import { Icon, type IconName } from '@/components/ecommee/site/icons';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { DashboardSketch, PayOptions, WhatsAppOrder } from '@/components/ecommee/site/Illustrations';
 import { FinalCta, PageHead, Phone } from '@/components/ecommee/site/Parts';
-import { LaunchingSoon } from '@/components/ecommee/site/Plans';
+import { AddOns, LaunchingSoon } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
 import { siteOffers } from '@/lib/api/plans';
 
@@ -62,12 +62,13 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
       { icon: 'bag', title: 'Abandoned carts', text: 'A list of customers who left items in their cart, with a one-tap WhatsApp button to follow up yourself.', plans: 'Pro and Custom' },
       { icon: 'users', title: 'Customer accounts', text: 'Repeat buyers sign in with Google or email and find their orders.', plans: 'Pro and Custom' },
       { icon: 'users', title: '2 staff logins', text: 'Give a second person their own login, with the permissions you choose.', plans: 'Pro and Custom' },
+      { icon: 'chart', title: 'Daily summary by email', text: 'Your orders, sales and low stock in one email a day. Switch it on from your dashboard.', plans: 'Pro and Custom' },
     ],
   },
 ];
 
 export default async function FeaturesPage() {
-  const [{ demoUrl }, { soon }] = await Promise.all([siteLinks(), siteOffers()]);
+  const [{ demoUrl }, { addons, soon }] = await Promise.all([siteLinks(), siteOffers()]);
   return (
     <>
       <PageHead
@@ -122,6 +123,7 @@ export default async function FeaturesPage() {
         </section>
       ))}
 
+      <AddOns items={addons} />
       <LaunchingSoon keys={soon} />
 
       <section className={s.section} aria-labelledby="compare">

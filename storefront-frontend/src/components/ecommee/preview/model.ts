@@ -43,7 +43,7 @@ export interface PreviewStore {
 }
 
 /** The Basic plan's own caps, as the API enforces them (shown so nobody is surprised later). */
-export const BASIC_PRODUCT_LIMIT = 50;
+export const BASIC_PRODUCT_LIMIT = 100;
 /** The preview draws at most this many; a real Basic store takes up to BASIC_PRODUCT_LIMIT. */
 export const PREVIEW_PRODUCTS = 12;
 export const PREVIEW_BANNERS = 3;

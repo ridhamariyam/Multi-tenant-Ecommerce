@@ -19,6 +19,7 @@ export function planLines(plan: PublicPlan): string[] {
       'Coupons and discount codes',
       'Customer accounts with Google or email sign-in',
       'Bulk product upload from Excel',
+      'Daily summary of your orders and sales by email',
       '7 days setup, 2 free revisions',
     ];
   }

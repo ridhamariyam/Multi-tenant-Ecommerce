@@ -44,10 +44,17 @@ async def require_platform_admin_account(account: CurrentAccount) -> MerchantAcc
     return account
 
 
+def login_code_on() -> bool:
+    """Whether signing in may ask for a 6-digit code at all (PLATFORM_ADMIN_LOGIN_CODE)."""
+    from app.core.config import get_settings
+
+    return bool(get_settings().platform_admin_login_code)
+
+
 def two_step_required() -> bool:
     from app.core.config import get_settings
 
-    return bool(get_settings().platform_admin_two_step_required)
+    return login_code_on() and bool(get_settings().platform_admin_two_step_required)
 
 
 async def require_platform_admin(account: CurrentAccount) -> MerchantAccount:

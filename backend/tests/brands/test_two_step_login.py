@@ -184,7 +184,7 @@ async def test_a_super_admin_without_two_step_can_only_set_it_up(platform, make_
     )
 
     assert blocked.status_code == 403 and blocked.json()["error"]["code"] == "TWO_STEP_SETUP_REQUIRED"
-    assert status.status_code == 200 and status.json()["data"] == {"enabled": False, "enabled_at": None, "required": True}
+    assert status.status_code == 200 and status.json()["data"] == {"enabled": False, "enabled_at": None, "required": True, "available": True}
     assert allowed.status_code == 200, allowed.text
     assert off.status_code == 409  # cannot be switched off while required; the shell reset is the recovery
     await session.refresh(admin.account)
@@ -199,3 +199,26 @@ async def test_a_merchant_who_is_not_a_super_admin_is_unaffected(platform, make_
 
     assert (await platform.get("/api/v1/brand/billing", headers=brand.headers)).status_code == 200
     assert (await platform.get(TWO_STEP, headers=brand.headers)).status_code in (401, 403)
+
+
+async def test_with_the_login_code_off_a_password_is_enough(platform, make_merchant, monkeypatch):
+    from app.core.config import get_settings
+
+    admin = await make_merchant("nocode@ecommee.example", platform_admin=True)
+    await _turn_on(platform, admin)
+    login = {"email": "nocode@ecommee.example", "password": PASSWORD}
+    asked = await platform.post(LOGIN, json=login)
+    monkeypatch.setattr(get_settings(), "platform_admin_two_step_required", True)
+    monkeypatch.setattr(get_settings(), "platform_admin_login_code", False)
+
+    signed_in = await platform.post(LOGIN, json=login)
+    wrong = await platform.post(LOGIN, json={**login, "password": "not-the-password"})
+    fresh = await make_merchant("nocode2@ecommee.example", platform_admin=True)
+    console = await platform.get("/api/v1/platform/admin/plans", headers=fresh.headers)
+    status = await platform.get(TWO_STEP, headers=fresh.headers)
+
+    assert asked.status_code == 401
+    assert signed_in.status_code == 200, signed_in.text
+    assert wrong.status_code == 401
+    assert console.status_code == 200, console.text
+    assert status.json()["data"]["required"] is False and status.json()["data"]["available"] is False

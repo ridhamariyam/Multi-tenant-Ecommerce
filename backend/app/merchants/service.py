@@ -102,7 +102,9 @@ class MerchantAuthService:
             raise PermissionDeniedError(
                 "This account is suspended", error_code=MerchantErrorCode.ACCOUNT_SUSPENDED
             )
-        if account.two_step_enabled:
+        from app.merchants.dependencies import login_code_on
+
+        if account.two_step_enabled and login_code_on():
             from app.merchants import two_step
 
             if not (data.code or "").strip():

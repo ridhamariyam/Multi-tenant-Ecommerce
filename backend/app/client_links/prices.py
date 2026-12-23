@@ -124,7 +124,7 @@ async def on_the_site(session: AsyncSession) -> dict:
             {"key": key, "name": LEVELS[key][0], "text": LEVELS[key][1], "once": rows[f"level:{key}"]} for key in LEVELS if key != DEFAULT
         ] + [
             {"key": "domain", "name": "Your own domain on Basic", "text": "Free on Pro. You buy the domain itself, on both plans.", "once": rows["domain:BASIC"]},
-            {"key": "extra", "name": "An extra", "text": "One Pro tool added to your plan.", "monthly": rows["extra:monthly"], "yearly": rows["extra:yearly"]},
+            {"key": "extra", "name": "An extra", "text": "A Pro tool added to your plan. Basic can have one, Pro any number.", "monthly": rows["extra:monthly"], "yearly": rows["extra:yearly"]},
         ]
     return out
 

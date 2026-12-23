@@ -30,7 +30,7 @@ export const loginMerchant = (email: string, password: string, code?: string) =>
 export const TWO_STEP_REQUIRED = "AUTH_TWO_STEP_REQUIRED";
 
 // Two-step login (super admins): authenticator app codes.
-export interface TwoStepStatus { enabled: boolean; enabled_at: string | null; /** Super admins must have it on to use the console. */ required?: boolean }
+export interface TwoStepStatus { enabled: boolean; enabled_at: string | null; /** Super admins must have it on to use the console. */ required?: boolean; /** False: no code is asked from anyone. */ available?: boolean }
 export const getTwoStep = () => request<TwoStepStatus>("/platform/auth/two-step", { session: "platform" });
 export const startTwoStep = () =>
   request<{ secret: string; otpauth_uri: string }>("/platform/auth/two-step/setup", { method: "POST", session: "platform" });

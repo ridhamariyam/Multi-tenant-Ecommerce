@@ -35,7 +35,7 @@ from app.core.database import get_db
 from app.core.error_codes import AuthErrorCode
 from app.core.exceptions import AuthenticationError, ConflictError, ValidationError
 from app.core.responses import ApiResponse, ok
-from app.merchants.dependencies import PlatformAdminAccount, two_step_required
+from app.merchants.dependencies import PlatformAdminAccount, login_code_on, two_step_required
 from app.merchants.models import MerchantAccount
 
 STEP_SECONDS = 30
@@ -108,6 +108,8 @@ class TwoStepStatus(BaseModel):
     enabled_at: datetime | None
     # Super admins must have it on to use the console (and cannot turn it off there).
     required: bool = False
+    # False: no code is asked at sign-in, whatever this account has set up.
+    available: bool = True
 
 
 class TwoStepSetup(BaseModel):
@@ -126,7 +128,8 @@ class TwoStepOff(BaseModel):
 
 def _status(account: MerchantAccount) -> TwoStepStatus:
     return TwoStepStatus(
-        enabled=account.two_step_enabled, enabled_at=account.totp_enabled_at, required=two_step_required()
+        enabled=account.two_step_enabled, enabled_at=account.totp_enabled_at, required=two_step_required(),
+        available=login_code_on(),
     )
 
 

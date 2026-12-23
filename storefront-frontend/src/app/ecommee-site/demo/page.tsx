@@ -50,7 +50,7 @@ export default async function DemoPage() {
           </ol>
           <p className={s.lead} style={{ marginTop: 40 }}>
             At checkout your customers pay by UPI, card or net banking, or choose cash on delivery. The demo uses the
-            Basic plan’s template; yours is matched to your brand’s colours, logo and photos.{' '}
+            free Default design; yours is matched to your brand’s colours, logo and photos.{' '}
             <Link href="/features" className={s.textLink}>
               See everything a store can do
             </Link>

@@ -24,6 +24,13 @@ describe("two-step login card", () => {
     expect(JSON.parse(String(enabled.init.body))).toEqual({ code: "654321" });
   });
 
+  it("says it is off for everyone when the login code is switched off", async () => {
+    mockFetch(route("GET", "/platform/auth/two-step", () => ok({ enabled: true, enabled_at: null, required: false, available: false })));
+    render(<TwoStepCard />);
+    expect(await screen.findByText(/Off for every super admin/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("turns it off only with the password and a code", async () => {
     const { calls } = mockFetch(
       route("GET", "/platform/auth/two-step", () => ok({ enabled: true, enabled_at: "2026-12-19T08:00:00Z" })),

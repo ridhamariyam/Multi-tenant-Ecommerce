@@ -13,7 +13,7 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'What happens if I miss a monthly payment?',
-    a: 'Your store is paused until the payment is made. Nothing is deleted, and it opens again once you pay.',
+    a: 'We remind you by email first. If it is still unpaid 7 days after the due date, your store is paused. Nothing is deleted, and it opens again once you pay.',
   },
   {
     q: 'How do I cancel?',
@@ -25,6 +25,6 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'Are there any other costs?',
-    a: 'Razorpay takes its own fee on each online payment. If you use your own domain, you pay the domain company for it each year. Changes after your free revisions are quoted before we make them.',
+    a: 'Razorpay takes its own fee on each online payment. If you use your own domain, you pay the domain company for it each year. Templates and extras are optional. Changes after your free revisions are quoted before we make them.',
   },
 ];

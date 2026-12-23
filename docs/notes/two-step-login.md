@@ -1,5 +1,8 @@
 # Two-step login for super admins
 
+`PLATFORM_ADMIN_LOGIN_CODE=false` on the api service switches the code off for every
+super admin: email and password are enough. Set it to `true` to bring the code back.
+
 Super admins can require a 6-digit code from an authenticator app (Google
 Authenticator, Microsoft Authenticator, 1Password and the like) as well as
 the password.

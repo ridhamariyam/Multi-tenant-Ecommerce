@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <h2>How we use it</h2>
       <ul>
         <li>To reply to your enquiry and talk to you about Ecommee.</li>
-        <li>To build, run and support your store, and to send you service messages (payments due, receipts, new orders).</li>
+        <li>To build, run and support your store, and to send you service messages (payments due, receipts, new orders, your daily summary, domain expiry reminders).</li>
         <li>To keep accounts secure and prevent misuse.</li>
         <li>To meet legal, tax and accounting requirements.</li>
       </ul>

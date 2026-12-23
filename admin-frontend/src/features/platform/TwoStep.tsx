@@ -75,7 +75,8 @@ export function TwoStepCard({ onEnabled }: { onEnabled?: () => void } = {}) {
     <div className="card" aria-label="Two-step login">
       <h2>Two-step login</h2>
       {!status && !error && <p className="muted">Loading…</p>}
-      {status && !status.enabled && !setup && (
+      {status?.available === false && <p>Off for every super admin. Signing in needs only the email and password.</p>}
+      {status && status.available !== false && !status.enabled && !setup && (
         <>
           <p>
             <strong>Off.</strong> {status.required ? "Super admins must turn on two-step login before using the console. " : "Anyone with your password can open this console. "}
@@ -85,7 +86,7 @@ export function TwoStepCard({ onEnabled }: { onEnabled?: () => void } = {}) {
           <button type="button" className="primary" onClick={() => void begin()} disabled={busy}>Turn on two-step login</button>
         </>
       )}
-      {status && !status.enabled && setup && (
+      {status && status.available !== false && !status.enabled && setup && (
         <form className="form" onSubmit={confirm}>
           <ol>
             <li>In your authenticator app, add an account and choose <em>Enter a setup key</em> (or open the link below on your phone).</li>
@@ -97,14 +98,14 @@ export function TwoStepCard({ onEnabled }: { onEnabled?: () => void } = {}) {
           <button className="primary" type="submit" disabled={busy || code.length !== 6}>Confirm and turn on</button>
         </form>
       )}
-      {status?.enabled && status.required && (
+      {status?.enabled && status.available !== false && status.required && (
         <p>
           <strong>On</strong>{status.enabled_at ? ` since ${new Date(status.enabled_at).toLocaleDateString()}` : ""}. It is required
           for super admins. Lost your phone? The team resets it from the server (<code>platform_admin reset-two-step</code>),
           then you set it up again.
         </p>
       )}
-      {status?.enabled && !status.required && (
+      {status?.enabled && status.available !== false && !status.required && (
         <form className="form" onSubmit={turnOff}>
           <p>
             <strong>On</strong>{status.enabled_at ? ` since ${new Date(status.enabled_at).toLocaleDateString()}` : ""}. Signing in

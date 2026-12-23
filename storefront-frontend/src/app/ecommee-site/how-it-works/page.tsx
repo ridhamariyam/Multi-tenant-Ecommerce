@@ -7,7 +7,7 @@ import { pageMeta } from '@/components/ecommee/site/meta';
 import { FinalCta, PageHead } from '@/components/ecommee/site/Parts';
 import s from '@/components/ecommee/site/site.module.css';
 import { CUSTOM_FALLBACK, smallestCustom, startingPayment } from '@/components/ecommee/plans';
-import { type CustomStart, customPlan, listPlans, type PublicPlan } from '@/lib/api/plans';
+import { type AddOn, type CustomStart, customPlan, listPlans, type PublicPlan, siteOffers } from '@/lib/api/plans';
 
 export const metadata = pageMeta({
   title: 'How it works: ready in 7 days | Ecommee',
@@ -43,7 +43,9 @@ function steps(plans: PublicPlan[], custom: CustomStart) {
 }
 
 /** Prices from the API; the plans document's numbers as fallback. */
-function costs(plans: PublicPlan[], custom: CustomStart) {
+function costs(plans: PublicPlan[], custom: CustomStart, addons: AddOn[]) {
+  const templates = addons.filter(a => a.once !== undefined && a.key !== 'domain');
+  const extra = addons.find(a => a.key === 'extra');
   const plan = (code: string) => plans.find(p => p.code === code);
   const basic = plan('BASIC');
   const pro = plan('PRO');
@@ -61,13 +63,17 @@ function costs(plans: PublicPlan[], custom: CustomStart) {
     { item: 'Yearly plan (instead of monthly)', amount: `${yearly(basic, 'Basic', '₹7,699', 'Save ₹689 a year')}, ${yearly(pro, 'Pro', '₹16,499', 'Save ₹1,489 a year')}`, when: 'Once a year, in advance.' },
     { item: 'Changes after your free revisions', amount: 'Quoted per request', when: 'Before the change is made.' },
     { item: 'Your own domain (optional)', amount: '₹499 once to connect it on Basic, free on Pro. Plus the domain’s own yearly cost', when: 'You buy and renew the domain yourself; we connect it.' },
+    ...(templates.length
+      ? [{ item: 'Another template (optional)', amount: templates.map(t => `${rupees(t.once ?? 0)} ${t.name.replace(/ template$/, '')}`).join(', '), when: 'Once. The Default design is free.' }]
+      : []),
+    ...(extra ? [{ item: 'An extra (optional)', amount: `${rupees(extra.monthly ?? 0)} a month or ${rupees(extra.yearly ?? 0)} a year each`, when: 'With your plan. Basic can have one, Pro any number.' }] : []),
     { item: 'Razorpay fees', amount: 'Razorpay’s own fee on each online payment', when: 'Taken by Razorpay.' },
     { item: 'Commission on your sales', amount: '₹0', when: 'Never.' },
   ];
 }
 
 export default async function HowItWorksPage() {
-  const [{ demoUrl }, plans, custom] = await Promise.all([siteLinks(), listPlans(), customPlan()]);
+  const [{ demoUrl }, plans, custom, { addons }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
   return (
     <>
       <PageHead
@@ -123,7 +129,7 @@ export default async function HowItWorksPage() {
                 </tr>
               </thead>
               <tbody>
-                {costs(plans, custom ?? CUSTOM_FALLBACK).map(row => (
+                {costs(plans, custom ?? CUSTOM_FALLBACK, addons).map(row => (
                   <tr key={row.item}>
                     <th scope="row">{row.item}</th>
                     <td>{row.amount}</td>
@@ -135,7 +141,7 @@ export default async function HowItWorksPage() {
           </div>
           <div className={s.prose} style={{ marginTop: 28 }}>
             <h3>If a monthly payment is missed</h3>
-            <p>Your store is paused until it is paid. Nothing is deleted.</p>
+            <p>We remind you by email first. If it is still unpaid 7 days after the due date, your store is paused until you pay. Nothing is deleted.</p>
             <h3>Custom projects</h3>
             {smallestCustom(custom) ? (
               <p>We write down the scope and the price first. You pay part of the build before work starts and the rest before it goes live.</p>

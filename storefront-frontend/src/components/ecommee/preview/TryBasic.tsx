@@ -156,7 +156,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
         <p className={styles.kickerDark}>Try the Basic plan</p>
         <h1>See your own store before you buy</h1>
         <p>
-          Type your store&apos;s details and watch it appear on the Basic template (Default), exactly as your shoppers
+          Type your store&apos;s details and watch it appear in our free Default design, exactly as your shoppers
           would see it. Nothing is saved or uploaded: your pictures stay on this device.
         </p>
       </header>
@@ -398,12 +398,12 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
               <strong>Like it? Get this store on Basic.</strong>
               <p>
                 {price ? `${price} a month` : 'Basic'}
-                {setup ? `, plus ${setup} one-time setup` : ''}. Create your account, then add your products and pay from
-                Plan &amp; billing in your console.
+                {setup ? `, plus ${setup} one-time setup` : ''}. Register free, then add your products and pay from
+                Plan &amp; billing in your dashboard. Your first month starts the day your store goes live.
               </p>
             </div>
             <a href={buyUrl} className={styles.cta}>
-              Buy Basic
+              Start with Basic
             </a>
           </div>
           <p className={styles.tryOther}>

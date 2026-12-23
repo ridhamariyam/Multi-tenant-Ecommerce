@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.
     platform_admin_two_step_required: bool = True
+    # Off: super admins sign in with email and password only. No code is asked, even from an
+    # account that set one up; its setup is kept, so switching this on again brings the code back.
+    platform_admin_login_code: bool = True
     # Where ecommee.online's enquiry form is emailed. Unset: the sending address
     # itself (EMAIL_FROM_ADDRESS, the team Gmail). Also lands in the team inbox.
     team_inbox_email: str | None = None

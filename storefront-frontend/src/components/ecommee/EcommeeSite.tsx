@@ -39,10 +39,10 @@ export default function EcommeeSite({
           </nav>
           <div className={styles.headerActions}>
             <a href={home.consoleUrl} className={styles.signIn}>
-              Sign in
+              Log in
             </a>
             <a href={home.signupUrl} className={styles.ctaSmall}>
-              Buy Basic
+              Start with Basic
             </a>
           </div>
         </div>
@@ -54,7 +54,7 @@ export default function EcommeeSite({
         <div className={styles.footerInner}>
           <div className={styles.footerBrand}>
             <span className={styles.wordmarkLight}>Ecommee</span>
-            <p>Your own online store, with payments, cash on delivery and shipping, run from one console.</p>
+            <p>Your own online store, with payments, cash on delivery and shipping, run from one dashboard.</p>
           </div>
           <div className={styles.footerCol}>
             <h2>Ecommee</h2>
@@ -68,7 +68,7 @@ export default function EcommeeSite({
           <div className={styles.footerCol}>
             <h2>For store owners</h2>
             <a href={home.signupUrl}>Create your store</a>
-            <a href={home.consoleUrl}>Sign in to your console</a>
+            <a href={home.consoleUrl}>Log in to your dashboard</a>
           </div>
           <div className={styles.footerCol}>
             <h2>Contact</h2>

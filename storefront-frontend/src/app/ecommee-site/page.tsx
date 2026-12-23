@@ -5,7 +5,8 @@ import { pageMeta } from '@/components/ecommee/site/meta';
 import { basicSignupUrl, FinalCta, MainActions, Phone, Tick } from '@/components/ecommee/site/Parts';
 import { PlanTeaser, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
-import { customPlan, listPlans } from '@/lib/api/plans';
+import { rupees } from '@/components/ecommee/contact';
+import { customPlan, listPlans, siteOffers } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
 
 export const metadata = pageMeta({
@@ -23,7 +24,9 @@ const PROOF = [
 ];
 
 export default async function EcommeeHomePage() {
-  const [{ demoUrl, signupUrl }, plans, custom] = await Promise.all([siteLinks(), listPlans(), customPlan()]);
+  const [{ demoUrl, signupUrl }, plans, custom, { addons }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
+  const template = addons.find(a => a.key === 'classic');
+  const extra = addons.find(a => a.key === 'extra');
   const basicUrl = basicSignupUrl(signupUrl);
   return (
     <>
@@ -84,6 +87,11 @@ export default async function EcommeeHomePage() {
             </p>
           </div>
           <PlanTeaser plans={plans} custom={custom} />
+          {template?.once !== undefined && extra?.monthly !== undefined && (
+            <p className={s.lead} style={{ marginTop: 24 }}>
+              Want more? Other templates start at {rupees(template.once)} once, and extras are {rupees(extra.monthly)} a month each.
+            </p>
+          )}
           <p className={s.moreLinks}>
             <Link href="/pricing" className={s.textLink}>
               Compare plans and prices
