@@ -34,7 +34,7 @@ from app.catalogue.constants import (
     PRICE_PRECISION,
     PRICE_SCALE,
 )
-from app.models.base import Base, IdMixin, TenantMixin, TimestampMixin
+from app.models.base import Base, IdMixin, KeptTenantMixin, TenantMixin, TimestampMixin
 from app.orders.constants import (
     CUSTOMER_CANCELLABLE_STATUSES,
     MAX_COURIER_NAME_LENGTH,
@@ -236,6 +236,11 @@ class Order(IdMixin, TenantMixin, TimestampMixin, Base):
     advance_amount: Mapped[Decimal] = mapped_column(
         Numeric(PRICE_PRECISION, PRICE_SCALE), nullable=False, default=0, server_default="0"
     )
+
+    # Cash on delivery, confirmed on WhatsApp: WAITING, CONFIRMED or NOT_CONFIRMED (no reply in
+    # 24 hours). For the owner to decide: it never changes the order's status. NULL = not asked.
+    cod_confirmation: Mapped[str | None] = mapped_column(String(15), nullable=True)
+    cod_confirmation_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # GST split of tax_amount. NULL gst_type marks legacy tax with unknown classification.
     cgst_amount: Mapped[Decimal] = mapped_column(
@@ -448,6 +453,27 @@ class OrderItem(IdMixin, TenantMixin, TimestampMixin, Base):
     tax_rule_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
     tax_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     tax_verification: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+
+class OrderInvoice(IdMixin, KeptTenantMixin, TimestampMixin, Base):
+    """The GST invoice number an order was given (app.orders.invoices). Never changed or deleted."""
+
+    __tablename__ = "order_invoices"
+    __table_args__ = (
+        UniqueConstraint("order_id", name="uq_order_invoices_order_id"),
+        UniqueConstraint("tenant_id", "financial_year", "number", name="uq_order_invoices_number"),
+        UniqueConstraint("tenant_id", "label", name="uq_order_invoices_label"),
+        ForeignKeyConstraint(
+            ["tenant_id", "order_id"], ["orders.tenant_id", "orders.id"], name="fk_order_invoices_order", ondelete="RESTRICT"
+        ),
+        CheckConstraint("number > 0", name="number_positive"),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    financial_year: Mapped[str] = mapped_column(String(4), nullable=False)  # "2627": April 2026 to March 2027
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str] = mapped_column(String(16), nullable=False)
+    issued_on: Mapped[date] = mapped_column(Date, nullable=False)
 
 
 class OrderTrackingEvent(IdMixin, TenantMixin, TimestampMixin, Base):

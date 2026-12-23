@@ -323,6 +323,10 @@ class CheckoutService:
             from app.marketing.service import set_consent
 
             await set_consent(self.session, customer, True, str(contact.email))
+        if contact.whatsapp_opt_in:
+            from app.whatsapp.service import agree
+
+            await agree(self.session, self.tenant_id, contact.phone, contact.name, "checkout")
 
         if idempotency_key:
             replayed = await self._replayed_order(idempotency_key, payment_method)

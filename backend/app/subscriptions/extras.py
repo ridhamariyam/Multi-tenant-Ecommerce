@@ -39,6 +39,8 @@ class Extra:
 EXTRAS: dict[str, Extra] = {
     CUSTOMER_ACCOUNTS: Extra(
         "Customer accounts", "Shoppers sign in with Google or email and see their orders.", ("BASIC",), Feature.CUSTOMER_ACCOUNTS),
+    GST_INVOICES: Extra(
+        "GST invoices", "Charge GST and give numbered GST invoices with your GSTIN and HSN codes.", ("BASIC",), flag=flags.PlatformFlag.GST_INVOICES),
     STAFF_LOGIN: Extra(
         "Extra staff login", "One more login for your team, with its own permissions.", ("BASIC", "PRO"), Feature.TEAM_ROLES, most=MAX_STAFF_LOGINS),
     EMAIL_CAMPAIGNS: Extra(

@@ -178,9 +178,26 @@ async def _one(session: AsyncSession, domain_id: uuid.UUID, now: datetime, out: 
             continue
         store = await session.scalar(select(Store).where(Store.tenant_id == domain.tenant_id))
         out["reminded"] += await domain_expiring(session, domain, store, key, now)
+        await _whatsapp(session, domain, store, key, now)
         break
     if days_left(domain, now) <= TEAM_DAYS:
         await _tell_team(session, domain)
+
+
+async def _whatsapp(session: AsyncSession, domain: TenantDomain, store: Store | None, key: str, now: datetime) -> None:
+    """Pro owners are told on WhatsApp too, free to them; Basic owners never are."""
+    from app.stores.service import store_url
+    from app.whatsapp import service as whatsapp
+    from app.whatsapp.models import PLATFORM
+    from app.whatsapp.summary import owner_phone
+    from app.whatsapp.templates import DOMAIN_EXPIRY
+
+    said = notice(domain, store_url(store), now) if store is not None else None
+    if said is not None and await whatsapp.allowed(session, domain.tenant_id):
+        await whatsapp.enqueue(
+            session, domain.tenant_id, template=DOMAIN_EXPIRY, kind=PLATFORM, to=await owner_phone(session, domain.tenant_id),
+            params=list(said), key=key, now=now,
+        )  # fmt: skip
 
 
 async def _tell_team(session: AsyncSession, domain: TenantDomain) -> None:

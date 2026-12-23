@@ -64,6 +64,7 @@ CLIENT_KINDS = frozenset({
     "ready-for-review",  # the team moved the store to Review: sign-in link and first payment
     "salesperson-invite",  # a salesperson's dashboard login
     "domain-expiry",  # the owner's own domain runs out: they renew it themselves
+    "whatsapp-balance", "daily-summary",  # Pro: messages running out; the owner's day in numbers
     "partner-invite",  # a partner the team added: set-password link
 })  # fmt: skip
 

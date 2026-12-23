@@ -32,6 +32,7 @@ class WhatsAppSettings(IdMixin, TenantMixin, TimestampMixin, Base):
     order_updates: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     cod_confirmation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     cart_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    daily_summary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     # When order updates / cash confirmation were switched on: earlier orders are never messaged.
     order_updates_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cod_confirmation_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

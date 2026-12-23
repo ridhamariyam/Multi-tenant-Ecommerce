@@ -89,6 +89,7 @@ def order_read(order: Order, currency: str) -> OrderRead:
         shipment=shipment_read(order),
         return_reason=order.return_reason,
         return_note=order.return_note,
+        cod_confirmation=order.cod_confirmation,
         created_at=order.created_at,
     )
 
@@ -103,6 +104,7 @@ def order_summary_read(order: Order, currency: str) -> OrderSummaryRead:
         currency=currency,
         payment_method=order.payment_method,
         tracking_number=order.tracking_number,
+        cod_confirmation=order.cod_confirmation,
         created_at=order.created_at,
     )
 

@@ -20,6 +20,7 @@ from app.core.database import get_db
 from app.core.pagination import PageParams
 from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok, paginated
+from app.orders import invoices
 from app.orders.constants import MAX_IDEMPOTENCY_KEY_LENGTH, PaymentMethod
 from app.orders.pdf import (
     PDF_MEDIA_TYPE,
@@ -100,7 +101,7 @@ async def _tracking(session: AsyncSession, order) -> OrderTrackingRead:
 async def _invoice_pdf(session: AsyncSession, tenant, order) -> Response:
     """The JSON invoice, laid out as a PDF -- no figures are recalculated here."""
     seller = await GstService(session, tenant.id).get_settings()
-    invoice = invoice_read(order, seller, tenant.currency)
+    invoice = await invoices.finish(session, order, invoice_read(order, seller, tenant.currency))
     content = await run_in_threadpool(
         render_invoice_pdf,
         invoice,
@@ -329,7 +330,7 @@ async def my_invoice(
 ) -> ApiResponse[InvoiceRead]:
     order = await OrderService(session, user.tenant_id).get_for_customer(user.id, order_id)
     seller = await GstService(session, user.tenant_id).get_settings()
-    return ok(invoice_read(order, seller, tenant.currency), message="Invoice retrieved")
+    return ok(await invoices.finish(session, order, invoice_read(order, seller, tenant.currency)), message="Invoice retrieved")
 
 
 @router.get(
@@ -492,7 +493,7 @@ async def admin_invoice(
 ) -> ApiResponse[InvoiceRead]:
     order = await OrderService(session, user.tenant_id).get(order_id)
     seller = await GstService(session, user.tenant_id).get_settings()
-    return ok(invoice_read(order, seller, tenant.currency), message="Invoice retrieved")
+    return ok(await invoices.finish(session, order, invoice_read(order, seller, tenant.currency)), message="Invoice retrieved")
 
 
 @admin_router.get(

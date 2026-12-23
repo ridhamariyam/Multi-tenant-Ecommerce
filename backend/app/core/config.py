@@ -93,6 +93,12 @@ class Settings(BaseSettings):
     feature_client_links: bool = False
     # Own domains: look up expiry dates in the public registry records and remind owners (app.stores.expiry).
     feature_domain_reminders: bool = False
+    # The owner's daily summary of orders, sales and low stock (Pro).
+    feature_daily_summary: bool = False
+    # GST invoices numbered in order for each store.
+    feature_gst_invoices: bool = False
+    # The owner's assistant: answers from the store's own data (Pro).
+    feature_assistant: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.
@@ -229,6 +235,13 @@ class Settings(BaseSettings):
     shiprocket_webhook_token: str | None = None
     # How often a parcel in transit is re-checked when no webhook arrives.
     shipment_sync_interval_minutes: int = 60
+
+    # Automatic WhatsApp messages: "msg91" (needs MSG91_AUTH_KEY and MSG91_WHATSAPP_NUMBER) or
+    # "mock" (a stand-in that sends nothing; refused in production). Unset = nothing is sent.
+    whatsapp_provider: Literal["msg91", "mock"] | None = None
+    msg91_whatsapp_number: str | None = None  # Ecommee's own WhatsApp number at MSG91, digits only
+    msg91_whatsapp_namespace: str | None = None  # shown on each approved template
+    msg91_webhook_key: str | None = None  # MSG91 sends it back as the x-ecommee-key header; unset = refused
 
     msg91_admin_otp_template_id: str | None = None
     email_provider_api_key: str | None = None
@@ -495,6 +508,8 @@ class Settings(BaseSettings):
                 Fernet(value.encode())
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"{name} must be a Fernet key (32 url-safe base64 bytes)") from exc
+        if self.is_production and self.whatsapp_provider == "mock":
+            raise ValueError("WHATSAPP_PROVIDER=mock is for development only")
         if self.is_production and self.ai_provider == "mock":
             raise ValueError("AI_PROVIDER=mock is for development only")
         if self.is_production and self.google_auth_mock:

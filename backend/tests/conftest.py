@@ -42,6 +42,10 @@ settings.feature_whatsapp_orders = True
 settings.feature_paid_extras = True
 settings.feature_client_links = True
 settings.feature_domain_reminders = True
+settings.feature_daily_summary = True
+settings.feature_gst_invoices = True
+settings.feature_assistant = True
+settings.whatsapp_provider = "mock"
 # Most tests act as a super admin without an authenticator; test_platform_two_step_required covers the rule.
 settings.platform_admin_two_step_required = False
 # Most payment tests connect a store the old way (merchant enters keys); the

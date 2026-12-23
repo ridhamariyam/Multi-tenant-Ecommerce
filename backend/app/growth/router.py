@@ -42,6 +42,7 @@ class CartContact(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=20)
     email: str | None = Field(default=None, max_length=255)
+    whatsapp_opt_in: bool = False  # ticked "Send me offers on WhatsApp"
 
 
 class AbandonedItem(BaseModel):
@@ -93,6 +94,10 @@ async def save_cart_contact(
     cart.contact_phone = (data.phone or "").strip() or cart.contact_phone
     cart.contact_email = (data.email or "").strip().lower() or cart.contact_email
     cart.contact_at = datetime.now(timezone.utc)
+    if data.whatsapp_opt_in and (digits := _digits(data.phone)):
+        from app.whatsapp.service import agree
+
+        await agree(session, tenant.id, f"+{digits}", data.name, "cart")
     await session.commit()
     return ok({"saved": True}, message="Saved")
 

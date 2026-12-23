@@ -72,6 +72,7 @@ class StorefrontFeaturesRead(BaseModel):
     # Any ordering on WhatsApp at all (platform flag): off hides the no-payment WhatsApp fallbacks too.
     whatsapp_ordering: bool = False
     marketing_emails: bool = False  # the store sends offer emails (Custom extra): checkout may ask to opt in
+    whatsapp_offers: bool = False  # WhatsApp messages are on for this store: checkout may ask to opt in to offers
     photo_limit: int | None = None  # photos per product shown (None = all)
 
 
@@ -119,6 +120,8 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
     if ent.unrestricted:
         # Stores without a plan row (internal/legacy): nothing new switched on.
         return StorefrontFeaturesRead(whatsapp_ordering=ordering)
+    from app.whatsapp.service import allowed as whatsapp_allowed
+
     whatsapp = None
     if ent.has(Feature.WHATSAPP_ORDER_BUTTON):
         whatsapp = await session.scalar(select(SiteSettings.whatsapp_number).where(SiteSettings.tenant_id == tenant_id))
@@ -131,6 +134,7 @@ async def storefront_features(session: AsyncSession, tenant_id, store) -> Storef
         whatsapp_order_requests=ent.has(Feature.WHATSAPP_ORDER_REQUESTS),
         whatsapp_ordering=ordering,
         marketing_emails=ent.has(Feature.EMAIL_CAMPAIGNS),
+        whatsapp_offers=await whatsapp_allowed(session, tenant_id),
         photo_limit=ent.limit(Limit.PHOTOS),
     )
 

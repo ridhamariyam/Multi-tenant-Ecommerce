@@ -176,9 +176,9 @@ class TaxEngine:
             await self.session.scalar(gst_query), await self.session.scalar(tax_query)
         )
         if profile.enabled:
-            from app.subscriptions.entitlements import is_basic
+            from app.subscriptions.entitlements import gst_allowed
 
-            if await is_basic(self.session, self.tenant_id):  # no GST on Basic (user, 2026-12-19)
+            if not await gst_allowed(self.session, self.tenant_id):  # no GST on Basic (user, 2026-12-19), unless added as its extra
                 profile.enabled = False
         return profile
 

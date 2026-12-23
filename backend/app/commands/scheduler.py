@@ -52,6 +52,7 @@ def _jobs() -> list[Job]:
     from app.commands.settle_referrals import settle_referrals
     from app.commands.sync_order_sheets import sync_order_sheets
     from app.commands.sync_shipments import sync_shipments
+    from app.commands.whatsapp import daily_summaries, invoice_numbers, whatsapp_messages
     from app.core import flags
 
     def every(name: str, default: int) -> int:
@@ -71,6 +72,9 @@ def _jobs() -> list[Job]:
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
         *([Job("domain-expiry", every("domain-expiry", 3600), 600, domain_expiry)] if flags.enabled(flags.PlatformFlag.DOMAIN_REMINDERS) else []),
+        *([Job("whatsapp", every("whatsapp", 30), 240, whatsapp_messages)] if flags.enabled(flags.PlatformFlag.WHATSAPP_API) else []),
+        *([Job("daily-summary", every("daily-summary", 900), 300, daily_summaries)] if flags.enabled(flags.PlatformFlag.DAILY_SUMMARY) else []),
+        *([Job("invoice-numbers", every("invoice-numbers", 300), 300, invoice_numbers)] if flags.enabled(flags.PlatformFlag.GST_INVOICES) else []),
         # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
         *([Job("referrals", every("referrals", 600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
         # Parked behind FEATURE_PARTNERS: partner earnings stay pending while it is off.

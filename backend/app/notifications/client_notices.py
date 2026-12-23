@@ -178,6 +178,35 @@ async def domain_expiring(session: AsyncSession, domain, store, key: str, now: d
     )  # fmt: skip
 
 
+async def whatsapp_balance_low(session: AsyncSession, tenant_id: uuid.UUID, balance: int, key: str) -> None:
+    """This month's messages are used up and the wallet is nearly empty. Caller commits."""
+    to, brand = await owner_address(session, tenant_id)
+    if to:
+        await _send(
+            session, kind="whatsapp-balance", key=key, to=to, headline=f"{brand}: your WhatsApp messages are running out",
+            paragraphs=[f"This month's included messages are used up, and your wallet has {rupees(balance)} left.",
+                        "When it's empty, WhatsApp messages stop until you add money or a new month starts. Your store keeps working as normal."],
+            button=("Add money", f"{get_settings().console_base_url}/whatsapp"), tenant_id=tenant_id,
+        )  # fmt: skip
+
+
+async def daily_summary(
+    session: AsyncSession, tenant_id: uuid.UUID, brand: str, day: str, orders: int, sales: str, low: list[tuple[str, int]], key: str
+) -> bool:
+    """The owner's day in numbers. Caller commits."""
+    to, _ = await owner_address(session, tenant_id)
+    if not to:
+        return False
+    lines = [f"Orders: {orders}", f"Sales: {sales}"]
+    if low:
+        more = f", and {len(low) - 10} more" if len(low) > 10 else ""
+        lines.append("Running low: " + ", ".join(f"{name} ({max(left, 0)} left)" for name, left in low[:10]) + more)
+    else:
+        lines.append("Nothing is running low.")
+    return await _send(session, kind="daily-summary", key=key, to=to, headline=f"{brand}: your summary for {day}", paragraphs=lines,
+                       button=("Open your dashboard", get_settings().console_base_url), tenant_id=tenant_id)  # fmt: skip
+
+
 async def payment_missed_team(session: AsyncSession, tenant_id: uuid.UUID, title: str, due: datetime) -> None:
     """To the team: a store that never pauses by itself has not paid. Caller commits."""
     team = (get_settings().email_from_address or "").strip()

@@ -128,6 +128,8 @@ class GuestContact(StrictModel):
     email: EmailStr | None = None
     # Agreed to marketing email (new arrivals, offers). Needs an email.
     marketing_opt_in: bool = False
+    # Agreed to offers on WhatsApp from this store.
+    whatsapp_opt_in: bool = False
 
     _strip = field_validator("name")(not_blank)
 
@@ -220,6 +222,8 @@ class OrderRead(BaseModel):
     shipment: ShipmentRead = ShipmentRead()
     return_reason: str | None = None
     return_note: str | None = None
+    # WAITING, CONFIRMED or NOT_CONFIRMED: a cash order the shopper was asked to confirm on WhatsApp.
+    cod_confirmation: str | None = None
     created_at: datetime
 
 
@@ -234,6 +238,7 @@ class OrderSummaryRead(BaseModel):
     currency: str
     payment_method: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY
     tracking_number: str | None = None
+    cod_confirmation: str | None = None
     created_at: datetime
 
 
@@ -359,6 +364,8 @@ class InvoiceRead(BaseModel):
     lines: list[InvoiceLine]
     totals: InvoiceTotals
     currency: str
+    # False: a store without GST, so this is a simple bill.
+    is_tax_invoice: bool = True
 
 
 class OrderQuery(PageParams):

@@ -163,6 +163,9 @@ class GstSettings(IdMixin, TenantMixin, TimestampMixin, Base):
 
     shipping_sac_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
 
+    # Orders placed from here on get invoice numbers in order (app.orders.invoices); earlier ones keep theirs.
+    invoices_numbered_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     # Business choices are persisted independently from runtime secrets.
     registration_status: Mapped[str] = mapped_column(
         String(30), nullable=False, default="UNKNOWN", server_default="UNKNOWN"

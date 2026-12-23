@@ -373,3 +373,16 @@ async def is_basic(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
     """
     ent = await get_entitlements(session, tenant_id)
     return not ent.unrestricted and ent.plan_code is not None and ent.basic_terms
+
+
+async def gst_allowed(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """GST is for Pro and Custom; a Basic store may add it as its one extra."""
+    if not await is_basic(session, tenant_id):
+        return True
+    from app.core.flags import PlatformFlag, enabled
+    from app.subscriptions import extras
+
+    if not (enabled(PlatformFlag.GST_INVOICES) and enabled(PlatformFlag.PAID_EXTRAS)):
+        return False
+    row = (await extras.rows(session, tenant_id)).get(extras.GST_INVOICES)
+    return row is not None and extras.running(row)

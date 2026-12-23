@@ -1,3 +1,4 @@
+from app.assistant.models import AssistantQuestion
 from app.addresses.models import Address
 from app.ai.models import AiGenerationJob, AiUsageLedger
 from app.audit.models import AuditLog
@@ -37,7 +38,7 @@ from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNot
 from app.looks.models import Look, LookItem
 from app.media.models import MediaAsset
 from app.merchants.models import MerchantAccount, MerchantRefreshToken
-from app.orders.models import Order, OrderItem, OrderTrackingEvent
+from app.orders.models import Order, OrderInvoice, OrderItem, OrderTrackingEvent
 from app.partners.models import (
     CommissionContract,
     CommissionRule,
@@ -65,6 +66,13 @@ from app.pricing.models import (
     TaxSettings,
 )
 from app.ratings.models import Review, ReviewImage, ReviewRequest
+from app.whatsapp.models import (
+    WhatsAppCampaign,
+    WhatsAppConsent,
+    WhatsAppMessage,
+    WhatsAppSettings,
+    WhatsAppWalletEntry,
+)
 from app.whatsapp_orders.models import WhatsAppOrderRequest, WhatsAppPaymentProof
 from app.returns.models import ReturnReason
 from app.search_filter.models import SearchHistory
@@ -204,4 +212,11 @@ __all__ = [
     "ClientLink",
     "CustomRequest",
     "PriceItem",
+    "WhatsAppCampaign",
+    "WhatsAppConsent",
+    "WhatsAppMessage",
+    "WhatsAppSettings",
+    "WhatsAppWalletEntry",
+    "AssistantQuestion",
+    "OrderInvoice",
 ]

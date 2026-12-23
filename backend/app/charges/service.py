@@ -40,7 +40,7 @@ from app.subscriptions import billing
 
 logger = logging.getLogger(__name__)
 
-CLIENT_LINK, BUILD, DOMAIN, TEMPLATE = "client_link", "build", "domain", "template"
+CLIENT_LINK, BUILD, DOMAIN, TEMPLATE, WALLET = "client_link", "build", "domain", "template", "whatsapp"
 WINDOW, EVERY, GRACE = timedelta(days=30), timedelta(minutes=10), timedelta(minutes=5)
 
 
@@ -55,9 +55,11 @@ class Handler:
 def handler(purpose: str) -> Handler:
     from app.charges import build, purchases
     from app.client_links import register
+    from app.whatsapp import wallet
 
     return {
         CLIENT_LINK: register.HANDLER, BUILD: build.HANDLER, DOMAIN: purchases.DOMAIN_HANDLER, TEMPLATE: purchases.TEMPLATE_HANDLER,
+        WALLET: wallet.HANDLER,
     }[purpose]  # fmt: skip
 
 

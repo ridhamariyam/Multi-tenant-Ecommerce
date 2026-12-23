@@ -113,9 +113,9 @@ def render_invoice_pdf(
 ) -> bytes:
     """Build the invoice PDF and return its bytes."""
     buffer = io.BytesIO()
-    doc = _document(buffer, f"Tax Invoice {invoice.invoice_number}", store_name)
+    doc = _document(buffer, f"{'Tax Invoice' if invoice.is_tax_invoice else 'Bill'} {invoice.invoice_number}", store_name)
     width = doc.width
-    story = [Paragraph("TAX INVOICE", _TITLE)]
+    story = [Paragraph("TAX INVOICE" if invoice.is_tax_invoice else "BILL", _TITLE)]
 
     if invoice.order_status in {OrderStatus.CANCELLED, OrderStatus.RETURNED}:
         story.append(
@@ -136,7 +136,7 @@ def render_invoice_pdf(
     story.append(Spacer(1, 6 * mm))
     story.append(
         _para(
-            f"All amounts in {invoice.currency}. This is a computer-generated invoice "
+            f"All amounts in {invoice.currency}. This is a computer-generated {'invoice' if invoice.is_tax_invoice else 'bill'} "
             "and does not need a signature.",
             _SMALL,
         )
@@ -169,6 +169,8 @@ def _header(invoice: InvoiceRead, store_name: str, width: float) -> Table:
         ("Place of supply", invoice.place_of_supply or "-"),
         ("Supply type", supply),
     ]
+    if not invoice.is_tax_invoice:
+        meta = [("Bill number", invoice.invoice_number), ("Date", meta[1][1]), ("Order number", invoice.order_number)]
     meta_table = Table(
         [[_para(label, _BOLD), _para(value)] for label, value in meta],
         colWidths=[28 * mm, width / 2 - 30 * mm],
@@ -214,6 +216,8 @@ def _items(invoice: InvoiceRead, width: float) -> Table:
         if invoice.tax_split_known
         else ["Tax split unavailable"]
     )
+    if not invoice.is_tax_invoice:
+        return _simple_items(invoice, width)
     header = ["#", "Item", "HSN/SAC", "Qty", "Rate", "Disc.", "Taxable", "GST%"]
     header += tax_heads + ["Amount"]
 
@@ -262,6 +266,21 @@ def _items(invoice: InvoiceRead, width: float) -> Table:
     return table
 
 
+def _simple_items(invoice: InvoiceRead, width: float) -> Table:
+    """A store without GST: what was bought and for how much, no tax columns."""
+    rows: list[list] = [[_para(h, _CELL_BOLD) for h in ("#", "Item", "Qty", "Price", "Discount", "Amount")]]
+    for index, line in enumerate(invoice.lines, start=1):
+        rows.append([
+            _para(str(index), _CELL), _para(line.description, _CELL), _para(str(line.quantity), _CELL_RIGHT),
+            _para(_amount(line.unit_price), _CELL_RIGHT), _para(_amount(line.discount), _CELL_RIGHT), _para(_amount(line.total), _CELL_RIGHT),
+        ])  # fmt: skip
+    fixed = [8 * mm, 0, 12 * mm, 24 * mm, 22 * mm, 26 * mm]
+    fixed[1] = width - sum(fixed)
+    table = Table(rows, colWidths=fixed, repeatRows=1)
+    table.setStyle(TableStyle(_LINES_STYLE))
+    return table
+
+
 def _totals(invoice: InvoiceRead, width: float) -> Table:
     totals = invoice.totals
     rows = [
@@ -271,13 +290,15 @@ def _totals(invoice: InvoiceRead, width: float) -> Table:
         ("COD charges", totals.cod_fee),
         ("Taxable value", totals.taxable_value),
     ]
-    if not invoice.tax_split_known:
+    if not invoice.is_tax_invoice:
+        rows = [row for row in rows[:-1] if row[1] or row[0] == "Subtotal"]
+    elif not invoice.tax_split_known:
         rows.append(("Tax (classification unavailable)", totals.tax_amount))
     elif invoice.gst_type is GstType.INTRA_STATE:
         rows += [("CGST", totals.cgst_amount), ("SGST", totals.sgst_amount)]
     else:
         rows += [("IGST", totals.igst_amount)]
-    if invoice.tax_split_known:
+    if invoice.is_tax_invoice and invoice.tax_split_known:
         rows.append(("Total tax", totals.tax_amount))
 
     data = [[_para(label), _para(_amount(value), _RIGHT)] for label, value in rows]

@@ -49,6 +49,10 @@ class PlatformFlag(str, Enum):
     CLIENT_LINKS = "client_links"
     # Expiry dates of own domains, and reminders to renew them (app.stores.expiry).
     DOMAIN_REMINDERS = "domain_reminders"
+    # The owner's daily summary, GST invoices numbered in order, and the owner's assistant (Pro).
+    DAILY_SUMMARY = "daily_summary"
+    GST_INVOICES = "gst_invoices"
+    ASSISTANT = "assistant"
 
 
 LABELS = {
@@ -67,6 +71,9 @@ LABELS = {
     PlatformFlag.PAID_EXTRAS: "This extra",
     PlatformFlag.CLIENT_LINKS: "Client links",
     PlatformFlag.DOMAIN_REMINDERS: "Domain expiry reminders",
+    PlatformFlag.DAILY_SUMMARY: "The daily summary",
+    PlatformFlag.GST_INVOICES: "Numbered GST invoices",
+    PlatformFlag.ASSISTANT: "The assistant",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.
