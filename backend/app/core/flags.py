@@ -47,6 +47,8 @@ class PlatformFlag(str, Enum):
     PAID_EXTRAS = "paid_extras"
     # Create a client and send them a private link (app.client_links), with its price list.
     CLIENT_LINKS = "client_links"
+    # Expiry dates of own domains, and reminders to renew them (app.stores.expiry).
+    DOMAIN_REMINDERS = "domain_reminders"
 
 
 LABELS = {
@@ -64,6 +66,7 @@ LABELS = {
     PlatformFlag.SHOPPER_ORDER_EMAILS: "Order emails to shoppers",
     PlatformFlag.PAID_EXTRAS: "This extra",
     PlatformFlag.CLIENT_LINKS: "Client links",
+    PlatformFlag.DOMAIN_REMINDERS: "Domain expiry reminders",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

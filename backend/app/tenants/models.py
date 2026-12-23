@@ -143,3 +143,8 @@ class TenantDomain(IdMixin, TimestampMixin, Base):
     )
 
     verification_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    # When the client's registration runs out (app.stores.expiry): from the registry, or typed in by the team.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expiry_source: Mapped[str | None] = mapped_column(String(10), nullable=True)  # rdap | team
+    expiry_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

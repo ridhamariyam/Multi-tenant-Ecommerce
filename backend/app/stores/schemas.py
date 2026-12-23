@@ -87,6 +87,9 @@ class DomainRead(BaseModel):
     # unverified, plus the CNAME or A record that points the domain at us).
     records: list[DnsRecordRead] = Field(default_factory=list)
     created_at: datetime
+    # When the client's registration runs out, if known. They renew it with their own domain company.
+    expires_at: datetime | None = None
+    expiry_source: str | None = None
 
 
 class DomainCheckRead(BaseModel):

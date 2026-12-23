@@ -41,6 +41,7 @@ class Job:
 def _jobs() -> list[Job]:
     # Imported here so --check stays fast and needs no database settings.
     from app.commands.client_notices import client_notices
+    from app.commands.domain_expiry import domain_expiry
     from app.commands.expire_carts import expire_carts
     from app.commands.expire_orders import expire_orders
     from app.commands.missed_payments import missed_payments
@@ -69,6 +70,7 @@ def _jobs() -> list[Job]:
         *([Job("shipment-sync", every("shipment-sync", 900), 600, sync_shipments)] if flags.enabled(flags.PlatformFlag.SHIPROCKET) else []),
         Job("expire-carts", every("expire-carts", 3600), 600, expire_carts),
         Job("review-requests", every("review-requests", 3600), 600, send_review_requests),
+        *([Job("domain-expiry", every("domain-expiry", 3600), 600, domain_expiry)] if flags.enabled(flags.PlatformFlag.DOMAIN_REMINDERS) else []),
         # Parked behind FEATURE_REFERRALS: no rewards, refunds or extensions while it is off.
         *([Job("referrals", every("referrals", 600), 300, settle_referrals)] if flags.enabled(flags.PlatformFlag.REFERRALS) else []),
         # Parked behind FEATURE_PARTNERS: partner earnings stay pending while it is off.

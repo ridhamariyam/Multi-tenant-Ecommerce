@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -247,6 +247,90 @@ async def _domain(session: AsyncSession, domain_id: UUID) -> TenantDomain:
     if domain is None:
         raise NotFoundError("Domain not found", error_code=StoreErrorCode.DOMAIN_NOT_FOUND)
     return domain
+
+
+class PrivateTemplate(BaseModel):
+    template: Template | None  # None: stop building, the live one stays
+
+
+class PrivateTemplateRead(BaseModel):
+    template: str | None
+    preview_url: str | None  # shows the private template; shoppers keep seeing the live one
+
+
+async def _private(session: AsyncSession, tenant: Tenant) -> PrivateTemplateRead:
+    from app.lifecycle.router import preview_url
+    from app.themes.service import private_document
+
+    document = await private_document(session, tenant)
+    subdomain = await session.scalar(select(Store.subdomain).where(Store.tenant_id == tenant.id))
+    return PrivateTemplateRead(template=document["template"], preview_url=preview_url(subdomain, tenant.id)) if document else PrivateTemplateRead(template=None, preview_url=None)
+
+
+@router.get("/brands/{brand_id}/private-template", response_model=ApiResponse[PrivateTemplateRead], summary="The template being built privately")
+async def read_private_template(brand_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    return ok(await _private(session, await _brand(session, brand_id)), message="Private template")
+
+
+@router.put("/brands/{brand_id}/private-template", response_model=ApiResponse[PrivateTemplateRead], summary="Build a new template privately while the live one stays")
+async def build_private_template(brand_id: UUID, data: PrivateTemplate, admin: PlatformAdmin, request: Request, session: AsyncSession = Depends(get_db)):
+    from app.themes.service import ThemeService
+
+    tenant = await _brand(session, brand_id)
+    await ThemeService(session, tenant).build_privately(data.template)
+    await record_platform_action(
+        session, tenant.id, admin.email, "store.template_private", "store", tenant.id, request=request,
+        summary=f"Building {REGISTRY[data.template].name} privately" if data.template else "Private template thrown away",
+    )  # fmt: skip
+    await session.commit()
+    return ok(await _private(session, tenant), message="Saved")
+
+
+@router.post("/brands/{brand_id}/private-template/switch", response_model=ApiResponse[PrivateTemplateRead], summary="Put the privately built template live")
+async def switch_template(brand_id: UUID, admin: PlatformAdmin, request: Request, session: AsyncSession = Depends(get_db)):
+    from app.themes.service import ThemeService
+
+    tenant = await _brand(session, brand_id)
+    before = await session.scalar(select(Store.theme).where(Store.tenant_id == tenant.id))
+    now = await ThemeService(session, tenant).switch_to_build()
+    await record_platform_action(
+        session, tenant.id, admin.email, "store.template_assigned", "store", tenant.id, request=request,
+        summary=f"Switched to {REGISTRY[now].name}, built privately", changes={"template": {"from": before, "to": now}},
+    )  # fmt: skip
+    await session.commit()
+    return ok(await _private(session, tenant), message="The new template is live")
+
+
+class DomainExpiry(BaseModel):
+    expires_on: date | None = None
+
+
+@router.put("/domains/{domain_id}/expiry", response_model=ApiResponse[DomainRead], summary="Type in when a domain runs out")
+async def set_domain_expiry(domain_id: UUID, data: DomainExpiry, admin: PlatformAdmin, request: Request, session: AsyncSession = Depends(get_db)):
+    from app.stores.expiry import set_by_team
+
+    domain = await _domain(session, domain_id)
+    set_by_team(domain, data.expires_on)
+    await record_platform_action(
+        session, domain.tenant_id, admin.email, "domain.expiry_set", "domain", domain.id, request=request,
+        summary=f"{domain.domain}: runs out on {data.expires_on:%d %b %Y}" if data.expires_on else f"{domain.domain}: expiry date removed",
+    )  # fmt: skip
+    await session.commit()
+    await session.refresh(domain)
+    return ok(domain_read(domain), message="Date saved")
+
+
+@router.post("/domains/{domain_id}/expiry/look-up", response_model=ApiResponse[DomainRead], summary="Look the expiry date up now")
+async def look_up_domain_expiry(domain_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    from app.core import flags
+    from app.stores.expiry import refresh
+
+    flags.require_enabled(flags.PlatformFlag.DOMAIN_REMINDERS)
+    domain = await _domain(session, domain_id)
+    await refresh(domain, datetime.now(timezone.utc))
+    await session.commit()
+    await session.refresh(domain)
+    return ok(domain_read(domain), message="Looked up" if domain.expires_at else "The registry doesn't say. Type the date in.")
 
 
 class PlatformDomainRead(BaseModel):

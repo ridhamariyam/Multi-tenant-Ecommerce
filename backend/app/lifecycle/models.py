@@ -121,9 +121,12 @@ NOTE_CLIENT_LINK = "client_link"  # a client asked for a new private link
 NOTE_NEW_CLIENT = "new_client"  # paid through a client link: ready to build
 NOTE_CUSTOM_REQUEST = "custom_request"  # a partner asked for a price, or answered a question
 NOTE_PREVIEW_APPROVED = "preview_approved"
+NOTE_PURCHASE = "purchase"  # a store bought a template level or its own domain
+NOTE_DOMAIN_EXPIRY = "domain_expiry"  # a client's own domain runs out within 7 days
 NOTE_KINDS = (
     NOTE_RAZORPAY_HELP, NOTE_DOMAIN_REQUEST, NOTE_CHANGE_REQUEST, NOTE_MISSED_PAYMENT, NOTE_ORDER_LIMIT, NOTE_SITE_ENQUIRY,
     NOTE_PAYMENT_PROBLEM, NOTE_CLIENT_LINK, NOTE_NEW_CLIENT, NOTE_CUSTOM_REQUEST, NOTE_PREVIEW_APPROVED,
+    NOTE_PURCHASE, NOTE_DOMAIN_EXPIRY,
 )  # fmt: skip
 NOTE_LABELS = {
     NOTE_RAZORPAY_HELP: "Razorpay help request",
@@ -137,6 +140,8 @@ NOTE_LABELS = {
     NOTE_NEW_CLIENT: "New client",
     NOTE_CUSTOM_REQUEST: "Custom request",
     NOTE_PREVIEW_APPROVED: "Preview approved",
+    NOTE_PURCHASE: "Bought from the dashboard",
+    NOTE_DOMAIN_EXPIRY: "Domain running out",
 }
 
 

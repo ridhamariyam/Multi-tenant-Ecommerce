@@ -23,8 +23,8 @@ from app.stores.service import StoreService, store_url
 from app.subscriptions.constants import Feature
 from app.subscriptions.entitlements import has_feature
 from app.tenants.models import Tenant
-from app.tenants.resolver import LOOPBACK_HOSTS, CurrentTenant, request_hostname
-from app.themes.service import published_document
+from app.tenants.resolver import LOOPBACK_HOSTS, CurrentTenant, has_private_link, request_hostname
+from app.themes.service import private_document, published_document
 
 router = APIRouter(prefix="/storefront", tags=["Storefront-Store"])
 
@@ -110,10 +110,9 @@ def platform_home(request: Request, tenant: Tenant) -> PlatformHomeRead | None:
 
 async def storefront_features(session: AsyncSession, tenant_id, store) -> StorefrontFeaturesRead:
     from app.cms.models import SiteSettings
+    from app.core import flags
     from app.subscriptions.constants import Limit
     from app.subscriptions.entitlements import get_entitlements
-
-    from app.core import flags
 
     ordering = flags.enabled(flags.PlatformFlag.WHATSAPP_ORDERS)
     ent = await get_entitlements(session, tenant_id)
@@ -152,6 +151,8 @@ async def resolve_storefront(
     key_id = await gateway.public_key_id(session, tenant.id)
     cod = await session.scalar(select(CodSettings.is_enabled).where(CodSettings.tenant_id == tenant.id))
     theme = await published_document(session, tenant, store)
+    building = await private_document(session, tenant) if has_private_link(request, tenant) else None
+    theme = building or theme
     return ok(
         StorefrontResolveRead(
             brand=StorefrontBrandRead(
@@ -165,14 +166,14 @@ async def resolve_storefront(
                 name=store.name,
                 subdomain=store.subdomain,
                 url=store_url(store),
-                theme=store.theme,
+                theme=building["template"] if building else store.theme,
                 logo_url=store.logo_url or tenant.logo_url,
                 favicon_url=store.favicon_url,
                 primary_color=store.primary_color,
                 secondary_color=store.secondary_color,
             ),
             payments=StorefrontPaymentsRead(online=key_id is not None, razorpay_key_id=key_id, cod=bool(cod)),
-            preview=not store.published,
+            preview=not store.published or building is not None,
             theme=theme,
             platform_home=platform_home(request, tenant),
             customer_accounts=await has_feature(session, tenant.id, Feature.CUSTOMER_ACCOUNTS),

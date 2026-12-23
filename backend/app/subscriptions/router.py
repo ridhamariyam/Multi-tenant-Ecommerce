@@ -17,6 +17,7 @@ from app.core import flags
 from app.audit.service import record_platform_action
 from app.brands.dependencies import BrandManager
 from app.core.config import get_settings
+from app.charges import purchases
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
@@ -236,6 +237,8 @@ class BillingRead(BaseModel):
     plan_choice: PlanChoiceRead | None = None
     # The first charge of moving up to Pro (the plan, tax and any setup-fee difference), shown before confirming.
     upgrade: NextPaymentRead | None = None
+    # A template level or an own domain, bought once (app.charges.purchases). None while switched off.
+    once: dict[str, Any] | None = None
     # Off: a Basic merchant asks the team on WhatsApp instead of paying for Pro here.
     self_upgrade: bool = False
     # False while the store is in setup (before the client's review): nothing can be paid yet.
@@ -419,6 +422,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         checkout_open=open_for_checkout,
         order_limit=OrderLimitNotice(**over) if over else None,
         extras=await _extras_read(session, tenant_id, sub, plan_row),
+        once=await purchases.offers(session, tenant_id) if sub is not None and not sub.billing_exempt else None,
     )
 
 

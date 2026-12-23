@@ -96,6 +96,7 @@ async def _apply(session: AsyncSession, row: ChargeOrder, payment_id: str, paid_
     from app.lifecycle.service import IST, get_setup, notify
     from app.notifications import password_reset
     from app.onboarding.models import SUBMITTED, StoreApplication
+    from app.subscriptions import extras
     from app.subscriptions.models import PaymentKind
     from app.subscriptions.payments import record_charge, record_payment
     from app.subscriptions.service import with_plan_tax
@@ -127,6 +128,8 @@ async def _apply(session: AsyncSession, row: ChargeOrder, payment_id: str, paid_
         session, tenant_id, plan_code=bought["plan_code"], billing_period=bought["billing_period"], amount=rest, paid_at=paid_at,
         reference=payment_id, provider="razorpay", setup_fee_amount=bought["setup"], prepaid=True, note="Paid online from a client link",
     )  # fmt: skip
+    for key, number in bought.get("extras", {}).items():  # paid with the first period: they start with it, on the day the store goes live
+        await extras.add(session, tenant_id, key, number, paid_until=None, paid=0)
     if bought["level_price"] or bought["level"] != "default":
         await give(session, tenant_id, "template", detail=bought["level"], price=bought["level_price"])
     if bought["own_domain"]:
@@ -154,7 +157,7 @@ async def _apply(session: AsyncSession, row: ChargeOrder, payment_id: str, paid_
 
 def snapshot(quote, custom: CustomRequest | None) -> dict:
     """What an order is for, at the prices on the review page."""
-    out = {k: getattr(quote, k) for k in ("plan_code", "billing_period", "level", "own_domain", "setup", "first", "level_price", "domain_price")}
+    out = {k: getattr(quote, k) for k in ("plan_code", "billing_period", "level", "own_domain", "setup", "first", "level_price", "domain_price", "extras")}
     if custom is not None:
         out["custom"] = {
             "request": str(custom.id), "setup": custom.setup_price, "monthly": custom.monthly_price, "yearly": custom.yearly_price,

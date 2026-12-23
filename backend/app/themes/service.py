@@ -63,6 +63,12 @@ async def published_document(session: AsyncSession, tenant: Tenant, store: Store
     return _dump(ThemeDocument.model_validate(preset(template_for_store_theme(row.template))))
 
 
+async def private_document(session: AsyncSession, tenant: Tenant) -> dict[str, Any] | None:
+    """The template being built privately, for whoever holds the store's private link."""
+    document = await session.scalar(select(StoreTheme.private_build).where(StoreTheme.tenant_id == tenant.id))
+    return document if _current_schema(document) else None
+
+
 class ThemeService:
     def __init__(self, session: AsyncSession, tenant: Tenant) -> None:
         self.session = session
@@ -232,6 +238,25 @@ class ThemeService:
         await self._publish(row, document, "operator", None)
         if row.draft is not None and row.draft.get("template") != template:
             self._set_draft(row, None, None)
+
+    async def build_privately(self, template: str | None) -> None:
+        """Platform team: a new template beside the live one, seen only with the private link. None throws it away. The caller commits."""
+        if template is not None and template not in TEMPLATES:
+            raise ValueError(f"Unknown template: {template}")
+        row = await self.ensure(commit=False)
+        row.private_build = _dump(ThemeDocument.model_validate(preset(template))) if template else None
+
+    async def switch_to_build(self) -> str:
+        """Platform team: the privately built template goes live. The caller records it and commits."""
+        row = await self.ensure(commit=False)
+        if row.private_build is None:
+            raise ConflictError("No template is being built privately")
+        document = row.private_build
+        await self._publish(row, document, "operator", None)
+        if row.draft is not None and row.draft.get("template") != document["template"]:
+            self._set_draft(row, None, None)
+        row.private_build = None
+        return document["template"]
 
     # ---------------------------------------------------------------- helpers
 

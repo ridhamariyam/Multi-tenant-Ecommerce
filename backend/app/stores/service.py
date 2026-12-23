@@ -18,7 +18,7 @@ from app.core.config import get_settings
 from app.core.error_codes import StoreErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.stores.constants import CLASSIC_THEME, RESERVED_SUBDOMAINS
-from app.stores import dns_check
+from app.stores import dns_check, expiry
 from app.stores.dns_check import DnsCheck, RoutingCheck, check_ownership, record_name, record_value
 from app.stores.models import Store
 from app.stores.schemas import DnsRecordRead, DomainCheckRead, DomainCreate, DomainRead, StoreRead, StoreUpdate
@@ -143,6 +143,8 @@ def domain_read(domain: TenantDomain, store: Store | None = None) -> DomainRead:
         verification_record=record,
         records=records,
         created_at=domain.created_at,
+        expires_at=domain.expires_at if expiry.on() else None,
+        expiry_source=domain.expiry_source if expiry.on() else None,
     )
 
 

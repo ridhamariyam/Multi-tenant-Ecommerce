@@ -92,7 +92,7 @@ def _staff_token_for(request: Request, tenant: Tenant) -> bool:
     return payload.tenant_id == str(tenant.id) and payload.role in STAFF_ROLES
 
 
-def _preview_for(request: Request, tenant: Tenant) -> bool:
+def has_private_link(request: Request, tenant: Tenant) -> bool:
     """Whether the request carries the store's private review link (X-Store-Preview)."""
     from app.lifecycle.preview import tenant_for
 
@@ -175,7 +175,7 @@ async def resolve_tenant(
                 public = not paused
             # An unpublished or paused store is hidden from the public, not from its
             # own staff, nor from the client holding its private review link.
-            if public or _staff_token_for(request, candidate) or _preview_for(request, candidate):
+            if public or _staff_token_for(request, candidate) or has_private_link(request, candidate):
                 tenant = candidate
             elif paused:
                 raise NotFoundError(

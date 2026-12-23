@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     feature_paid_extras: bool = False
     # Private links for new clients, sent by the team or by a partner who is allowed to (app.client_links).
     feature_client_links: bool = False
+    # Own domains: look up expiry dates in the public registry records and remind owners (app.stores.expiry).
+    feature_domain_reminders: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

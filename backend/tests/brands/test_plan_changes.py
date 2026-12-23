@@ -24,13 +24,13 @@ CHANGE = f"{BILLING}/change"
 DAY = timedelta(days=1)
 
 
-async def _store(session, make_merchant, make_brand, *, plan="BASIC", days=30, left=15, amount=69900, period="monthly", autopaid=True):
+async def _store(session, make_merchant, make_brand, *, plan="BASIC", days=30, left=15, amount=69900, period="monthly", autopaid=True, reference="first"):
     """A live store that paid for `days` days, with `left` left."""
     brand = await make_brand(await make_merchant(f"{plan.lower()}{days}{left}@change.example.com"), f"{plan} {days}", plan=plan)
     await open_store(session, brand)
     now = datetime.now(timezone.utc)
     start, end = now - (days - left) * DAY, now + left * DAY
-    payment = await record_payment(session, brand.id, plan_code=plan, billing_period=period, amount=amount, paid_at=start, reference="first", provider="manual",
+    payment = await record_payment(session, brand.id, plan_code=plan, billing_period=period, amount=amount, paid_at=start, reference=reference, provider="manual",
                                    setup_fee_amount=0, period_start=start, period_end=end)  # fmt: skip
     values = {"setup_fee_paid_at": start}
     if autopaid:

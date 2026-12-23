@@ -162,6 +162,22 @@ async def store_live(session: AsyncSession, tenant_id: uuid.UUID) -> None:
     )  # fmt: skip
 
 
+async def domain_expiring(session: AsyncSession, domain, store, key: str, now: datetime) -> bool:
+    """The owner's own domain runs out: they renew it with their domain company. No payment link. Caller commits."""
+    from app.stores.expiry import notice
+    from app.stores.service import store_url
+
+    to, brand = await owner_address(session, domain.tenant_id)
+    said = notice(domain, store_url(store), now) if store is not None else None
+    if not to or said is None:
+        return False
+    return await _send(
+        session, kind="domain-expiry", key=key, to=to, headline=said[0],
+        paragraphs=[f"This is the web address of {brand}.", said[1], "Already renewed? Then you can ignore this email."],
+        button=None, tenant_id=domain.tenant_id,
+    )  # fmt: skip
+
+
 async def payment_missed_team(session: AsyncSession, tenant_id: uuid.UUID, title: str, due: datetime) -> None:
     """To the team: a store that never pauses by itself has not paid. Caller commits."""
     team = (get_settings().email_from_address or "").strip()

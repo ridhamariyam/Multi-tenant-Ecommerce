@@ -80,6 +80,13 @@ async def list_domains(
     return ok([domain_read(d, store) for d in await service.list_domains()], message="Domains")
 
 
+@router.get("/domain-notices", response_model=ApiResponse[list[dict]], summary="Own domains running out within 30 days, or run out")
+async def domain_notices(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    from app.stores.expiry import notices
+
+    return ok(await notices(session, tenant.id), message="Domain notices")
+
+
 @router.post(
     "/domains",
     response_model=ApiResponse[DomainRead],

@@ -31,6 +31,8 @@ from app.partners.models import Partner
 from app.partners.router import CurrentPartner
 from app.subscriptions.audit import record_platform_event
 from app.subscriptions.constants import PLAN_SETUP_DAYS
+from app.subscriptions.extras import offered
+from app.subscriptions.extras import price as extra_price
 
 GATE = [flags.flag_required(flags.PlatformFlag.CLIENT_LINKS)]
 router = APIRouter(prefix="/platform/admin/client-links", tags=["Client Links"], dependencies=GATE)
@@ -48,6 +50,7 @@ class QuoteRead(BaseModel):
     billing_period: str
     level: str
     own_domain: bool
+    extras: dict[str, int] = {}
     lines: list[LineRead]
     tax: int
     total: int
@@ -70,6 +73,7 @@ class Choice(BaseModel):
     billing_period: Literal["monthly", "yearly"] = "monthly"
     level: str = Field(default=prices.DEFAULT, max_length=30)
     own_domain: bool = False
+    extras: dict[str, int] = Field(default_factory=dict, max_length=10)
 
 
 class QuoteBody(Choice):
@@ -120,8 +124,17 @@ class LevelChoice(BaseModel):
     amount: int
 
 
+class ExtraChoice(BaseModel):
+    key: str
+    name: str
+    description: str
+    most: int
+
+
 class Options(BaseModel):
     levels: list[LevelChoice]
+    extras: dict[str, list[ExtraChoice]] = {}  # by plan; empty while extras are off
+    extra_price: dict[str, int] = {}  # each, by billing period
 
 
 async def _link(session: AsyncSession, row: ClientLink) -> LinkRead:
@@ -141,7 +154,9 @@ async def _link(session: AsyncSession, row: ClientLink) -> LinkRead:
 async def _options(session: AsyncSession) -> Options:
     return Options(levels=[
         LevelChoice(key=key, name=prices.LEVELS[key][0], description=prices.LEVELS[key][1], amount=amount) for key, amount in await prices.levels(session)
-    ])  # fmt: skip
+    ], extras={
+        plan: [ExtraChoice(key=k, name=e.name, description=e.text, most=1 if plan == "BASIC" else e.most) for k, e in offered(plan).items()] for plan in prices.PLANS
+    }, extra_price={period: await extra_price(session, period) for period in ("monthly", "yearly")})  # fmt: skip
 
 
 # ----------------------------------------------- who is making the link

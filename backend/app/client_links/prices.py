@@ -62,6 +62,8 @@ class ClientQuote:
     first: int = 0
     level_price: int = 0
     domain_price: int = 0
+    extras: dict[str, int] = field(default_factory=dict)
+    extras_price: int = 0  # each period
 
 
 async def items(session: AsyncSession) -> dict[str, PriceItem]:
@@ -80,9 +82,11 @@ async def levels(session: AsyncSession) -> list[tuple[str, int]]:
 
 
 async def quote(
-    session: AsyncSession, *, plan_code: str, billing_period: str, level: str = DEFAULT, own_domain: bool = False, custom: CustomRequest | None = None
+    session: AsyncSession, *, plan_code: str, billing_period: str, level: str = DEFAULT, own_domain: bool = False, custom: CustomRequest | None = None,
+    extras: dict[str, int] | None = None,
 ) -> ClientQuote:
     """The total from the server's prices, or from the quote the team set for a Custom store."""
+    from app.subscriptions import extras as catalogue
     from app.subscriptions.service import with_plan_tax
 
     if billing_period not in ("monthly", "yearly"):
@@ -96,6 +100,8 @@ async def quote(
             raise ValidationError(f"The quote has no {billing_period} price.", details=[{"field": "billing_period", "message": "Not in the quote"}])
         out.level, out.setup, out.first = DEFAULT, custom.upfront_price, price
         out.due_before_live = custom.setup_price - custom.upfront_price
+        if extras:
+            raise ValidationError("Extras for a Custom store are part of its quote.")
         out.lines.append(Line("Your build, paid now" if out.due_before_live else "Your build, one time", out.setup))
     else:
         from app.subscriptions.entitlements import public_plans
@@ -111,12 +117,19 @@ async def quote(
         out.domain_price = rows[f"domain:{plan.code}"].amount if own_domain else 0
         out.lines.append(Line("One-time setup", out.setup))
     out.lines.append(Line(f"First {'year' if yearly else 'month'} of {out.plan_name}", out.first))
+    if extras:
+        out.extras = catalogue.check(plan_code, extras)
+        each = rows[f"extra:{billing_period}"].amount
+        for key, number in out.extras.items():
+            name = catalogue.EXTRAS[key].name + (f" x {number}" if number > 1 else "")
+            out.lines.append(Line(f"{name}, first {'year' if yearly else 'month'}", each * number))
+        out.extras_price = each * sum(out.extras.values())
     if out.level != DEFAULT:
         out.lines.append(Line(item_name(f"level:{level}"), out.level_price))
     if own_domain:
         out.lines.append(Line("Connect your own domain", out.domain_price))
     out.tax, out.total = await with_plan_tax(session, sum(line.amount for line in out.lines))
-    _, out.then = await with_plan_tax(session, out.first)
+    _, out.then = await with_plan_tax(session, out.first + out.extras_price)
     return out
 
 

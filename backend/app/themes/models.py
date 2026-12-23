@@ -51,6 +51,8 @@ class StoreTheme(IdMixin, TenantMixin, TimestampMixin, Base):
     # none_as_null: no draft is SQL NULL, not the JSON value null.
     draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     draft_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A new template the team is building while the published one stays live; shown only with the store's private link.
+    private_build: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     draft_updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

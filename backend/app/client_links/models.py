@@ -71,6 +71,7 @@ class ClientLink(IdMixin, TimestampMixin, Base):
     billing_period: Mapped[str] = mapped_column(String(10), nullable=False)
     level: Mapped[str] = mapped_column(String(30), nullable=False)  # template level (prices.LEVELS)
     own_domain: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    extras: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))  # {extra: how many}
     # Who found the client. The name is kept as it was, in case the person is removed.
     found_by: Mapped[str] = mapped_column(String(12), nullable=False)
     found_by_name: Mapped[str | None] = mapped_column(String(150), nullable=True)

@@ -172,7 +172,7 @@ async def _finder(session: AsyncSession, creator: Creator, found_by: str, person
 async def create(
     session: AsyncSession, creator: Creator, *, client_name: str, shop_name: str, whatsapp: str, email: str | None, plan_code: str,
     billing_period: str, level: str, own_domain: bool, found_by: str, person_id: uuid.UUID | None, confirm_duplicate: bool,
-    custom_request_id: uuid.UUID | None = None,
+    custom_request_id: uuid.UUID | None = None, extras: dict[str, int] | None = None,
 ) -> ClientLink:
     from app.core.secret_box import encrypt
 
@@ -189,7 +189,7 @@ async def create(
             found_by, person_id = _asker(custom)
     elif plan_code not in prices.PLANS:
         raise ValidationError("Choose Basic or Pro, or start from a quote.")
-    await prices.quote(session, plan_code=plan_code, billing_period=billing_period, level=level, own_domain=own_domain, custom=custom)
+    await prices.quote(session, plan_code=plan_code, billing_period=billing_period, level=level, own_domain=own_domain, custom=custom, extras=extras)
     finder, finder_name, person = await _finder(session, creator, found_by, person_id)
     if not confirm_duplicate:
         warnings = await duplicates(session, whatsapp=number, email=email, names=creator.kind == ME)
@@ -199,7 +199,7 @@ async def create(
     row = ClientLink(
         token_hash=_hash(token), token_encrypted=encrypt(token), client_name=client_name, shop_name=shop_name, whatsapp=number, email=email,
         plan_code=plan_code, billing_period=billing_period, level=level, own_domain=own_domain, found_by=finder, custom_request_id=custom_request_id,
-        found_by_name=finder_name, created_by=creator.label, expires_at=_until(custom), answers={}, **person,
+        found_by_name=finder_name, created_by=creator.label, expires_at=_until(custom), answers={}, extras={k: n for k, n in (extras or {}).items() if n > 0}, **person,
     )  # fmt: skip
     session.add(row)
     await session.flush()
@@ -289,7 +289,8 @@ async def custom_of(session: AsyncSession, row: ClientLink) -> CustomRequest | N
 
 async def quote_of(session: AsyncSession, row: ClientLink) -> prices.ClientQuote:
     return await prices.quote(
-        session, plan_code=row.plan_code, billing_period=row.billing_period, level=row.level, own_domain=row.own_domain, custom=await custom_of(session, row)
+        session, plan_code=row.plan_code, billing_period=row.billing_period, level=row.level, own_domain=row.own_domain, custom=await custom_of(session, row),
+        extras=row.extras,
     )
 
 
