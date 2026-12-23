@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import cache
 from app.core.config import get_settings
+from app.core.flags import PlatformFlag, enabled
 from app.core.database import get_db
 from app.core.observability import error_reporting_enabled
 from app.core.responses import ApiResponse, ok
@@ -37,6 +38,14 @@ EXPECTED_JOBS = {
     "missed-payments": 3600,
     "billing-reconcile": 600,
 }
+# Run only while their switch is on, so an unused one never shows as "never ran".
+SWITCHED_JOBS = {
+    "domain-expiry": (PlatformFlag.DOMAIN_REMINDERS, 3600),
+}
+
+
+def expected_jobs() -> dict[str, int]:
+    return EXPECTED_JOBS | {name: seconds for name, (flag, seconds) in SWITCHED_JOBS.items() if enabled(flag)}
 
 
 class JobHealth(BaseModel):
@@ -124,8 +133,9 @@ async def system_health(
     except Exception:
         raw, redis_ok = {}, False
     now = datetime.now(timezone.utc)
-    names = list(EXPECTED_JOBS) + sorted(set(raw) - set(EXPECTED_JOBS))
-    jobs = [job_health(n, raw.get(n), EXPECTED_JOBS.get(n, 3600), now) for n in names]
+    expected = expected_jobs()
+    names = list(expected) + sorted(set(raw) - set(expected) - set(SWITCHED_JOBS))
+    jobs = [job_health(n, raw.get(n), expected.get(n, 3600), now) for n in names]
     return ok(
         SystemHealth(
             environment=settings.environment,

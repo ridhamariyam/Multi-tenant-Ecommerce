@@ -69,9 +69,14 @@ def test_the_healthcheck_follows_the_heartbeat(tmp_path, monkeypatch):
     assert scheduler.check() == 1  # loop stuck
 
 
-def test_every_command_job_is_scheduled():
-    from app.brands.platform_system import EXPECTED_JOBS
+def test_every_command_job_is_scheduled(monkeypatch):
+    from app.brands.platform_system import EXPECTED_JOBS, SWITCHED_JOBS, expected_jobs
+    from app.core.config import get_settings
 
     jobs = {job.name: job.every_seconds for job in scheduler._jobs()}
-    assert set(jobs) == {"disk-space", "emails", "client-notices", "order-sheets", "expire-orders", "shipment-sync", "expire-carts", "review-requests", "referrals", "partner-earnings", "missed-payments", "billing-reconcile"}
-    assert jobs == EXPECTED_JOBS  # the operator console knows every job
+    assert set(jobs) == {"disk-space", "emails", "client-notices", "order-sheets", "expire-orders", "shipment-sync", "expire-carts", "review-requests", "referrals", "partner-earnings", "missed-payments", "billing-reconcile",
+                         "domain-expiry"}  # fmt: skip
+    assert jobs == expected_jobs()  # the operator console knows every job
+    for flag, _ in SWITCHED_JOBS.values():
+        monkeypatch.setattr(get_settings(), f"feature_{flag.value}", False)
+    assert {job.name: job.every_seconds for job in scheduler._jobs()} == expected_jobs() == EXPECTED_JOBS  # switched off: not run, not expected
