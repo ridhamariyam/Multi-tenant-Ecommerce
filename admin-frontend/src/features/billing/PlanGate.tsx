@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getBilling } from "../../api/billing";
 import type { Billing } from "../../api/billing";
+import { dueMessage, isUrgent } from "./paymentDue";
 import { useAuth } from "../../auth/AuthContext";
 import "./billing.css";
 
@@ -62,10 +63,18 @@ export default function PlanGate({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { billing } = usePlanState();
   const open = OPEN_WHEN_PAUSED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const inSetup = Boolean(billing?.in_setup);
+  // A payment to make now says more than "being set up" or "not paid yet" (and those are wrong for a live store).
+  const due = billing && !billing.paused ? billing.payment_due ?? null : null;
+  const inSetup = Boolean(billing?.in_setup) && !due;
 
   return (
     <>
+      {billing && due && (
+        <div className={isUrgent(due) ? "plan-banner plan-banner-paused" : "plan-banner"} role={isUrgent(due) ? "alert" : "status"}>
+          <span>{dueMessage(billing, due)}</span>
+          {pathname !== "/billing" && <Link className="btn primary" to="/billing">{due.kind === "autopay_failed" ? "See details" : due.kind === "soon" ? "Set up payment" : "Pay now"}</Link>}
+        </div>
+      )}
       {/* Home shows the store's stage in its own line; the banner would say it twice there. */}
       {billing && !billing.paused && inSetup && pathname !== "/" && (
         <div className="plan-banner" role="status">
@@ -76,7 +85,7 @@ export default function PlanGate({ children }: { children: ReactNode }) {
           </span>
         </div>
       )}
-      {billing && !billing.paused && billing.not_paid_yet && (
+      {billing && !billing.paused && !due && billing.not_paid_yet && (
         <div className="plan-banner" role="status">
           <span>Your store is private until you choose a plan and pay. Pay when you&apos;re ready.</span>
           {pathname !== "/billing" && <Link className="btn primary" to="/billing">Choose a plan</Link>}

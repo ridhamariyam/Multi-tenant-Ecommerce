@@ -156,6 +156,16 @@ class NextPaymentRead(BaseModel):
     due_at: datetime | None
 
 
+class PaymentDueRead(BaseModel):
+    """A payment to make now: first | soon | late | autopay_failed | autopay_stopped."""
+
+    kind: str
+    due_at: datetime | None = None
+    pauses_at: datetime | None = None
+    # Marked "never pause automatically": the message must not suggest the store will close.
+    never_pauses: bool = False
+
+
 class PlanChoiceRead(BaseModel):
     """Nothing paid yet: the plan chosen at sign-up, and what each plan and period would charge today."""
 
@@ -214,6 +224,7 @@ class BillingRead(BaseModel):
     first_month_prepaid: bool = False
     # When the next payment for the current plan opens (None: it can be paid now, or nothing is paid ahead).
     payment_opens_at: datetime | None = None
+    payment_due: PaymentDueRead | None = None
     order_limit: OrderLimitNotice | None = None
 
 
@@ -337,6 +348,9 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     from app.subscriptions.payments import prepaid_payment
 
     prepaid = await prepaid_payment(session, tenant_id) is not None
+    from app.subscriptions.due import payment_due
+
+    owed = None if plan_row is not None and plan_row.code == "PLATFORM" else await payment_due(session, tenant_id, sub, now)
     await session.commit()
     return BillingRead(
         paused=bool(sub) and lapsed(sub),
@@ -344,6 +358,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         not_paid_yet=unpaid,
         first_month_prepaid=prepaid,
         payment_opens_at=billing.payment_opens_at(sub),
+        payment_due=PaymentDueRead(kind=owed.kind, due_at=owed.due_at, pauses_at=owed.pauses_at, never_pauses=sub.never_auto_pause) if owed else None,
         exempt=bool(sub and sub.billing_exempt),
         is_basic=not ent.unrestricted and ent.plan_code is not None and ent.basic_terms,
         enabled_features=sorted(ent.features),

@@ -361,7 +361,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
                 amount = None
             if pays_by_hand:
                 lines = [f"Your {plan.name} plan for {brand} runs until {due_on}.",
-                         f"Payment of {amount} is due by {due_on} to keep your store open." if amount else f"Your next payment is due by {due_on}."]  # fmt: skip
+                         f"Payment of {amount} is due by {due_on}{'' if sub.never_auto_pause else ' to keep your store open'}." if amount else f"Your next payment is due by {due_on}."]  # fmt: skip
                 headline = f"Payment due in {left} day{'s' if left != 1 else ''} for {brand}"
             else:
                 lines = [f"Your {plan.name} plan for {brand} renews on {due_on}.",
@@ -383,7 +383,9 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
             mark = max(d for d in late_days if d <= max(0, (now - since).days))
             if pause_on is not None:
                 last = f"Pay by {pause_on:%d %b %Y} to keep your store open. After that it's paused (nothing is deleted)."
-            else:  # never paused automatically; the team follows up
+            elif sub.never_auto_pause:
+                last = "Please pay as soon as you can. Questions? Reply to this email."
+            else:  # not paused automatically; the team follows up
                 last = "Please pay as soon as you can to keep your store open. Questions? Reply to this email."
             queued += await _send(
                 session, kind="payment-overdue", key=f"payment-overdue:{tid}:{since:%Y-%m-%d}" + (f":{mark}" if mark else ""), to=to,

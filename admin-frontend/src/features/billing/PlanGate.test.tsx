@@ -48,4 +48,62 @@ describe("The console's plan banner", () => {
     expect(screen.getByText("page")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/trial|days? left/i);
   });
+
+  const next = { plan_code: "BASIC", billing_period: "monthly", subscription_amount: 69900, setup_fee: 0, tax: 0, total: 69900, due_at: null } as Billing["next_payment"];
+
+  it("asks a live store for its first payment instead of saying it is being set up", () => {
+    show(billing({ setupPaid: true, in_setup: true, next_payment: next, payment_due: { kind: "first", due_at: null, pauses_at: null } }));
+    expect(screen.getByText("Your first payment of ₹699 is due. Pay now to keep your store running.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", "/billing");
+    expect(screen.queryByText(/being set up/)).not.toBeInTheDocument();
+    expect(screen.getByText("page")).toBeInTheDocument();
+  });
+
+  it("does not call a live store private when it has paid nothing yet", () => {
+    show(billing({ setupPaid: false, not_paid_yet: true, next_payment: next, payment_due: { kind: "first", due_at: null, pauses_at: null } }));
+    expect(screen.queryByText(/private/)).not.toBeInTheDocument();
+  });
+
+  it("says a renewal is coming, and that nothing is charged early", () => {
+    show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "soon", due_at: "2027-01-23T06:00:00Z", pauses_at: null } }));
+    expect(screen.getByRole("status")).toHaveTextContent("Your payment of ₹699 is due on 23 Jan 2027. Set up automatic payment now; nothing is charged before that day.");
+    expect(screen.getByRole("link", { name: "Set up payment" })).toBeInTheDocument();
+  });
+
+  it("warns about a late payment, with the pause date only if the store pauses by itself", () => {
+    const { unmount } = show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "late", due_at: "2027-01-23T06:00:00Z", pauses_at: "2027-01-30T06:00:00Z" } }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your payment of ₹699 was due on 23 Jan 2027. Pay by 30 Jan 2027 to keep your store open.");
+    unmount();
+    show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "late", due_at: "2027-01-23T06:00:00Z", pauses_at: null } }));
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/Pay by/);
+  });
+
+  it("explains a failed automatic payment without offering to pay a second time", () => {
+    show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "autopay_failed", due_at: "2027-01-23T06:00:00Z", pauses_at: "2027-01-30T06:00:00Z" } }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Your automatic payment didn't go through.");
+    expect(screen.getByRole("link", { name: "See details" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Pay now" })).not.toBeInTheDocument();
+  });
+
+  it("never suggests closing to a store that is never paused automatically", () => {
+    const first = show(billing({ setupPaid: true, in_setup: true, next_payment: next, payment_due: { kind: "first", due_at: null, pauses_at: null, never_pauses: true } }));
+    expect(first.container.querySelector(".plan-banner span")!.textContent).toBe("Your first payment of ₹699 is due.");
+    expect(screen.getByRole("link", { name: "Pay now" })).toBeInTheDocument();
+    first.unmount();
+    const late = show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "late", due_at: "2027-01-23T06:00:00Z", pauses_at: null, never_pauses: true } }));
+    expect(late.container.querySelector(".plan-banner span")!.textContent).toBe("Your payment of ₹699 was due on 23 Jan 2027.");
+    expect(screen.getByRole("link", { name: "Pay now" })).toBeInTheDocument();
+  });
+
+  it("asks for the payment once Razorpay has stopped retrying", () => {
+    const { container } = show(billing({ setupPaid: true, next_payment: next, payment_due: { kind: "autopay_stopped", due_at: "2027-01-23T06:00:00Z", pauses_at: "2027-01-30T06:00:00Z" } }));
+    expect(container.querySelector(".plan-banner span")!.textContent).toBe("Your automatic payment didn't go through. Please pay ₹699 now.");
+    expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", "/billing");
+  });
+
+  it("says nothing when nothing is due", () => {
+    show(billing({ setupPaid: true, next_payment: next, payment_due: null }));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

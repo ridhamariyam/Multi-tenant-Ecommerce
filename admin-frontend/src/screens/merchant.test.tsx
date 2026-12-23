@@ -122,7 +122,7 @@ describe("merchant accounts", () => {
     expect(await screen.findByRole("heading", { name: "Store & branding" })).toBeInTheDocument();
     expect(getToken()).toBe("brand-access");
     expect(calls.filter((c) => c.url.pathname === "/api/v1/brands/brand-1/switch")).toHaveLength(1);
-    expect(storeCalls).toBeGreaterThan(0);
+    await waitFor(() => expect(storeCalls).toBeGreaterThan(0)); // asked for just after the heading shows
   });
 
   it("publishes the store and adds a custom domain", async () => {

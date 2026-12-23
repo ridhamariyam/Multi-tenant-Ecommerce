@@ -111,6 +111,8 @@ class BrandSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     trial_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     past_due_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Razorpay gave up retrying the late payment (None while it still tries): the client may pay again.
+    autopay_halted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Razorpay's created_at of the newest webhook event applied to this row.
     # Older events are rejected so a delayed retry cannot undo newer state.
     provider_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

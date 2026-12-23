@@ -40,11 +40,15 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   const pro = data.plans.find((p) => p.code === "PRO" && p.is_public);
   const byRazorpay = sub?.billing_provider === "razorpay";
   // A period already paid for opens for payment on its due date (a store that has not paid yet can pay any time).
-  const notDueYet = !data.paused && sub?.status === "ACTIVE"
+  const notDueYet = !data.paused && data.payment_due?.kind !== "soon" && sub?.status === "ACTIVE"
     && (!!data.payment_opens_at || new Date(sub.current_period_end).getTime() > openedAt);
+  // Something to pay now. A live store is not "in setup", even with its first payment still to come.
+  const owed = data.paused ? null : data.payment_due ?? null;
+  const building = !!data.in_setup && !owed;
+
   // Listed plans and a Custom price (the brand's own quote) are both paid through Razorpay.
   const closed = data.checkout_open === false; // in setup, before the client's review (the API refuses checkouts too)
-  const canPayOnline = !closed && (shown.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused);
+  const canPayOnline = !closed && (shown.is_public || plan.code === "CUSTOM") && data.online_billing && (!byRazorpay || data.paused || owed?.kind === "autopay_stopped");
 
   // Cancelled: the store stays open until the paid period ends, then closes.
   const ending = !data.paused && !!sub?.cancel_at_period_end;
@@ -70,7 +74,10 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   let status = "";
   if (data.paused) status = "Your store is paused until you pay";
   else if (ending) status = `Cancelled: your store stays open until ${day(sub!.current_period_end)}, then closes`;
-  else if (data.in_setup) status = "In setup: we're building your store";
+  else if (owed?.kind === "first") status = "Your first payment is due";
+  else if (owed?.kind === "late") status = `Payment overdue since ${day(sub!.current_period_end)}`;
+  else if (owed?.kind === "autopay_failed" || owed?.kind === "autopay_stopped") status = "Your last automatic payment didn't go through";
+  else if (building) status = "In setup: we're building your store";
   else if (unpaid) status = "Not paid yet: your store is private until you pay";
   else if (sub?.status === "TRIALING") status = `First payment on ${day(sub.current_period_end)}`;
   else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
@@ -84,12 +91,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       {choice && choice.options.length > 1 && (
         <PlanPicker data={data} choice={choice} busy={action.busy} onChange={change} />
       )}
-      {sub && data.in_setup && data.first_month_prepaid ? (
+      {sub && building && data.first_month_prepaid ? (
         <div className="basic-billing-due">
           <span>First month paid</span>
           <span className="muted">It starts the day your store goes live.</span>
         </div>
-      ) : sub && data.in_setup ? (
+      ) : sub && building ? (
         <div className="basic-billing-due">
           <span>First month due after your review</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
@@ -97,7 +104,7 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         </div>
       ) : sub && !ending && (
         <div className="basic-billing-due">
-          <span>{unpaid ? "Pay when you're ready" : data.paused ? "Due now" : `Due on ${day(sub.current_period_end)}`}</span>
+          <span>{data.paused || owed?.kind === "first" || owed?.kind === "autopay_stopped" ? "Due now" : unpaid ? "Pay when you're ready" : `Due on ${day(sub.current_period_end)}`}</span>
           <strong className="basic-billing-amount">{rupees(due)}</strong>
           {setup > 0 && <span className="muted">includes {rupees(setup)} one-time setup fee (non-refundable)</span>}
           {tax > 0 && <span className="muted">includes {rupees(tax)} tax</span>}
@@ -110,22 +117,25 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
             <button className="btn" disabled={action.busy} onClick={keepPlan}>Keep my plan</button>
           )}
         </>
-      ) : data.in_setup && data.first_month_prepaid ? (
+      ) : building && data.first_month_prepaid ? (
         <p className="muted">Nothing to pay now. Your next payment is due a month after your store goes live.</p>
-      ) : data.in_setup && canPayOnline ? (
+      ) : building && canPayOnline ? (
         // Review stage: the first month is paid here, to Ecommee through Razorpay.
         <>
           <p className="muted">Your store is ready for your review. Pay your first month here to go live.</p>
           <button className="primary" disabled={action.busy} onClick={() => pay(plan.code, sub?.billing_period)}>Pay {rupees(due)}</button>
         </>
-      ) : data.in_setup ? (
+      ) : building ? (
         <p className="muted">You can pay your first month right here once your store is ready for your review.</p>
       ) : notDueYet && !byRazorpay ? (
         <p className="muted">Next payment opens on {day(sub!.current_period_end)}</p>
       ) : canPayOnline ? (
-        <button className="primary" disabled={action.busy} onClick={() => pay(shown.code, period)}>Pay {rupees(due)}</button>
+        <>
+          {owed?.kind === "soon" && <p className="muted">Set up automatic payment now. {rupees(due)} is charged on {day(sub!.current_period_end)}, not before.</p>}
+          <button className="primary" disabled={action.busy} onClick={() => pay(shown.code, period)}>{owed?.kind === "soon" ? "Set up automatic payment" : `Pay ${rupees(due)}`}</button>
+        </>
       ) : byRazorpay && !data.paused ? (
-        <p className="muted">Paid automatically through Razorpay on the due date.</p>
+        <p className="muted">{owed ? "Razorpay takes this payment automatically. Check that your UPI or card has enough money, or message us on WhatsApp." : "Paid automatically through Razorpay on the due date."}</p>
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}

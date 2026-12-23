@@ -60,6 +60,9 @@ function BillingView({ initial }: { initial: Billing }) {
   const canCancel = !!sub && !data.paused && !data.in_setup && !sub.cancel_at_period_end
     && (paid || sub.status === "ACTIVE" || sub.status === "PAST_DUE");
 
+  // The team opened the store before its first payment: it is live, not being set up.
+  const owedFirst = !data.paused && data.payment_due?.kind === "first";
+
   const checkout = usePlanCheckout(update, action);
   const upgrade = (plan: Plan) => checkout.pay(plan.code);
   // In setup, before the client's review: only the plan card; nothing can be paid (the API refuses it too).
@@ -96,7 +99,13 @@ function BillingView({ initial }: { initial: Billing }) {
         <h3 id="billing-current">Current plan: {current?.name ?? "Unlimited"}</h3>
         {sub && (
           <p className="muted">
-            {data.in_setup
+            {owedFirst
+              ? "Your first payment is due"
+              : !data.paused && data.payment_due?.kind === "autopay_stopped"
+              ? "Your last automatic payment didn't go through"
+              : !data.paused && data.payment_due?.kind === "late"
+                ? `Payment overdue since ${date(data.payment_due.due_at ?? sub.current_period_end)}`
+              : data.in_setup
               ? data.first_month_prepaid
                 ? "In setup: your first month is paid and starts the day your store goes live"
                 : "In setup: the first month is paid after you review your store"
@@ -167,7 +176,7 @@ function BillingView({ initial }: { initial: Billing }) {
           // Not paid yet (or paused): the current plan still needs paying for; a period paid by hand
           // opens for renewal a few days before it ends (the API refuses earlier charges too).
           const notDue = !!data.payment_opens_at || (data.in_setup && !!data.first_month_prepaid);
-          const payable = !isCurrent || data.paused || (!paid && !notDue);
+          const payable = !isCurrent || data.paused || data.payment_due?.kind === "autopay_stopped" || (!paid && !notDue);
           const label = !isCurrent
             ? sub?.status === "TRIALING" && !paid ? `Choose ${plan.name}` : `Switch to ${plan.name}`
             : `Pay for ${plan.name}`;
@@ -207,11 +216,11 @@ function BillingView({ initial }: { initial: Billing }) {
         {Number(data.tax_percent) > 0
           ? `Plan prices are before ${Number(data.tax_percent)}% tax. `
           : "Prices are final: no tax is added. "}
-        {data.in_setup
+        {data.in_setup && !owedFirst
           ? data.first_month_prepaid
             ? "We're building your store. Your first month is paid and starts the day it goes live. "
             : "We're building your store; you pay the first month after you've reviewed it. "
-          : data.not_paid_yet
+          : data.not_paid_yet && !owedFirst
             ? "Pay when you're ready: your first month starts the day your store goes live. "
             : ""}
         Each store pays a one-time setup fee once, with its first payment.

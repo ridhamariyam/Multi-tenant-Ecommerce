@@ -65,7 +65,20 @@ export interface PlanChoice {
   options: NextPayment[];
 }
 
+/** A payment to make now. "first": the store was opened before its first payment. "autopay_failed": Razorpay is still
+ * retrying, so nothing may be paid; "autopay_stopped": it has given up. */
+export interface PaymentDue {
+  kind: "first" | "soon" | "late" | "autopay_failed" | "autopay_stopped";
+  due_at: string | null;
+  /** Null: the store does not pause by itself. */
+  pauses_at: string | null;
+  /** Marked "never pause automatically": never suggest the store will close. */
+  never_pauses?: boolean;
+}
+
 export interface Billing {
+  /** Null when nothing is owed now. */
+  payment_due?: PaymentDue | null;
   /** Null once anything is paid. */
   plan_choice?: PlanChoice | null;
   plan: Plan | null;

@@ -280,6 +280,10 @@ async def start_checkout(
 
         return await setup_fee.start_checkout(session, tenant, plan.code, billing_period, before_go_live=True)
 
+    from app.subscriptions import autopay
+
+    await autopay.release_failed(session, tenant.id)  # never a second one while Razorpay may still charge the first
+
     razorpay_plan_id = (
         await _custom_razorpay_plan(session, tenant, plan, billing_period)
         if custom
@@ -315,8 +319,6 @@ async def start_checkout(
         body["addons"] = [{"item": {"name": name, "amount": setup_with_tax, "currency": plan.currency}}]
     if trial_end is not None:
         body["start_at"] = int(trial_end.timestamp())
-    from app.subscriptions import autopay
-
     # The unpaid one from an earlier click is used again; any other unpaid one is cancelled first.
     created = await autopay.unpaid_offer(
         session, tenant.id, razorpay_plan_id=razorpay_plan_id, start_at=body.get("start_at"), first_charge=due.total
@@ -449,7 +451,7 @@ async def _downgrade(session: AsyncSession, subscription: BrandSubscription) -> 
     subscription.external_subscription_id = None
     subscription.provider_event_at = None
     subscription.cancel_at_period_end = False
-    subscription.past_due_since = None
+    subscription.past_due_since = subscription.autopay_halted_at = None
     if subscription.current_period_end > now:
         # Ended early (e.g. cancelled by Razorpay): pause from now.
         subscription.current_period_end = max(now, subscription.current_period_start + timedelta(seconds=1))
@@ -675,7 +677,7 @@ async def handle_webhook(
 
     if name in _ACTIVATING:
         subscription.status = SubscriptionStatus.ACTIVE.value
-        subscription.past_due_since = None
+        subscription.past_due_since = subscription.autopay_halted_at = None
         start, end = ts("current_start"), ts("current_end")
         if start and end and end > start:
             subscription.current_period_start, subscription.current_period_end = start, end
@@ -691,6 +693,8 @@ async def handle_webhook(
         if subscription.status != SubscriptionStatus.PAST_DUE.value:
             subscription.status = SubscriptionStatus.PAST_DUE.value
             subscription.past_due_since = datetime.now(timezone.utc)
+        # Halted: Razorpay has stopped retrying. Pending: it is still trying, so nothing else may be paid.
+        subscription.autopay_halted_at = datetime.now(timezone.utc) if name == "subscription.halted" else None
     else:
         await _downgrade(session, subscription)
     if event_at is not None:

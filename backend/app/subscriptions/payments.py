@@ -260,7 +260,7 @@ def _activate(
     sub.external_subscription_id = None
     sub.provider_event_at = None
     sub.cancel_at_period_end = False
-    sub.past_due_since = None
+    sub.past_due_since = sub.autopay_halted_at = None
     sub.trial_used = True
     sub.current_period_start, sub.current_period_end = period_start, period_end
     return sub

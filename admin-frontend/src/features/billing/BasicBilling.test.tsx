@@ -10,7 +10,7 @@ import BillingSection from "./BillingSection";
 
 const NONE = { customer_tags: false, team_roles: false };
 
-type Extra = { not_paid_yet?: boolean; self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
+type Extra = { payment_due?: Billing["payment_due"]; not_paid_yet?: boolean; self_upgrade?: boolean; next_payment?: unknown; plans?: unknown[]; in_setup?: boolean; trial_days_left?: number | null; checkout_open?: boolean; is_basic?: boolean };
 function billing(plan: { code: string; name: string; monthly_price: number; yearly_price: number; setup_fee: number; is_public: boolean }, sub: { status: string; end: string; setupPaid: boolean; period?: "monthly" | "yearly" }, online = true, extra: Extra = {}): Billing {
   return {
     plan: { ...plan, currency: "INR", features: NONE }, effective_plan: { ...plan, currency: "INR", features: NONE },
@@ -35,6 +35,28 @@ describe("Plan & billing on Basic", () => {
     expect(screen.queryByText(/Pro/)).not.toBeInTheDocument();
     expect(screen.queryByText(/refer/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/setup/i)).not.toBeInTheDocument();
+  });
+
+  it("asks a live store for its first payment, not as one still being built", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 769900, setup_fee: 50000, is_public: true }, { status: "TRIALING", end: "2026-12-21T10:35:30Z", setupPaid: true }, true, { in_setup: true, payment_due: { kind: "first", due_at: null, pauses_at: null } }));
+    expect(screen.getByText("Your first payment is due")).toBeInTheDocument();
+    expect(screen.getByText("Due now")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay ₹699" })).toBeInTheDocument();
+    expect(screen.queryByText(/setup|review|21 Dec/i)).not.toBeInTheDocument();
+  });
+
+  it("lets a renewal be set up just before its due date", () => {
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 769900, setup_fee: 50000, is_public: true }, { status: "ACTIVE", end: "2099-01-23T06:00:00Z", setupPaid: true }, true, { payment_due: { kind: "soon", due_at: "2099-01-23T06:00:00Z", pauses_at: null } }));
+    expect(screen.getByRole("button", { name: "Set up automatic payment" })).toBeInTheDocument();
+    expect(screen.getByText(/₹699 is charged on 23 Jan 2099, not before/)).toBeInTheDocument();
+    expect(screen.queryByText(/Next payment opens/)).not.toBeInTheDocument();
+  });
+
+  it.each([["autopay_failed", false], ["autopay_stopped", true]] as const)("offers to pay after a failed automatic payment only once Razorpay has stopped: %s", (kind, canPay) => {
+    const data = billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 769900, setup_fee: 50000, is_public: true }, { status: "PAST_DUE", end: "2026-12-21T10:35:30Z", setupPaid: true }, true, { payment_due: { kind, due_at: "2026-12-21T10:35:30Z", pauses_at: null } });
+    data.subscription!.billing_provider = "razorpay";
+    show(data);
+    expect(screen.queryAllByRole("button", { name: "Pay ₹699" })).toHaveLength(canPay ? 1 : 0);
   });
 
   it("lets a Custom-priced store pay its own price online", () => {

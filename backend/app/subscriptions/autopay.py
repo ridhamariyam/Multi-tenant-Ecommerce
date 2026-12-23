@@ -122,6 +122,44 @@ async def _adopt(session: AsyncSession, now: datetime, tenant_id: uuid.UUID | No
             await tell_unmatched(session, str(item["id"]), {}, problem)
 
 
+async def release_failed(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    """Before a client pays again after a failed renewal: make sure the old automatic payment can't charge too.
+
+    Razorpay is asked for its state now. Still retrying: refused. Given up: it is cancelled
+    first, and the store keeps its late date (and pause date). Commits when it lets go of one.
+    """
+    subscription = await session.scalar(
+        select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id).with_for_update().execution_options(populate_existing=True)
+    )
+    remote_id = subscription.external_subscription_id
+    if subscription.status != SubscriptionStatus.PAST_DUE.value or subscription.billing_provider != "razorpay" or not remote_id:
+        return
+    remote = await billing._call("GET", f"/subscriptions/{remote_id}")
+    status = str(remote.get("status") or "").lower()
+    if status == "pending":
+        subscription.autopay_halted_at = None
+        await session.commit()
+        raise ConflictError("Razorpay is still trying your automatic payment, so please don't pay again. Check that your UPI or card has enough money.")
+    if status != "halted" and status not in billing._TERMINAL_REMOTE_STATES:  # it went through after all
+        row, _ = await find(session, remote_id, notes_of(remote))
+        if row is not None:
+            await _check(session, row)
+        raise ConflictError("Your payment has already gone through. Refresh this page to see your plan.")
+    now = datetime.now(timezone.utc)
+    # Let go of it before cancelling: Razorpay's "cancelled" message must not close the store.
+    subscription.billing_provider = "offline"
+    subscription.external_subscription_id = None
+    subscription.provider_event_at = None
+    subscription.autopay_halted_at = subscription.autopay_halted_at or now
+    subscription.past_due_since = subscription.past_due_since or now
+    await session.flush()
+    if status == "halted" and not await stop(remote_id, tenant_id):
+        await session.rollback()
+        raise ServiceUnavailableError("We couldn't start the payment just now. Nothing was charged. Please try again in a few minutes.")
+    await session.execute(update(SubscriptionCheckout).where(SubscriptionCheckout.razorpay_subscription_id == remote_id).values(status=LINKED, stopped_at=now))
+    await session.commit()
+
+
 async def unpaid_offer(
     session: AsyncSession, tenant_id: uuid.UUID, *, razorpay_plan_id: str, start_at: int | None, first_charge: int
 ) -> dict[str, Any] | None:
@@ -210,7 +248,7 @@ async def link(session: AsyncSession, row: SubscriptionCheckout, *, start_at: An
     subscription.provider_event_at = None  # ordering is per Razorpay subscription
     subscription.external_subscription_id = remote_id
     subscription.cancel_at_period_end = False
-    subscription.past_due_since = None
+    subscription.past_due_since = subscription.autopay_halted_at = None
     subscription.trial_used = True
     if keep_paid:
         subscription.status = SubscriptionStatus.ACTIVE.value
@@ -336,8 +374,12 @@ async def _check(session: AsyncSession, row: SubscriptionCheckout) -> int:
         start, end = _moment(remote.get("current_start")), _moment(remote.get("current_end"))
         if start and end and end > start and (recorded or end > subscription.current_period_end):
             subscription.status = SubscriptionStatus.ACTIVE.value
-            subscription.past_due_since = None
+            subscription.past_due_since = subscription.autopay_halted_at = None
             subscription.current_period_start, subscription.current_period_end = start, end
+    if state == LINKED and status in ("pending", "halted"):  # Razorpay's message about the failure never came
+        if subscription.status != SubscriptionStatus.PAST_DUE.value:
+            subscription.status, subscription.past_due_since = SubscriptionStatus.PAST_DUE.value, datetime.now(timezone.utc)
+        subscription.autopay_halted_at = (subscription.autopay_halted_at or datetime.now(timezone.utc)) if status == "halted" else None
     row_id, tenant_id = row.id, row.tenant_id
     await session.execute(update(SubscriptionCheckout).where(SubscriptionCheckout.id == row_id).values(last_checked_at=datetime.now(timezone.utc)))
     await session.commit()
