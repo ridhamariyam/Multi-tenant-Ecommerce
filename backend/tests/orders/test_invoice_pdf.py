@@ -29,6 +29,7 @@ async def _gst(client, headers, **overrides):
             "address": "1 MG Road, Bengaluru",
             "state": "Karnataka",
             "registration_status": "REGISTERED",
+            "gst_enabled": True,  # charging GST: a store that doesn't gives a simple bill
             "shipping_sac_code": "996812",
             **overrides,
         },
