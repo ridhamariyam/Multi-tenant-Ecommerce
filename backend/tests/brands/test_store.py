@@ -12,7 +12,11 @@ def at(host: str) -> dict[str, str]:
     return {"Host": host}
 
 
-async def test_the_owner_configures_the_store(platform, brand_a):
+async def test_the_owner_configures_the_store(platform, session, brand_a):
+    from app.charges.models import StoreAddon
+
+    session.add(StoreAddon(tenant_id=brand_a.id, key="template", detail="classic"))  # Pulse is a Classic design, paid once
+    await session.commit()
     response = await platform.put(
         STORE,
         json={"name": "Alpha Store", "primary_color": "#112233", "theme": "pulse"},

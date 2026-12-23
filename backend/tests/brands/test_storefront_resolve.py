@@ -17,7 +17,11 @@ async def _publish(platform, brand, **settings):
     assert response.status_code == 200, response.text
 
 
-async def test_each_subdomain_resolves_to_its_own_brand(platform, brand_a, brand_b):
+async def test_each_subdomain_resolves_to_its_own_brand(platform, session, brand_a, brand_b):
+    from app.charges.models import StoreAddon
+
+    session.add(StoreAddon(tenant_id=brand_a.id, key="template", detail="classic"))  # Pulse is a Classic design, paid once
+    await session.commit()
     await _publish(platform, brand_a, primary_color="#112233", theme="pulse")
     await _publish(platform, brand_b, primary_color="#445566")
 

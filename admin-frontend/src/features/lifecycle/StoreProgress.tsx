@@ -36,7 +36,7 @@ const SIMPLE: Record<string, string> = {
   SETUP_FEE_PAID: "Setup fee received. We're about to start building your store.",
   IN_SETUP: "We're building your store.",
   REVIEW: "Your store is ready for you to review. Check everything, then pay the first month to go live.",
-  FIRST_PAYMENT: "First payment received. Your store goes live within 24 hours, with cash on delivery and WhatsApp ordering on.",
+  FIRST_PAYMENT: "First payment received. Your store goes live within 24 hours, with cash on delivery on.",
 };
 
 const REVIEW_PAID = "Your store is ready for you to review. Check everything and ask for any changes. Your first payment is already in, and your paid time starts the day your store goes live.";

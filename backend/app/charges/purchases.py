@@ -30,12 +30,14 @@ async def _level(session: AsyncSession, tenant_id: uuid.UUID) -> str:
 
 async def may_use(session: AsyncSession, tenant_id: uuid.UUID, template: str) -> bool:
     """Whether the store has paid for this design's level (or a higher one). Everything is open while levels aren't sold."""
-    from app.subscriptions.models import BrandSubscription
+    from app.subscriptions.constants import CUSTOM_PLAN
+    from app.subscriptions.entitlements import get_entitlements
 
     if not flags.enabled(flags.PlatformFlag.PAID_EXTRAS):
         return True
-    if await session.scalar(select(BrandSubscription.billing_exempt).where(BrandSubscription.tenant_id == tenant_id)):
-        return True  # the platform's demo store
+    ent = await get_entitlements(session, tenant_id)
+    if ent.unrestricted or ent.exempt or ent.plan_code == CUSTOM_PLAN:
+        return True  # the platform's demo store; a Custom store's design is in its quote
     order = list(prices.LEVELS)
     return order.index(prices.level_of(template)) <= order.index(await _level(session, tenant_id))
 

@@ -76,3 +76,10 @@ async def test_pro_switches_only_to_designs_it_has_paid_for(platform, session, m
     assert await offered() == {"classic", "pulse", "gallery", "rive", "sol", "loom"}
     assert (await pick("loom")).status_code == 200 and (await pick("pulse")).status_code == 200
     assert (await pick("swell")).status_code == 403
+
+
+async def test_a_custom_stores_design_is_in_its_quote(platform, session, make_merchant, make_brand):
+    from app.charges.purchases import may_use
+
+    brand = await make_brand(await make_merchant("custom@launch.example.com"), "Custom Look", plan="CUSTOM")
+    assert await may_use(session, brand.id, "swell")

@@ -18,7 +18,7 @@ export default function RazorpayHelp({ connected, selfConnect = false }: { conne
       ) : (
         <p>
           Online payments go straight to your own Razorpay account. We connect it for you: tap below and we&apos;ll get in touch.
-          Until then shoppers can pay cash on delivery or order on WhatsApp.
+          Until then shoppers can pay cash on delivery.
         </p>
       )}
       <StatusMessage status={action.status} />

@@ -157,6 +157,11 @@ async def test_entitlement_matrix(plan, feature, index, platform, session, make_
             await went_live(session, brand.id)
             await session.commit()
         headers = {"Host": f"{brand.subdomain}.localhost"}
+    if feature is Feature.THEME_TEMPLATES_ALL and plan == "PRO":
+        from app.charges.models import StoreAddon
+
+        session.add(StoreAddon(tenant_id=brand.id, key="template", detail="classic"))  # Pulse is a Classic design, paid once
+        await session.commit()
     if feature is Feature.PHONE_OTP:
         body = {"access_token": msg91.token_for("+919811122233")}
     if feature is Feature.CUSTOM_DOMAINS:
