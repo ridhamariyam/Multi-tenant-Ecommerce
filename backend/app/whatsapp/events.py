@@ -11,7 +11,7 @@ import hmac
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cart.models import Cart, CartItem, CartStatus
@@ -179,6 +179,18 @@ async def cod_confirm(session: AsyncSession, tenant: Tenant, token: str) -> dict
     return await cod_view(session, tenant, token)
 
 
+async def mark_confirmed(session: AsyncSession, tenant_id: uuid.UUID, order_id: uuid.UUID) -> dict:
+    """The owner checked with the shopper themselves. Commits."""
+    order = await session.scalar(select(Order).where(Order.tenant_id == tenant_id, Order.id == order_id).with_for_update())
+    if order is None:
+        raise NotFoundError("Order not found")
+    if order.cod_confirmation is None:
+        raise ConflictError("The shopper was not asked to confirm this order.")
+    order.cod_confirmation, order.cod_confirmation_at = CONFIRMED, datetime.now(timezone.utc)
+    await session.commit()
+    return {"cod_confirmation": CONFIRMED}
+
+
 async def _expire_cod(session: AsyncSession, tenant_id: uuid.UUID, now: datetime) -> int:
     """24 hours without a reply: "Not confirmed", for the owner to decide. The order itself is never touched."""
     rows = (await session.execute(
@@ -227,7 +239,9 @@ async def _carts(session: AsyncSession, tenant_id: uuid.UUID, now: datetime) -> 
         to = f"+{digits}" if digits else None
         if to is None or not await service.agreed(session, tenant_id, to):
             continue
-        bought = select(Order.id).where(Order.tenant_id == tenant_id, Order.delivery_phone == to, Order.created_at >= cart.last_activity_at - CART_AFTER)
+        # By the number on the parcel or the shopper's own: a gift goes to someone else's.
+        theirs = or_(Order.delivery_phone == to, exists().where(User.id == Order.customer_id, User.tenant_id == Order.tenant_id, User.phone == to))
+        bought = select(Order.id).where(Order.tenant_id == tenant_id, theirs, Order.created_at >= cart.last_activity_at - CART_AFTER)
         if await session.scalar(bought.limit(1)):
             continue
         queued += await service.enqueue(

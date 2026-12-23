@@ -176,6 +176,11 @@ async def stop_campaign(campaign_id: UUID, tenant: CurrentTenant, user: BrandMan
     return ok(_campaign(await campaigns.stop(session, tenant.id, campaign_id)), message="Stopped")
 
 
+@router.post("/cod/{order_id}/confirm", response_model=ApiResponse[dict], summary="The store spoke to the shopper and marks the cash order confirmed")
+async def mark_cod_confirmed(order_id: UUID, tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    return ok(await events.mark_confirmed(session, tenant.id, order_id), message="Marked as confirmed")
+
+
 # ---------------------------------------------------------------- shoppers
 
 

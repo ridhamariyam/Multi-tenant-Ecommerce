@@ -154,7 +154,7 @@ def _header(invoice: InvoiceRead, store_name: str, width: float) -> Table:
             seller.name if seller.name and seller.name != store_name else None,
             seller.address,
             f"State: {seller.state} ({seller.state_code})" if seller.state else None,
-            f"GSTIN: {seller.gstin}" if seller.gstin else None,
+            f"GSTIN: {seller.gstin}" if seller.gstin and invoice.is_tax_invoice else None,
         ),
         _BODY,
     )

@@ -4,7 +4,7 @@
 
 A number is given once, when the parcel is packed or the invoice is first opened, whichever
 is first, and never changes or gets reused. Orders from before a store started numbering keep
-the number they had. A store without a GSTIN gives a simple bill with the order's own number.
+the number they had. A store without a GSTIN, or not charging GST, gives a simple bill with the order's own number.
 """
 
 from __future__ import annotations
@@ -20,8 +20,9 @@ from app.core import flags
 from app.core.database import AsyncSessionLocal
 from app.lifecycle.service import IST
 from app.orders.constants import OrderStatus
-from app.orders.models import Order, OrderInvoice
+from app.orders.models import Order, OrderInvoice, OrderItem
 from app.orders.schemas import InvoiceRead
+from app.pricing.constants import TaxSource
 from app.pricing.models import GstSettings
 from app.tenants.models import Tenant
 
@@ -75,13 +76,17 @@ async def finish(session: AsyncSession, order: Order, invoice: InvoiceRead, now:
     """Give the invoice its number in order, or make it a simple bill for a store without GST."""
     if not flags.enabled(flags.PlatformFlag.GST_INVOICES):
         return invoice
-    if not invoice.seller.gstin:
+    # Each line remembers whether the store charged GST when it was bought (also at 0%).
+    charged = bool(invoice.totals.tax_amount) or any(item.tax_source != TaxSource.DISABLED for item in order.items)
+    if not invoice.seller.gstin or not charged:
         invoice.is_tax_invoice = bool(invoice.totals.tax_amount)
         return invoice
-    async with _own(session) as own:
-        row = await _number(own, order, now or datetime.now(timezone.utc))
-        if row is not None:
-            invoice.invoice_number, invoice.invoice_date = row.label, row.issued_on
+    row = await session.scalar(select(OrderInvoice).where(OrderInvoice.order_id == order.id))
+    if row is None:
+        async with _own(session) as own:
+            row = await _number(own, order, now or datetime.now(timezone.utc))
+    if row is not None:
+        invoice.invoice_number, invoice.invoice_date = row.label, row.issued_on
     return invoice
 
 
@@ -114,6 +119,7 @@ async def number_dispatched(session: AsyncSession, now: datetime | None = None, 
         orders = await session.scalars(
             select(Order)
             .where(Order.tenant_id == tenant_id, Order.status.in_(DISPATCHED), Order.seller_gstin.is_not(None),
+                   exists().where(OrderItem.order_id == Order.id, OrderItem.tax_source.is_distinct_from(TaxSource.DISABLED)),
                    Order.created_at >= gst.invoices_numbered_from, ~exists().where(OrderInvoice.order_id == Order.id))
             .order_by(Order.created_at).limit(limit)
         )  # fmt: skip
