@@ -76,7 +76,29 @@ export interface PaymentDue {
   never_pauses?: boolean;
 }
 
+/** Something the plan can have more of, on its own bill. Prices in paise, from the server. */
+export interface ExtraItem {
+  key: string; name: string; text: string; most: number; quantity: number;
+  /** What the next period will have (0: it ends with this one). */
+  next_quantity: number;
+  paid_until: string | null; offered: boolean;
+}
+export interface BoughtOnce {
+  domain: { included: boolean; price: number; note: string };
+  level: string; level_name: string;
+  levels: { key: string; name: string; description: string; amount: number }[];
+}
+export type PlanChange = { upgrade: "monthly" | "yearly" } | { extras: Record<string, number> };
+export interface ChangePreview {
+  kind: "extras" | "upgrade"; plan_name: string; billing_period: "monthly" | "yearly"; lines: { label: string; amount: number }[];
+  credit: number; tax: number; pay_now: number; recurring: number; next_at: string; needs_approval: boolean;
+}
+
 export interface Billing {
+  /** Null while extras are switched off for everyone. */
+  extras?: { items: ExtraItem[]; price: number; basic_limit: boolean } | null;
+  once?: BoughtOnce | null;
+  domain_notices?: { title: string; text: string }[];
   /** Null when nothing is owed now. */
   payment_due?: PaymentDue | null;
   /** Null once anything is paid. */
@@ -223,6 +245,9 @@ export const startSetupFeeCheckout = (planCode: string, billingPeriod: "monthly"
 export const confirmSetupFee = (body: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
   request<Billing>("/brand/billing/setup-fee/confirm", { method: "POST", body });
 export const platformUsage = () => request<BrandUsage[]>("/platform/admin/usage", { session: "platform" });
+export const previewChange = (change: PlanChange) => request<ChangePreview>("/brand/billing/change/preview", { method: "POST", body: change });
+export const startChange = (change: PlanChange, shown: { pay_now: number; recurring: number }) =>
+  request<{ checkout: { subscription_id: string; key_id: string; plan_name: string } | null; billing: Billing | null }>("/brand/billing/change", { method: "POST", body: { ...change, ...shown } });
 export const cancelSubscription = () => request<Billing>("/brand/billing/cancel", { method: "POST" });
 export const keepSubscription = () => request<Billing>("/brand/billing/resume", { method: "POST" });
 

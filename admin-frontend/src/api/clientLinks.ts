@@ -12,7 +12,7 @@ const fileForm = (file: File, token?: string) => {
 };
 
 export interface Quote {
-  plan_code: string; plan_name: string; billing_period: "monthly" | "yearly"; level: string; own_domain: boolean;
+  plan_code: string; plan_name: string; billing_period: "monthly" | "yearly"; level: string; own_domain: boolean; extras?: Record<string, number>;
   lines: { label: string; amount: number }[]; tax: number; total: number; then: number; due_before_live: number; currency: string;
 }
 export type LinkStatus = "not_sent" | "sent" | "opened" | "details" | "paid";
@@ -23,12 +23,14 @@ export interface ClientLink {
   commission: string | null; created_at: string; expires_at: string; renewal_asked_at: string | null;
   accepted_at: string | null; tenant_id: string | null; quote: Quote | null;
 }
-export interface Choice { plan_code: "BASIC" | "PRO" | "CUSTOM"; billing_period: "monthly" | "yearly"; level: string; own_domain: boolean }
+export interface Choice { plan_code: "BASIC" | "PRO" | "CUSTOM"; billing_period: "monthly" | "yearly"; level: string; own_domain: boolean; extras?: Record<string, number> }
 export interface LinkInput extends Choice {
   client_name: string; shop_name: string; whatsapp: string; email: string | null;
   found_by?: "me" | "partner" | "salesperson"; person_id?: string | null; confirm_duplicate?: boolean; custom_request_id?: string;
 }
 export interface LevelOption { key: string; name: string; description: string; amount: number }
+export interface ExtraOption { key: string; name: string; description: string; most: number }
+export interface LinkOptions { levels: LevelOption[]; extras?: Record<string, ExtraOption[]>; extra_price?: Record<string, number> }
 
 /** What the total is asked for: a plan, or the team's quote. */
 export type QuoteChoice = Choice & { custom_request_id?: string };
@@ -45,7 +47,7 @@ export interface CustomRequest extends RequestInput {
 type Send = <T>(path: string, method?: "GET" | "POST" | "PUT", body?: unknown) => Promise<T>;
 export interface LinksApi {
   list: () => Promise<ClientLink[]>;
-  options: () => Promise<{ levels: LevelOption[] }>;
+  options: () => Promise<LinkOptions>;
   quote: (choice: QuoteChoice) => Promise<Quote>;
   create: (body: LinkInput) => Promise<ClientLink>;
   act: (id: string, action: "sent" | "renew" | "cancel") => Promise<ClientLink>;

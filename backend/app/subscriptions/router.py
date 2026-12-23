@@ -23,6 +23,7 @@ from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.merchants.dependencies import PlatformAdmin
+from app.stores import expiry
 from app.subscriptions import billing, changes, choice, entitlements
 from app.subscriptions.audit import record_platform_event
 from app.subscriptions.constants import (
@@ -239,6 +240,8 @@ class BillingRead(BaseModel):
     upgrade: NextPaymentRead | None = None
     # A template level or an own domain, bought once (app.charges.purchases). None while switched off.
     once: dict[str, Any] | None = None
+    # Own domains running out within 30 days, or run out: {"title", "text"} (app.stores.expiry).
+    domain_notices: list[dict[str, str]] = []
     # Off: a Basic merchant asks the team on WhatsApp instead of paying for Pro here.
     self_upgrade: bool = False
     # False while the store is in setup (before the client's review): nothing can be paid yet.
@@ -423,6 +426,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         order_limit=OrderLimitNotice(**over) if over else None,
         extras=await _extras_read(session, tenant_id, sub, plan_row),
         once=await purchases.offers(session, tenant_id) if sub is not None and not sub.billing_exempt else None,
+        domain_notices=await expiry.notices(session, tenant_id),
     )
 
 

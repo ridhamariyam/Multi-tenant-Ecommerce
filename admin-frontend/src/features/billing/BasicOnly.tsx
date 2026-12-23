@@ -23,7 +23,7 @@ export default function BasicUpgradeGuard({ children }: { children: ReactNode })
         </section>
       );
     }
-    return <ProLock title={screen.title} description={screen.description} />;
+    return <ProLock title={screen.title} description={screen.description} feature={screen.feature} />;
   }
   if (!isBasic(billing) || !BASIC_HIDDEN.some((path) => onPath(pathname, path))) return <>{children}</>;
   return (

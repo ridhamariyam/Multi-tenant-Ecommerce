@@ -167,7 +167,7 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
         <label>Shop name<input {...text("shop_name")} required maxLength={150} autoComplete="off" /></label>
         <label>WhatsApp number<input {...text("whatsapp")} required type="tel" inputMode="tel" minLength={10} maxLength={20} placeholder="98470 12345" autoComplete="off" /></label>
         <label>Email (if you know it)<input {...text("email")} type="email" maxLength={255} autoComplete="off" /></label>
-        {!custom && <label>Plan<select value={choice.plan_code} onChange={(e) => setChoice({ ...choice, plan_code: e.target.value as Choice["plan_code"] })}>
+        {!custom && <label>Plan<select value={choice.plan_code} onChange={(e) => setChoice({ ...choice, plan_code: e.target.value as Choice["plan_code"], extras: {} })}>
           <option value="BASIC">Basic</option><option value="PRO">Pro</option>
         </select></label>}
         <label>Paid<select value={choice.billing_period} onChange={(e) => setChoice({ ...choice, billing_period: e.target.value as Choice["billing_period"] })}>
@@ -190,6 +190,23 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
               <span><strong>{l.name} · {l.amount ? rupees(l.amount) : "Free"}</strong><span className="muted">{l.description}</span></span>
             </label>
           ))}
+        </fieldset>
+      )}
+      {!custom && (options.data?.extras?.[choice.plan_code] ?? []).length > 0 && (
+        <fieldset className="cl-templates">
+          <legend>Extras ({rupees(options.data?.extra_price?.[choice.billing_period] ?? 0)} a {choice.billing_period === "yearly" ? "year" : "month"} each{choice.plan_code === "BASIC" ? ", one only on Basic" : ""})</legend>
+          {options.data!.extras![choice.plan_code].map((x) => {
+            const have = choice.extras?.[x.key] ?? 0;
+            const set = (n: number) => setChoice({ ...choice, extras: choice.plan_code === "BASIC" ? (n ? { [x.key]: n } : {}) : { ...choice.extras, [x.key]: n } });
+            return (
+              <label key={x.key} className="cl-template cl-level">
+                {x.most > 1
+                  ? <input type="number" min={0} max={x.most} value={have} aria-label={`How many: ${x.name}`} onChange={(e) => set(Math.min(x.most, Math.max(0, Math.trunc(Number(e.target.value)) || 0)))} />
+                  : <input type="checkbox" checked={have > 0} onChange={(e) => set(e.target.checked ? 1 : 0)} />}
+                <span><strong>{x.name}</strong><span className="muted">{x.description}</span></span>
+              </label>
+            );
+          })}
         </fieldset>
       )}
       <label className="cl-check"><input type="checkbox" checked={choice.own_domain} onChange={(e) => setChoice({ ...choice, own_domain: e.target.checked })} /> Connect their own domain (they buy and renew the domain themselves)</label>

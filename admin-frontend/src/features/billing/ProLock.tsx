@@ -3,8 +3,9 @@ import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
 
 /** A Pro screen opened on Basic: what it does, locked, and how to get it. */
-export default function ProLock({ title, description }: { title: string; description: string }) {
+export default function ProLock({ title, description, feature }: { title: string; description: string; feature?: string }) {
   const { billing } = usePlanState();
+  const domain = billing?.once?.domain;
   const pro = billing?.plans.find((p) => p.code === "PRO" && p.is_public);
   return (
     <section className="panel plan-paywall pro-lock" aria-labelledby="pro-lock-title">
@@ -16,6 +17,9 @@ export default function ProLock({ title, description }: { title: string; descrip
       </p>
       <h2 id="pro-lock-title">{title}</h2>
       <p>{description}</p>
+      {feature === "custom_domains" && domain && !domain.included && (
+        <p>On Basic you can connect your own domain for ₹{(domain.price / 100).toLocaleString("en-IN")}, once. <Link to="/billing">Go to Plan &amp; billing</Link></p>
+      )}
       <div className="plan-paywall-actions">
         {pro && billing?.self_upgrade && <Link className="btn primary" to="/billing">Upgrade to Pro</Link>}
         <SupportWhatsApp message={`Hi Ecommee, I'd like to know more about Pro (${title}).`} label={billing?.self_upgrade ? "Ask us on WhatsApp" : "Want Pro? Message us on WhatsApp"} number={billing?.support_whatsapp} />

@@ -5,6 +5,7 @@ import ConfirmButton from "../../components/common/ConfirmButton";
 import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { usePlanState } from "./PlanGate";
+import Addons from "./Addons";
 import { usePlanCheckout } from "./usePlanCheckout";
 import "../onboarding/onboarding.css";
 
@@ -82,7 +83,11 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
   else if (sub?.status === "TRIALING") status = `First payment on ${day(sub.current_period_end)}`;
   else if (sub?.status === "ACTIVE") status = `Paid until ${day(sub.current_period_end)}`;
 
+  // A running plan moves with the unused days taken off (Addons); one that has stopped just pays for Pro.
+  const running = !data.paused && !ending && !owed && sub?.status === "ACTIVE" && !data.in_setup;
+
   return (
+    <>
     <section className="panel basic-billing" aria-labelledby="basic-billing-plan">
       <StatusMessage status={action.status} />
       <h3 id="basic-billing-plan">{shown.name}</h3>
@@ -139,12 +144,12 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
       ) : (
         <p className="muted">We'll send you a payment link on WhatsApp.</p>
       )}
-      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !choice && !data.in_setup && !closed && !confirming && (
+      {pro && data.self_upgrade && data.online_billing && plan.code !== "PRO" && !choice && !data.in_setup && !closed && !confirming && !running && (
         <button className="btn basic-billing-upgrade" disabled={action.busy} onClick={() => setConfirming(true)}>
           Upgrade to Pro · {rupees(pro.monthly_price)}/month
         </button>
       )}
-      {pro && data.self_upgrade && confirming && !choice && (
+      {pro && data.self_upgrade && confirming && !choice && !running && (
         <UpgradeConfirm
           upgrade={data.upgrade ?? null}
           price={yearly ? pro.yearly_price : pro.monthly_price}
@@ -175,6 +180,8 @@ export default function BasicBilling({ data: initial }: { data: Billing }) {
         label={pro && plan.code !== "PRO" && !choice ? (data.self_upgrade ? "Ask about Pro on WhatsApp" : "Want Pro? Message us on WhatsApp") : "WhatsApp support"}
       />
     </section>
+    <Addons data={data} onChange={update} />
+    </>
   );
 }
 

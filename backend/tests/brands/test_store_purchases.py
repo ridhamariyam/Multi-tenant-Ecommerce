@@ -80,7 +80,7 @@ async def test_pro_connects_a_domain_free(platform, session, make_merchant, make
     await _buy(platform, brand, "domain", expect=409)
 
 
-async def test_a_template_level_is_paid_once(platform, session, make_merchant, make_brand, razorpay):  # noqa: F811
+async def test_a_template_level_is_paid_once(platform, session, admin, make_merchant, make_brand, razorpay):  # noqa: F811
     brand = await _live(session, make_merchant, make_brand, autopaid=False)
     offer = await _once(platform, brand)
     assert (offer["level"], [(o["key"], o["amount"]) for o in offer["levels"]]) == ("default", [("classic", 50000), ("premium", 70000), ("pro", 100000)])
@@ -92,6 +92,8 @@ async def test_a_template_level_is_paid_once(platform, session, make_merchant, m
     assert await _kinds(session, brand) == [("template", 70000)]
     offer = await _once(platform, brand)
     assert (offer["level"], [o["key"] for o in offer["levels"]]) == ("premium", ["pro"])
+    client = (await platform.get(f"{PLATFORM}/clients/{brand.id}", headers=admin)).json()["data"]
+    assert client["addons"] == [{"name": "Premium template", "quantity": 1, "until": None}] and client["domains"] == []
     note = await session.scalar(select(TeamNotification).where(TeamNotification.tenant_id == brand.id, TeamNotification.kind == "purchase"))
     assert "Premium template" in note.title
 
@@ -205,15 +207,15 @@ async def test_the_team_types_the_date_when_the_registry_cannot_say(platform, se
     assert r.status_code == 200 and r.json()["data"]["expiry_source"] == "team"
     await expiry.sweep(session)
     assert len(await _mails(session, brand)) == 1  # the failed lookup kept the typed date
-    shown = (await platform.get("/api/v1/brand/domain-notices", headers=brand.headers)).json()["data"]
+    shown = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["domain_notices"]
     assert shown[0]["title"].startswith("typed.example expires in")
     await session.execute(update(TenantDomain).where(TenantDomain.id == domain_id).values(expires_at=datetime.now(timezone.utc) - timedelta(days=2)))
     await session.commit()
-    shown = (await platform.get("/api/v1/brand/domain-notices", headers=brand.headers)).json()["data"]
+    shown = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["domain_notices"]
     assert "expired on" in shown[0]["title"] and "still works at" in shown[0]["text"]
     assert (await platform.get(RESOLVE, headers=at(brand))).status_code == 200  # name.ecommee.online is not affected
     monkeypatch.setattr(get_settings(), "feature_domain_reminders", False)
-    assert (await platform.get("/api/v1/brand/domain-notices", headers=brand.headers)).json()["data"] == []
+    assert (await platform.get(BILLING, headers=brand.headers)).json()["data"]["domain_notices"] == []
     assert await expiry.sweep(session) == {"checked": 0, "reminded": 0, "failed": 0}
 
 

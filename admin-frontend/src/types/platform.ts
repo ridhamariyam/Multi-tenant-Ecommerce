@@ -98,6 +98,7 @@ export interface StoreDomain {
   /** Everything to add at the registrar: ownership TXT (until verified) and the CNAME/A that points here. */
   records?: DnsRecord[];
   created_at: string;
+  expires_at?: string | null;
 }
 
 export type StoreUpdate = Partial<

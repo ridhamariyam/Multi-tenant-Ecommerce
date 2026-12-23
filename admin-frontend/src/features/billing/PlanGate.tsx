@@ -75,6 +75,11 @@ export default function PlanGate({ children }: { children: ReactNode }) {
           {pathname !== "/billing" && <Link className="btn primary" to="/billing">{due.kind === "autopay_failed" ? "See details" : due.kind === "soon" ? "Set up payment" : "Pay now"}</Link>}
         </div>
       )}
+      {billing?.domain_notices?.map((n) => (
+        <div key={n.title} className="plan-banner" role="status">
+          <span><strong>{n.title}.</strong> {n.text}</span>
+        </div>
+      ))}
       {/* Home shows the store's stage in its own line; the banner would say it twice there. */}
       {billing && !billing.paused && inSetup && pathname !== "/" && (
         <div className="plan-banner" role="status">

@@ -27,6 +27,7 @@ import { useFlag } from "../../flags/FlagsContext";
 import { useApi } from "../../hooks/useApi";
 import type { PlatformBrand } from "../../types/platform";
 import { clientStatus, day, daysToPay } from "./ClientsTab";
+import { DomainsSection, PrivateTemplateSection } from "./ClientStoreTools";
 import EmailsList from "./EmailsList";
 import MakeLiveButton from "./MakeLiveButton";
 import { PlanPicker, RecordPaymentDialog, SuspendDialog, TemplatePicker } from "./PlatformConsole";
@@ -120,6 +121,7 @@ export default function ClientPage() {
             <h2>Plan</h2>
             {b ? <PlanPicker brandId={b.brand.id} brandName={c.name} current={b.plan_code ?? null} onChanged={refresh} /> : <p className="muted">Loading…</p>}
             <p className="muted">Status: {c.subscription_status ?? "—"} · billed {c.billing_provider === "manual" || c.billing_provider === "offline" ? "by hand (UPI / bank)" : c.billing_provider ?? "—"}.</p>
+            {!!c.addons?.length && <p>Also has: {c.addons.map((a) => `${a.name}${a.quantity > 1 ? ` x ${a.quantity}` : ""}${a.until ? ` (until ${day(a.until)})` : ""}`).join(", ")}.</p>}
             <h2>Money received outside checkout</h2>
             <p className="muted">Got a UPI or bank payment from this client? Record it here: it extends their plan and sends a receipt.</p>
             <div><button type="button" className="primary" disabled={!b?.plan_code} onClick={() => setPaying(true)}>Record a payment</button></div>
@@ -131,6 +133,8 @@ export default function ClientPage() {
           <div className="sa-stack">
             <h2>Look</h2>
             {b?.store ? <TemplatePicker brandId={b.brand.id} brandName={c.name} current={b.store.theme} onChanged={refresh} /> : <p className="muted">No store yet.</p>}
+            {b?.store && <PrivateTemplateSection brandId={b.brand.id} name={c.name} onSaved={refresh} />}
+            <DomainsSection client={c} onSaved={refresh} />
             <PauseSection client={c} onSaved={refresh} />
             <h2>Suspend the whole account</h2>
             {suspended ? (

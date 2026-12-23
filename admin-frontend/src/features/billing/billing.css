@@ -48,3 +48,17 @@
 .basic-billing .basic-billing-confirm dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; }
 .basic-billing .basic-billing-confirm dd { margin: 0; text-align: right; }
 .basic-billing .basic-billing-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Beside the plan: move to Pro, extras, own domain, template. */
+.billing-addons { display: grid; gap: 14px; margin: 14px 0 18px; max-width: 720px; }
+.billing-addons h3, .billing-addons p { margin: 0 0 8px; }
+.billing-addons button { min-height: 44px; }
+.billing-addon-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.billing-addon-list { list-style: none; margin: 0; padding: 0; }
+.billing-addon-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line, #e5e5e5); }
+.billing-addon-list li > div:first-child { display: grid; gap: 2px; flex: 1 1 220px; }
+.billing-change dl { margin: 0 0 10px; display: grid; gap: 6px; }
+.billing-change dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.billing-change dd { margin: 0; white-space: nowrap; }
+.billing-change-total { font-weight: 600; border-top: 1px solid var(--line, #e5e5e5); padding-top: 8px; }
+.own-domains { margin: 0; padding-left: 18px; }

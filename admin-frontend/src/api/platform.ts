@@ -98,6 +98,16 @@ export const platformVerifyDomain = (domainId: string) =>
   request<StoreDomain>(`/platform/admin/domains/${encodeURIComponent(domainId)}/verify`, { method: "POST", session: "platform" });
 /** Every registered template (app/themes/registry.py), including ones merchants can't pick yet. */
 export const platformTemplates = () => request<TemplateInfo[]>("/platform/admin/templates", { session: "platform" });
+export interface PrivateTemplate { template: string | null; preview_url: string | null }
+const privateTemplate = (brandId: string) => `/platform/admin/brands/${encodeURIComponent(brandId)}/private-template`;
+export const getPrivateTemplate = (brandId: string) => request<PrivateTemplate>(privateTemplate(brandId), { session: "platform" });
+export const buildPrivately = (brandId: string, template: string | null) =>
+  request<PrivateTemplate>(privateTemplate(brandId), { method: "PUT", body: { template }, session: "platform" });
+export const switchToPrivate = (brandId: string) => request<PrivateTemplate>(`${privateTemplate(brandId)}/switch`, { method: "POST", session: "platform" });
+export const saveDomainExpiry = (domainId: string, expires_on: string | null) =>
+  request<StoreDomain>(`/platform/admin/domains/${encodeURIComponent(domainId)}/expiry`, { method: "PUT", body: { expires_on }, session: "platform" });
+export const lookUpDomainExpiry = (domainId: string) =>
+  request<StoreDomain>(`/platform/admin/domains/${encodeURIComponent(domainId)}/expiry/look-up`, { method: "POST", session: "platform" });
 export const assignTemplate = (brandId: string, template: string) =>
   request<PlatformBrand>(`/platform/admin/brands/${encodeURIComponent(brandId)}/template`, {
     method: "POST",

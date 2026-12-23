@@ -42,6 +42,8 @@ export interface Client {
     accepted_at: string | null; accepted_policies: Record<string, string> | null; paid_at: string | null;
   } | null;
   build_balance?: number;
+  addons?: { name: string; quantity: number; until: string | null }[];
+  domains?: { id: string; domain: string; verified: boolean; expires_at: string | null; source: string | null }[];
   /** Only right after a move to Review: the emailed one-time set-password link, to send on WhatsApp too. */
   set_password_link?: string | null;
 }

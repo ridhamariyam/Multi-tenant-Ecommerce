@@ -133,6 +133,9 @@ class ClientRead(BaseModel):
     # Paid through a client link: what they bought, who found them and what they accepted.
     from_link: dict[str, Any] | None = None
     build_balance: int = 0
+    # What it has beside its plan, and its own domains with their expiry dates.
+    addons: list[dict[str, Any]] = []
+    domains: list[dict[str, Any]] = []
     # Who to contact: the brand owner's account (empty for a store with no owner).
     owner_name: str | None = None
     owner_email: str | None = None
@@ -531,6 +534,31 @@ async def _from_link(session: AsyncSession, tenant_id: UUID) -> dict[str, Any] |
     }  # fmt: skip
 
 
+async def _addons_read(session: AsyncSession, tenant_id: UUID) -> list[dict[str, Any]]:
+    from app.charges.service import addons
+    from app.client_links.prices import LEVELS, item_name
+    from app.subscriptions.extras import EXTRAS
+
+    def name(a) -> str:
+        if a.key == "template":
+            return item_name(f"level:{a.detail}") if a.detail in LEVELS and a.detail != "default" else "Default template"
+        return "Own domain" if a.key == "own_domain" else EXTRAS[a.key].name if a.key in EXTRAS else a.key
+
+    rows = (await addons(session, tenant_id)).values()
+    return [{"name": name(a), "quantity": a.quantity, "until": a.paid_until if a.next_quantity == 0 else None} for a in rows]
+
+
+async def _domains_read(session: AsyncSession, tenant_id: UUID) -> list[dict[str, Any]]:
+    from app.stores import expiry
+    from app.tenants.models import TenantDomain
+
+    rows = (await session.scalars(select(TenantDomain).where(TenantDomain.tenant_id == tenant_id).order_by(TenantDomain.domain))).all()
+    return [
+        {"id": d.id, "domain": d.domain, "verified": d.verified_at is not None, "expires_at": d.expires_at if expiry.on() else None, "source": d.expiry_source}
+        for d in rows
+    ]
+
+
 async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
     from app.charges.build import balance
     from app.payments import gateway
@@ -581,6 +609,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         owner_name=owner.name if owner else None, owner_email=owner.email if owner else None,
         owner_phone=owner.phone if owner else None, created_at=tenant.created_at,
         from_link=await _from_link(session, tenant.id), build_balance=await balance(session, tenant.id),
+        addons=await _addons_read(session, tenant.id), domains=await _domains_read(session, tenant.id),
     )  # fmt: skip
 
 
