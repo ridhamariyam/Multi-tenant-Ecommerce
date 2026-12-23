@@ -159,7 +159,7 @@ async def test_basic_has_one_extra_and_never_a_pro_one(platform, session, make_m
     r = await platform.post(CHANGE, json={"extras": {"staff_login": 1}, "pay_now": 1, "recurring": 1}, headers=brand.headers)
     assert r.status_code == 409  # the browser's price is not used
     offered = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["extras"]
-    assert {i["key"] for i in offered["items"]} == {"customer_accounts", "staff_login"} and offered["price"] == 24900
+    assert {i["key"] for i in offered["items"]} == {"customer_accounts", "staff_login", "gst_invoices"} and offered["price"] == 24900
 
 
 async def test_pro_adds_several_and_yearly_pays_the_days_left(platform, session, make_merchant, make_brand, rzp):  # noqa: F811

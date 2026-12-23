@@ -245,6 +245,7 @@ class CheckoutService:
         *,
         idempotency_key: str | None = None,
         payment_method: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY,
+        whatsapp_opt_in: bool = False,
     ) -> Order:
         """Create the order, its payments and its stock reservations in one transaction."""
         if idempotency_key:
@@ -259,7 +260,12 @@ class CheckoutService:
             )
 
         cart = await self._require_cart(CartService(self.session, self.tenant_id, self.customer_id))
-        destination = Destination.of(await self._require_address(address_id))
+        address = await self._require_address(address_id)
+        destination = Destination.of(address)
+        if whatsapp_opt_in:
+            from app.whatsapp.service import agree
+
+            await agree(self.session, self.tenant_id, address.phone, address.full_name, "checkout")
         customer = await UserRepository(self.session).get_by_id(
             tenant_id=self.tenant_id, user_id=self.customer_id
         )

@@ -319,6 +319,14 @@ async def agree(session: AsyncSession, tenant_id: uuid.UUID, phone: str, name: s
     )  # fmt: skip
 
 
+async def untick(session: AsyncSession, tenant_id: uuid.UUID, phone: str) -> None:
+    """The shopper ticked the box, then took it back before ordering. A yes given with an order stays. Caller commits."""
+    c = m.WhatsAppConsent
+    await session.execute(
+        update(c).where(c.tenant_id == tenant_id, c.phone == phone, c.source == "cart", c.stopped_at.is_(None)).values(stopped_at=datetime.now(timezone.utc))
+    )
+
+
 async def stop(session: AsyncSession, phone: str, tenant_id: uuid.UUID | None = None) -> int:
     """No more offers: from one store, or from every store when we can't tell which was meant. Caller commits."""
     c = m.WhatsAppConsent

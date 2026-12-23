@@ -111,6 +111,7 @@ class CheckoutCreate(StrictModel):
     address_id: UUID
     coupon_code: str | None = Field(default=None, min_length=1, max_length=50)
     payment_method: PaymentMethod = PaymentMethod.CASH_ON_DELIVERY
+    whatsapp_opt_in: bool = False  # ticked "Send me offers on WhatsApp"
 
 
 class CheckoutPreviewCreate(StrictModel):

@@ -112,7 +112,7 @@ export async function saveCartContact(contact: { name: string; phone: string; em
     const token = await syncedCartToken();
     await apiRequest('/storefront/cart/contact', {
       method: 'PUT',
-      body: { name: contact.name || null, phone: contact.phone || null, email: contact.email || null },
+      body: { name: contact.name || null, phone: contact.phone || null, email: contact.email || null, whatsapp_opt_in: contact.whatsapp_opt_in ?? null },
       headers: { 'X-Cart-Token': token },
       cache: 'no-store',
     });
