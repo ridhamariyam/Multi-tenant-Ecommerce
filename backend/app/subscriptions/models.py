@@ -499,7 +499,7 @@ class PlanRefund(IdMixin, KeptTenantMixin, TimestampMixin, Base):
     refunded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
-    # Recorded after the 7-day refund window (an operator decision, flagged).
+    # Recorded outside the refund rule (an operator decision, flagged).
     outside_window: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     recorded_by: Mapped[str] = mapped_column(String(255), nullable=False)
 

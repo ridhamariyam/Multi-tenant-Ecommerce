@@ -16,10 +16,10 @@
   until Subscriptions are proven live. A manual payment activates or extends
   the plan by one period; it lapses like any other (7 days after the period
   ends unpaid the store pauses; nothing is deleted).
-- Refunds: only on plans with the first-month money-back (Pro): the
-  brand's first monthly payment on that plan is refundable within 7 days
-  (the subscription part; the setup fee never is). Any other refund needs
-  an explicit operator override and is flagged.
+- Refunds: only the brand's first plan payment (its first month or year),
+  until the end of the day after its store goes live, India time (the
+  subscription part; the setup fee never is). Any other refund needs an
+  explicit operator override and is flagged.
 - Every payment has a kind: plan, setup_fee, pack or domain_service. Only
   plan payments carry a subscription amount, extend a plan or are refunded
   here; one-time charges are recorded with record_charge.
@@ -30,7 +30,7 @@ from __future__ import annotations
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, select
@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.error_codes import BillingErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.subscriptions import entitlements, extras
-from app.subscriptions.constants import CUSTOM_PLAN, BillingPeriod, Feature, SubscriptionStatus
+from app.subscriptions.constants import CUSTOM_PLAN, SubscriptionStatus
 from app.subscriptions.models import (
     BrandSubscription,
     CustomPlanTerms,
@@ -50,7 +50,6 @@ from app.subscriptions.models import (
 )
 from app.subscriptions.service import add_period, grant_allowance, plan_by_code
 
-REFUND_WINDOW = timedelta(days=7)
 OFFLINE = "offline"  # billing_provider of a plan paid by recorded (manual) payments
 
 
@@ -77,28 +76,33 @@ def _tax_inside(amount: int, percent: Decimal) -> int:
     return amount - int((Decimal(amount) * 100 / (100 + percent)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-async def refund_deadline(session: AsyncSession, payment: PlanPayment) -> datetime | None:
-    """Until when this payment can be refunded without an override, or None if it never can.
-
-    Only the brand's first monthly payment on a plan with the first-month
-    money-back (Pro), for 7 days.
-    """
-    if payment.kind != PaymentKind.PLAN.value or payment.billing_period != BillingPeriod.MONTHLY.value:
-        return None
-    plan = await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == payment.plan_code))
-    if plan is None or not (plan.features or {}).get(Feature.FIRST_MONTH_REFUND.value):
-        return None
+async def is_first_plan_payment(session: AsyncSession, payment: PlanPayment) -> bool:
+    """The brand's first month (or year): the only payment the refund rule covers."""
+    if payment.kind != PaymentKind.PLAN.value:
+        return False
     first = await session.scalar(
         select(PlanPayment.id)
-        .where(
-            PlanPayment.tenant_id == payment.tenant_id,
-            PlanPayment.kind == PaymentKind.PLAN.value,
-            PlanPayment.plan_code == payment.plan_code,
-        )
+        .where(PlanPayment.tenant_id == payment.tenant_id, PlanPayment.kind == PaymentKind.PLAN.value)
         .order_by(PlanPayment.paid_at, PlanPayment.created_at)
         .limit(1)
     )
-    return payment.paid_at + REFUND_WINDOW if first == payment.id else None
+    return first == payment.id
+
+
+async def refund_deadline(session: AsyncSession, payment: PlanPayment) -> datetime | None:
+    """When the refund of a first plan payment closes: the end of the day after the store went live, India time.
+
+    None for any other payment, and while the store is not live yet (no closing date is known).
+    """
+    from app.lifecycle.models import StoreSetup
+    from app.lifecycle.service import IST
+
+    if not await is_first_plan_payment(session, payment):
+        return None
+    live_at = await session.scalar(select(StoreSetup.live_at).where(StoreSetup.tenant_id == payment.tenant_id))
+    if live_at is None:
+        return None
+    return datetime.combine(live_at.astimezone(IST).date() + timedelta(days=2), time.min, IST).astimezone(timezone.utc)
 
 
 async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: SubscriptionPlan, billing_period: str) -> tuple[int, int]:
@@ -499,13 +503,14 @@ async def record_refund(
             details=[{"field": "payment_id", "message": "Not a plan payment"}],
         )
     refunded_at = refunded_at or datetime.now(timezone.utc)
+    first = await is_first_plan_payment(session, payment)
     deadline = await refund_deadline(session, payment)
-    late = deadline is None or refunded_at > deadline
+    late = not first or (deadline is not None and refunded_at >= deadline)
     if late and not outside_window:
         why = (
-            "This payment is more than 7 days old, outside the refund window."
-            if deadline is not None
-            else "Plan payments are not refundable."
+            "The first payment can be refunded only until the end of the day after the store goes live, and that day has passed."
+            if first
+            else "Only the first month (or year) is refundable."
         )
         raise ValidationError(
             f"{why} Record it anyway only if the platform agreed to an exception.",

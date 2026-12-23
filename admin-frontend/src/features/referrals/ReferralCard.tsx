@@ -36,7 +36,7 @@ function ReferralCardBody() {
     <section className="panel billing-referral" aria-labelledby="billing-referral">
       <h3 id="billing-referral">Refer a brand, get a month free</h3>
       <p className="muted">
-        Share your link. When a brand signs up with it and pays for a plan (and keeps it past the 7-day refund window),
+        Share your link. When a brand signs up with it and pays for a plan,
         you get one month of your plan free. There is no limit.
       </p>
       <div className="billing-referral-link">

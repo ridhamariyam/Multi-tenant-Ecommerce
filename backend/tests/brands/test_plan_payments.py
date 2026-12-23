@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.exceptions import ValidationError
+from app.lifecycle.models import StoreSetup
 from app.subscriptions import billing
 from app.subscriptions.constants import ALL_FEATURES
 from app.subscriptions.models import (
@@ -282,12 +283,18 @@ async def test_a_razorpay_upgrade_to_pro_charges_the_plan_less_unused_days_and_n
     assert (payment.plan_code, payment.subscription_amount, payment.setup_fee_amount) == ("PRO", 80000, 0)
 
 
-async def test_plan_payments_have_no_money_back_and_the_setup_fee_is_never_refunded(platform, session, make_merchant, make_brand):
-    # The plans document: no first-month money-back on any plan. The team may still
-    # record an agreed exception, and never for the setup fee.
+async def _live_since(session, brand, days: int) -> None:
+    from app.lifecycle.service import get_setup
+
+    (await get_setup(session, brand.id)).live_at = datetime.now(timezone.utc) - timedelta(days=days)
+    await session.commit()
+
+
+async def test_after_the_day_after_going_live_only_an_agreed_exception_is_refunded_and_never_the_setup_fee(platform, session, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant("refund@payments.example.com"), "Refund Co", plan="TRIAL")
     first = (await _pay(platform, admin, brand, plan="PRO", amount=149900 + 50000, ref="UPI-R1", days_ago=3)).json()["data"]
+    await _live_since(session, brand, 2)
     refunds = f"{ADMIN}/payments"
 
     refused = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)
@@ -295,8 +302,7 @@ async def test_plan_payments_have_no_money_back_and_the_setup_fee_is_never_refun
     exception = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1000, "reason": "goodwill", "outside_window": True}, headers=admin.headers)
     by_owner = await platform.post(f"{refunds}/{first['id']}/refunds", json={"amount": 1, "reason": "self"}, headers=brand.owner.headers)
 
-    assert first["refundable_until"] is None
-    assert refused.status_code == 400 and "not refundable" in refused.json()["message"]
+    assert refused.status_code == 400 and "that day has passed" in refused.json()["message"]
     assert too_much.status_code == 400 and "setup fee is not refundable" in too_much.json()["message"]
     assert exception.status_code == 201
     assert by_owner.status_code == 403
@@ -403,15 +409,39 @@ async def test_the_database_keeps_each_kinds_amounts_apart(session, make_merchan
 
 
 @pytest.mark.parametrize(("plan", "period", "amount"), [("BASIC", "monthly", 69900 + 50000), ("PRO", "yearly", 1648900 + 150000)])
-async def test_basic_and_yearly_payments_have_no_money_back(plan, period, amount, platform, make_merchant, make_brand):
+async def test_the_first_payment_is_refundable_before_going_live_and_until_the_day_after(plan, period, amount, platform, session, make_merchant, make_brand):
     admin = await _ops(make_merchant)
     brand = await make_brand(await make_merchant(f"nomoneyback-{plan.lower()}@payments.example.com"), "No Refund", plan="TRIAL")
     paid = (await _pay(platform, admin, brand, plan=plan, period=period, amount=amount, ref=f"UPI-N-{plan}")).json()["data"]
 
-    refused = await platform.post(f"{ADMIN}/payments/{paid['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)
+    ask = lambda payment: platform.post(f"{ADMIN}/payments/{payment['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)  # noqa: E731
 
-    assert paid["refundable_until"] is None
-    assert refused.status_code == 400 and "not refundable" in refused.json()["message"]
+    await _live_since(session, brand, 0)
+    row = await session.scalar(select(StoreSetup).where(StoreSetup.tenant_id == brand.id))
+    row.live_at = None
+    await session.commit()
+    before_live = await ask(paid)
+    await _live_since(session, brand, 1)
+    day_after = await ask(paid)
+    await _live_since(session, brand, 2)
+    too_late = await ask(paid)
+
+    assert before_live.status_code == 201 and before_live.json()["data"]["refundable_until"] is None
+    assert day_after.status_code == 201 and day_after.json()["data"]["refundable_until"] is not None
+    assert too_late.status_code == 400
+
+
+async def test_only_the_first_plan_payment_is_refundable(platform, session, make_merchant, make_brand):
+    admin = await _ops(make_merchant)
+    brand = await make_brand(await make_merchant("second@payments.example.com"), "Second Month", plan="TRIAL")
+    await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-M1", days_ago=30)
+    second = (await _pay(platform, admin, brand, plan="BASIC", amount=69900, ref="UPI-M2")).json()["data"]
+    await _live_since(session, brand, 0)
+
+    refused = await platform.post(f"{ADMIN}/payments/{second['id']}/refunds", json={"amount": 1000, "reason": "changed mind"}, headers=admin.headers)
+
+    assert second["refundable_until"] is None
+    assert refused.status_code == 400 and "Only the first month" in refused.json()["message"]
 
 
 async def test_with_self_upgrade_off_a_paid_basic_store_asks_the_team_for_pro(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
