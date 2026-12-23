@@ -46,6 +46,7 @@ settings.feature_daily_summary = True
 settings.feature_gst_invoices = True
 settings.feature_assistant = True
 settings.whatsapp_provider = "mock"
+settings.anthropic_api_key = None  # never a real call from a test
 # Most tests act as a super admin without an authenticator; test_platform_two_step_required covers the rule.
 settings.platform_admin_two_step_required = False
 # Most payment tests connect a store the old way (merchant enters keys); the

@@ -248,7 +248,7 @@ async def test_the_registry_lookup(monkeypatch):
 
 async def test_a_link_with_an_extra(platform, session, admin, razorpay):  # noqa: F811
     options = (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]
-    assert {e["key"] for e in options["extras"]["BASIC"]} == {"customer_accounts", "staff_login"} and options["extra_price"] == {"monthly": 24900, "yearly": 249900}
+    assert {e["key"] for e in options["extras"]["BASIC"]} == {"customer_accounts", "staff_login", "gst_invoices"} and options["extra_price"] == {"monthly": 24900, "yearly": 249900}
     await _create(platform, admin, expect=400, extras={"product_feed": 1})
     await _create(platform, admin, expect=400, extras={"customer_accounts": 1, "staff_login": 1})
     link = await _filled(platform, admin, extras={"customer_accounts": 1}, own_domain=True)

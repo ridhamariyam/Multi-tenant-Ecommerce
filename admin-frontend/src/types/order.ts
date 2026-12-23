@@ -66,6 +66,8 @@ export interface OrderSummary {
   currency: string;
   payment_method: string;
   tracking_number: string | null;
+  /** WAITING, CONFIRMED or NOT_CONFIRMED: a cash order the shopper was asked to confirm on WhatsApp. */
+  cod_confirmation?: string | null;
   created_at: string;
 }
 
@@ -125,6 +127,7 @@ export interface Order {
   advance_amount: string;
   currency: string;
   payment_method: string;
+  cod_confirmation?: string | null;
   payment: Payment | null;
   payments: Payment[];
   gst: {
@@ -168,6 +171,8 @@ export interface OrderTracking {
 }
 
 export interface Invoice {
+  /** False: a store without GST, so a simple bill. */
+  is_tax_invoice?: boolean;
   invoice_number: string;
   invoice_date: string;
   order_number: string;

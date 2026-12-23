@@ -79,6 +79,7 @@ export default function GuestCheckout({ availableOffers, promises }: { available
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(firstMethod(brand, 'CASH_ON_DELIVERY'));
   const [paid, setPaid] = useState(false);
   const [optIn, setOptIn] = useState(false);
+  const [waOffers, setWaOffers] = useState(false);
 
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Fields, string>>>({});
@@ -90,16 +91,17 @@ export default function GuestCheckout({ availableOffers, promises }: { available
   const saveContact = brand.features.abandonedCartList;
   // Only ask about offer emails where the store sends them (the demo keeps its checkout as it was).
   const askOptIn = brand.slug === DEMO_STORE_SLUG || brand.features.marketingEmails;
+  const askWaOffers = brand.slug !== DEMO_STORE_SLUG && brand.features.whatsappOffers;
   useEffect(() => {
     if (!saveContact) return;
     const phone = fields.phone.replace(/\D/g, '');
     const email = fields.email.trim();
     if (phone.length < 10 && !/^\S+@\S+\.\S+$/.test(email)) return;
     const timer = setTimeout(() => {
-      void saveCartContact({ name: fields.name.trim(), phone: phone.length >= 10 ? phone : '', email: email.includes('@') ? email : '' });
+      void saveCartContact({ name: fields.name.trim(), phone: phone.length >= 10 ? phone : '', email: email.includes('@') ? email : '', whatsapp_opt_in: askWaOffers && waOffers });
     }, 1500);
     return () => clearTimeout(timer);
-  }, [saveContact, fields.name, fields.phone, fields.email]);
+  }, [saveContact, fields.name, fields.phone, fields.email, askWaOffers, waOffers]);
 
   const [couponInput, setCouponInput] = useState('');
   const [couponCode, setCouponCode] = useState<string | null>(null);
@@ -177,6 +179,7 @@ export default function GuestCheckout({ availableOffers, promises }: { available
         phone: fields.phone.trim(),
         email: fields.email.trim() || null,
         marketing_opt_in: askOptIn && optIn && !!fields.email.trim(),
+        whatsapp_opt_in: askWaOffers && waOffers,
       },
       address: {
         full_name: fields.name.trim(),
@@ -240,6 +243,7 @@ export default function GuestCheckout({ availableOffers, promises }: { available
         phone: fields.phone.trim(),
         email: fields.email.trim() || null,
         marketing_opt_in: askOptIn && optIn && !!fields.email.trim(),
+        whatsapp_opt_in: askWaOffers && waOffers,
       },
       address: {
         full_name: fields.name.trim(),
@@ -402,6 +406,12 @@ export default function GuestCheckout({ availableOffers, promises }: { available
                       onChange={event => setOptIn(event.target.checked)}
                     />{' '}
                     Email me new arrivals and offers (unsubscribe any time)
+                  </label>
+                )}
+                {askWaOffers && (
+                  <label className={`${styles.formField} ${styles.formFieldFull} ${styles.optIn}`}>
+                    <input type="checkbox" checked={waOffers} disabled={placing} onChange={event => setWaOffers(event.target.checked)} />{' '}
+                    Send me offers from {brand.name} on WhatsApp (reply STOP any time)
                   </label>
                 )}
               </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, MutableRefObject, ReactNode } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { isBasic } from "../billing/basic";
+import { mayChargeGst } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
 import Field from "../../components/common/Field";
 import ImageUploadPicker from "../../components/common/ImageUploadPicker";
@@ -74,7 +74,7 @@ function ProductForm({
   draftRef?: MutableRefObject<ProductDraftHandle | null>;
   onStartFresh?: () => void;
 }) {
-  const basic = isBasic(usePlanState().billing); // Basic: never GST registered, so no GST fields
+  const noGst = !mayChargeGst(usePlanState().billing); // Basic without the GST extra: no GST fields
   const { user } = useAuth();
   const draftKey = productDraftKey(user?.tenant_id ?? "", user?.id ?? "");
   const [savedDraft] = useState(() => product ? null : readUnsavedProductDraft<UnsavedProduct>(draftKey));
@@ -422,10 +422,10 @@ function ProductForm({
           </section>
 
           <section>
-            <h3>{basic ? "SEO" : <>Tax &amp; SEO</>}</h3>
+            <h3>{noGst ? "SEO" : <>Tax &amp; SEO</>}</h3>
             <div className="form-grid">
-              {!basic && <Field label="Legacy HSN code" error={fieldErrors.hsn} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input {...t("hsn_code")} /></Field>}
-              {!basic && <Field label="Legacy GST rate (%)" error={fieldErrors.gst} hint="Checkout uses confirmed mappings in Tax & GST Settings." guidance="Set active tax mappings in Tax & GST Settings."><input type="number" min="0" max="100" step="0.01" {...t("gst_rate")} /></Field>}
+              {!noGst && <Field label="Legacy HSN code" error={fieldErrors.hsn} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input {...t("hsn_code")} /></Field>}
+              {!noGst && <Field label="Legacy GST rate (%)" error={fieldErrors.gst} hint="Checkout uses confirmed mappings in Tax & GST Settings." guidance="Set active tax mappings in Tax & GST Settings."><input type="number" min="0" max="100" step="0.01" {...t("gst_rate")} /></Field>}
               <Field label="SEO title"><input {...t("seo_title")} /></Field>
               <Field label="SEO description" wide><textarea {...t("seo_description")} /></Field>
             </div>

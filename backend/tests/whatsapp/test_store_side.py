@@ -17,7 +17,12 @@ from app.whatsapp import service, summary
 from app.whatsapp import templates as t
 from tests.brands.conftest import *  # noqa: F401,F403
 from tests.brands.test_plan_changes import _store as _live
-from tests.brands.test_setup_fee_online import _pay, _signed, _webhook, razorpay  # noqa: F401  (a fixture)
+from tests.brands.test_setup_fee_online import (  # noqa: F401  (a fixture)
+    _pay,
+    _signed,
+    _webhook,
+    razorpay,
+)
 
 WA = "/api/v1/brand/whatsapp"
 CHARGES = "/api/v1/brand/charges"

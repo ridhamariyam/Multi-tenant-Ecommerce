@@ -376,6 +376,8 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
 
     prepaid = await prepaid_payment(session, tenant_id) is not None
     from app.subscriptions.due import payment_due
+    from app.subscriptions.entitlements import gst_allowed
+    from app.subscriptions.extras import GST_INVOICES
 
     owed = None if plan_row is not None and plan_row.code == "PLATFORM" else await payment_due(session, tenant_id, sub, now)
     await session.commit()
@@ -388,7 +390,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         payment_due=PaymentDueRead(kind=owed.kind, due_at=owed.due_at, pauses_at=owed.pauses_at, never_pauses=sub.never_auto_pause) if owed else None,
         exempt=bool(sub and sub.billing_exempt),
         is_basic=not ent.unrestricted and ent.plan_code is not None and ent.basic_terms,
-        enabled_features=sorted(ent.features),
+        enabled_features=sorted({*ent.features, *([GST_INVOICES] if await gst_allowed(session, tenant_id) else [])}),
         support_whatsapp=SUPPORT_WHATSAPP,
         paused_by_team=bool(sub and sub.paused_at),
         trial_ends_at=trial_end,

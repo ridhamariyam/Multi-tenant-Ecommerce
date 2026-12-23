@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from app.assistant import router as assistant
 from app.addresses import router as addresses
 from app.core import flags as platform_flags
 from app.audit import router as audit
@@ -127,6 +128,7 @@ for router in (
     onboarding_admin.router,
     lifecycle.router,
     charges.router,
+    assistant.router,
     whatsapp.router,
     whatsapp.public_router,
     whatsapp.hook_router,

@@ -40,6 +40,8 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Grow",
     items: [
       { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
+      { path: "/whatsapp", label: "WhatsApp messages", adminOnly: true, brandOnly: true, flag: "whatsapp_api" },
+      { path: "/assistant", label: "Ask about your store", adminOnly: true, brandOnly: true, flag: "assistant" },
       { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed", flag: "paid_extras" },
       { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
     ],
@@ -143,6 +145,7 @@ export const BASIC_NAV: BasicEntry[] = [
     path: "/settings", label: "Settings",
     tabs: [
       { path: "/settings", label: "Settings" },
+      { path: "/gst", label: "GST & invoicing", permission: P.settingsView, feature: "gst_invoices" }, // only with the GST extra
       { path: "/setup", label: "Setup checklist", adminOnly: true, brandOnly: true },
     ],
   },
@@ -182,8 +185,9 @@ export const screenFor = (pathname: string) => FEATURE_SCREENS.find((s) => s.pat
 
 // Pages Basic does not include: hidden from its menu, and an upgrade notice if opened directly.
 export const BASIC_HIDDEN = [
+  "/whatsapp", "/assistant", // Pro
   "/analytics", "/ai-studio", "/activity", "/audit-logs", "/return-reasons", "/integrations",
-  "/gst", // no GST on Basic (2026-12-19): a Basic store is never GST registered
+  "/gst", // no GST on Basic (2026-12-19), unless added as its extra
 ];
 
 /** Whether `pathname` is `path` or a page under it ("/" matches only itself). */

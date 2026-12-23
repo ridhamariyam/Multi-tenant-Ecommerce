@@ -10,6 +10,9 @@ const DEFAULT_HOSTS = ['ecommee.online', 'www.ecommee.online'];
 
 export const SITE_PREFIX = '/ecommee-site';
 
+/** The button in a WhatsApp message: ecommee.online/w/<code> goes on to the shop's page. */
+export const MESSAGE_LINK = /^\/w\/[A-Za-z0-9_-]{8,32}$/;
+
 function hosts(): string[] {
   const configured = (process.env.MARKETING_HOSTS ?? '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean);
   const list = configured.length ? configured : DEFAULT_HOSTS;

@@ -107,7 +107,7 @@ export async function previewGuestCheckout(input: {
  * merchant's abandoned-cart list can reach them by WhatsApp if they leave.
  * The API ignores it on other plans. Never fails the checkout.
  */
-export async function saveCartContact(contact: { name: string; phone: string; email: string }): Promise<void> {
+export async function saveCartContact(contact: { name: string; phone: string; email: string; whatsapp_opt_in?: boolean }): Promise<void> {
   try {
     const token = await syncedCartToken();
     await apiRequest('/storefront/cart/contact', {

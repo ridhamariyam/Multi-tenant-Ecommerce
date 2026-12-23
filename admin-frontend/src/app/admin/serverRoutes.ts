@@ -14,7 +14,7 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
   "cms", "banners", "content", "delivery", "gst", "return-reasons", "integrations", "online-payments",
   "store", "customise", "design", "domains", "team", "billing", "staff", "users", "roles", "activity", "audit-logs",
   // Pro tools
-  "abandoned-carts", "product-feed", "domain",
+  "abandoned-carts", "product-feed", "domain", "whatsapp", "assistant",
   // Referral Partner portal home (its pages below)
   "partner",
 ]);

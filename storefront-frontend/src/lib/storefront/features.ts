@@ -16,6 +16,8 @@ export interface StorefrontFeatures {
   whatsappOrdering: boolean;
   /** The store sends offer emails, so checkout may ask shoppers to opt in. */
   marketingEmails: boolean;
+  /** The store sends WhatsApp messages, so checkout may ask shoppers to opt in to offers there. */
+  whatsappOffers: boolean;
   /** Photos shown per product; null = all. */
   photoLimit: number | null;
 }
@@ -30,5 +32,6 @@ export const NO_FEATURES: StorefrontFeatures = {
   whatsappOrderRequests: false,
   whatsappOrdering: false,
   marketingEmails: false,
+  whatsappOffers: false,
   photoLimit: null,
 };

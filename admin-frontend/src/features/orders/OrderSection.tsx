@@ -6,6 +6,7 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import Badge from "../../components/common/Badge";
 import DataTable from "../../components/common/DataTable";
+import CodConfirmation from "./CodConfirmation";
 import PageHeader from "../../components/common/PageHeader";
 import GuidedControl from "../../components/guidance/GuidedControl";
 import Pagination from "../../components/common/Pagination";
@@ -278,7 +279,7 @@ function OrderResults({ query, queryKey, selected, setSelected, onPageChange }: 
             {
               key: "payment_status",
               header: "Payment",
-              render: (o) => <span className="order-payment">{paymentMethodLabel(o.payment_method)} <Badge value={o.payment_status} /></span>,
+              render: (o) => <span className="order-payment">{paymentMethodLabel(o.payment_method)} <Badge value={o.payment_status} /><CodConfirmation value={o.cod_confirmation} /></span>,
             },
             { key: "total_amount", header: "Total", align: "right", render: (o) => formatMoney(o.total_amount, o.currency) },
           ]}

@@ -85,6 +85,7 @@ export interface GuestContactInput {
   phone: string;
   email?: string | null;
   marketing_opt_in?: boolean;
+  whatsapp_opt_in?: boolean;
 }
 
 /**

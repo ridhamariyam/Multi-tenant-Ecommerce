@@ -15,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.audit.dependencies import AUDITED
 from app.brands.dependencies import BrandManager
 from app.core import rate_limit
-from app.core.request_context import client_ip
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import ShipmentErrorCode
 from app.core.exceptions import AuthenticationError, NotFoundError, ValidationError
 from app.core.flags import PlatformFlag, enabled, flag_required
+from app.core.request_context import client_ip
 from app.core.responses import ApiResponse, ok
 from app.tenants.resolver import CurrentTenant
 from app.whatsapp import campaigns, events, provider, service, wallet

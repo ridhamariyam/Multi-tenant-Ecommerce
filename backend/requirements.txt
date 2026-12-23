@@ -25,3 +25,6 @@ boto3==1.43.126
 celery[redis]==5.6.3
 
 sentry-sdk[fastapi]==2.70.0
+
+# The owner's assistant (app.assistant); used only when ANTHROPIC_API_KEY is set
+anthropic==2.25.0

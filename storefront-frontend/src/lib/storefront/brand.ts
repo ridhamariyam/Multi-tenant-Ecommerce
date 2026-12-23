@@ -101,6 +101,8 @@ interface ResolveResponse {
     whatsapp_ordering?: boolean;
     /** Absent from an API older than the marketing-email switch. */
     marketing_emails?: boolean;
+    /** Absent from an API older than WhatsApp messages. */
+    whatsapp_offers?: boolean;
     photo_limit: number | null;
   };
 }
@@ -154,6 +156,7 @@ export const getStorefront = cache(async (): Promise<StorefrontState> => {
               whatsappOrderRequests: features.whatsapp_order_requests ?? false,
               whatsappOrdering: features.whatsapp_ordering ?? false,
               marketingEmails: features.marketing_emails ?? false,
+              whatsappOffers: features.whatsapp_offers ?? false,
               photoLimit: features.photo_limit,
             }
           : NO_FEATURES,

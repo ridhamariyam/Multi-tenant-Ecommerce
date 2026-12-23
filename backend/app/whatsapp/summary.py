@@ -89,8 +89,8 @@ async def _one(session: AsyncSession, tenant_id: uuid.UUID, now: datetime) -> bo
 
 
 async def owner_phone(session: AsyncSession, tenant_id: uuid.UUID) -> str | None:
-    from app.merchants.models import MerchantAccount
     from app.growth.router import _digits
+    from app.merchants.models import MerchantAccount
     from app.tenants.models import Tenant
 
     phone = await session.scalar(select(MerchantAccount.phone).join(Tenant, Tenant.owner_account_id == MerchantAccount.id).where(Tenant.id == tenant_id))

@@ -5,7 +5,7 @@ import Field from "../../components/common/Field";
 import type { CatalogueStatus } from "../../types/api";
 import type { Category } from "../../types/catalogue";
 import { emptyToNull } from "../../utils/formatters";
-import { isBasic } from "../billing/basic";
+import { mayChargeGst } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
 
 function CategoryForm({
@@ -23,7 +23,7 @@ function CategoryForm({
   onCancel: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
-  const basic = isBasic(usePlanState().billing); // Basic: never GST registered, so no GST fields
+  const noGst = !mayChargeGst(usePlanState().billing); // Basic without the GST extra: no GST fields
   const [name, setName] = useState(category?.name ?? "");
   const [description, setDescription] = useState(category?.description ?? "");
   const [parentId, setParentId] = useState(category?.parent_id ?? "");
@@ -78,8 +78,8 @@ function CategoryForm({
             {category?.status === "ARCHIVED" && <option value="ARCHIVED">Archived</option>}
           </select>
         </Field>
-        {!basic && <Field label="Legacy HSN code" error={fieldErrors.hsn} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input value={hsn} onChange={(e) => setHsn(e.target.value)} /></Field>}
-        {!basic && <Field label="Legacy GST rate (%)" error={fieldErrors.gst} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input type="number" min="0" max="100" step="0.01" value={gst} onChange={(e) => setGst(e.target.value)} /></Field>}
+        {!noGst && <Field label="Legacy HSN code" error={fieldErrors.hsn} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input value={hsn} onChange={(e) => setHsn(e.target.value)} /></Field>}
+        {!noGst && <Field label="Legacy GST rate (%)" error={fieldErrors.gst} hint="Checkout uses confirmed mappings in Tax & GST Settings."><input type="number" min="0" max="100" step="0.01" value={gst} onChange={(e) => setGst(e.target.value)} /></Field>}
         <Field label="Description" wide><textarea value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </div>
       {attempted && Object.keys(fieldErrors).length > 0 && <div className="status status-error" role="alert">Please complete all required fields before continuing.</div>}

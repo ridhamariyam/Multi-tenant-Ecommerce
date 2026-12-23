@@ -23,6 +23,10 @@ export interface PlatformFlags {
   client_links?: boolean;
   /** Expiry dates and reminders for own domains. */
   domain_reminders?: boolean;
+  /** The owner's evening summary, GST invoices numbered in order, and the owner's assistant (Pro). */
+  daily_summary?: boolean;
+  gst_invoices?: boolean;
+  assistant?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

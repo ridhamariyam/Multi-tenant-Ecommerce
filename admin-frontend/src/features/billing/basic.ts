@@ -11,6 +11,9 @@ export function isBasic(billing: Billing | null): boolean {
   return !!plan && !Object.values(plan.features).some(Boolean);
 }
 
+/** GST is for Pro and Custom; a Basic store may add it as its extra. */
+export const mayChargeGst = (billing: Billing | null) => !isBasic(billing) || !!billing?.enabled_features?.includes("gst_invoices");
+
 /** Whether the store has `feature` now. Unknown billing (staff without billing access) counts as yes: the API decides. */
 export function hasFeature(billing: Billing | null, feature: string): boolean {
   if (!billing) return true;

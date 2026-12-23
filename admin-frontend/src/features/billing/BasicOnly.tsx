@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { BASIC_HIDDEN, onPath, screenFor } from "../../routes";
-import { hasFeature, isBasic } from "./basic";
+import { hasFeature, isBasic, mayChargeGst } from "./basic";
 import { usePlanState } from "./PlanGate";
 import ProLock from "./ProLock";
 
@@ -25,6 +25,7 @@ export default function BasicUpgradeGuard({ children }: { children: ReactNode })
     }
     return <ProLock title={screen.title} description={screen.description} feature={screen.feature} />;
   }
+  if (mayChargeGst(billing) && onPath(pathname, "/gst")) return <>{children}</>;
   if (!isBasic(billing) || !BASIC_HIDDEN.some((path) => onPath(pathname, path))) return <>{children}</>;
   return (
     <section className="panel plan-paywall" aria-labelledby="basic-upgrade-title">

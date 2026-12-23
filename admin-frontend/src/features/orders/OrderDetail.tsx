@@ -15,7 +15,7 @@ import {
 } from "../../api/orders";
 import { markAdvancePaid } from "../../api/payments";
 import { useAuth } from "../../auth/AuthContext";
-import { isBasic } from "../billing/basic";
+import { mayChargeGst } from "../billing/basic";
 import { usePlanState } from "../billing/PlanGate";
 import { P } from "../../auth/permissions";
 import Badge from "../../components/common/Badge";
@@ -27,6 +27,8 @@ import PageHeader from "../../components/common/PageHeader";
 import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import { markCodConfirmed } from "../../api/whatsapp";
+import CodConfirmation from "./CodConfirmation";
 import InvoiceModal from "./InvoiceModal";
 import ShipmentPanel from "./ShipmentPanel";
 import type { DeliveryAddress, Order, OrderStatus } from "../../types/order";
@@ -42,8 +44,8 @@ const ADVANCE_GATED_STATUSES: OrderStatus[] = ["CONFIRMED", "PROCESSING", "PACKE
 
 function OrderDetail() {
   const { orderId = "" } = useParams();
-  const { can } = useAuth();
-  const basic = isBasic(usePlanState().billing); // Basic: never GST registered, so no GST fields
+  const { can, isAdmin } = useAuth();
+  const noGst = !mayChargeGst(usePlanState().billing); // Basic without the GST extra: no GST fields
   const order = useApi(() => getOrder(orderId), [orderId]);
   const tracking = useApi(() => getTracking(orderId), [orderId]);
   const action = useAction();
@@ -71,7 +73,7 @@ function OrderDetail() {
         actions={
           <>
             <Link to="/orders" className="btn">Back to orders</Link>
-            {!basic && <button onClick={() => setShowInvoice(true)}>GST invoice</button>}
+            {!noGst && <button onClick={() => setShowInvoice(true)}>GST invoice</button>}
             <button disabled={action.busy} onClick={() => action.run(() => downloadInvoicePdf(o.id), null, "Invoice PDF failed")}>Invoice PDF</button>
             <button disabled={action.busy} onClick={() => action.run(() => downloadPackingSlip(o.id), null, "Packing slip failed")}>Packing slip</button>
             {SHIPPING_LABEL_STATUSES.includes(o.status) && <button disabled={action.busy} onClick={() => action.run(() => downloadShippingLabel(o.id), null, "Label failed")}>Shipping label</button>}
@@ -86,6 +88,11 @@ function OrderDetail() {
           <dl className="kv">
             <dt>Order</dt><dd><Badge value={o.status} /></dd>
             <dt>Payment</dt><dd><Badge value={o.payment_status} /> {paymentMethodLabel(o.payment_method)}</dd>
+            {o.cod_confirmation && (
+              <><dt>Shopper said</dt><dd><CodConfirmation value={o.cod_confirmation} /> {o.cod_confirmation !== "CONFIRMED" && isAdmin && (
+                <button type="button" disabled={action.busy} onClick={() => action.run(() => markCodConfirmed(o.id), "Marked as confirmed", "Could not save").then((r) => { if (r) reload(); })}>I spoke to them: confirmed</button>
+              )}</dd></>
+            )}
             <dt>Estimated delivery</dt><dd>{o.estimated_delivery_date ?? "-"}</dd>
             {o.status === "RETURNED" && (
               <>

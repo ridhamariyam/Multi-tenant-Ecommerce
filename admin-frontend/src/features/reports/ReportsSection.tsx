@@ -8,6 +8,7 @@ import { P } from "../../auth/permissions";
 import StatCard from "../../components/common/StatCard";
 import DataTable from "../../components/common/DataTable";
 import Pagination from "../../components/common/Pagination";
+import DailySummary from "./DailySummary";
 import PageHeader from "../../components/common/PageHeader";
 import GuidedControl from "../../components/guidance/GuidedControl";
 import Tabs from "../../components/common/Tabs";
@@ -67,6 +68,7 @@ function FullReports() {
   const setQuick = (next: Period) => { setPeriod(next); if (next !== "custom") setRange(periodRange(next)); };
   return <div className="cliq-reports">
     <PageHeader title="Reports & analytics" subtitle="Store trends and report details" />
+    <DailySummary />
     <Tabs active={tab} onChange={setTab} tabs={[
       { key: "overview", label: "Overview" }, { key: "sales", label: "Sales" }, { key: "products", label: "Products" },
       { key: "customers", label: "Customers" }, { key: "payments", label: "Payments" }, { key: "returns", label: "Returns" },

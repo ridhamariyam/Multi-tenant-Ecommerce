@@ -39,6 +39,8 @@ import OnlinePayments from "./features/settings/OnlinePayments";
 import UserSection from "./features/users/UserSection";
 import AuditLogSection from "./features/audit/AuditLogSection";
 import AbandonedCarts from "./features/growth/AbandonedCarts";
+import Assistant from "./features/growth/Assistant";
+import WhatsApp from "./features/growth/WhatsApp";
 import OwnDomain from "./features/growth/OwnDomain";
 import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
@@ -135,6 +137,8 @@ export function AppRoutes() {
         <Route path="abandoned-carts" element={guard(P.ordersView, <AbandonedCarts />)} />
         <Route path="product-feed" element={<RequireBrand><ProductFeed /></RequireBrand>} />
         <Route path="domain" element={<RequireBrand><OwnDomain /></RequireBrand>} />
+        <Route path="whatsapp" element={<RequireBrand><WhatsApp /></RequireBrand>} />
+        <Route path="assistant" element={<RequireBrand><Assistant /></RequireBrand>} />
         <Route path="campaigns" element={guard(P.customersView, <CampaignsSection />)} />
         <Route path="ai-studio" element={aiStudio ? <RequireBrand>{guard(P.catalogueView, <AiStudioSection />)}</RequireBrand> : <Navigate to="/" replace />} />
         <Route path="audit-logs" element={guard(P.audit, <AuditLogSection />)} />

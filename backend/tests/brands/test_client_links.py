@@ -47,7 +47,7 @@ async def _expire(session, link_id):
 async def test_levels_and_prices(platform, admin):
     rows = {r["key"]: r["amount"] for r in (await platform.get(f"{ADMIN}/prices", headers=admin)).json()["data"]}
     assert rows == {"level:classic": 50000, "level:premium": 70000, "level:pro": 100000, "domain:BASIC": 49900, "domain:PRO": 0,
-                    "extra:monthly": 24900, "extra:yearly": 249900}
+                    "extra:monthly": 24900, "extra:yearly": 249900, "whatsapp:offer": 120, "whatsapp:order": 20}
     levels = (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]["levels"]
     assert [(x["name"], x["amount"]) for x in levels] == [("Default", 0), ("Classic", 50000), ("Premium", 70000), ("Pro design", 100000)]
     r = await platform.put(f"{ADMIN}/prices/level:premium", json={"amount": 80000}, headers=admin)

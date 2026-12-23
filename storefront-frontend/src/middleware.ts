@@ -11,7 +11,7 @@ import {
   sessionCookieOptions,
 } from '@/lib/auth/cookies';
 import { SIGN_IN_PARAM } from '@/lib/auth/sign-in-url';
-import { isMarketingHost, keepsStorePath, retiredStoreRedirect, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
+import { MESSAGE_LINK, isMarketingHost, keepsStorePath, retiredStoreRedirect, SITE_FILES, SITE_PAGES, SITE_PREFIX, siteRedirect } from '@/lib/ecommee-site';
 import { DESIGN_PREVIEW_COOKIE, DESIGN_PREVIEW_HEADER, DESIGN_PREVIEW_PARAM } from '@/lib/storefront/design-preview';
 
 /**
@@ -191,7 +191,7 @@ function ecommeeSite(request: NextRequest): NextResponse | null {
     url.pathname = SITE_FILES[pathname];
     return NextResponse.rewrite(url);
   }
-  if (SITE_PAGES.has(pathname) || pathname.startsWith('/og/')) {
+  if (SITE_PAGES.has(pathname) || MESSAGE_LINK.test(pathname) || pathname.startsWith('/og/')) {
     url.pathname = pathname === '/' ? SITE_PREFIX : `${SITE_PREFIX}${pathname}`;
     return NextResponse.rewrite(url);
   }

@@ -243,6 +243,10 @@ class Settings(BaseSettings):
     msg91_whatsapp_namespace: str | None = None  # shown on each approved template
     msg91_webhook_key: str | None = None  # MSG91 sends it back as the x-ecommee-key header; unset = refused
 
+    # The owner's assistant. Without a key, the server writes simple answers itself.
+    anthropic_api_key: str | None = None
+    assistant_model: str = "claude-opus-5-6"
+
     msg91_admin_otp_template_id: str | None = None
     email_provider_api_key: str | None = None
     whatsapp_provider_api_key: str | None = None
