@@ -336,12 +336,12 @@ describe("Products listing", () => {
     const name = await screen.findByRole("textbox", { name: "Name" });
     await userEvent.clear(name);
     await userEvent.type(name, "Edited product");
-    await userEvent.click(screen.getByRole("tab", { name: "Related products" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Related" }));
     expect(screen.getByRole("dialog", { name: "Unsaved changes" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Continue editing" }));
     expect(name).toHaveValue("Edited product");
-    await userEvent.click(screen.getByRole("link", { name: "Back to products" }));
+    await userEvent.click(screen.getByRole("link", { name: /Back to products/ }));
     expect(screen.getByRole("tab", { name: "Details" })).toHaveAttribute("aria-selected", "true");
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Discard changes" }));
     expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
@@ -356,7 +356,7 @@ describe("Products listing", () => {
     );
     renderApp("/products/new");
     await screen.findByRole("textbox", { name: "Name" });
-    await userEvent.click(screen.getByRole("link", { name: "Back to products" }));
+    await userEvent.click(screen.getByRole("link", { name: /Back to products/ }));
     expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Unsaved changes" })).not.toBeInTheDocument();
   });
@@ -390,7 +390,7 @@ describe("Products listing", () => {
     await userEvent.type(await screen.findByRole("textbox", { name: "Name" }), "Linen Kurta");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "c1");
     await userEvent.upload(screen.getByLabelText("Choose product photos"), new File(["png"], "linen.png", { type: "image/png" }));
-    await userEvent.click(screen.getByRole("link", { name: "Back to products" }));
+    await userEvent.click(screen.getByRole("link", { name: /Back to products/ }));
     expect(await screen.findByRole("heading", { name: "Products" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const posted = calls.find((call) => call.init.method === "POST" && call.url.pathname.endsWith("/catalogue/products"));

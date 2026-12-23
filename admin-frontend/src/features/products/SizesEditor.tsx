@@ -99,7 +99,7 @@ function SizesEditor({ state, onChange, errors, variants, live }: {
       row.note,
       ...otherOptions(row.variant).map(([name, value]) => `${name}: ${value}`),
       held > 0 && !row.note ? `${held} more kept aside for orders you have not sent yet.` : null,
-      live && row.variant && row.variant.status !== "ACTIVE" ? "Shoppers can't see this size. Turn it on under “Sale prices & stock history”." : null,
+      live && row.variant && row.variant.status !== "ACTIVE" ? "Shoppers can't see this size. Turn it on under “Sale & stock”." : null,
     ].filter(Boolean);
     return lines.map((line) => <span key={line} className={line === row.note ? "size-row-note size-row-notice" : "size-row-note"}>{line}</span>);
   };

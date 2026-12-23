@@ -15,9 +15,9 @@ import AttributeSelect from "./AttributeSelect";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, checkNewImages } from "./newImages";
 import { chartFrom, chartPayload, missingFromChart, withSizes } from "./sizeChart";
 import type { ChartState } from "./sizeChart";
-import ProductImage from "./ProductImage";
+import PhotoTile from "./PhotoTile";
 import SizesEditor from "./SizesEditor";
-import { canPriceEach, duplicateErrors, emptySizes, isUntouched, matchToSaved, readKeptSizes, sizeNames, sizeProblems, sizesFrom, sizesSignature } from "./sizeRows";
+import { allRows, canPriceEach, duplicateErrors, emptySizes, isUntouched, matchToSaved, readKeptSizes, sizeNames, sizeProblems, sizesFrom, sizesSignature } from "./sizeRows";
 import type { SizesState } from "./sizeRows";
 import { clearUnsavedProductDraft, productDraftKey, readUnsavedProductDraft, saveUnsavedProductDraft } from "./productDraft";
 
@@ -93,7 +93,7 @@ function ProductForm({
   const [recheck, setRecheck] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const archived = product?.status === "ARCHIVED";
   const [selectedImages, setSelectedImages] = useState<SelectedImage[]>([]);
   const [imageSelectionError, setImageSelectionError] = useState<string | null>(null);
@@ -216,7 +216,7 @@ function ProductForm({
     if (problems.length || (!skipSizes && Object.keys(sizeProblems(sizes)).length)) {
       if (problems.some((name) => MORE_DETAILS.includes(name))) setMoreOpen(true);
       setTimeout(() => {
-        const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], .chart-error');
+        const first = pageRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], .chart-error');
         first?.focus({ preventScroll: true });
         first?.scrollIntoView?.({ block: "center", behavior: "smooth" });
       }, 0);
@@ -285,37 +285,32 @@ function ProductForm({
   };
 
   const chartGaps = chart.enabled ? missingFromChart(chart, sizeNames(sizes)) : [];
+  const units = allRows(sizes).reduce((sum, { row }) => sum + (/^\d+$/.test(row.qty.trim()) ? Number(row.qty) : 0), 0);
   const working = busy || saving;
 
   return (
-    <div className="product-page-form">
-      {photos}
-      <form ref={formRef} className="form product-form" onSubmit={submit} noValidate>
+    <div className="product-page-form" ref={pageRef}>
+      {photos ?? (
+        <div className="panel product-photos">
+          <Field label="Photos" required error={imageSelectionError ?? fieldErrors.photos} hint="The first photo is the main one. JPEG, PNG or WebP, up to 5 MB each.">
+            <ImageUploadPicker inputLabel="Choose product photos" buttonLabel="Add photos" accept={IMAGE_TYPES.join(",")} multiple onFiles={selectImages} />
+          </Field>
+          {selectedImages.length > 0 && <div className="photo-tiles" aria-label="Selected product images">
+            {selectedImages.map((image, index) => (
+              <PhotoTile key={image.id} url={image.preview} alt={`Selected photo ${index + 1}`} name={image.file.name} main={index === 0}
+                first={index === 0} last={index === selectedImages.length - 1} onMove={(delta) => moveImage(index, delta)}
+                remove={<button type="button" onClick={() => removeImage(image.id)} aria-label={`Remove ${image.file.name}`}>×</button>} />
+            ))}
+          </div>}
+        </div>
+      )}
+      <form className="form product-form" onSubmit={submit} noValidate>
         {savedDraft && !product && !submitted && (
           <div className="status" role="status">
             We kept what you typed last time (photos need adding again).{" "}
             {onStartFresh && <button type="button" onClick={onStartFresh}>Start fresh</button>}
           </div>
         )}
-        {!product && (
-          <div className="panel">
-            <Field label="Photos" required error={imageSelectionError ?? fieldErrors.photos} hint="JPEG, PNG or WebP, up to 5 MB each. The first photo is the main one.">
-              <ImageUploadPicker inputLabel="Choose product photos" buttonLabel="Add photos" accept={IMAGE_TYPES.join(",")} multiple onFiles={selectImages} />
-            </Field>
-            {selectedImages.length > 0 && <div className="product-new-previews" aria-label="Selected product images">
-              {selectedImages.map((image, index) => <div key={image.id} className="product-new-preview">
-                {image.preview ? <ProductImage url={image.preview} alt={`Selected photo ${index + 1}`} /> : <span>{image.file.name}</span>}
-                <span>{index === 0 ? "Main photo" : `Photo ${index + 1}`}</span>
-                <div className="toolbar">
-                  <button type="button" disabled={index === 0} onClick={() => moveImage(index, -1)} aria-label={`Move ${image.file.name} left`}>←</button>
-                  <button type="button" disabled={index === selectedImages.length - 1} onClick={() => moveImage(index, 1)} aria-label={`Move ${image.file.name} right`}>→</button>
-                  <button type="button" onClick={() => removeImage(image.id)} aria-label={`Remove ${image.file.name}`}>Remove</button>
-                </div>
-              </div>)}
-            </div>}
-          </div>
-        )}
-
         <div className="panel product-main">
           <Field label="Name" required error={fieldErrors.name}><input {...t("name")} /></Field>
           <Field label="Category" required error={fieldErrors.category}>
@@ -336,7 +331,10 @@ function ProductForm({
         </div>
 
         <div className="panel">
-          <h3>Sizes &amp; quantity</h3>
+          <div className="sizes-title">
+            <h3>Sizes &amp; quantity</h3>
+            {!archived && units > 0 && <span className="muted">{units} in stock in total</span>}
+          </div>
           {archived
             ? <p className="muted">This product is archived, so its price and sizes can't be changed.</p>
             : <SizesEditor state={sizes} onChange={setSizes} errors={sizeErrors} variants={saved} live={product?.status === "ACTIVE"} />}
@@ -437,6 +435,7 @@ function ProductForm({
           {error && problemCount === 0 && <div className="status status-error" role="alert">{error}</div>}
           {savedMessage && !dirty && <div className="status status-success" role="status">{savedMessage}</div>}
           <div className="form-actions">
+            {product && !working && !savedMessage && <span className="product-save-state muted">{dirty ? "Not saved yet" : "Nothing changed yet"}</span>}
             <button type="button" onClick={onCancel}>Cancel</button>
             <button className="primary" disabled={working || (!dirty && !!product)}>{working ? "Saving…" : "Save"}</button>
           </div>

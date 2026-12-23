@@ -6,7 +6,7 @@ import StatusMessage from "../../components/common/StatusMessage";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
 import { emptyToNull } from "../../utils/formatters";
-import ProductImage from "./ProductImage";
+import PhotoTile from "./PhotoTile";
 import { IMAGE_TYPES, checkNewImages } from "./newImages";
 
 function ProductImages({ productId, canManage }: { productId: string; canManage: boolean }) {
@@ -42,19 +42,12 @@ function ProductImages({ productId, canManage }: { productId: string; canManage:
       <h3>Photos</h3>
       <StatusMessage status={action.status} />
       {images.error && <div className="status status-error">{images.error}</div>}
-      <div className="image-grid">
+      <div className="photo-tiles">
         {list.map((img, i) => (
-          <div className="image-card" key={img.id}>
-            <ProductImage url={img.url} alt={img.alt_text ?? ""} />
-            {img.is_primary ? <strong>Main photo</strong> : canManage && <button className="link" onClick={() => action.run(async () => { await makePrimary(img.id); images.reload(); }, "Main image set", "Could not set main image")}>Make main</button>}
-            {canManage && (
-              <div className="toolbar">
-                <button disabled={i === 0 || action.busy} onClick={() => move(i, -1)} aria-label="Move left">←</button>
-                <button disabled={i === list.length - 1 || action.busy} onClick={() => move(i, 1)} aria-label="Move right">→</button>
-                <ConfirmButton message="Delete this image?" onConfirm={() => action.run(async () => { await deleteImage(img.id); images.reload(); }, "Image deleted", "Could not delete image")}>✕</ConfirmButton>
-              </div>
-            )}
-          </div>
+          <PhotoTile key={img.id} url={img.url} alt={img.alt_text ?? ""} name={`photo ${i + 1}`} main={img.is_primary}
+            first={i === 0} last={i === list.length - 1} disabled={!canManage || action.busy} onMove={(delta) => move(i, delta)}
+            makeMain={canManage ? () => void action.run(async () => { await makePrimary(img.id); images.reload(); }, "Main photo set", "Could not set the main photo") : undefined}
+            remove={canManage && <ConfirmButton title="Remove photo" confirmLabel="Remove" message="Remove this photo?" onConfirm={() => action.run(async () => { await deleteImage(img.id); images.reload(); }, "Photo removed", "Could not remove the photo")}><span aria-label={`Remove photo ${i + 1}`}>×</span></ConfirmButton>} />
         ))}
         {list.length === 0 && !images.loading && <p className="muted">No photos yet.</p>}
       </div>
@@ -62,7 +55,7 @@ function ProductImages({ productId, canManage }: { productId: string; canManage:
         <>
           <div className="product-photo-add">
             <ImageUploadPicker inputLabel="Choose product photos" buttonLabel={action.busy ? "Adding…" : "Add photos"} accept={IMAGE_TYPES.join(",")} multiple onFiles={upload} disabled={action.busy} />
-            <small className="muted">JPEG, PNG or WebP, up to 5 MB each. Photos are saved straight away.</small>
+            <small className="muted">Photos are saved straight away. JPEG, PNG or WebP, up to 5 MB each.</small>
           </div>
           <details className="product-photo-more">
             <summary>More photo options</summary>

@@ -126,6 +126,7 @@ function ProductManager() {
 
   return (
     <div className="product-editor">
+      <Link className="product-back" to="/products">← Back to products</Link>
       <PageHeader
         title={p ? p.name : "New product"}
         subtitle={p ? `/products/${p.slug}` : "Fill this in and save. You can change everything later."}
@@ -139,7 +140,6 @@ function ProductManager() {
                 else void action.run(async () => { await updateProduct(p.id, { status: "DRAFT" }); product.reload(); }, "Product moved to Draft", "Could not update product status");
               });
             }}>{p.status === "DRAFT" ? "Show in my shop" : "Move to Draft"}</ConfirmButton>}
-          <Link className="btn" to="/products">Back to products</Link>
         </>}
       />
       <StatusMessage status={action.status} />
@@ -157,8 +157,8 @@ function ProductManager() {
           onChange={(next) => requestLeave(() => setTab(next))}
           tabs={[
             { key: "details", label: "Details" },
-            { key: "variants", label: "Sale prices & stock history" },
-            { key: "related", label: "Related products" },
+            { key: "variants", label: "Sale & stock" },
+            { key: "related", label: "Related" },
             { key: "reviews", label: "Reviews" },
           ]}
         />

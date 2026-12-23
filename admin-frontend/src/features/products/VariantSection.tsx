@@ -33,7 +33,6 @@ function VariantSection({ productId, canManage }: { productId: string; canManage
         empty="No sizes yet. Add them on the Details tab."
         rowKey={(v) => v.id}
         columns={[
-          { key: "sku", header: "SKU" },
           { key: "options", header: "Size / colour", render: (v) => Object.values(v.options).join(" / ") || v.name },
           { key: "price", header: "Price", align: "right", render: (v) => formatMoney(v.price) },
           {
@@ -48,7 +47,8 @@ function VariantSection({ productId, canManage }: { productId: string; canManage
                 </span>
               ) : "-",
           },
-          { key: "stock", header: "Sellable", align: "right", render: (v) => <>{v.inventory?.sellable_quantity ?? "-"} {v.inventory?.is_low_stock && <Badge value="LOW" />}</> },
+          { key: "stock", header: "In stock", align: "right", render: (v) => <>{v.inventory?.sellable_quantity ?? "-"} {v.inventory?.is_low_stock && <Badge value="LOW" />}</> },
+          { key: "sku", header: "SKU" },
           { key: "status", header: "Status", render: (v) => <Badge value={v.status} /> },
           {
             key: "x",

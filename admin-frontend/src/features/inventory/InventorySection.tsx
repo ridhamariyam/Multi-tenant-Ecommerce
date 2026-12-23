@@ -131,7 +131,7 @@ function InventorySection() {
 
   return (
     <div className="record-page inventory-page">
-      <PageHeader title={simple ? "Stock" : "Inventory"} subtitle={simple ? "How many of each size you have. Change the numbers on a product's page." : "Sellable stock = available minus reserved. Update quantities on a product's page; alert levels are under its Sale prices & stock history tab."}
+      <PageHeader title={simple ? "Stock" : "Inventory"} subtitle={simple ? "How many of each size you have. Change the numbers on a product's page." : "Sellable stock = available minus reserved. Update quantities on a product's page; alert levels are under its Sale & stock tab."}
         actions={can(P.reports) && (simple
           ? <SimpleDownload name={exportName} query={exportQuery} />
           : !localFilters
