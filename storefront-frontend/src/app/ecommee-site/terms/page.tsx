@@ -32,7 +32,7 @@ export default function TermsPage() {
         <li>The first month (or year) is paid at sign-up, together with the setup fee. It starts on the day your store goes live, not on the day you pay. After that, plans are paid in advance, every month or every year.</li>
         <li>If a payment is missed, your store is paused until it is paid. Nothing is deleted while it is paused.</li>
         <li>Ecommee takes no commission on your sales. Razorpay charges its own fees on online payments, and your own domain (Pro and Custom) has its own yearly cost, paid by you.</li>
-        <li>Custom projects: the setup fee and the first month are paid before work starts, as agreed in a written scope.</li>
+        <li>Custom projects: what you pay before work starts, and what is due before the project goes live, is agreed in a written scope.</li>
         <li><Unsure>We may change our prices with at least 30 days’ notice; the new price applies from your next payment after that.</Unsure></li>
         <li><Unsure>Prices are shown without GST. If GST applies, it is added to the invoice.</Unsure></li>
       </ul>

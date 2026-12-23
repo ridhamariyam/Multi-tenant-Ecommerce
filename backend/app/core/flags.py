@@ -53,6 +53,7 @@ class PlatformFlag(str, Enum):
     DAILY_SUMMARY = "daily_summary"
     GST_INVOICES = "gst_invoices"
     ASSISTANT = "assistant"
+    CUSTOM_PRICES = "custom_prices"
 
 
 LABELS = {
@@ -74,6 +75,7 @@ LABELS = {
     PlatformFlag.DAILY_SUMMARY: "The daily summary",
     PlatformFlag.GST_INVOICES: "Numbered GST invoices",
     PlatformFlag.ASSISTANT: "The assistant",
+    PlatformFlag.CUSTOM_PRICES: "Custom prices on the website",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

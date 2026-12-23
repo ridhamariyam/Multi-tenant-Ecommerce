@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees, savingLabel, SALES_WHATSAPP } from './contact';
-import { CUSTOM_FALLBACK, customLines, planLines as lines, startingPayment } from './plans';
+import { CUSTOM_FALLBACK, customLines, planLines as lines, smallestCustom, startingPayment } from './plans';
 import defaultStyles from './Ecommee.module.css';
 
 /**
@@ -27,6 +27,7 @@ export default function Pricing({
   styles?: Record<string, string>;
 }>) {
   const [yearly, setYearly] = useState(false);
+  const small = smallestCustom(custom);
   const onSale = plans.filter(p => p.code === 'BASIC' || p.code === 'PRO');
 
   return (
@@ -75,13 +76,28 @@ export default function Pricing({
         ))}
         <li className={styles.plan}>
           <h3>Custom</h3>
-          <p className={styles.price}>
-            from {yearly ? 'a quote' : rupees(custom.monthly_price)}
-            {!yearly && <small> / month</small>}
-          </p>
-          <p className={styles.yearly}>
-            {yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time setup from {rupees(custom.setup_fee)}.
-          </p>
+          {small ? (
+            <>
+              <p className={styles.price}>
+                from {rupees(small.build)}
+                <small> once</small>
+              </p>
+              <p className={styles.yearly}>
+                To build it, then from {rupees(yearly ? small.plan_yearly : small.plan_monthly)} a {yearly ? 'year' : 'month'} with a plan.{' '}
+                <a href="#custom-sizes">See the sizes</a>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={styles.price}>
+                from {yearly ? 'a quote' : rupees(custom.monthly_price)}
+                {!yearly && <small> / month</small>}
+              </p>
+              <p className={styles.yearly}>
+                {yearly ? 'Yearly price quoted for your project. ' : ''}Plus a one-time setup from {rupees(custom.setup_fee)}.
+              </p>
+            </>
+          )}
           <ul className={styles.planLines}>
             {customLines(custom).map(line => (
               <li key={line}>{line}</li>

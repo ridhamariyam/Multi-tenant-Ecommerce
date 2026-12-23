@@ -27,6 +27,8 @@ export interface PlatformFlags {
   daily_summary?: boolean;
   gst_invoices?: boolean;
   assistant?: boolean;
+  /** Small, Medium and Large Custom prices on the website. */
+  custom_prices?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

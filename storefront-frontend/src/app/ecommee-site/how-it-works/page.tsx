@@ -6,7 +6,7 @@ import { Parcel } from '@/components/ecommee/site/Illustrations';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { FinalCta, PageHead } from '@/components/ecommee/site/Parts';
 import s from '@/components/ecommee/site/site.module.css';
-import { CUSTOM_FALLBACK, startingPayment } from '@/components/ecommee/plans';
+import { CUSTOM_FALLBACK, smallestCustom, startingPayment } from '@/components/ecommee/plans';
 import { type CustomStart, customPlan, listPlans, type PublicPlan } from '@/lib/api/plans';
 
 export const metadata = pageMeta({
@@ -23,11 +23,12 @@ function steps(plans: PublicPlan[], custom: CustomStart) {
   const pro = plans.find(p => p.code === 'PRO') ?? { setup_fee: 50000, monthly_price: 149900 };
   const start = (p: { setup_fee: number; monthly_price: number }) =>
     `${rupees(startingPayment(p))} (${rupees(p.setup_fee)} setup + ${rupees(p.monthly_price)} first month)`;
+  const small = smallestCustom(custom);
   return [
     { title: 'See the demo', text: 'We show you a working demo store and the dashboard you will use, so you know exactly what you are getting.' },
     {
       title: 'Choose a plan and pay to start',
-      text: `${start(basic)} for Basic, ${start(pro)} for Pro, or ${start(custom)} for Custom. The setup fee is not refundable.`,
+      text: `${start(basic)} for Basic, ${start(pro)} for Pro, or ${small ? `from ${rupees(small.build)} to build something Custom` : `${start(custom)} for Custom`}. The setup fee is not refundable.`,
       meta: 'Setup fee + first month',
     },
     { title: 'Send us your material', text: 'Your logo, brand colours, product photos, product names, prices, sizes and business details. You can also add products yourself.' },
@@ -52,9 +53,10 @@ function costs(plans: PublicPlan[], custom: CustomStart) {
     const saved = p ? savingLabel(p) : saving;
     return `${p ? rupees(p.yearly_price) : price} ${name}${saved ? ` (${saved.toLowerCase()})` : ''}`;
   };
+  const small = smallestCustom(custom);
   return [
-    { item: 'Setup fee', amount: `${money(basic, 'setup_fee', '₹500')} Basic, ${money(pro, 'setup_fee', '₹500')} Pro, from ${rupees(custom.setup_fee)} Custom`, when: 'At sign-up, with the first month. Not refundable.' },
-    { item: 'First month', amount: `${money(basic, 'monthly_price', '₹699')} Basic, ${money(pro, 'monthly_price', '₹1,499')} Pro, from ${rupees(custom.monthly_price)} Custom`, when: 'At sign-up, with the setup fee. It starts the day your store goes live.' },
+    { item: 'Setup fee', amount: `${money(basic, 'setup_fee', '₹500')} Basic, ${money(pro, 'setup_fee', '₹500')} Pro, from ${rupees(small ? small.build : custom.setup_fee)} Custom`, when: 'At sign-up, with the first month. Not refundable.' },
+    { item: 'First month', amount: `${money(basic, 'monthly_price', '₹699')} Basic, ${money(pro, 'monthly_price', '₹1,499')} Pro, ${small ? `from ${rupees(small.plan_monthly)} more for Custom` : `from ${rupees(custom.monthly_price)} Custom`}`, when: 'At sign-up, with the setup fee. It starts the day your store goes live.' },
     { item: 'Monthly plan', amount: 'Same as the first month', when: 'Every month, in advance.' },
     { item: 'Yearly plan (instead of monthly)', amount: `${yearly(basic, 'Basic', '₹7,699', 'Save ₹689 a year')}, ${yearly(pro, 'Pro', '₹16,499', 'Save ₹1,489 a year')}`, when: 'Once a year, in advance.' },
     { item: 'Changes after your free revisions', amount: 'Quoted per request', when: 'Before the change is made.' },
@@ -135,7 +137,11 @@ export default async function HowItWorksPage() {
             <h3>If a monthly payment is missed</h3>
             <p>Your store is paused until it is paid. Nothing is deleted.</p>
             <h3>Custom projects</h3>
-            <p>The setup fee and the first month are paid before work starts. We write down the scope first.</p>
+            {smallestCustom(custom) ? (
+              <p>We write down the scope and the price first. You pay part of the build before work starts and the rest before it goes live.</p>
+            ) : (
+              <p>The setup fee and the first month are paid before work starts. We write down the scope first.</p>
+            )}
             <p>
               <Link href="/refund-policy">Refund and cancellation policy</Link>
             </p>

@@ -46,6 +46,8 @@ async def _expire(session, link_id):
 
 async def test_levels_and_prices(platform, admin):
     rows = {r["key"]: r["amount"] for r in (await platform.get(f"{ADMIN}/prices", headers=admin)).json()["data"]}
+    custom = {key: rows.pop(key) for key in list(rows) if key.startswith("custom:")}
+    assert len(custom) == 15 and custom["custom:small_build"] == 399900 and custom["custom:large_software_yearly"] == 2199900
     assert rows == {"level:classic": 50000, "level:premium": 70000, "level:pro": 100000, "domain:BASIC": 49900, "domain:PRO": 0,
                     "extra:monthly": 24900, "extra:yearly": 249900, "whatsapp:offer": 120, "whatsapp:order": 20}
     levels = (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]["levels"]
@@ -280,3 +282,19 @@ async def test_switched_off_by_default(platform, admin, monkeypatch):
     monkeypatch.setattr(get_settings(), "feature_client_links", False)
     assert (await platform.get(ADMIN, headers=admin)).status_code == 403
     assert (await platform.post(f"{PUBLIC}/open", json={"token": "x" * 43})).status_code == 403
+
+
+async def test_the_website_shows_only_what_is_on_sale(platform, admin, monkeypatch):
+    offers = (await platform.get("/api/v1/plans/offers")).json()["data"]
+    assert [(c["name"], c["build"], c["plan_monthly"], c["plan_yearly"], c["software_monthly"], c["software_yearly"], c["starts_from"]) for c in offers["custom"]] == [
+        ("Small", 399900, 29900, 329900, 59900, 659900, False),
+        ("Medium", 999900, 59900, 659900, 99900, 1099900, False),
+        ("Large", 2499900, 99900, 1099900, 199900, 2199900, True),
+    ]
+    assert [(a["key"], a.get("once"), a.get("monthly"), a.get("yearly")) for a in offers["addons"]] == [
+        ("classic", 50000, None, None), ("premium", 70000, None, None), ("pro", 100000, None, None), ("domain", 49900, None, None), ("extra", None, 24900, 249900)]
+    await platform.put(f"{ADMIN}/prices/custom:small_build", json={"amount": 450000}, headers=admin)  # the team's price, not one fixed in the code
+    assert (await platform.get("/api/v1/plans/offers")).json()["data"]["custom"][0]["build"] == 450000
+    monkeypatch.setattr(get_settings(), "feature_custom_prices", False)
+    monkeypatch.setattr(get_settings(), "feature_paid_extras", False)
+    assert (await platform.get("/api/v1/plans/offers")).json()["data"] == {"custom": [], "addons": []}

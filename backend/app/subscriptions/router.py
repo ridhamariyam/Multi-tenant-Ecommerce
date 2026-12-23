@@ -478,6 +478,16 @@ async def custom_starting_prices(session: AsyncSession = Depends(get_db)):
     return ok(plan_read(await plan_by_code(session, CUSTOM_PLAN)), message="Custom starting prices")
 
 
+@router.get("/plans/offers", response_model=ApiResponse[dict], summary="Custom sizes and add-ons, as far as they are on sale")
+async def site_offers(session: AsyncSession = Depends(get_db)):
+    from app.client_links.prices import on_the_site
+
+    out = await on_the_site(session)
+    await session.commit()
+    return ok(out, message="Offers")
+
+
+
 @router.get("/brand/billing", response_model=ApiResponse[BillingRead], summary="This brand's plan, usage and plans")
 async def get_billing(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     return ok(await _billing_read(session, tenant.id), message="Billing")

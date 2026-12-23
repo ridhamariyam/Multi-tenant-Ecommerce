@@ -1,26 +1,29 @@
 import Link from 'next/link';
 
 import { rupees } from '@/components/ecommee/contact';
-import { WHY_PRO } from '@/components/ecommee/plans';
+import { smallestCustom, WHY_PRO } from '@/components/ecommee/plans';
 import { siteLinks } from '@/components/ecommee/site/data';
 import { PRICING_FAQ } from '@/components/ecommee/site/faqs';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { Faq, faqJsonLd, FinalCta, PageHead } from '@/components/ecommee/site/Parts';
-import { PlanCards, softwareJsonLd } from '@/components/ecommee/site/Plans';
+import { AddOns, CustomSizes, PlanCards, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
-import { customPlan, listPlans } from '@/lib/api/plans';
+import { customPlan, listPlans, siteOffers } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
 
-export const metadata = pageMeta({
-  title: 'Pricing: Basic ₹699, Pro ₹1,499 a month | Ecommee',
-  description:
-    'Online store plans for small businesses: Basic ₹699 a month, Pro ₹1,499, Custom from ₹1,999. One-time setup fee, yearly discount, no commission on sales.',
-  path: '/pricing',
-  card: 'pricing',
-});
+export async function generateMetadata() {
+  const small = smallestCustom(await customPlan());
+  return pageMeta({
+    title: 'Pricing: Basic ₹699, Pro ₹1,499 a month | Ecommee',
+    description: `Online store plans for small businesses: Basic ₹699 a month, Pro ₹1,499, Custom from ${small ? `${rupees(small.build)} once` : '₹1,999'}. One-time setup fee, yearly discount, no commission on sales.`,
+    path: '/pricing',
+    card: 'pricing',
+  });
+}
 
 export default async function PricingPage() {
-  const [{ demoUrl, signupUrl }, plans, custom] = await Promise.all([siteLinks(), listPlans(), customPlan()]);
+  const [{ demoUrl, signupUrl }, plans, custom, { addons }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
+  const small = smallestCustom(custom);
   const basic = plans.find(p => p.code === 'BASIC');
   const pro = plans.find(p => p.code === 'PRO');
   return (
@@ -41,6 +44,9 @@ export default async function PricingPage() {
           <PlanCards plans={plans} signupUrl={signupUrl} custom={custom} />
         </div>
       </section>
+
+      <AddOns items={addons} />
+      <CustomSizes sizes={custom.sizes ?? []} />
 
       <section className={`${s.section} ${s.sectionMist}`} aria-labelledby="setup">
         <div className={s.shell}>
@@ -82,7 +88,7 @@ export default async function PricingPage() {
                 </tr>
                 <tr>
                   <th scope="row">Custom</th>
-                  <td>From {rupees(custom.setup_fee)}</td>
+                  <td>From {rupees(small ? small.build : custom.setup_fee)}</td>
                   <td>Agreed per project</td>
                   <td>2 rounds</td>
                 </tr>

@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     feature_gst_invoices: bool = False
     # The owner's assistant: answers from the store's own data (Pro).
     feature_assistant: bool = False
+    # Small, Medium and Large Custom prices on the website.
+    feature_custom_prices: bool = False
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

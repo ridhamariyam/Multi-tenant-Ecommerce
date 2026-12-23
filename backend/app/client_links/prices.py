@@ -27,6 +27,19 @@ FIRST_PRICES = {
     "domain:BASIC": 49900, "domain:PRO": 0,
     "extra:monthly": 24900, "extra:yearly": 249900,
     "whatsapp:offer": 120, "whatsapp:order": 20,  # each message, once the included ones are used
+    # Custom work: the build once ("from" for Large), then with a Basic or Pro plan, or software on its own.
+    "custom:small_build": 399900, "custom:small_plan_monthly": 29900, "custom:small_plan_yearly": 329900,
+    "custom:small_software_monthly": 59900, "custom:small_software_yearly": 659900,
+    "custom:medium_build": 999900, "custom:medium_plan_monthly": 59900, "custom:medium_plan_yearly": 659900,
+    "custom:medium_software_monthly": 99900, "custom:medium_software_yearly": 1099900,
+    "custom:large_build": 2499900, "custom:large_plan_monthly": 99900, "custom:large_plan_yearly": 1099900,
+    "custom:large_software_monthly": 199900, "custom:large_software_yearly": 2199900,
+}  # fmt: skip
+
+
+CUSTOM_PARTS = {
+    "build": "build, once", "plan_monthly": "a month with a plan", "plan_yearly": "a year with a plan",
+    "software_monthly": "a month, software only", "software_yearly": "a year, software only",
 }  # fmt: skip
 
 
@@ -34,6 +47,9 @@ def item_name(key: str) -> str:
     kind, _, name = key.partition(":")
     if kind == "level":
         return f"{LEVELS[name][0]} template" if name != "pro" else "Pro design template"
+    if kind == "custom":
+        size, _, part = name.partition("_")
+        return f"Custom, {size}: {CUSTOM_PARTS[part]}"
     if kind == "whatsapp":
         return "WhatsApp offer message, each" if name == "offer" else "WhatsApp order message, each"
     if kind == "extra":
@@ -82,6 +98,27 @@ async def items(session: AsyncSession) -> dict[str, PriceItem]:
 async def levels(session: AsyncSession) -> list[tuple[str, int]]:
     rows = await items(session)
     return [(key, 0 if key == DEFAULT else rows[f"level:{key}"].amount) for key in LEVELS]
+
+
+async def on_the_site(session: AsyncSession) -> dict:
+    """What the website may show: each part only once its switch is on, so nothing is advertised before it can be bought."""
+    from app.core.flags import PlatformFlag, enabled
+
+    rows = {key: row.amount for key, row in (await items(session)).items()}
+    out: dict = {"custom": [], "addons": []}
+    if enabled(PlatformFlag.CUSTOM_PRICES):
+        out["custom"] = [
+            {"key": size, "name": size.title(), "starts_from": size == "large", **{part: rows[f"custom:{size}_{part}"] for part in CUSTOM_PARTS}}
+            for size in ("small", "medium", "large")
+        ]
+    if enabled(PlatformFlag.PAID_EXTRAS):
+        out["addons"] = [
+            {"key": key, "name": LEVELS[key][0], "text": LEVELS[key][1], "once": rows[f"level:{key}"]} for key in LEVELS if key != DEFAULT
+        ] + [
+            {"key": "domain", "name": "Your own domain on Basic", "text": "Free on Pro. You buy the domain itself, on both plans.", "once": rows["domain:BASIC"]},
+            {"key": "extra", "name": "An extra", "text": "One Pro tool added to your plan.", "monthly": rows["extra:monthly"], "yearly": rows["extra:yearly"]},
+        ]
+    return out
 
 
 async def quote(

@@ -28,13 +28,49 @@ export async function listPlans(): Promise<PublicPlan[]> {
 }
 
 /** Custom's starting prices ("from"): Custom is quoted per client, so it is not on the price list. */
-export type CustomStart = Pick<PublicPlan, 'monthly_price' | 'setup_fee'>;
+export type CustomStart = Pick<PublicPlan, 'monthly_price' | 'setup_fee'> & {
+  /** Small, Medium and Large, once they are on sale; empty before that. */
+  sizes?: CustomSize[];
+};
+
+/** Prices in paise. */
+export interface CustomSize {
+  key: string;
+  name: string;
+  /** "from": the build price is where it starts. */
+  starts_from: boolean;
+  build: number;
+  plan_monthly: number;
+  plan_yearly: number;
+  software_monthly: number;
+  software_yearly: number;
+}
+
+/** Something bought beside a plan: once, or every month or year. */
+export interface AddOn {
+  key: string;
+  name: string;
+  text: string;
+  once?: number;
+  monthly?: number;
+  yearly?: number;
+}
+
+/** Custom sizes and add-ons, as far as they are on sale (empty when the API can't say). */
+export async function siteOffers(): Promise<{ custom: CustomSize[]; addons: AddOn[] }> {
+  try {
+    return await apiRequest<{ custom: CustomSize[]; addons: AddOn[] }>('/plans/offers', { revalidate: 300, tags: ['plans'] });
+  } catch {
+    return { custom: [], addons: [] };
+  }
+}
 
 export async function customPlan(): Promise<CustomStart> {
+  const { custom: sizes } = await siteOffers();
   try {
     const plan = await apiRequest<PublicPlan>('/plans/custom', { revalidate: 300, tags: ['plans'] });
-    return { monthly_price: plan.monthly_price, setup_fee: plan.setup_fee };
+    return { monthly_price: plan.monthly_price, setup_fee: plan.setup_fee, sizes };
   } catch {
-    return CUSTOM_FALLBACK;
+    return { ...CUSTOM_FALLBACK, sizes };
   }
 }

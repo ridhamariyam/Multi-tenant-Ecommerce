@@ -38,7 +38,21 @@ export function planLines(plan: PublicPlan): string[] {
   ];
 }
 
+/** The smallest Custom size on sale, or null while Custom shows its older starting price. */
+export const smallestCustom = (custom: CustomStart) => custom.sizes?.[0] ?? null;
+
 export function customLines(custom: CustomStart): string[] {
+  const small = smallestCustom(custom);
+  if (small) {
+    return [
+      'Anything we have to build for you: a page, a tool, or a whole system',
+      'Beside your Basic or Pro store, or as software on its own',
+      'Your own design and concept',
+      'We write down what is included and the price before you pay',
+      `With a plan, from ${rupees(small.plan_monthly)} a month. On its own, from ${rupees(small.software_monthly)} a month`,
+      'Setup time agreed per project, 2 free revisions',
+    ];
+  }
   return [
     'Everything in Pro',
     'Your own design and concept',

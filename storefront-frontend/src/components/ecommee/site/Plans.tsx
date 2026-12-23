@@ -1,7 +1,7 @@
-import type { CustomStart, PublicPlan } from '@/lib/api/plans';
+import type { AddOn, CustomSize, CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees } from '../contact';
-import { CUSTOM_FALLBACK, startingPayment } from '../plans';
+import { CUSTOM_FALLBACK, smallestCustom, startingPayment } from '../plans';
 import Pricing from '../Pricing';
 import { SITE_URL } from './site';
 import s from './site.module.css';
@@ -12,6 +12,7 @@ const byCode = (plans: PublicPlan[], code: string) => plans.find(p => p.code ===
 export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans: PublicPlan[]; custom?: CustomStart }>) {
   const basic = byCode(plans, 'BASIC');
   const pro = byCode(plans, 'PRO');
+  const small = smallestCustom(custom);
   return (
     <ul className={s.teaser} role="list">
       {basic && (
@@ -37,11 +38,100 @@ export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans
       <li className={s.teaserCard}>
         <h3>Custom</h3>
         <p className={s.teaserPrice}>
-          from {rupees(custom.monthly_price)}<small> a month</small>
+          from {rupees(small ? small.build : custom.monthly_price)}
+          <small>{small ? ' once' : ' a month'}</small>
         </p>
-        <p>Your own design and concept, built to your brief. Setup from {rupees(custom.setup_fee)}.</p>
+        {small ? (
+          <p>Anything we have to build for you. Then from {rupees(small.plan_monthly)} a month with a plan, or from {rupees(small.software_monthly)} on its own.</p>
+        ) : (
+          <p>Your own design and concept, built to your brief. Setup from {rupees(custom.setup_fee)}.</p>
+        )}
       </li>
     </ul>
+  );
+}
+
+/** Small, Medium and Large. Shown only once they are on sale. */
+export function CustomSizes({ sizes }: Readonly<{ sizes: CustomSize[] }>) {
+  if (!sizes.length) return null;
+  const both = (monthly: number, yearly: number) => (
+    <>
+      {rupees(monthly)} a month
+      <br />
+      or {rupees(yearly)} a year
+    </>
+  );
+  return (
+    <section className={s.section} aria-labelledby="custom-sizes">
+      <div className={s.shell}>
+        <div className={s.sectionHead}>
+          <h2 id="custom-sizes" className={s.h2}>
+            Custom sizes
+          </h2>
+          <p className={s.lead}>
+            If we already have it, it is an extra on your plan. If we have to build it, it is Custom. We tell you the size and write
+            down the price before you pay.
+          </p>
+        </div>
+        <div className={s.tableWrap}>
+          <table className={s.table}>
+            <caption className={s.srOnly}>Custom prices by size</caption>
+            <thead>
+              <tr>
+                <th scope="col">Size</th>
+                <th scope="col">Build, once</th>
+                <th scope="col">With a plan</th>
+                <th scope="col">Software only</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sizes.map(size => (
+                <tr key={size.key}>
+                  <th scope="row">{size.name}</th>
+                  <td>
+                    {size.starts_from && 'from '}
+                    {rupees(size.build)}
+                  </td>
+                  <td>{both(size.plan_monthly, size.plan_yearly)}</td>
+                  <td>{both(size.software_monthly, size.software_yearly)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={s.lead}>“With a plan” is added to your Basic or Pro price. “Software only” is for something without a store.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Template levels, own domain and extras. Shown only once they can be bought. */
+export function AddOns({ items }: Readonly<{ items: AddOn[] }>) {
+  if (!items.length) return null;
+  return (
+    <section className={`${s.section} ${s.sectionMist}`} aria-labelledby="add-ons">
+      <div className={s.shell}>
+        <div className={s.sectionHead}>
+          <h2 id="add-ons" className={s.h2}>
+            Add to your plan
+          </h2>
+          <p className={s.lead}>Our Default design is included. Everything here is optional.</p>
+        </div>
+        <ul className={s.grid3} role="list" style={{ listStyle: 'none', padding: 0 }}>
+          {items.map(item => (
+            <li key={item.key} className={s.card}>
+              <h3>{item.key === 'domain' || item.key === 'extra' ? item.name : `${item.name.replace(/ design$/, '')} design`}</h3>
+              <p>
+                <strong>
+                  {item.once !== undefined ? `${rupees(item.once)} once` : `${rupees(item.monthly ?? 0)} a month or ${rupees(item.yearly ?? 0)} a year`}
+                </strong>
+              </p>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 

@@ -21,8 +21,8 @@ export default function ClientLinksTab() {
 function Prices() {
   const prices = useData(listPrices);
   return (
-    <section className="cl" aria-label="One-time prices">
-      <h2>One-time prices</h2>
+    <section className="cl" aria-label="Prices">
+      <h2>Prices</h2>
       <p className="muted">The Default design is free. A new price also applies to links that aren't paid yet.</p>
       {prices.error && <div className="status status-error" role="alert">{prices.error}</div>}
       <ul className="cl-list">
