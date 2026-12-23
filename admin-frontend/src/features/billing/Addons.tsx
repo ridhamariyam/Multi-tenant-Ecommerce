@@ -4,6 +4,7 @@ import type { Billing, ChangePreview, PlanChange } from "../../api/billing";
 import { confirmCharge, payOwnDomain, payTemplate } from "../../api/lifecycle";
 import { useAuth } from "../../auth/AuthContext";
 import StatusMessage from "../../components/common/StatusMessage";
+import LaunchingSoon from "./LaunchingSoon";
 import { useAction } from "../../hooks/useAction";
 import { authorizeSubscription, payOrder } from "./razorpayCheckout";
 
@@ -90,6 +91,7 @@ export default function Addons({ data, onChange }: { data: Billing; onChange: (n
         <section className="panel" aria-labelledby="move-to-pro">
           <h3 id="move-to-pro">Move to Pro</h3>
           <p className="muted">No setup fee. The days you haven&apos;t used on Basic are taken off your first Pro payment.</p>
+          <LaunchingSoon heading="h4" />
           <div className="billing-addon-actions">
             <button type="button" className="primary" disabled={action.busy} onClick={() => void look({ upgrade: "monthly" }, "Move to Pro")}>Monthly, {rupees(pro.monthly_price)}</button>
             <button type="button" disabled={action.busy} onClick={() => void look({ upgrade: "yearly" }, "Move to Pro")}>Yearly, {rupees(pro.yearly_price)}</button>

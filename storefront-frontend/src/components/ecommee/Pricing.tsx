@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees, savingLabel, SALES_WHATSAPP } from './contact';
-import { CUSTOM_FALLBACK, customLines, planLines as lines, smallestCustom, startingPayment } from './plans';
+import { CUSTOM_FALLBACK, customLines, planLines as lines, smallestCustom, SOON_LINE, soonItems, startingPayment } from './plans';
 import defaultStyles from './Ecommee.module.css';
 
 /**
@@ -18,11 +18,14 @@ export default function Pricing({
   signupUrl,
   styles = defaultStyles,
   custom = CUSTOM_FALLBACK,
+  soon = [],
 }: Readonly<{
   plans: PublicPlan[];
   signupUrl: string;
   /** Custom's starting prices (customPlan()). */
   custom?: CustomStart;
+  /** Announced for Pro (siteOffers().soon). */
+  soon?: string[];
   /** The look: the class names this component uses. */
   styles?: Record<string, string>;
 }>) {
@@ -67,6 +70,11 @@ export default function Pricing({
                 <li key={line}>{line}</li>
               ))}
             </ul>
+            {plan.code === 'PRO' && soonItems(soon).length > 0 && (
+              <p className={styles.yearly}>
+                <strong>Launching soon:</strong> {soonItems(soon).map(x => x.title).join(' and ')}. {SOON_LINE}
+              </p>
+            )}
             <div className={styles.planActions}>
               <a href={signupUrl} className={plan.code === 'PRO' ? styles.cta : styles.ghostDark}>
                 Start with {plan.name}

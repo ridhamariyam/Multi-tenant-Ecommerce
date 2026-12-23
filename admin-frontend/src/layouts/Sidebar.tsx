@@ -22,7 +22,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const target = useEntryTarget();
   const current = useBasicEntry();
   const allowed = (item: NavItem) =>
-    (!item.flag || flags[item.flag]) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
+    (!item.flag || flags[item.flag] || (!!item.soon && flags[item.soon])) && (!item.brandOnly || !!brandId) && (item.adminOnly ? isAdmin : !item.permission || can(item.permission));
   // On Basic, a Pro screen the team switched on for this store is a normal entry, not a locked one.
   const proScreens = basic ? BASIC_LOCKED.filter(allowed) : [];
   const unlocked = proScreens.filter((item) => !!item.feature && hasFeature(billing, item.feature));
@@ -65,6 +65,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
                 <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onNavigate}
                   className={({ isActive }) => [locked ? "nav-locked" : "", isActive ? "active" : ""].join(" ").trim() || undefined}>
                   <NavIcon path={item.path} /><span>{item.label}</span>{locked && <LockIcon />}
+                  {!!item.flag && !flags[item.flag] && <span className="nav-soon">Soon</span>}
                 </NavLink>
               );
             })}

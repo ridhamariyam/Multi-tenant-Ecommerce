@@ -35,7 +35,7 @@ export function PrivateTemplateSection({ brandId, name, onSaved }: { brandId: st
         <div className="sa-row">
           <label>Template <select value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Choose…</option>
-            {(templates.data ?? []).map((t) => <option key={t.key} value={t.key}>{t.name}</option>)}
+            {(templates.data ?? []).map((t) => <option key={t.key} value={t.key}>{t.name}{t.level && t.level !== t.name ? ` (${t.level})` : ""}</option>)}
           </select></label>
           <button type="button" disabled={!pick || action.busy} onClick={() => void save(pick, "Ready to preview.")}>Build privately</button>
         </div>

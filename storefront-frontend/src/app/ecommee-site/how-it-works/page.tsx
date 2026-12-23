@@ -60,7 +60,7 @@ function costs(plans: PublicPlan[], custom: CustomStart) {
     { item: 'Monthly plan', amount: 'Same as the first month', when: 'Every month, in advance.' },
     { item: 'Yearly plan (instead of monthly)', amount: `${yearly(basic, 'Basic', '₹7,699', 'Save ₹689 a year')}, ${yearly(pro, 'Pro', '₹16,499', 'Save ₹1,489 a year')}`, when: 'Once a year, in advance.' },
     { item: 'Changes after your free revisions', amount: 'Quoted per request', when: 'Before the change is made.' },
-    { item: 'Your own domain (Pro and Custom)', amount: 'The domain’s own yearly cost', when: 'Paid by you; we set it up.' },
+    { item: 'Your own domain (optional)', amount: '₹499 once to connect it on Basic, free on Pro. Plus the domain’s own yearly cost', when: 'You buy and renew the domain yourself; we connect it.' },
     { item: 'Razorpay fees', amount: 'Razorpay’s own fee on each online payment', when: 'Taken by Razorpay.' },
     { item: 'Commission on your sales', amount: '₹0', when: 'Never.' },
   ];

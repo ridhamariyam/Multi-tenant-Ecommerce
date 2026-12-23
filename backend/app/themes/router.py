@@ -36,12 +36,17 @@ class GalleryTemplate(BaseModel):
     current: bool
     # The plan lets this brand switch to it (the current template is always available).
     available: bool
+    # The template level it belongs to: Default, Classic, Premium or Pro template.
+    level: str
 
 
 @router.get("/templates", response_model=ApiResponse[list[GalleryTemplate]], summary="Templates this store can choose")
 async def gallery_templates(
     tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)
 ) -> ApiResponse[list[GalleryTemplate]]:
+    from app.charges.purchases import may_use
+    from app.client_links.prices import LEVELS, level_of
+
     current = (await ThemeService(session, tenant).ensure()).template
     all_templates = await entitlements.has_feature(session, tenant.id, Feature.THEME_TEMPLATES_ALL)
     return ok(
@@ -51,7 +56,8 @@ async def gallery_templates(
                 name=info.name,
                 description=info.description,
                 current=info.key == current,
-                available=info.every_plan or all_templates or info.key == current,
+                available=info.every_plan or info.key == current or (all_templates and await may_use(session, tenant.id, info.key)),
+                level=LEVELS[level_of(info.key)][0],
             )
             for info in registry.gallery()
         ],

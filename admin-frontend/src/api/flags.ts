@@ -27,6 +27,9 @@ export interface PlatformFlags {
   daily_summary?: boolean;
   gst_invoices?: boolean;
   assistant?: boolean;
+  /** Announced as "Launching soon", included in Pro. One setting each; gone once the feature is on. */
+  whatsapp_api_soon?: boolean;
+  assistant_soon?: boolean;
   /** Small, Medium and Large Custom prices on the website. */
   custom_prices?: boolean;
 }

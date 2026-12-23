@@ -30,6 +30,7 @@ from app.stores.schemas import DomainCheckRead, DomainRead, StoreRead
 from app.stores.service import domain_check_read, domain_read, store_read
 from app.tenants.constants import BrandStatus
 from app.tenants.models import Tenant, TenantDomain
+from app.client_links.prices import LEVELS, level_of
 from app.themes.registry import REGISTRY
 from app.themes.schemas import Template
 
@@ -61,6 +62,8 @@ class TemplateRead(BaseModel):
     description: str
     in_gallery: bool
     every_plan: bool
+    # The template level it belongs to: Default, Classic, Premium or Pro template.
+    level: str
 
 
 class SuspendBrand(BaseModel):
@@ -169,7 +172,7 @@ async def suspend_brand(
 
 @router.get("/templates", response_model=ApiResponse[list[TemplateRead]], summary="Every registered store template")
 async def list_templates(admin: PlatformAdmin) -> ApiResponse[list[TemplateRead]]:
-    return ok([TemplateRead(**vars(info)) for info in REGISTRY.values()], message="Templates")
+    return ok([TemplateRead(**vars(info), level=LEVELS[level_of(info.key)][0]) for info in REGISTRY.values()], message="Templates")
 
 
 @router.post(

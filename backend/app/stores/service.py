@@ -180,7 +180,10 @@ class StoreService:
         changes = data.model_dump(exclude_unset=True)
         theme = changes.pop("theme", None)
         if theme is not None and theme not in (store.theme, CLASSIC_THEME):
+            from app.charges.purchases import require_level
+
             await self._require_feature(Feature.THEME_TEMPLATES_ALL)
+            await require_level(self.session, self.tenant.id, theme)
         if "subdomain" in changes and changes["subdomain"] != store.subdomain:
             await check_subdomain_available(
                 self.session, changes["subdomain"], tenant_id=self.tenant.id

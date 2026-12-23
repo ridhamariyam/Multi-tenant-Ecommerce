@@ -262,7 +262,10 @@ class ThemeService:
 
     async def _allow_template(self, row: StoreTheme, template: str) -> None:
         if template not in (row.template, CLASSIC):
+            from app.charges.purchases import require_level
+
             await entitlements.require_feature(self.session, self.tenant.id, Feature.THEME_TEMPLATES_ALL)
+            await require_level(self.session, self.tenant.id, template)
 
     async def _publish(self, row: StoreTheme, document: dict[str, Any], source: str, user_id: uuid.UUID | None) -> None:
         latest = await self.session.scalar(

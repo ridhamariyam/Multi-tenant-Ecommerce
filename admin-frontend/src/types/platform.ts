@@ -185,6 +185,8 @@ export interface TemplateInfo {
   in_gallery: boolean;
   /** Every plan may use it (otherwise it needs "Every store template"). */
   every_plan: boolean;
+  /** Default, Classic, Premium or Pro template. */
+  level?: string;
 }
 
 /** A template in the merchant's picker. */
@@ -194,4 +196,5 @@ export interface GalleryTemplate {
   description: string;
   current: boolean;
   available: boolean;
+  level?: string;
 }

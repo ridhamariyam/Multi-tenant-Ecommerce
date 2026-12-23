@@ -21,11 +21,11 @@ export const FAQ = [
   },
   {
     q: 'Can I start with Basic and move to Pro later?',
-    a: 'Yes, you can upgrade any time.',
+    a: 'Yes, any time. There is no setup fee for moving, and the days you haven’t used on Basic are taken off your first Pro payment.',
   },
   {
     q: 'Can I use my own website name?',
-    a: 'Yes, on Pro and Custom. You pay for the domain and we set it up.',
+    a: 'Yes, on every plan. Connecting it is free on Pro and ₹499 once on Basic. You buy the domain in your own name and renew it yourself.',
   },
   {
     q: 'What if I need changes after the store is live?',

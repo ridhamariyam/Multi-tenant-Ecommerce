@@ -758,7 +758,7 @@ export function TemplatePicker({ brandId, brandName, current, onChanged }: { bra
       >
         {!templates.data?.some((t) => t.key === current) && <option value={current}>{current}</option>}
         {(templates.data ?? []).map((t) => (
-          <option key={t.key} value={t.key}>{t.name}{t.in_gallery ? "" : " (not in gallery)"}</option>
+          <option key={t.key} value={t.key}>{t.name}{t.level && t.level !== t.name ? ` (${t.level})` : ""}{t.in_gallery ? "" : " (not in gallery)"}</option>
         ))}
       </select>
       {action.status?.type === "error" && <span className="platform-reason">{action.status.text}</span>}

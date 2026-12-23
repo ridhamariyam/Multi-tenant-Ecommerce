@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     feature_assistant: bool = False
     # Small, Medium and Large Custom prices on the website.
     feature_custom_prices: bool = False
+    # "Launching soon" on the website, sign-up, client links and the Pro dashboard: one setting each.
+    # The label goes by itself once the feature's own switch is on (flags.launching_soon).
+    launching_soon_whatsapp: bool = True
+    launching_soon_assistant: bool = True
     # Super admins must have two-step login on to use the platform console. Until they
     # turn it on they can reach only the two-step setup. Recovery: the shell command
     # python -m app.commands.platform_admin reset-two-step EMAIL.

@@ -10,6 +10,8 @@ export interface NavItem {
   brandOnly?: boolean;
   /** Hidden while this platform feature flag is off (parked features). */
   flag?: PlatformFlag;
+  /** While `flag` is off, this one shows the item marked "Soon" on Pro. */
+  soon?: PlatformFlag;
   /** A plan feature the screen needs: Pro screens show locked without it, extras are hidden. */
   feature?: string;
 }
@@ -40,8 +42,8 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Grow",
     items: [
       { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
-      { path: "/whatsapp", label: "WhatsApp messages", adminOnly: true, brandOnly: true, flag: "whatsapp_api" },
-      { path: "/assistant", label: "Ask about your store", adminOnly: true, brandOnly: true, flag: "assistant" },
+      { path: "/whatsapp", label: "WhatsApp messages", adminOnly: true, brandOnly: true, flag: "whatsapp_api", soon: "whatsapp_api_soon" },
+      { path: "/assistant", label: "Ask about your store", adminOnly: true, brandOnly: true, flag: "assistant", soon: "assistant_soon" },
       { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed", flag: "paid_extras" },
       { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
     ],

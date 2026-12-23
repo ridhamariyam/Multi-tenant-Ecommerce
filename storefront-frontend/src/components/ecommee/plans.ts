@@ -12,7 +12,7 @@ export function planLines(plan: PublicPlan): string[] {
     return [
       `Up to ${count(plan.product_limit, 'products')}, 6 photos each`,
       `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
-      'Choose from the template gallery, matched to your brand',
+      'Our Default design, matched to your brand colours and theme',
       'Your own domain',
       `${count(plan.staff_limit, 'staff logins')}`,
       'Abandoned carts with a one-tap WhatsApp message',
@@ -25,7 +25,7 @@ export function planLines(plan: PublicPlan): string[] {
   return [
     `Up to ${count(plan.product_limit, 'products')}, 3 photos each`,
     `Up to ${count(plan.monthly_order_limit, 'orders')} a month`,
-    '1 template, matched to your brand colours and theme',
+    'Our Default design, matched to your brand colours and theme',
     'Your store at yourbrand.ecommee.online',
     `${plan.staff_limit === 1 ? '1 staff login' : count(plan.staff_limit, 'staff logins')}`,
     'Online payments with your own Razorpay, and cash on delivery',
@@ -70,10 +70,18 @@ export const CUSTOM_FALLBACK: CustomStart = { monthly_price: 199900, setup_fee: 
 export const startingPayment = (plan: { setup_fee: number; monthly_price: number; yearly_price?: number }, yearly = false) =>
   plan.setup_fee + (yearly && plan.yearly_price ? plan.yearly_price : plan.monthly_price);
 
+/** Announced for Pro, not working yet. The API says which are still to come (siteOffers().soon). */
+export const SOON_LINE = 'Included in Pro at no extra cost when it launches.';
+const SOON: Record<string, { title: string; text: string }> = {
+  whatsapp_api: { title: 'WhatsApp messages', text: 'Order updates, cash on delivery confirmation, cart reminders and offers, sent to your shoppers for you.' },
+  assistant: { title: 'AI assistant', text: 'Ask about your sales, orders and stock in plain words.' },
+};
+export const soonItems = (keys: string[]) => keys.flatMap(key => (SOON[key] ? [{ key, ...SOON[key] }] : []));
+
 /** "Why choose Pro", from the plans document. */
 export const WHY_PRO = [
   { title: 'You win back lost sales', text: 'See who added a dress to the cart and left, and message them on WhatsApp in one tap.' },
-  { title: 'You look like a big brand', text: 'Your own domain, your own design from the gallery, and no Ecommee branding.' },
+  { title: 'You look like a big brand', text: 'Your own domain, connected free, and no Ecommee branding.' },
   { title: 'You keep your regulars', text: 'Customer accounts let repeat buyers sign in and find their orders.' },
   { title: 'Your team can help', text: '2 staff logins, so a second person can handle orders with their own login.' },
   { title: 'You never outgrow it', text: '1,000 products and 1,000 orders a month, so a big sale day never stops you.' },

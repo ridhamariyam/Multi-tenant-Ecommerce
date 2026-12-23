@@ -28,10 +28,11 @@ export default function TermsPage() {
       <ul>
         <li>Each plan has a one-time setup fee and a monthly or yearly price, shown on our <Link href="/pricing">pricing page</Link>. Prices are in Indian rupees.</li>
         <li>The setup fee is paid at sign-up, together with the first month (or year), and is not refundable.</li>
-        <li>If you use your own domain, you buy it in your own name and pay the domain company for it, including renewals.</li>
+        <li>If you use your own domain, you buy it in your own name and pay the domain company for it, including renewals. Connecting it is paid once on Basic and is free on Pro.</li>
+        <li>Extras and templates are optional. Extras are billed with your plan; a template is paid once.</li>
         <li>The first month (or year) is paid at sign-up, together with the setup fee. It starts on the day your store goes live, not on the day you pay. After that, plans are paid in advance, every month or every year.</li>
         <li>If a payment is missed, your store is paused until it is paid. Nothing is deleted while it is paused.</li>
-        <li>Ecommee takes no commission on your sales. Razorpay charges its own fees on online payments, and your own domain (Pro and Custom) has its own yearly cost, paid by you.</li>
+        <li>Ecommee takes no commission on your sales. Razorpay charges its own fees on online payments, and your own domain has its own yearly cost, paid by you.</li>
         <li>Custom projects: what you pay before work starts, and what is due before the project goes live, is agreed in a written scope.</li>
         <li><Unsure>We may change our prices with at least 30 days’ notice; the new price applies from your next payment after that.</Unsure></li>
         <li><Unsure>Prices are shown without GST. If GST applies, it is added to the invoice.</Unsure></li>
@@ -41,7 +42,7 @@ export default function TermsPage() {
       <ul>
         <li>Setup takes about 7 days on Basic and Pro from when we have everything we need from you (logo, photos, product details).</li>
         <li>Free revisions during setup: one round on Basic, two on Pro and Custom. Further changes are quoted before we make them and paid before work starts.</li>
-        <li>Each plan includes only the features listed for it. Anything outside the plan is a Custom project.</li>
+        <li>Each plan includes only the features listed for it. Extras can be added for the price shown. Anything else is a Custom project.</li>
       </ul>
 
       <h2>4. Your responsibilities</h2>

@@ -56,12 +56,21 @@ export interface AddOn {
   yearly?: number;
 }
 
+interface SiteOffers {
+  custom: CustomSize[];
+  addons: AddOn[];
+  /** Announced for Pro as "Launching soon": "whatsapp_api", "assistant". */
+  soon: string[];
+}
+const NONE: SiteOffers = { custom: [], addons: [], soon: [] };
+
 /** Custom sizes and add-ons, as far as they are on sale (empty when the API can't say). */
-export async function siteOffers(): Promise<{ custom: CustomSize[]; addons: AddOn[] }> {
+export async function siteOffers(): Promise<SiteOffers> {
   try {
-    return await apiRequest<{ custom: CustomSize[]; addons: AddOn[] }>('/plans/offers', { revalidate: 300, tags: ['plans'] });
+    const got = await apiRequest<Partial<SiteOffers>>('/plans/offers', { revalidate: 300, tags: ['plans'] });
+    return { ...NONE, ...got };
   } catch {
-    return { custom: [], addons: [] };
+    return NONE;
   }
 }
 

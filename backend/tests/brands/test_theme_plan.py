@@ -16,6 +16,14 @@ STORE = "/api/v1/brand/store"
 RESOLVE = "/api/v1/storefront/resolve"
 
 
+@pytest.fixture(autouse=True)
+def levels_not_sold(monkeypatch):
+    """These check the plan's rule on its own; a design's paid level is checked in test_launch.py."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "feature_paid_extras", False)
+
+
 def _refused(response) -> None:
     assert response.status_code == 403, response.text
     error = response.json()["error"]

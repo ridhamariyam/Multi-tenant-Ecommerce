@@ -132,6 +132,16 @@ def flag_required(flag: PlatformFlag):
     return Depends(gate)
 
 
+# Announced as "Launching soon", included in Pro: feature -> its label setting.
+ANNOUNCED = {PlatformFlag.WHATSAPP_API: "launching_soon_whatsapp", PlatformFlag.ASSISTANT: "launching_soon_assistant"}
+
+
+def launching_soon() -> dict[str, bool]:
+    """Which labels to show: the setting is on and the feature itself is still off. A label never opens anything."""
+    settings = get_settings()
+    return {f"{flag.value}_soon": bool(getattr(settings, name)) and not enabled(flag) for flag, name in ANNOUNCED.items()}
+
+
 # ------------------------------------------------------------------ API
 
 from fastapi import APIRouter  # noqa: E402
@@ -144,4 +154,4 @@ router = APIRouter(tags=["Platform"])
 @router.get("/platform/flags", response_model=ApiResponse[dict[str, bool]], summary="Which parked platform features are on")
 async def get_flags() -> ApiResponse[dict[str, bool]]:
     """Public and tenant-free: the console hides parked features with it. Not a secret."""
-    return ok(all_flags(), message="Platform flags")
+    return ok({**all_flags(), **launching_soon()}, message="Platform flags")

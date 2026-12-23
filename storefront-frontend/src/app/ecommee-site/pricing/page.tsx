@@ -6,7 +6,7 @@ import { siteLinks } from '@/components/ecommee/site/data';
 import { PRICING_FAQ } from '@/components/ecommee/site/faqs';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { Faq, faqJsonLd, FinalCta, PageHead } from '@/components/ecommee/site/Parts';
-import { AddOns, CustomSizes, PlanCards, softwareJsonLd } from '@/components/ecommee/site/Plans';
+import { AddOns, CustomSizes, LaunchingSoon, PlanCards, softwareJsonLd } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
 import { customPlan, listPlans, siteOffers } from '@/lib/api/plans';
 import { JsonLd } from '@/lib/seo';
@@ -22,7 +22,7 @@ export async function generateMetadata() {
 }
 
 export default async function PricingPage() {
-  const [{ demoUrl, signupUrl }, plans, custom, { addons }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
+  const [{ demoUrl, signupUrl }, plans, custom, { addons, soon }] = await Promise.all([siteLinks(), listPlans(), customPlan(), siteOffers()]);
   const small = smallestCustom(custom);
   const basic = plans.find(p => p.code === 'BASIC');
   const pro = plans.find(p => p.code === 'PRO');
@@ -41,12 +41,13 @@ export default async function PricingPage() {
           <h2 id="plans-title" className={s.srOnly}>
             Plans and prices
           </h2>
-          <PlanCards plans={plans} signupUrl={signupUrl} custom={custom} />
+          <PlanCards plans={plans} signupUrl={signupUrl} custom={custom} soon={soon} />
         </div>
       </section>
 
       <AddOns items={addons} />
       <CustomSizes sizes={custom.sizes ?? []} />
+      <LaunchingSoon keys={soon} />
 
       <section className={`${s.section} ${s.sectionMist}`} aria-labelledby="setup">
         <div className={s.shell}>

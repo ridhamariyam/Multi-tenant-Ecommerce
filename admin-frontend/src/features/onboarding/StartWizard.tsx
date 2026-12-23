@@ -1,3 +1,4 @@
+import LaunchingSoon from "../billing/LaunchingSoon";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -512,6 +513,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
         </fieldset>
       )}
       {errors.plan && <p className="field-error" role="alert">{errors.plan}</p>}
+      {plan === "PRO" && <LaunchingSoon />}
       <fieldset className="onboarding-choices">
         <legend className="field-label">Billing</legend>
         <label><input type="radio" name="period" checked={period === "monthly"} onChange={() => setPeriod("monthly")} /> Monthly</label>

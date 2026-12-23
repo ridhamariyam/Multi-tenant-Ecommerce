@@ -51,7 +51,7 @@ async def test_levels_and_prices(platform, admin):
     assert rows == {"level:classic": 50000, "level:premium": 70000, "level:pro": 100000, "domain:BASIC": 49900, "domain:PRO": 0,
                     "extra:monthly": 24900, "extra:yearly": 249900, "whatsapp:offer": 120, "whatsapp:order": 20}
     levels = (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]["levels"]
-    assert [(x["name"], x["amount"]) for x in levels] == [("Default", 0), ("Classic", 50000), ("Premium", 70000), ("Pro design", 100000)]
+    assert [(x["name"], x["amount"]) for x in levels] == [("Default", 0), ("Classic", 50000), ("Premium", 70000), ("Pro template", 100000)]
     r = await platform.put(f"{ADMIN}/prices/level:premium", json={"amount": 80000}, headers=admin)
     assert r.json()["data"]["amount"] == 80000
     levels = (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]["levels"]
@@ -297,4 +297,4 @@ async def test_the_website_shows_only_what_is_on_sale(platform, admin, monkeypat
     assert (await platform.get("/api/v1/plans/offers")).json()["data"]["custom"][0]["build"] == 450000
     monkeypatch.setattr(get_settings(), "feature_custom_prices", False)
     monkeypatch.setattr(get_settings(), "feature_paid_extras", False)
-    assert (await platform.get("/api/v1/plans/offers")).json()["data"] == {"custom": [], "addons": []}
+    assert (await platform.get("/api/v1/plans/offers")).json()["data"] == {"custom": [], "addons": [], "soon": []}

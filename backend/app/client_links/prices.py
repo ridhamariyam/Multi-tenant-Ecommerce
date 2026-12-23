@@ -19,8 +19,16 @@ LEVELS = {
     "default": ("Default", "Our standard design in your logo and colours."),
     "classic": ("Classic", "A different layout from our collection, set up for your shop."),
     "premium": ("Premium", "A richer layout with more sections, banners and photos."),
-    "pro": ("Pro design", "Our most detailed designs, with moving parts."),
+    "pro": ("Pro template", "Our most detailed designs, with moving parts."),
 }
+# Which designs belong to which level (only the team and the store's own template list see design names).
+DESIGNS = {"default": ("classic",), "classic": ("pulse", "gallery", "rive"), "premium": ("sol", "loom"), "pro": ("swell",)}
+
+
+def level_of(template: str) -> str:
+    return next(level for level, designs in DESIGNS.items() if template in designs)
+
+
 # First prices (paise); the team changes them in Super admin.
 FIRST_PRICES = {
     "level:classic": 50000, "level:premium": 70000, "level:pro": 100000,
@@ -46,7 +54,7 @@ CUSTOM_PARTS = {
 def item_name(key: str) -> str:
     kind, _, name = key.partition(":")
     if kind == "level":
-        return f"{LEVELS[name][0]} template" if name != "pro" else "Pro design template"
+        return f"{LEVELS[name][0]} template" if name != "pro" else LEVELS[name][0]
     if kind == "custom":
         size, _, part = name.partition("_")
         return f"Custom, {size}: {CUSTOM_PARTS[part]}"
@@ -102,10 +110,10 @@ async def levels(session: AsyncSession) -> list[tuple[str, int]]:
 
 async def on_the_site(session: AsyncSession) -> dict:
     """What the website may show: each part only once its switch is on, so nothing is advertised before it can be bought."""
-    from app.core.flags import PlatformFlag, enabled
+    from app.core.flags import PlatformFlag, enabled, launching_soon
 
     rows = {key: row.amount for key, row in (await items(session)).items()}
-    out: dict = {"custom": [], "addons": []}
+    out: dict = {"custom": [], "addons": [], "soon": [key.removesuffix("_soon") for key, shown in launching_soon().items() if shown]}
     if enabled(PlatformFlag.CUSTOM_PRICES):
         out["custom"] = [
             {"key": size, "name": size.title(), "starts_from": size == "large", **{part: rows[f"custom:{size}_{part}"] for part in CUSTOM_PARTS}}

@@ -31,14 +31,14 @@ const TEMPLATES = [
   {
     key: 'classic',
     name: 'Default',
-    text: 'Full-width banner, category cards and product carousels, matched to your brand colours. The Basic plan’s template.',
-    plan: 'Basic',
+    text: 'Full-width banner, category cards and product carousels, matched to your brand colours. Free on every plan.',
+    plan: 'Free',
   },
   {
     key: 'pulse',
     name: 'Pulse',
     text: 'Bold and product-led: a short banner, category chips and product rails first, in white, ink and electric blue.',
-    plan: 'Pro: template gallery',
+    plan: 'Classic template',
   },
 ];
 
@@ -129,8 +129,8 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <p className={styles.sectionLead}>
             {othersOnSale ? (
               <>
-                Basic stores use the Default design, matched to your brand. Pro stores choose from the template gallery, and we
-                adapt it to your brand.
+                The Default design is free on every plan, matched to your brand. Classic, Premium and Pro templates are paid once,
+                on any plan.
               </>
             ) : (
               'Every store uses the Default design, in your own colours.'

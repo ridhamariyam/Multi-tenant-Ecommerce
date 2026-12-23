@@ -5,12 +5,14 @@ import { Icon, type IconName } from '@/components/ecommee/site/icons';
 import { pageMeta } from '@/components/ecommee/site/meta';
 import { DashboardSketch, PayOptions, WhatsAppOrder } from '@/components/ecommee/site/Illustrations';
 import { FinalCta, PageHead, Phone } from '@/components/ecommee/site/Parts';
+import { LaunchingSoon } from '@/components/ecommee/site/Plans';
 import s from '@/components/ecommee/site/site.module.css';
+import { siteOffers } from '@/lib/api/plans';
 
 export const metadata = pageMeta({
   title: 'Store features: UPI, cards, COD | Ecommee',
   description:
-    'An online store for your clothing shop: UPI, cards, cash on delivery and an order dashboard, plus Pro tools for Instagram and Google.',
+    'An online store for your clothing shop: UPI, cards, cash on delivery and an order dashboard, plus Pro tools to win back and keep customers.',
   path: '/features',
   card: 'features',
 });
@@ -26,7 +28,7 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
       { icon: 'store', title: 'Your own store, matched to your brand', text: 'Built on our template with your logo, colours, banners and sections. Your product photos cleaned up during setup where they need it.', plans: 'Every plan' },
       { icon: 'phone', title: 'Made for phones', text: 'Fast and easy to use on the phones your customers already shop on.', plans: 'Every plan' },
       { icon: 'bag', title: 'Guest checkout', text: 'Customers buy without creating an account or remembering a password.', plans: 'Every plan' },
-      { icon: 'globe', title: 'Your web address', text: 'yourbrand.ecommee.online on Basic, with a small “Powered by Ecommee” in the footer. Your own domain on Pro and Custom, with no Ecommee branding.', plans: 'Every plan' },
+      { icon: 'globe', title: 'Your web address', text: 'yourbrand.ecommee.online on Basic, with a small “Powered by Ecommee” in the footer. Your own domain on every plan: ₹499 once to connect it on Basic, free on Pro. You buy and renew the domain yourself.', plans: 'Every plan' },
     ],
   },
   {
@@ -59,13 +61,13 @@ const GROUPS: { id: string; title: string; lead: string; rows: Row[] }[] = [
     rows: [
       { icon: 'bag', title: 'Abandoned carts', text: 'A list of customers who left items in their cart, with a one-tap WhatsApp button to follow up yourself.', plans: 'Pro and Custom' },
       { icon: 'users', title: 'Customer accounts', text: 'Repeat buyers sign in with Google or email and find their orders.', plans: 'Pro and Custom' },
-      { icon: 'store', title: 'Template gallery and 2 staff logins', text: 'Choose your design from the gallery, adapted to your brand, and give a second person access.', plans: 'Pro and Custom' },
+      { icon: 'users', title: '2 staff logins', text: 'Give a second person their own login, with the permissions you choose.', plans: 'Pro and Custom' },
     ],
   },
 ];
 
 export default async function FeaturesPage() {
-  const { demoUrl } = await siteLinks();
+  const [{ demoUrl }, { soon }] = await Promise.all([siteLinks(), siteOffers()]);
   return (
     <>
       <PageHead
@@ -119,6 +121,8 @@ export default async function FeaturesPage() {
           </div>
         </section>
       ))}
+
+      <LaunchingSoon keys={soon} />
 
       <section className={s.section} aria-labelledby="compare">
         <div className={s.shell}>

@@ -21,7 +21,7 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'How much does it cost to move from Basic to Pro?',
-    a: 'You pay the Pro plan. There is no setup charge for moving. Message us on WhatsApp and we move you over.',
+    a: 'Only the Pro plan. There is no setup fee for moving, and the days you haven’t used on Basic are taken off your first Pro payment. Open Plan & billing in your dashboard to move.',
   },
   {
     q: 'Are there any other costs?',

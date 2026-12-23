@@ -14,6 +14,7 @@ import { payOrder } from "./razorpayCheckout";
 import { isBasic } from "./basic";
 import BasicBilling from "./BasicBilling";
 import Addons from "./Addons";
+import LaunchingSoon from "./LaunchingSoon";
 import { usePlanCheckout } from "./usePlanCheckout";
 import { usePlanState } from "./PlanGate";
 import { useFlag } from "../../flags/FlagsContext";
@@ -165,6 +166,7 @@ function BillingView({ initial }: { initial: Billing }) {
         )}
       </section>
 
+      {current?.code !== "BASIC" && <LaunchingSoon />}
       <Addons data={data} onChange={update} />
 
       {!closed && data.packs && <MeteredUsage data={data} busy={action.busy || !data.online_billing} onBuy={buyPack} />}

@@ -22,6 +22,14 @@ STORE = "/api/v1/brand/store"
 RESOLVE = "/api/v1/storefront/resolve"
 
 
+@pytest.fixture(autouse=True)
+def levels_not_sold(monkeypatch):
+    """These check the plan's rule on its own; a design's paid level is checked in test_launch.py."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "feature_paid_extras", False)
+
+
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def editor_a(make_merchant, make_brand):

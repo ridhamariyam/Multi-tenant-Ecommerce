@@ -174,7 +174,7 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
               {!templates.some((t) => t.key === form.theme) && <option value={form.theme}>{form.theme}</option>}
               {templates.map((t) => (
                 <option key={t.key} value={t.key} disabled={!t.available}>
-                  {t.name}{t.description ? ` — ${t.description}` : ""}{t.available ? "" : " (not in your plan)"}
+                  {t.name}{t.level && t.level !== t.name ? ` (${t.level})` : ""}{t.description ? ` — ${t.description}` : ""}{t.available ? "" : allTemplates ? " (add it under Plan & billing)" : " (not in your plan)"}
                 </option>
               ))}
             </select>

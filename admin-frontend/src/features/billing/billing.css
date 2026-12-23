@@ -62,3 +62,10 @@
 .billing-change dd { margin: 0; white-space: nowrap; }
 .billing-change-total { font-weight: 600; border-top: 1px solid var(--line, #e5e5e5); padding-top: 8px; }
 .own-domains { margin: 0; padding-left: 18px; }
+
+.launching-soon { border: 1px solid #e3d3a0; background: #fdf9ec; border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
+.launching-soon h2, .launching-soon h3, .launching-soon h4 { margin: 0 0 8px; font-size: 16px; }
+.launching-soon ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.launching-soon li span { display: block; }
+.launching-soon p { margin: 0; }
+.nav-soon { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f0dfa8; color: #1b1f4b; }

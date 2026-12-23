@@ -17,7 +17,7 @@ from app.charges.models import ChargeOrder
 from app.charges.service import DOMAIN, Handler, addons, give, start
 from app.client_links import prices
 from app.core import flags
-from app.core.exceptions import ConflictError, ValidationError
+from app.core.exceptions import ConflictError, PermissionDeniedError, ValidationError
 from app.subscriptions.constants import Feature
 
 DOMAIN_NOTE = "You buy the domain in your own name and pay the domain company for it, including every renewal."
@@ -26,6 +26,24 @@ DOMAIN_NOTE = "You buy the domain in your own name and pay the domain company fo
 async def _level(session: AsyncSession, tenant_id: uuid.UUID) -> str:
     row = (await addons(session, tenant_id)).get("template")
     return row.detail if row is not None and row.detail in prices.LEVELS else prices.DEFAULT
+
+
+async def may_use(session: AsyncSession, tenant_id: uuid.UUID, template: str) -> bool:
+    """Whether the store has paid for this design's level (or a higher one). Everything is open while levels aren't sold."""
+    from app.subscriptions.models import BrandSubscription
+
+    if not flags.enabled(flags.PlatformFlag.PAID_EXTRAS):
+        return True
+    if await session.scalar(select(BrandSubscription.billing_exempt).where(BrandSubscription.tenant_id == tenant_id)):
+        return True  # the platform's demo store
+    order = list(prices.LEVELS)
+    return order.index(prices.level_of(template)) <= order.index(await _level(session, tenant_id))
+
+
+async def require_level(session: AsyncSession, tenant_id: uuid.UUID, template: str) -> None:
+    if not await may_use(session, tenant_id, template):
+        name = prices.item_name(f"level:{prices.level_of(template)}")
+        raise PermissionDeniedError(f"This design needs the {name}, paid once. You can add it under Plan & billing.")
 
 
 async def offers(session: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any] | None:

@@ -1,7 +1,7 @@
 import type { AddOn, CustomSize, CustomStart, PublicPlan } from '@/lib/api/plans';
 
 import { rupees } from '../contact';
-import { CUSTOM_FALLBACK, smallestCustom, startingPayment } from '../plans';
+import { CUSTOM_FALLBACK, smallestCustom, SOON_LINE, soonItems, startingPayment } from '../plans';
 import Pricing from '../Pricing';
 import { SITE_URL } from './site';
 import s from './site.module.css';
@@ -32,7 +32,7 @@ export function PlanTeaser({ plans, custom = CUSTOM_FALLBACK }: Readonly<{ plans
             {rupees(pro.monthly_price)}
             <small> a month</small>
           </p>
-          <p>Everything in Basic, plus your own domain, the template gallery, abandoned carts and customer accounts. {rupees(pro.setup_fee)} one-time setup, {rupees(startingPayment(pro))} to start.</p>
+          <p>Everything in Basic, plus your own domain, 2 staff logins, abandoned carts and customer accounts. {rupees(pro.setup_fee)} one-time setup, {rupees(startingPayment(pro))} to start.</p>
         </li>
       )}
       <li className={s.teaserCard}>
@@ -120,7 +120,7 @@ export function AddOns({ items }: Readonly<{ items: AddOn[] }>) {
         <ul className={s.grid3} role="list" style={{ listStyle: 'none', padding: 0 }}>
           {items.map(item => (
             <li key={item.key} className={s.card}>
-              <h3>{item.key === 'domain' || item.key === 'extra' ? item.name : `${item.name.replace(/ design$/, '')} design`}</h3>
+              <h3>{item.key === 'domain' || item.key === 'extra' || item.key === 'pro' ? item.name : `${item.name} template`}</h3>
               <p>
                 <strong>
                   {item.once !== undefined ? `${rupees(item.once)} once` : `${rupees(item.monthly ?? 0)} a month or ${rupees(item.yearly ?? 0)} a year`}
@@ -135,10 +135,36 @@ export function AddOns({ items }: Readonly<{ items: AddOn[] }>) {
   );
 }
 
+/** What Pro gets soon. Nothing once it is on, or its label is switched off. */
+export function LaunchingSoon({ keys }: Readonly<{ keys: string[] }>) {
+  const items = soonItems(keys);
+  if (!items.length) return null;
+  return (
+    <section className={s.section} aria-labelledby="launching-soon">
+      <div className={s.shell}>
+        <div className={s.sectionHead}>
+          <h2 id="launching-soon" className={s.h2}>
+            Launching soon
+          </h2>
+          <p className={s.lead}>{SOON_LINE}</p>
+        </div>
+        <ul className={s.grid2} role="list" style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 20 }}>
+          {items.map(item => (
+            <li key={item.key} className={s.card}>
+              <h3>{item.title}</h3>
+              <p>{item.text}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 /** The plan cards with the monthly/yearly switch: the shared Pricing component in the website's look. */
-export function PlanCards({ plans, signupUrl, custom }: Readonly<{ plans: PublicPlan[]; signupUrl: string; custom?: CustomStart }>) {
+export function PlanCards({ plans, signupUrl, custom, soon }: Readonly<{ plans: PublicPlan[]; signupUrl: string; custom?: CustomStart; soon?: string[] }>) {
   const look = { ...s, cta: s.planCta, ghostDark: s.ghostDark } as Record<string, string>;
-  return <Pricing plans={plans} signupUrl={signupUrl} custom={custom} styles={look} />;
+  return <Pricing plans={plans} signupUrl={signupUrl} custom={custom} soon={soon} styles={look} />;
 }
 
 /** SoftwareApplication with Basic and Pro as offers in INR (monthly price). */

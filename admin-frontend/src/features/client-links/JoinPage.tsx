@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { askForNewLink, linkPicture, openLink, payLink, saveDetails, sendPasswordAgain } from "../../api/clientLinks";
 import type { ClientView, SaveInput } from "../../api/clientLinks";
 import { payOrder } from "../billing/razorpayCheckout";
+import LaunchingSoon from "../billing/LaunchingSoon";
 import AuthShell, { SITE_URL } from "../ecommee-auth/AuthShell";
 import { DeliveryStep, Field, LookStep, ProductsStep, Step, UploadContext, useRunner } from "../onboarding/StartWizard";
 import "../onboarding/onboarding.css";
@@ -189,6 +190,7 @@ function Review({ view, token, onBack, onFix, onPaid }: { view: ClientView; toke
       <section className="cl-review">
         <h2>{quote.plan_name}, paid {quote.billing_period}</h2>
         <ul className="cl-included">{view.included.map((line) => <li key={line}>{line}</li>)}</ul>
+        {quote.plan_code === "PRO" && <LaunchingSoon />}
         {view.not_included && <p><strong>Not included:</strong> {view.not_included}</p>}
         {view.build_days && <p>Your store is ready in <strong>{view.build_days} days</strong> from today&apos;s payment. If your answer to the preview takes longer than a day, the date moves by the same number of days.</p>}
       </section>
