@@ -143,7 +143,7 @@ export interface Billing {
   tax_percent: string;
   packs: Pack[];
   next_payment?: NextPayment | null;
-  /** The first charge of moving up to Pro: plan, tax and the setup-fee difference. */
+  /** The first charge of moving up to Pro: plan and tax, no setup fee. */
   upgrade?: NextPayment | null;
   /** Off: Basic merchants ask the team on WhatsApp to move to Pro. */
   self_upgrade?: boolean;

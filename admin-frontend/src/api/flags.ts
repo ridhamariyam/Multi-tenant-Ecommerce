@@ -21,6 +21,8 @@ export interface PlatformFlags {
   paid_extras?: boolean;
   /** Create a client and send them a private link. */
   client_links?: boolean;
+  /** Expiry dates and reminders for own domains. */
+  domain_reminders?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

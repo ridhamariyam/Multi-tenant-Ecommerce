@@ -67,6 +67,25 @@ describe("creating a client link", () => {
     });
   });
 
+  it("offers the plan's extras, one only on Basic, and clears them when the plan changes", async () => {
+    const X = (key: string, name: string, most = 1) => ({ key, name, description: "", most });
+    const { calls } = mockFetch(
+      route("GET", A, () => ok([])), route("GET", R, () => ok([])),
+      route("GET", `${A}/options`, () => ok({ ...LEVELS, extra_price: { monthly: 24900, yearly: 249900 }, extras: { BASIC: [X("customer_accounts", "Customer accounts"), X("staff_login", "Extra staff login")], PRO: [X("staff_login", "Extra staff login", 20)] } })),
+      route("POST", `${A}/quote`, () => ok(QUOTE)),
+    );
+    render(<ClientLinks api={adminLinks} people={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "+ New client" }));
+    await userEvent.click(await screen.findByLabelText(/Customer accounts/));
+    await userEvent.click(screen.getByLabelText(/Extra staff login/));
+    expect(screen.getByLabelText(/Customer accounts/)).not.toBeChecked();
+    const last = () => body(calls.filter((c) => c.url.pathname.endsWith("/quote")).at(-1)!.init).extras;
+    await waitFor(() => expect(last()).toEqual({ staff_login: 1 }));
+    await userEvent.selectOptions(screen.getByLabelText("Plan"), "PRO");
+    await waitFor(() => expect(last()).toEqual({}));
+    expect(screen.getByLabelText("How many: Extra staff login")).toHaveValue(0);
+  });
+
   it("warns about a client who already has a store, then lets me go on", async () => {
     const warning = "This phone number already has a store: Old Store.";
     const { calls } = mockFetch(

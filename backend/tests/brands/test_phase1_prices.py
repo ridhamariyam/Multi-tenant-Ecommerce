@@ -17,6 +17,7 @@ from app.notifications.models import OutboxEmail
 from app.stores.models import Store
 from app.subscriptions.constants import PLAN_SETUP_DAYS
 from app.subscriptions.models import BrandSubscription, PlanPayment, SubscriptionPlan
+from app.subscriptions.payments import quote
 from app.subscriptions.service import ensure_default_plans, lapsed
 from tests.brands.test_launch_readiness import BILLING, FEE, _pay, _signed, rzp  # noqa: F401
 from tests.brands.test_phase1_fixes import ADMIN, RESOLVE, _one
@@ -106,6 +107,23 @@ async def test_moving_from_basic_to_pro_has_no_setup_charge(platform, session, m
     upgrade = (await platform.get(BILLING, headers=brand.headers)).json()["data"]["upgrade"]
 
     assert (upgrade["setup_fee"], upgrade["total"]) == (0, 149900)
+
+
+async def test_raising_pros_setup_fee_never_charges_a_basic_store_the_difference(platform, session, make_merchant, make_brand):
+    brand = await make_brand(await make_merchant("raised@p1b.example.com"), "Raised Co", plan="BASIC")
+    sub = await _one(session, BrandSubscription, brand)
+    sub.setup_fee_paid_at = datetime.now(UTC)
+    pro = await session.scalar(select(SubscriptionPlan).where(SubscriptionPlan.code == "PRO"))
+    pro.setup_fee = 150000
+    await session.commit()
+
+    moving = await quote(session, brand.id, "PRO", "monthly")
+    sub.plan_id = pro.id
+    await session.commit()
+    renewing = await quote(session, brand.id, "PRO", "monthly")
+
+    assert (moving.setup_fee, moving.total) == (0, 149900)
+    assert (renewing.setup_fee, renewing.total) == (0, 149900)
 
 
 # ------------------------------------------------------------ no free trial

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.charges.models import ChargeOrder
-from app.charges.service import DOMAIN, TEMPLATE, Handler, addons, give, start
+from app.charges.service import DOMAIN, Handler, addons, give, start
 from app.client_links import prices
 from app.core import flags
 from app.core.exceptions import ConflictError, ValidationError

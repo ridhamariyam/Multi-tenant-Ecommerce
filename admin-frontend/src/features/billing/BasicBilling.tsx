@@ -237,7 +237,7 @@ function UpgradeConfirm({ upgrade, price, yearly, busy, onConfirm, onCancel }: {
         <dd>{rupees(plan)}/{yearly ? "year" : "month"}</dd>
         {setup > 0 && (
           <>
-            <dt>Setup fee difference: Pro minus what you already paid (non-refundable)</dt>
+            <dt>One-time setup (non-refundable)</dt>
             <dd>{rupees(setup)}</dd>
           </>
         )}

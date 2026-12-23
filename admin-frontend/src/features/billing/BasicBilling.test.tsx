@@ -114,22 +114,24 @@ describe("Plan & billing on Basic", () => {
     expect(JSON.parse(String(post.init.body))).toEqual({ plan_code: "BASIC", billing_period: "yearly" });
   });
 
-  it("offers Pro in one line when Pro is on sale online", () => {
+  it("offers a running store the move to Pro, with its unused days taken off", () => {
     show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2027-01-01T00:00:00Z", setupPaid: true }, true,
-      { self_upgrade: true, plans: [{ code: "BASIC", name: "Basic", monthly_price: 79900, is_public: true }, { code: "PRO", name: "Pro", monthly_price: 169900, is_public: true }] }));
-    expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
+      { self_upgrade: true, plans: [{ code: "BASIC", name: "Basic", monthly_price: 79900, is_public: true }, { code: "PRO", name: "Pro", monthly_price: 169900, yearly_price: 1869900, is_public: true }] }));
+    expect(screen.getByRole("button", { name: "Monthly, ₹1,699" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yearly, ₹18,699" })).toBeInTheDocument();
+    // Not the older button too: it would charge the full price.
+    expect(screen.queryByRole("button", { name: /Upgrade to Pro/ })).not.toBeInTheDocument();
   });
 
-  it("shows the Pro upgrade charge, with the setup-fee difference, before the merchant confirms", async () => {
+  it("shows a store whose plan has run out what Pro costs, with no setup fee, before it confirms", async () => {
     const { calls } = mockFetch(route("POST", "/brand/billing/checkout", () => ({ status: 503, body: { success: false, error: { code: "X", message: "stop here" } } })));
-    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "ACTIVE", end: "2099-01-01T00:00:00Z", setupPaid: true }, true,
+    show(billing({ code: "BASIC", name: "Basic", monthly_price: 69900, yearly_price: 699000, setup_fee: 50000, is_public: true }, { status: "PAST_DUE", end: "2020-01-01T00:00:00Z", setupPaid: true }, true,
       { self_upgrade: true, plans: [{ code: "PRO", name: "Pro", monthly_price: 149900, is_public: true }],
-        upgrade: { plan_code: "PRO", billing_period: "monthly", subscription_amount: 149900, setup_fee: 100000, tax: 0, total: 249900, due_at: null } } as Extra));
+        upgrade: { plan_code: "PRO", billing_period: "monthly", subscription_amount: 149900, setup_fee: 0, tax: 0, total: 149900, due_at: null } } as Extra));
     await userEvent.click(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,499/month" }));
     expect(calls.some((c) => c.url.pathname === "/api/v1/brand/billing/checkout")).toBe(false);
-    expect(screen.getByText(/Setup fee difference/)).toBeInTheDocument();
-    expect(screen.getByText("₹1,000")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Confirm and pay ₹2,499" }));
+    expect(screen.queryByText(/setup/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm and pay ₹1,499" }));
     expect(calls.some((c) => c.url.pathname === "/api/v1/brand/billing/checkout")).toBe(true);
   });
 
@@ -150,10 +152,10 @@ describe("Plan & billing on Basic", () => {
 
   it("keeps a paid month closed for payment until its due date, but still offers Pro", () => {
     show(billing({ code: "BASIC", name: "Basic", monthly_price: 79900, yearly_price: 878900, setup_fee: 0, is_public: true }, { status: "ACTIVE", end: "2099-01-19T10:35:30Z", setupPaid: true }, true,
-      { self_upgrade: true, plans: [{ code: "PRO", name: "Pro", monthly_price: 169900, is_public: true }] }));
+      { self_upgrade: true, plans: [{ code: "PRO", name: "Pro", monthly_price: 169900, yearly_price: 1869900, is_public: true }] }));
     expect(screen.queryByRole("button", { name: /^Pay/ })).not.toBeInTheDocument();
     expect(screen.getByText("Next payment opens on 19 Jan 2099")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Upgrade to Pro · ₹1,699/month" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Monthly, ₹1,699" })).toBeInTheDocument();
   });
 
   it("opens the payment on the due date", () => {

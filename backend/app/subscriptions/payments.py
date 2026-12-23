@@ -115,7 +115,7 @@ async def plan_price(session: AsyncSession, tenant_id: uuid.UUID, plan: Subscrip
 async def setup_paid(session: AsyncSession, tenant_id: uuid.UUID, sub: BrandSubscription) -> int:
     """What the brand has paid toward setup fees (before tax).
 
-    Moving up a plan charges only the difference (none from Basic to Pro: both are Rs 500).
+    Only a Custom build price is charged as a difference (quote): Basic and Pro never ask for a second setup fee.
     A fee paid before the ledger kept it counts as the current plan's fee.
     """
     paid = await session.scalar(
@@ -136,7 +136,12 @@ async def quote(session: AsyncSession, tenant_id: uuid.UUID, plan_code: str, bil
     plan = await plan_by_code(session, plan_code)
     price, setup = await plan_price(session, tenant_id, plan, billing_period)
     sub = await session.scalar(select(BrandSubscription).where(BrandSubscription.tenant_id == tenant_id))
-    setup_due = max(0, setup - await setup_paid(session, tenant_id, sub)) if sub and sub.setup_fee_paid_at else setup
+    if sub is None or sub.setup_fee_paid_at is None:
+        setup_due = setup
+    elif plan.code in ("BASIC", "PRO"):
+        setup_due = 0  # paid once: moving from Basic to Pro has no setup fee, whatever either plan's fee is now
+    else:
+        setup_due = max(0, setup - await setup_paid(session, tenant_id, sub))
     percent = (await entitlements.platform_settings(session)).plan_tax_percent
     current = await session.get(SubscriptionPlan, sub.plan_id) if sub else None
     wanted = await extras.next_period(session, tenant_id, from_plan=current.code if current else None, plan_code=plan.code)

@@ -24,7 +24,12 @@ from tests.brands.test_billing import BILLING, RESOLVE, at
 from tests.brands.test_client_join import _filled, _paid, _post, _store
 from tests.brands.test_client_links import ADMIN, _create, admin  # noqa: F401  (a fixture)
 from tests.brands.test_plan_changes import _store as _live
-from tests.brands.test_setup_fee_online import _pay, _signed, _webhook, razorpay  # noqa: F401  (a fixture)
+from tests.brands.test_setup_fee_online import (  # noqa: F401  (a fixture)
+    _pay,
+    _signed,
+    _webhook,
+    razorpay,
+)
 
 CHARGES = "/api/v1/brand/charges"
 PLATFORM = "/api/v1/platform/admin"

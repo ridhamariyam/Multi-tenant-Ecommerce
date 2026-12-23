@@ -271,7 +271,7 @@ async def start_checkout(
             raise ValidationError("Choose Move to Pro in Plan & billing: your unused days are taken off.")
         if to_pro and not get_settings().merchant_self_upgrade:
             # A Basic store (paid, on trial or after its review) moves to Pro through the
-            # team for now (days already paid and the setup-fee difference are worked out by hand).
+            # team for now (days already paid are worked out by hand).
             raise ValidationError("To move to Pro, message us on WhatsApp and we'll switch your plan.")
 
     from app.onboarding.rules import under_review

@@ -236,7 +236,7 @@ class BillingRead(BaseModel):
     next_payment: NextPaymentRead | None
     # Before the first payment: the client's chosen plan (next_payment is for it). None once paid.
     plan_choice: PlanChoiceRead | None = None
-    # The first charge of moving up to Pro (the plan, tax and any setup-fee difference), shown before confirming.
+    # The first charge of moving up to Pro (the plan and tax; no setup fee), shown before confirming.
     upgrade: NextPaymentRead | None = None
     # A template level or an own domain, bought once (app.charges.purchases). None while switched off.
     once: dict[str, Any] | None = None
