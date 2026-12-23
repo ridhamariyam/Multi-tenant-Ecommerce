@@ -303,3 +303,15 @@ async def test_ensure_bucket_is_idempotent(s3):
 
     assert any("created" in step for step in first)
     assert not any("created" in step for step in second)
+
+
+@needs_s3
+async def test_emptying_one_stores_folder_leaves_the_others(bucket):
+    gone, kept = uuid.uuid4(), uuid.uuid4()
+    for n in range(3):
+        await bucket.save(b"x", key=f"{gone}/{n}.png", content_type="image/png")
+    await bucket.save(b"x", key=f"{kept}/0.png", content_type="image/png")
+    await bucket.delete_prefix(f"{gone}/")
+    assert [await bucket.read(f"{gone}/{n}.png", max_bytes=5) for n in range(3)] == [None] * 3
+    assert await bucket.read(f"{kept}/0.png", max_bytes=5) is not None
+    await bucket.delete_prefix(f"{gone}/")  # nothing left: no error

@@ -134,6 +134,7 @@ async def notices(session: AsyncSession, tenant_id: uuid.UUID) -> list[dict[str,
 async def sweep(session: AsyncSession, now: datetime | None = None) -> dict[str, int]:
     """Weekly dates, reminders to owners and the team's inbox item. Safe to repeat. Commits."""
     from app.subscriptions.models import BrandSubscription
+    from app.tenants.models import Tenant
 
     now = now or datetime.now(timezone.utc)
     out = {"checked": 0, "reminded": 0, "failed": 0}
@@ -142,7 +143,8 @@ async def sweep(session: AsyncSession, now: datetime | None = None) -> dict[str,
     ids = (await session.scalars(
         select(TenantDomain.id)
         .join(BrandSubscription, BrandSubscription.tenant_id == TenantDomain.tenant_id)
-        .where(TenantDomain.verified_at.is_not(None), BrandSubscription.billing_exempt.is_(False))
+        .join(Tenant, Tenant.id == TenantDomain.tenant_id)
+        .where(TenantDomain.verified_at.is_not(None), BrandSubscription.billing_exempt.is_(False), Tenant.closed_at.is_(None))
     )).all()  # fmt: skip
     for domain_id in ids:
         try:

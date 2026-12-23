@@ -205,3 +205,6 @@ fieldset.sa-person-fields legend { font-size: 14px; font-weight: 600; padding: 0
 @media (max-width: 560px) {
   .sa-person .sa-row .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }
 }
+
+.sa-delete { display: grid; gap: 10px; margin-top: 16px; }
+.sa-delete h2, .sa-delete p { margin: 0; }

@@ -18,12 +18,14 @@ def rupees(paise: int) -> str:
 
 
 async def owner_address(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str | None, str]:
-    """The brand owner's merchant email, and the brand's name."""
+    """The brand owner's merchant email, and the brand's name. No address once the client is closed."""
     from app.brands.models import BrandMember
     from app.merchants.models import MerchantAccount
     from app.tenants.models import Tenant
 
     tenant = await session.get(Tenant, tenant_id)
+    if tenant is not None and tenant.closed_at is not None:
+        return None, tenant.name
     owner = await session.scalar(
         select(MerchantAccount.email)
         .join(BrandMember, BrandMember.account_id == MerchantAccount.id)

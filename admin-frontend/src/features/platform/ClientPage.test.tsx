@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -125,5 +125,54 @@ describe("super admin clients", () => {
     expect(await screen.findByText("Extra days given.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /Never pause this store automatically/ }));
     expect(bodies).toEqual([{ extra_days: 5 }, { never_auto_pause: true }]);
+  });
+
+  const openClient = (client: object, ...extra: ReturnType<typeof route>[]) => {
+    mockFetch(...extra, ...base(client));
+    savePlatformTokens("platform-access", "platform-refresh");
+    render(<AuthProvider><MemoryRouter initialEntries={[`/clients/${CLIENT.tenant_id}`]}><SuperAdminRoutes /></MemoryRouter></AuthProvider>);
+  };
+
+  it("deletes a client for good only after the store's name is typed", async () => {
+    let sent: unknown;
+    openClient(CLIENT,
+      route("GET", `/platform/admin/clients/${CLIENT.tenant_id}/removal`, () => ok({ action: "delete", keeps: [], reason: null })),
+      route("POST", `/platform/admin/clients/${CLIENT.tenant_id}/delete`, (init) => { sent = init; return ok({ name: CLIENT.name, logins_removed: 1 }); }),
+      route("GET", "/platform/admin/clients", () => ok([])));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete client" }));
+    const dialog = await screen.findByRole("dialog");
+    const go = await within(dialog).findByRole("button", { name: "Delete for good" });
+    expect(go).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole("textbox"), "Camaleon");
+    expect(go).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole("textbox"), " payyans");
+    await userEvent.click(go);
+    expect(await screen.findByText("Camaleon Payyans was deleted.")).toBeInTheDocument();
+    expect(sent).toBeDefined();
+  });
+
+  it("closes a client who has paid, and says what is kept", async () => {
+    openClient(CLIENT,
+      route("GET", `/platform/admin/clients/${CLIENT.tenant_id}/removal`, () => ok({ action: "close", keeps: ["payments to Ecommee", "shop orders"], reason: null })),
+      route("POST", `/platform/admin/clients/${CLIENT.tenant_id}/close`, () => ok({ ...CLIENT, closed_at: "2026-12-23T00:00:00Z" })));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete client" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/has payments to Ecommee and shop orders, so those records are kept/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole("textbox"), "Camaleon Payyans");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close client" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("offers to reopen a closed client", async () => {
+    openClient({ ...CLIENT, paused: true, closed_at: "2026-12-23T00:00:00Z" });
+    expect(await screen.findByRole("button", { name: "Reopen client" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete client" })).not.toBeInTheDocument();
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+  });
+
+  it("the demo store has no delete button", async () => {
+    openClient({ ...CLIENT, billing_exempt: true });
+    expect(await screen.findByRole("heading", { name: "Camaleon Payyans" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete client" })).not.toBeInTheDocument();
   });
 });

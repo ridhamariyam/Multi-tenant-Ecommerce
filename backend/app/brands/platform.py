@@ -216,6 +216,10 @@ async def activate_brand(
     tenant.is_active = True
     tenant.suspended_at = None
     tenant.suspension_reason = None
+    if tenant.closed_at is not None:
+        from app.lifecycle.removal import reopen
+
+        await reopen(session, tenant)
     await record_platform_action(
         session, tenant.id, admin.email, "brand.reinstated", "brand", tenant.id,
         summary="Reinstated", request=request,

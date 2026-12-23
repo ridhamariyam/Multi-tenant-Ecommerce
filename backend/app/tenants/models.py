@@ -94,6 +94,8 @@ class Tenant(IdMixin, TimestampMixin, Base):
 
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspension_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Closed by the team because the client left (app.lifecycle.removal); a closed brand is also suspended.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class TenantDomain(IdMixin, TimestampMixin, Base):

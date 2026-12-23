@@ -28,6 +28,7 @@ import { useApi } from "../../hooks/useApi";
 import type { PlatformBrand } from "../../types/platform";
 import { clientStatus, day, daysToPay } from "./ClientsTab";
 import { DomainsSection, PrivateTemplateSection } from "./ClientStoreTools";
+import DeleteClient from "./DeleteClient";
 import EmailsList from "./EmailsList";
 import MakeLiveButton from "./MakeLiveButton";
 import { PlanPicker, RecordPaymentDialog, SuspendDialog, TemplatePicker } from "./PlatformConsole";
@@ -87,7 +88,7 @@ export default function ClientPage() {
         <div className="sa-client-head-main">
           <h1>{c.name}</h1>
           <div className="sa-client-head-pills">
-            <span className={`sa-pill sa-pill-${suspended ? "bad" : status.tone}`}>{suspended ? "Suspended" : status.label}</span>
+            <span className={`sa-pill sa-pill-${suspended ? "bad" : status.tone}`}>{suspended && !c.closed_at ? "Suspended" : status.label}</span>
             <span className="sa-pill sa-pill-info">{c.plan_name ?? "No plan"}{c.billing_period ? ` · ${c.billing_period}` : ""}</span>
           </div>
           {b?.store && <a href={b.store.url} target="_blank" rel="noreferrer" className="sa-store-link">{b.store.url.replace(/^https?:\/\//, "")} ↗</a>}
@@ -101,7 +102,7 @@ export default function ClientPage() {
 
       <dl className="sa-facts">
         <div className="panel"><dt>Owner</dt><dd>{c.owner_name || "—"}<small>{c.owner_email}{c.owner_phone ? ` · ${c.owner_phone}` : ""}</small></dd></div>
-        <div className="panel"><dt>Next payment</dt><dd>{c.billing_exempt ? "Never (demo)" : c.in_setup ? "After review" : day(c.next_payment_at)}{due !== null && !c.billing_exempt && <small className={due <= 3 ? "sa-due-soon" : undefined}>{due < 0 ? `${-due} days overdue` : `in ${due} days`}</small>}</dd></div>
+        <div className="panel"><dt>Next payment</dt><dd>{c.billing_exempt ? "Never (demo)" : c.closed_at ? "None (closed)" : c.in_setup ? "After review" : day(c.next_payment_at)}{due !== null && !c.billing_exempt && !c.closed_at && <small className={due <= 3 ? "sa-due-soon" : undefined}>{due < 0 ? `${-due} days overdue` : `in ${due} days`}</small>}</dd></div>
         <div className="panel"><dt>Shoppers pay by</dt><dd>{c.razorpay_connected ? "Razorpay connected" : "No Razorpay yet"}</dd></div>
         <div className="panel"><dt>To do</dt><dd>{c.open_notifications > 0 ? `${c.open_notifications} open` : "Nothing"}<small>{c.created_at ? `Client since ${day(c.created_at)}` : ""}</small></dd></div>
       </dl>
@@ -136,8 +137,8 @@ export default function ClientPage() {
             {b?.store && <PrivateTemplateSection brandId={b.brand.id} name={c.name} onSaved={refresh} />}
             <DomainsSection client={c} onSaved={refresh} />
             <PauseSection client={c} onSaved={refresh} />
-            <h2>Suspend the whole account</h2>
-            {suspended ? (
+            <h2>{c.closed_at ? "Closed client" : "Suspend the whole account"}</h2>
+            {c.closed_at ? <p className="muted">Closed on {day(c.closed_at)}. Reopen it at the bottom of this page.</p> : suspended ? (
               <>
                 <p>Suspended{b?.suspension_reason ? `: ${b.suspension_reason}` : ""}. The store and dashboard are closed.</p>
                 <div>
@@ -165,6 +166,8 @@ export default function ClientPage() {
           </div>
         )}
       </div>
+
+      <DeleteClient client={c} onChanged={refresh} />
 
       {paying && b && (
         <RecordPaymentDialog brand={b} onClose={() => setPaying(false)} onDone={(text) => { setPaying(false); action.setStatus({ type: "success", text }); refresh(); }} />

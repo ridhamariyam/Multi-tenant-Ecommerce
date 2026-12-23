@@ -60,6 +60,10 @@ class Storage(Protocol):
 
     async def delete(self, key: str) -> None: ...
 
+    async def delete_prefix(self, prefix: str) -> None:
+        """Everything under a folder ("<store id>/")."""
+        ...
+
 
 class PresignedStorage(Storage, Protocol):
     async def presign_upload(
@@ -101,6 +105,10 @@ class LocalStorage:
         target = self.root / key
         if target.is_file():
             target.unlink()
+
+    async def delete_prefix(self, prefix: str) -> None:
+        folder = _folder(prefix)
+        await asyncio.to_thread(shutil.rmtree, self.root / folder, ignore_errors=True)
 
     def key_for_url(self, url: str) -> str | None:
         prefix = f"{self.public_base_url}/"
@@ -227,6 +235,16 @@ class S3Storage:
     async def delete(self, key: str) -> None:
         await self._run(self._client.delete_object, Bucket=self.bucket, Key=key)
 
+    async def delete_prefix(self, prefix: str) -> None:
+        prefix = f"{_folder(prefix)}/"
+        while True:  # each round removes what it listed, so the next one starts at what is left
+            page = await self._run(self._client.list_objects_v2, Bucket=self.bucket, Prefix=prefix)
+            keys = [item["Key"] for item in page.get("Contents", [])]
+            if not keys:
+                return
+            for key in keys:
+                await self.delete(key)
+
     async def presign_upload(
         self, *, key: str, content_type: str, max_bytes: int
     ) -> PresignedUpload:
@@ -319,6 +337,18 @@ class S3Storage:
         )
         done.append(f"pending uploads expire after {self.pending_retention_days} day(s)")
         return done
+
+
+def _folder(prefix: str) -> str:
+    """A store's own folder, never the whole bucket or a folder that all stores share."""
+    folder = prefix.rstrip("/")
+    try:
+        uuid.UUID(folder.split("/")[-1])
+    except ValueError as exc:
+        raise ValueError(f"not a store's folder: {prefix!r}") from exc
+    if not _safe_key(folder):
+        raise ValueError(f"not a store's folder: {prefix!r}")
+    return folder
 
 
 def _safe_key(key: str) -> bool:

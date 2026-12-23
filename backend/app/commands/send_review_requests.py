@@ -22,7 +22,7 @@ from app.tenants.models import Tenant
 async def send_review_requests() -> dict[str, int]:
     totals = {"sent": 0, "completed": 0}
     async with AsyncSessionLocal() as session:
-        tenant_ids = (await session.scalars(select(Tenant.id))).all()
+        tenant_ids = (await session.scalars(select(Tenant.id).where(Tenant.closed_at.is_(None)))).all()
         for tenant_id in tenant_ids:
             if not await has_feature(session, tenant_id, Feature.REVIEW_REQUEST_EMAILS):
                 continue

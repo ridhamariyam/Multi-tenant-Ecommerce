@@ -36,6 +36,8 @@ export interface Client {
   owner_email?: string | null;
   owner_phone?: string | null;
   created_at?: string | null;
+  /** The team closed this client: shop and dashboard shut, records kept. */
+  closed_at?: string | null;
   /** What the client chose and accepted on their private link. */
   from_link?: {
     level: string; own_domain: boolean; found_by: string; commission: string | null;
@@ -149,6 +151,13 @@ export interface CommissionReport {
 
 export const getClient = (id: string) => request<Client>(`/platform/admin/clients/${id}`, P);
 export const listClients = () => request<Client[]>("/platform/admin/clients", P);
+/** What "Delete client" would do for this client. */
+export interface ClientRemoval { action: "delete" | "close" | "refused"; keeps: string[]; reason: string | null }
+export const clientRemoval = (id: string) => request<ClientRemoval>(`/platform/admin/clients/${id}/removal`, P);
+export const closeClient = (id: string, confirmName: string) =>
+  request<Client>(`/platform/admin/clients/${id}/close`, { ...P, method: "POST", body: { confirm_name: confirmName } });
+export const deleteClient = (id: string, confirmName: string) =>
+  request<{ name: string; logins_removed: number }>(`/platform/admin/clients/${id}/delete`, { ...P, method: "POST", body: { confirm_name: confirmName } });
 export const updateSetup = (id: string, body: SetupUpdate) => request<Client>(`/platform/admin/clients/${id}/setup`, { ...P, method: "PUT", body });
 export const makeClientLive = (id: string, confirmUnpaid = false) =>
   request<Client>(`/platform/admin/clients/${id}/live`, { ...P, method: "POST", body: { confirm_unpaid: confirmUnpaid } });

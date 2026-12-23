@@ -22,7 +22,7 @@ from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.responses import ApiResponse, ok
 from app.lifecycle import models as m
-from app.lifecycle import go_live, service
+from app.lifecycle import go_live, removal, service
 from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNotification
 from app.lifecycle.preview import make_token
 from app.merchants.dependencies import CurrentAccount, PlatformAdmin
@@ -141,6 +141,8 @@ class ClientRead(BaseModel):
     owner_email: str | None = None
     owner_phone: str | None = None
     created_at: datetime | None = None
+    # The team closed this client (app.lifecycle.removal).
+    closed_at: datetime | None = None
     # Only right after a move to Review: the one-time set-password link that was emailed, to send on WhatsApp too.
     set_password_link: str | None = None
 
@@ -607,7 +609,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         salesperson_id=setup.salesperson_id, salesperson=person.name if person else None,
         commission_amount=setup.commission_amount, open_notifications=notes or 0, setup=StageRead(**_stage_read(setup)),
         owner_name=owner.name if owner else None, owner_email=owner.email if owner else None,
-        owner_phone=owner.phone if owner else None, created_at=tenant.created_at,
+        owner_phone=owner.phone if owner else None, created_at=tenant.created_at, closed_at=tenant.closed_at,
         from_link=await _from_link(session, tenant.id), build_balance=await balance(session, tenant.id),
         addons=await _addons_read(session, tenant.id), domains=await _domains_read(session, tenant.id),
     )  # fmt: skip
@@ -630,6 +632,62 @@ async def get_client(tenant_id: UUID, admin: PlatformAdmin, session: AsyncSessio
     data = await client_read(session, await _tenant(session, tenant_id))
     await session.commit()
     return ok(data, message="Client")
+
+
+class RemovalRead(BaseModel):
+    """What "Delete client" would do: "delete" for good, "close" (records kept), or "refused"."""
+
+    action: str
+    keeps: list[str] = []
+    reason: str | None = None
+
+
+class RemovalConfirm(BaseModel):
+    confirm_name: str = Field(min_length=1, max_length=200)
+
+
+@router.get("/platform/admin/clients/{tenant_id}/removal", response_model=ApiResponse[RemovalRead], summary="What deleting this client would do")
+async def removal_check(tenant_id: UUID, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    tenant = await _tenant(session, tenant_id)
+    if why := await removal.protected(session, tenant):
+        return ok(RemovalRead(action="refused", reason=why))
+    keeps = await removal.history(session, tenant_id)
+    return ok(RemovalRead(action="close" if keeps else "delete", keeps=keeps))
+
+
+async def _removable(session: AsyncSession, tenant_id: UUID, typed: str) -> Tenant:
+    tenant = await session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    if tenant is None:
+        raise NotFoundError("Brand not found", error_code=BrandErrorCode.NOT_FOUND)
+    if why := await removal.protected(session, tenant):
+        raise ConflictError(why)
+    removal.check_name(tenant, typed)
+    return tenant
+
+
+@router.post("/platform/admin/clients/{tenant_id}/close", response_model=ApiResponse[ClientRead], summary="Close a client who left; payments and orders are kept")
+async def close_client(tenant_id: UUID, data: RemovalConfirm, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    tenant = await _removable(session, tenant_id, data.confirm_name)
+    await removal.close(session, tenant)
+    summary = f"{tenant.name} closed: shop and dashboard shut, automatic payments stopped, records kept"
+    await record_platform_action(session, tenant_id, admin.email, "client.closed", "brand", tenant_id, summary=summary, request=request)
+    await record_platform_event(session, admin.email, "client.closed", "brand", str(tenant_id), summary, tenant_id=tenant_id, request=request)
+    await session.commit()
+    await session.refresh(tenant)
+    return ok(await client_read(session, tenant), message="Client closed")
+
+
+@router.post("/platform/admin/clients/{tenant_id}/delete", response_model=ApiResponse[dict], summary="Delete a client with no payments or orders, for good")
+async def delete_client(tenant_id: UUID, data: RemovalConfirm, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    tenant = await _removable(session, tenant_id, data.confirm_name)
+    name = tenant.name
+    # Part of the same transaction: no deletion without its record, and no record without the deletion.
+    await record_platform_event(
+        session, admin.email, "client.deleted", "brand", str(tenant_id), f"{name} deleted for good (no payments, no orders)",
+        {"name": name, "slug": tenant.slug}, tenant_id=tenant_id, request=request,
+    )  # fmt: skip
+    logins = await removal.delete_for_good(session, tenant)
+    return ok({"name": name, "logins_removed": logins}, message=f"{name} deleted")
 
 
 @router.put("/platform/admin/clients/{tenant_id}/setup", response_model=ApiResponse[ClientRead], summary="Stage, deadline, revisions, salesperson")
