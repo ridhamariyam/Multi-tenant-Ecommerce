@@ -26,7 +26,7 @@ from app.brands.schemas import (
     MemberUpdate,
 )
 from app.core.config import get_settings
-from app.core.error_codes import BrandErrorCode, MerchantErrorCode
+from app.core.error_codes import BrandErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.slugs import slugify, with_suffix
 from app.merchants.models import MerchantAccount
@@ -321,12 +321,7 @@ class BrandService:
         invitee = await self.session.scalar(
             select(MerchantAccount).where(MerchantAccount.email == data.email)
         )
-        if invitee is None:
-            raise NotFoundError(
-                "No merchant account uses that email. Ask them to sign up first.",
-                error_code=MerchantErrorCode.NOT_FOUND,
-            )
-        existing = await self.session.scalar(
+        existing = invitee and await self.session.scalar(
             select(BrandMember).where(
                 BrandMember.tenant_id == brand_id, BrandMember.account_id == invitee.id
             )
@@ -337,6 +332,8 @@ class BrandService:
         # The limit first: on Basic (owner only) the message is "upgrade for more logins".
         await plans.check_limit(Limit.STAFF)
         await plans.require_feature(Feature.TEAM_ROLES)
+        if invitee is None:
+            invitee = await self._invite_teammate(brand_id, data.email)
 
         user_role, permissions = admin_user_for_role(data.role)
         if existing is not None:
@@ -356,6 +353,20 @@ class BrandService:
         await self.session.commit()
         await self.session.refresh(member)
         return member_read(member, invitee)
+
+    async def _invite_teammate(self, brand_id: UUID, email: str) -> MerchantAccount:
+        """A login for someone new to Ecommee: they choose their own password from the emailed link."""
+        from app.notifications import password_reset
+
+        invitee = MerchantAccount(email=email, password_hash=await unusable_password_hash())
+        self.session.add(invitee)
+        await self.session.flush()
+        brand = await self.session.get(Tenant, brand_id)
+        await password_reset.invite(
+            self.session, invitee, brand.name,
+            intro=f"{self.account.name or self.account.email} has added you to the {brand.name} team on Ecommee.",
+        )  # fmt: skip
+        return invitee
 
     async def update_member(self, brand_id: UUID, member_id: UUID, data: MemberUpdate) -> MemberRead:
         await self.managed(brand_id)

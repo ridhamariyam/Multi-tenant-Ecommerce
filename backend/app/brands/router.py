@@ -118,7 +118,7 @@ async def list_members(
     "/{brand_id}/members",
     response_model=ApiResponse[MemberRead],
     status_code=status.HTTP_201_CREATED,
-    summary="Add an existing merchant account to a brand",
+    summary="Add someone to a brand's team; someone new gets an email to choose their password",
 )
 async def add_member(
     brand_id: UUID,
@@ -126,6 +126,14 @@ async def add_member(
     account: CurrentAccount,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[MemberRead]:
+    settings = get_settings()
+    # It can email an address the owner typed, so it is limited like the other emails.
+    await rate_limit.enforce(
+        "brand-member-add",
+        str(account.id),
+        limit=20,
+        window_seconds=settings.brand_registration_rate_limit_window_seconds,
+    )
     return ok(await BrandService(session, account).add_member(brand_id, data), message="Member added")
 
 
