@@ -57,10 +57,21 @@ async def test_flags_endpoint_is_public_and_reports_the_state(parked, platform):
     assert {"whatsapp_api", "sms_otp", "video_uploads", "free_domains", "razorpay_oauth"} <= set(off.json()["data"])
 
 
-async def test_billing_hides_parked_features_limits_and_packs(parked, platform, make_merchant, make_brand):
+async def test_billing_hides_parked_features_limits_and_packs(parked, platform, session, make_merchant, make_brand):
+    from sqlalchemy import update
+
+    from app.subscriptions.models import SubscriptionPlan
+
     brand = await make_brand(await make_merchant("billing@flags.example.com"), "Parked Billing", plan="GROWTH")
 
-    data = (await platform.get("/api/v1/brand/billing", headers=brand.headers)).json()["data"]
+    async def billing():
+        return (await platform.get("/api/v1/brand/billing", headers=brand.headers)).json()["data"]
+
+    none_included = await billing()  # today's plans include no old-style messages: no meter and no pack to buy
+    assert none_included["packs"] == [] and "messages" not in {l["key"] for l in none_included["limits"]}
+    await session.execute(update(SubscriptionPlan).where(SubscriptionPlan.code == "GROWTH").values(monthly_message_quota=100))
+    await session.commit()
+    data = await billing()
     pack = await platform.post("/api/v1/brand/billing/packs/AI_IMAGES_50/checkout", headers=brand.headers)
 
     keys = {f["key"] for f in data["features"]}
