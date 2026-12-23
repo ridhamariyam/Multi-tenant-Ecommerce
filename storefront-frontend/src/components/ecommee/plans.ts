@@ -74,7 +74,7 @@ export const startingPayment = (plan: { setup_fee: number; monthly_price: number
 export const SOON_LINE = 'Included in Pro at no extra cost when it launches.';
 const SOON: Record<string, { title: string; text: string }> = {
   whatsapp_api: { title: 'WhatsApp messages', text: 'Order updates, cash on delivery confirmation, cart reminders and offers, sent to your shoppers for you.' },
-  assistant: { title: 'AI assistant', text: 'Ask about your sales, orders and stock in plain words.' },
+  assistant: { title: 'Quick answers', text: 'Ask about your sales, orders and stock in plain words.' },
 };
 export const soonItems = (keys: string[]) => keys.flatMap(key => (SOON[key] ? [{ key, ...SOON[key] }] : []));
 

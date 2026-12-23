@@ -43,7 +43,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { path: "/abandoned-carts", label: "Abandoned carts", permission: P.ordersView, feature: "abandoned_cart_list" },
       { path: "/whatsapp", label: "WhatsApp messages", adminOnly: true, brandOnly: true, flag: "whatsapp_api", soon: "whatsapp_api_soon" },
-      { path: "/assistant", label: "Ask about your store", adminOnly: true, brandOnly: true, flag: "assistant", soon: "assistant_soon" },
+      { path: "/assistant", label: "Quick answers", adminOnly: true, brandOnly: true, flag: "assistant", soon: "assistant_soon" },
       { path: "/product-feed", label: "Instagram & Google", adminOnly: true, brandOnly: true, feature: "product_feed", flag: "paid_extras" },
       { path: "/domain", label: "Own domain", adminOnly: true, brandOnly: true, feature: "custom_domains" },
     ],

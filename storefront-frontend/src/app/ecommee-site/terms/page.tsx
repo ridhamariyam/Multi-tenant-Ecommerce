@@ -34,7 +34,7 @@ export default function TermsPage() {
         <li>If a payment is missed, your store is paused until it is paid. Nothing is deleted while it is paused.</li>
         <li>Ecommee takes no commission on your sales. Razorpay charges its own fees on online payments, and your own domain has its own yearly cost, paid by you.</li>
         <li>Custom projects: what you pay before work starts, and what is due before the project goes live, is agreed in a written scope.</li>
-        <li><Unsure>We may change our prices with at least 30 days’ notice; the new price applies from your next payment after that.</Unsure></li>
+        <li>We may change our prices. New clients pay the price shown on the day they sign up. Existing clients get at least 30 days’ notice; the new price applies from their next payment after that.</li>
         <li><Unsure>Prices are shown without GST. If GST applies, it is added to the invoice.</Unsure></li>
       </ul>
 

@@ -9,7 +9,7 @@ import "./billing.css";
 export const SOON_LINE = "Included in Pro at no extra cost when it launches.";
 const SOON: { flag: PlatformFlag; label: PlatformFlag; name: string; text: string }[] = [
   { flag: "whatsapp_api", label: "whatsapp_api_soon", name: "WhatsApp messages", text: "Order updates, cash on delivery confirmation, cart reminders and offers, sent to your shoppers for you." },
-  { flag: "assistant", label: "assistant_soon", name: "AI assistant", text: "Ask about your sales, orders and stock in plain words." },
+  { flag: "assistant", label: "assistant_soon", name: "Quick answers", text: "Ask about your sales, orders and stock in plain words." },
 ];
 
 /** What Pro gets soon, wherever Pro is described. Shows nothing once a feature is on or its label is switched off. */

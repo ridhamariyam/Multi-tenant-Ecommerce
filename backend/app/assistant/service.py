@@ -49,7 +49,7 @@ async def require(session: AsyncSession, tenant_id: uuid.UUID) -> None:
 
     flags.require_enabled(flags.PlatformFlag.ASSISTANT)
     if await is_basic(session, tenant_id):
-        raise PermissionDeniedError("The assistant is part of Pro.")
+        raise PermissionDeniedError("Quick answers is part of Pro.")
 
 
 def figures(facts: dict) -> dict[str, str]:

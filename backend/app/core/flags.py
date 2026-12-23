@@ -49,7 +49,7 @@ class PlatformFlag(str, Enum):
     CLIENT_LINKS = "client_links"
     # Expiry dates of own domains, and reminders to renew them (app.stores.expiry).
     DOMAIN_REMINDERS = "domain_reminders"
-    # The owner's daily summary, GST invoices numbered in order, and the owner's assistant (Pro).
+    # The owner's daily summary, GST invoices numbered in order, and Quick answers (Pro).
     DAILY_SUMMARY = "daily_summary"
     GST_INVOICES = "gst_invoices"
     ASSISTANT = "assistant"
@@ -74,7 +74,7 @@ LABELS = {
     PlatformFlag.DOMAIN_REMINDERS: "Domain expiry reminders",
     PlatformFlag.DAILY_SUMMARY: "The daily summary",
     PlatformFlag.GST_INVOICES: "Numbered GST invoices",
-    PlatformFlag.ASSISTANT: "The assistant",
+    PlatformFlag.ASSISTANT: "Quick answers",
     PlatformFlag.CUSTOM_PRICES: "Custom prices on the website",
 }
 

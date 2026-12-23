@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.notifications import email
+from app.notifications.models import EmailStatus, OutboxEmail
 from app.notifications.platform_emails import owner_address, rupees
 
 log = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ log = logging.getLogger(__name__)
 NEW_ORDER_WINDOW = timedelta(days=1)  # older sales never get a "new order" email
 RENEWAL_WARN_DAYS = 5
 LATE_REMIND_DAYS = (0, 3, 6)  # days after the due date
+UNREMINDED_DAYS = 3  # more days when a store is about to pause and no reminder has reached its owner
 USAGE_THRESHOLDS = (80, 100)
 
 
@@ -431,7 +433,7 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
             continue  # a plan set by hand rolls on by itself; a cancelled plan just ends: nothing to warn about
         if sub.status == SubscriptionStatus.PAST_DUE.value or active:  # active here: the paid period has ended
             since = sub.past_due_since or end
-            pause_on = pause_date(sub)
+            pause_on = await _never_unreminded(session, sub, brand, since, now)
             if (pause_on or since + timedelta(days=PAST_DUE_GRACE_DAYS)) <= now:
                 continue  # already paused, or (never pausing by itself) reminded enough; the console says so
             # Billed by hand and pausing by itself: on the day, 3 and 6 days late. Otherwise once.
@@ -450,6 +452,30 @@ async def _subscription_notices(session: AsyncSession, now: datetime) -> int:
                 button=billing, tenant_id=tid,
             )  # fmt: skip
     return queued
+
+
+async def _never_unreminded(session: AsyncSession, sub, brand: str, since: datetime, now: datetime) -> datetime | None:
+    """When the store pauses. If that is within a day and no overdue reminder has been sent, it gets more days first."""
+    from app.lifecycle import models as life
+    from app.lifecycle.service import notify
+    from app.subscriptions.service import pause_date
+
+    pause_on = pause_date(sub)
+    if pause_on is None or sub.paused_at is not None or pause_on > now + timedelta(days=1):
+        return pause_on
+    key = f"payment-overdue:{sub.tenant_id}:{since:%Y-%m-%d}"
+    reminded = await session.scalar(
+        select(OutboxEmail.id).where(OutboxEmail.dedupe_key.startswith(key, autoescape=True), OutboxEmail.status == EmailStatus.SENT).limit(1)
+    )
+    if reminded is not None:
+        return pause_on
+    sub.grace_until = now + timedelta(days=UNREMINDED_DAYS)
+    await notify(
+        session, life.NOTE_MISSED_PAYMENT, sub.tenant_id, f"{brand}: no payment reminder has reached the owner",
+        f"The store would have paused, but no reminder email was sent. It stays open {UNREMINDED_DAYS} more days: please message the owner.",
+        key=f"unreminded:{sub.tenant_id}:{since:%Y-%m-%d}",
+    )  # fmt: skip
+    return pause_date(sub)
 
 
 async def _product_usage_notices(session: AsyncSession, now: datetime) -> int:

@@ -27,11 +27,11 @@ describe("Launching soon", () => {
   it("names both, and drops each one on its own", () => {
     const { rerender } = render(<FlagsProvider fixed={OFF}><LaunchingSoon /></FlagsProvider>);
     expect(screen.getByText("WhatsApp messages")).toBeTruthy();
-    expect(screen.getByText("AI assistant")).toBeTruthy();
+    expect(screen.getByText("Quick answers")).toBeTruthy();
     expect(screen.getByText(SOON_LINE)).toBeTruthy();
     rerender(<FlagsProvider key="2" fixed={{ ...OFF, whatsapp_api_soon: false }}><LaunchingSoon /></FlagsProvider>);
     expect(screen.queryByText("WhatsApp messages")).toBeNull();
-    expect(screen.getByText("AI assistant")).toBeTruthy();
+    expect(screen.getByText("Quick answers")).toBeTruthy();
   });
 
   it("shows Pro a notice with nothing to pay", () => {

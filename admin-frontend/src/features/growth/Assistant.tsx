@@ -24,7 +24,7 @@ export default function Assistant() {
 
   return (
     <div>
-      <PageHeader title="Ask about your store" subtitle="Your sales, orders, best sellers and stock, in plain words" />
+      <PageHeader title="Quick answers" subtitle="Your sales, orders, best sellers and stock, in plain words" />
       {past.error && <div className="status status-error" role="alert">{past.error}</div>}
       <section className="panel">
         <form className="wa-write" onSubmit={(e) => { e.preventDefault(); void ask(question); }}>

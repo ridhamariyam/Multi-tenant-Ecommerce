@@ -303,11 +303,46 @@ async def test_a_plan_the_team_set_with_no_payment_expected_stays_open(platform,
     assert not lapsed(sub)
 
 
+async def _all_sent(session):
+    from sqlalchemy import update
+
+    from app.notifications.models import OutboxEmail
+
+    await session.execute(update(OutboxEmail).values(status="SENT"))
+    await session.commit()
+
+
+async def test_a_store_never_pauses_before_a_reminder_has_been_sent(session, make_merchant, make_brand, late_pause):
+    brand = await _hand_billed(session, make_merchant, make_brand, "unsent@p1.example.com", late_days=0)
+    sub = await _one(session, BrandSubscription, brand)
+    end = sub.current_period_end
+    seventh = end + timedelta(days=7, minutes=5)
+
+    await queue_account_notices(session, now=end + timedelta(days=0.1))  # queued, but the email never leaves
+    await queue_account_notices(session, now=end + timedelta(days=6.5))
+    assert not lapsed(sub, seventh) and not lapsed(sub, end + timedelta(days=9))
+    told = select(TeamNotification.title).where(TeamNotification.tenant_id == brand.id, TeamNotification.dedupe_key.startswith("unreminded:"))
+    assert len((await session.scalars(told)).all()) == 1
+
+    await _all_sent(session)
+    await queue_account_notices(session, now=end + timedelta(days=9))
+    assert lapsed(sub, end + timedelta(days=9.6))  # reminded, and the extra days are over
+
+
+async def test_a_store_already_very_late_is_reminded_first(session, make_merchant, make_brand, late_pause):
+    """E.g. the switch is turned on while a store is weeks late."""
+    brand = await _hand_billed(session, make_merchant, make_brand, "weeks@p1.example.com", late_days=20)
+    sub = await _one(session, BrandSubscription, brand)
+    await queue_account_notices(session)
+    assert not lapsed(sub) and len(await _mails(session, "payment-overdue")) == 1
+
+
 async def test_reminders_before_a_late_store_pauses(session, make_merchant, make_brand, late_pause):
     brand = await _hand_billed(session, make_merchant, make_brand, "remind@p1.example.com", late_days=0)
     end = (await _one(session, BrandSubscription, brand)).current_period_end
     for days in (-5, -4, 0.1, 1, 3.1, 4, 6.1, 6.5, 8, 9):
         await queue_account_notices(session, now=end + timedelta(days=days))
+        await _all_sent(session)
 
     before, overdue = await _mails(session, "renewal-due"), await _mails(session, "payment-overdue")
     assert len(before) == 1 and len(overdue) == 3
