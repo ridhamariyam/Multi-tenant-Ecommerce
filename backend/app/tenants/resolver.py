@@ -11,6 +11,9 @@ Two ways in, checked in this order:
 2. The hostname: a verified domain, or <subdomain>.<platform root domain>,
    of a published store. This is how storefronts and the per-store admin
    logins have always resolved.
+
+At a host that belongs to no store (the shared dashboard), a signed-in store
+admin's or staff member's own token names the store: see `_store_of_staff`.
 """
 
 from __future__ import annotations
@@ -143,6 +146,30 @@ async def _brand_from_token(request: Request, session: AsyncSession) -> Tenant |
     return tenant
 
 
+async def _store_of_staff(request: Request, session: AsyncSession) -> Tenant | None:
+    """The store that signed this ADMIN/STAFF access token in, for the shared dashboard's host.
+
+    The route's own user dependency still loads and checks the user in that store.
+    """
+    token = _bearer(request)
+    if token is None:
+        return None
+    try:
+        payload = decode_token(token, expected_type="access")
+    except AuthenticationError:
+        return None  # reported below
+    if payload.membership_id or payload.role not in STAFF_ROLES:
+        return None
+    return await active_tenant(session, payload.tenant_id)
+
+
+async def active_tenant(session: AsyncSession, tenant_id: str) -> Tenant | None:
+    try:
+        return await session.scalar(select(Tenant).where(Tenant.id == UUID(tenant_id), Tenant.is_active.is_(True)))
+    except ValueError:
+        return None
+
+
 async def resolve_tenant(
     request: Request,
     session: AsyncSession = Depends(get_db),
@@ -156,6 +183,7 @@ async def resolve_tenant(
     hostname = request_hostname(request)
     repository = TenantRepository(session)
     settings = get_settings()
+    stores_host = False  # the host is some store's own address, open or not
 
     if tenant is None and hostname:
         found = await repository.get_active_by_domain(hostname)
@@ -164,6 +192,7 @@ async def resolve_tenant(
             if subdomain:
                 found = await repository.get_active_by_subdomain(subdomain)
         if found is not None:
+            stores_host = True
             candidate, public = found
             paused = False
             if public:
@@ -181,6 +210,9 @@ async def resolve_tenant(
                 raise NotFoundError(
                     "This store is temporarily unavailable", error_code=TenantErrorCode.STORE_PAUSED
                 )
+
+    if tenant is None and not stores_host:
+        tenant = await _store_of_staff(request, session)
 
     if tenant is None and not settings.is_production and hostname in LOOPBACK_HOSTS:
         tenant = await repository.get_active_by_slug(settings.seed_tenant_slug)

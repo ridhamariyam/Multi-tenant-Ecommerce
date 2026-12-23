@@ -18,6 +18,7 @@ from app.auth.schemas import (
 )
 from app.auth.security import hash_refresh_token
 from app.auth.service import AuthService
+from app.auth.shared_login import AdminStore, StaffStore, StoreOfRefreshToken
 from app.core import rate_limit
 from app.subscriptions.constants import Feature
 from app.subscriptions.entitlements import require_feature
@@ -137,7 +138,7 @@ async def google_login(
 async def admin_login(
     request: Request,
     data: PasswordLoginPayload,
-    tenant: CurrentTenant,
+    tenant: AdminStore,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TokenPair]:
     settings = get_settings()
@@ -166,7 +167,7 @@ async def admin_login(
 async def staff_login(
     request: Request,
     data: PasswordLoginPayload,
-    tenant: CurrentTenant,
+    tenant: StaffStore,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TokenPair]:
     settings = get_settings()
@@ -195,7 +196,7 @@ async def staff_login(
 async def refresh(
     request: Request,
     data: RefreshPayload,
-    tenant: CurrentTenant,
+    tenant: StoreOfRefreshToken,
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[TokenPair]:
     settings = get_settings()
@@ -219,7 +220,7 @@ async def refresh(
 )
 async def logout(
     data: LogoutPayload,
-    tenant: CurrentTenant,
+    tenant: StoreOfRefreshToken,
     session: AsyncSession = Depends(get_db),
 ) -> Response:
     await AuthService(session, tenant).logout(data.refresh_token)
