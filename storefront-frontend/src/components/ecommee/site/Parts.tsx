@@ -104,7 +104,7 @@ export function MainActions({ demoUrl, basicUrl, light = false }: Readonly<{ dem
 export function FinalCta({
   demoUrl,
   basicUrl,
-  title = 'Your store, built for you. Live in about a week.',
+  title = 'Your store, built for you. Ready in 7 days.',
 }: Readonly<{ demoUrl: string; basicUrl?: string; title?: string }>) {
   return (
     <section className={`${s.section} ${s.sectionNight}`} aria-labelledby="final-cta">

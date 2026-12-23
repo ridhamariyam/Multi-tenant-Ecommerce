@@ -10,7 +10,7 @@ import { CUSTOM_FALLBACK, smallestCustom, startingPayment } from '@/components/e
 import { type CustomStart, customPlan, listPlans, type PublicPlan } from '@/lib/api/plans';
 
 export const metadata = pageMeta({
-  title: 'How it works: live in about 8 days | Ecommee',
+  title: 'How it works: ready in 7 days | Ecommee',
   description:
     'How Ecommee builds your store: see the demo, pay the setup fee and first month, we build in 7 days, you review it and go live within 24 hours. Costs and payment terms.',
   path: '/how-it-works',
@@ -71,8 +71,8 @@ export default async function HowItWorksPage() {
   return (
     <>
       <PageHead
-        title="From first call to a live store in about 8 days"
-        lead="About 8 days on Basic and Pro. You pay the setup fee and your first month to start, and the month begins the day your store goes live."
+        title="Your store, ready in 7 days"
+        lead="7 days on Basic and Pro. You pay the setup fee and your first month to start, and the month begins the day your store goes live."
         path="/how-it-works"
         crumb="How it works"
       />
