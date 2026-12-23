@@ -143,7 +143,8 @@ export async function placeOrder(_previous: CheckoutState, formData: FormData): 
   let order: Order;
 
   try {
-    order = await checkoutApi.placeOrder(token, { addressId, couponCode, idempotencyKey, paymentMethod });
+    const whatsappOptIn = formData.get('whatsapp_opt_in') === 'on';
+    order = await checkoutApi.placeOrder(token, { addressId, couponCode, idempotencyKey, paymentMethod, whatsappOptIn });
   } catch (error) {
     return toState(error);
   }

@@ -21,6 +21,7 @@ import AddressFormModal from './AddressFormModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import styles from './Checkout.module.css';
 import OrderSummaryPanel from './OrderSummaryPanel';
+import { DEMO_STORE_SLUG } from '@/lib/storefront/slydDemo';
 import { firstMethod, isClientStore } from './paymentChoice';
 import type { CheckoutPromise } from '@/lib/storefront/sizeDemo';
 
@@ -668,6 +669,11 @@ export default function Checkout({
               codFee={codFee}
               onlineUnavailableReason={onlineUnavailableReason}
             />
+            {brand.slug !== DEMO_STORE_SLUG && brand.features.whatsappOffers && (
+              <label className={styles.optIn}>
+                <input type="checkbox" name="whatsapp_opt_in" disabled={busy} /> Send me offers from {brand.name} on WhatsApp (reply STOP any time)
+              </label>
+            )}
           </div>
 
           <div className={styles.sidebar}>

@@ -52,6 +52,7 @@ export const checkoutApi = {
       couponCode?: string | null;
       idempotencyKey: string;
       paymentMethod?: PaymentMethod;
+      whatsappOptIn?: boolean;
     },
   ): Promise<Order> {
     return apiRequest<Order>('/checkout', {
@@ -60,6 +61,7 @@ export const checkoutApi = {
         address_id: input.addressId,
         coupon_code: input.couponCode ?? null,
         payment_method: input.paymentMethod ?? 'CASH_ON_DELIVERY',
+        ...(input.whatsappOptIn ? { whatsapp_opt_in: true } : {}),
       },
       headers: { 'Idempotency-Key': input.idempotencyKey },
       token,

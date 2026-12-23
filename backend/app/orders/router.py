@@ -178,6 +178,7 @@ async def place_order(
         data.coupon_code,
         idempotency_key=idempotency_key,
         payment_method=data.payment_method,
+        whatsapp_opt_in=data.whatsapp_opt_in,
     )
     order = await _with_online_payment(session, tenant, order)
     return ok(order_read(order, tenant.currency), message="Order placed")

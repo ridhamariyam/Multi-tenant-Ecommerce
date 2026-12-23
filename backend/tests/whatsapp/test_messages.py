@@ -311,6 +311,35 @@ async def test_ticking_the_box_at_checkout_is_the_only_yes(client, session, shop
     assert await service.agreed(session, shop.id, PHONE)
 
 
+async def test_a_tick_can_be_taken_back_before_ordering(client, session, shop, variant):
+    cart = (await client.post(f"{CART}/guest")).json()["data"]
+    headers = {"X-Cart-Token": cart["guest_token"]}
+    await client.post(f"{CART}/items", json={"variant_id": variant["id"], "quantity": 1}, headers=headers)
+
+    async def typed(**box):
+        r = await client.put("/api/v1/storefront/cart/contact", json={"name": "Asha", "phone": "9833330001", **box}, headers=headers)
+        assert r.status_code == 200, r.text
+        return await service.agreed(session, shop.id, PHONE)
+
+    assert not await typed()  # the box wasn't touched
+    assert await typed(whatsapp_opt_in=True)
+    assert await typed()  # still typing: the yes stays
+    assert not await typed(whatsapp_opt_in=False)
+    await _guest(client, variant, True, checkout=True)
+    assert await typed(whatsapp_opt_in=False)  # a yes given with an order ends with STOP, not with a later cart
+
+
+async def test_a_signed_in_shopper_is_asked_too(client, session, shop, customer_auth, address, variant):
+    async def order(**box):
+        await client.post(f"{CART}/items", json={"variant_id": variant["id"], "quantity": 1}, headers=customer_auth)
+        r = await client.post(CHECKOUT, json={"address_id": address["id"], **box}, headers=customer_auth)
+        assert r.status_code == 201, r.text
+        return await service.agreed(session, shop.id, address["phone"])
+
+    assert not await order()
+    assert await order(whatsapp_opt_in=True)
+
+
 async def test_one_cart_reminder_only_to_those_who_agreed(client, session, shop, variant):
     await _set(session, shop, cart_reminders=True, order_updates=False)
     await _guest(client, variant, True)
