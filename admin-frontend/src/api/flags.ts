@@ -19,6 +19,8 @@ export interface PlatformFlags {
   whatsapp_orders?: boolean;
   /** Extras paid for on top of the plan (product feed, email campaigns): hidden until they can be billed. */
   paid_extras?: boolean;
+  /** Create a client and send them a private link. */
+  client_links?: boolean;
 }
 export type PlatformFlag = keyof PlatformFlags;
 

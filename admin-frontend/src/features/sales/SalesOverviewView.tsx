@@ -39,7 +39,9 @@ export default function SalesOverviewView({ data, teamView = false }: { data: Sa
                 </div>
                 {c.store_url && <a href={c.store_url} target="_blank" rel="noreferrer" className="sales-link">{c.store_url.replace(/^https?:\/\//, "")}</a>}
                 <span className="muted">
-                  {c.first_paid_at
+                  {c.commission_on_hold
+                    ? "Commission to be decided"
+                    : c.first_paid_at
                     ? `First paid ${day(c.first_paid_at)} · ${rupees(c.commission)} a payment until ${day(c.commission_until)}`
                     : `Not paid yet · ${rupees(c.commission)} a payment for 12 months once they pay`}
                 </span>

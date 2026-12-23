@@ -36,6 +36,12 @@ export interface Client {
   owner_email?: string | null;
   owner_phone?: string | null;
   created_at?: string | null;
+  /** What the client chose and accepted on their private link. */
+  from_link?: {
+    level: string; own_domain: boolean; found_by: string; commission: string | null;
+    accepted_at: string | null; accepted_policies: Record<string, string> | null; paid_at: string | null;
+  } | null;
+  build_balance?: number;
   /** Only right after a move to Review: the emailed one-time set-password link, to send on WhatsApp too. */
   set_password_link?: string | null;
 }
@@ -102,6 +108,8 @@ export interface SalesClient {
   first_paid_at: string | null;
   commission_until: string | null;
   commission: number;
+  /** "Commission to be decided": nothing is earned automatically. */
+  commission_on_hold?: boolean;
 }
 export interface SalesOverview {
   id: string;
@@ -113,6 +121,8 @@ export interface SalesOverview {
   months: { month: string; payments: number; total: number }[];
   this_month: CommissionLine[];
   total_this_month: number;
+  /** May create clients and send them a private link (the team's switch). */
+  can_create_links?: boolean;
 }
 
 export interface CommissionLine {
@@ -206,3 +216,6 @@ export const salespersonLogin = (id: string) =>
   request<{ email: string; set_password_link: string }>(`/platform/admin/salespeople/${id}/login`, { ...P, method: "POST" });
 /** The signed-in salesperson's own clients and commission (404 when the account is not a salesperson). */
 export const mySales = () => request<SalesOverview>("/sales/me", P);
+
+/** The team has begun the build. */
+export const startBuilding = (tenantId: string) => request<Client>(`/platform/admin/clients/${tenantId}/start-building`, { ...P, method: "POST" });

@@ -86,11 +86,12 @@ class BrandService:
 
     # -- registration ---------------------------------------------------
 
-    async def register(self, data: BrandRegister, *, publish: bool = False) -> BrandRegistered:
+    async def register(self, data: BrandRegister, *, publish: bool = False, commit: bool = True) -> BrandRegistered:
         """A new brand with its owner, store, defaults and free trial.
 
         publish: live from the start. Only the platform team's "set up a store
         for a client" action passes it; a self-sign-up waits for review.
+        commit=False: part of the caller's transaction (a paid client link).
         """
         slug = data.slug or await self._free_slug(slugify(data.name, SLUG_MAX_LENGTH, "brand"))
         if await self.session.scalar(select(Tenant.id).where(Tenant.slug == slug)) is not None:
@@ -140,7 +141,7 @@ class BrandService:
                 self.session, code=data.partner_code, tenant_id=tenant.id,
                 owner_email=self.account.email, owner_phone=getattr(self.account, "phone", None) or data.phone,
             )
-            await self.session.commit()
+            await (self.session.commit() if commit else self.session.flush())
             for row in (tenant, store, membership):
                 await self.session.refresh(row)
         except IntegrityError as exc:

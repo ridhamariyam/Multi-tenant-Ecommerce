@@ -91,6 +91,8 @@ class Partner(IdMixin, TimestampMixin, Base):
     approved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # May create clients and send them a private link (app.client_links). Off until the team turns it on.
+    can_create_links: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Bumped on password change and suspension: older refresh tokens stop working.
     token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))

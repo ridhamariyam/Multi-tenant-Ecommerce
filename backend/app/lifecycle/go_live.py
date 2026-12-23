@@ -58,6 +58,12 @@ async def make_live(session: AsyncSession, tenant_id: uuid.UUID, *, confirm_unpa
             f"No first payment is recorded for {name}. Make it live anyway?", error_code=BillingErrorCode.FIRST_PAYMENT_MISSING
         )
 
+    from app.charges.build import balance
+
+    due = await balance(session, tenant_id)
+    if due:
+        raise ConflictError(f"₹{due / 100:,.0f} of the build price is still due. It must be paid before this store goes live.")
+
     now = datetime.now(timezone.utc)
     first_time = store.published_at is None or signed_up_waiting
     if not store.published:

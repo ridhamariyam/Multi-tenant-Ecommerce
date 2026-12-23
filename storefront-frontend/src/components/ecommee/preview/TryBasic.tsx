@@ -156,7 +156,7 @@ export default function TryBasic({ home, basic }: Readonly<{ home: PlatformHome;
         <p className={styles.kickerDark}>Try the Basic plan</p>
         <h1>See your own store before you buy</h1>
         <p>
-          Type your store&apos;s details and watch it appear on the Basic template (Classic), exactly as your shoppers
+          Type your store&apos;s details and watch it appear on the Basic template (Default), exactly as your shoppers
           would see it. Nothing is saved or uploaded: your pictures stay on this device.
         </p>
       </header>

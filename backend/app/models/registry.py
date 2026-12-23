@@ -26,6 +26,8 @@ from app.cms.models import (
     NavigationItem,
     SiteSettings,
 )
+from app.charges.models import ChargeOrder, StoreAddon
+from app.client_links.models import ClientLink, CustomRequest, PriceItem
 from app.cod.models import CodBlacklistEntry, CodSettings
 from app.coupons.models import Coupon, CouponCategory, CouponUsage
 from app.customers.models import CustomerNote
@@ -197,4 +199,9 @@ __all__ = [
     "PayoutItem",
     "WhatsAppOrderRequest",
     "WhatsAppPaymentProof",
+    "ChargeOrder",
+    "StoreAddon",
+    "ClientLink",
+    "CustomRequest",
+    "PriceItem",
 ]

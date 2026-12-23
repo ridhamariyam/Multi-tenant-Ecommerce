@@ -3,6 +3,9 @@ import { mySales } from "../../api/clients";
 import { useAuth } from "../../auth/AuthContext";
 import logoWhite from "../ecommee-auth/logo-white.svg";
 import { useApi } from "../../hooks/useApi";
+import { useFlag } from "../../flags/FlagsContext";
+import { salesLinks } from "../../api/clientLinks";
+import ClientLinks from "../client-links/ClientLinks";
 import SalesOverviewView from "./SalesOverviewView";
 import "../platform/platform.css";
 import "./sales.css";
@@ -11,6 +14,7 @@ import "./sales.css";
 export default function SalesDashboard() {
   const { merchant, checking, logout } = useAuth();
   const sales = useApi(() => (merchant ? mySales() : Promise.resolve(null as never)), [merchant?.id]);
+  const linksOn = useFlag("client_links");
   if (checking) return <div className="state">Checking your session…</div>;
   if (!merchant) return <Navigate to="/signin" replace />;
   return (
@@ -30,6 +34,7 @@ export default function SalesDashboard() {
           </div>
         )}
         {!sales.data && !sales.error && <p className="muted">Loading your clients…</p>}
+        {linksOn && sales.data?.can_create_links && <ClientLinks api={salesLinks} />}
         {sales.data && <SalesOverviewView data={sales.data} />}
       </main>
     </div>

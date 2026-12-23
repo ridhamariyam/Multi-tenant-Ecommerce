@@ -180,8 +180,11 @@ async def capture_signup(session: AsyncSession, *, code: str | None, tenant_id: 
 
 async def assign_customer(session: AsyncSession, *, tenant_id: uuid.UUID, code: str, reason: str, actor: str) -> CustomerAttribution:
     """The team attributes an existing customer to a partner (audited by the caller). Never re-assigns one."""
+    from app.client_links.service import refuse_second_finder
+
     if await session.scalar(select(CustomerAttribution.id).where(CustomerAttribution.tenant_id == tenant_id)) is not None:
         raise ConflictError("This customer is already attributed to a partner. Attributions are never moved.")
+    await refuse_second_finder(session, tenant_id, adding="partner")
     partner = await active_partner_by_code(session, code)
     if partner is None:
         raise ValidationError("No active partner has that code.")

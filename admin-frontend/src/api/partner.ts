@@ -68,12 +68,16 @@ async function refresh(): Promise<boolean> {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH";
 
-async function call<T>(path: string, method: Method = "GET", body?: unknown, auth = true): Promise<T> {
+/** A file upload with the partner's session. */
+export const callForm = <T>(path: string, form: FormData): Promise<T> => call<T>(path, "POST", form);
+
+export async function call<T>(path: string, method: Method = "GET", body?: unknown, auth = true): Promise<T> {
+  const form = body instanceof FormData ? body : null; // the browser sets its own Content-Type
   const send = () => {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const headers: Record<string, string> = form ? {} : { "Content-Type": "application/json" };
     const tokens = load();
     if (auth && tokens) headers.Authorization = `Bearer ${tokens.access}`;
-    return fetch(apiUrl(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    return fetch(apiUrl(path), { method, headers, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) });
   };
   let response: Response;
   try {
@@ -95,6 +99,8 @@ async function call<T>(path: string, method: Method = "GET", body?: unknown, aut
 export interface Partner {
   id: string; email: string; name: string; phone: string | null; city: string | null;
   status: "pending" | "active" | "suspended"; referral_code: string; created_at: string; approved_at: string | null; has_inviter: boolean;
+  /** May create clients and send them a private link (the team's switch). */
+  can_create_links?: boolean;
 }
 export interface PartnerSession { access_token: string; refresh_token: string; token_type: string; partner: Partner }
 export interface Overview {

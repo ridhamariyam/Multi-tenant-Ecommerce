@@ -18,14 +18,14 @@ export default function RefundPage() {
       <p>This policy covers payments made to Ecommee for setup fees and plans.</p>
 
       <h2>Setup fee</h2>
-      <p>The setup fee pays for building your store and is not refundable, including if you decide not to continue after the review.</p>
+      <p>The setup fee is not refundable. It pays for building your store.</p>
 
       <h2>Monthly and yearly plans</h2>
       <ul>
         <li>Plans are paid in advance: monthly plans every month, yearly plans once a year.</li>
-        <li>The first month is paid at sign-up with the setup fee, and starts the day your store goes live.</li>
+        <li>The first month (or year) is paid together with the setup fee, and starts the day your store goes live.</li>
         <li>
-          <Unsure>If you decide not to go ahead before your store goes live, your first month has not started: tell us and we refund it. The setup fee is not refunded.</Unsure>
+          If you don&apos;t like the preview after your free changes, we refund your first month (or year), as long as your store has not gone live.
         </li>
         <li>
           <Unsure>Payments for a period that has started are not refunded, and we do not refund part of a month or the unused months of a yearly plan.</Unsure>
@@ -34,7 +34,7 @@ export default function RefundPage() {
 
       <h2>Custom projects</h2>
       <p>
-        <Unsure>The setup fee is not refunded once work has started. The first month is treated as for Basic and Pro.</Unsure>
+        <Unsure>The build price is not refundable once work has started. The first month (or year) is treated as for Basic and Pro.</Unsure>
       </p>
 
       <h2>How to cancel</h2>

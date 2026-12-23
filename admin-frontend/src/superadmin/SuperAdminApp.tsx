@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth/AuthContext";
 import PlatformConsole from "../features/platform/PlatformConsole";
+import { FlagsProvider } from "../flags/FlagsContext";
 import SuperAdminLogin from "./SuperAdminLogin";
 
 /** Paths are relative to /superadmin, the operator console's own home (apart from /admin). */
@@ -15,10 +16,12 @@ export function SuperAdminRoutes() {
 
 export default function SuperAdminApp() {
   return (
-    <AuthProvider>
-      <BrowserRouter basename="/superadmin">
-        <SuperAdminRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <FlagsProvider>
+      <AuthProvider>
+        <BrowserRouter basename="/superadmin">
+          <SuperAdminRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </FlagsProvider>
   );
 }

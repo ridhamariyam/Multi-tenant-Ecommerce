@@ -29,7 +29,7 @@ class TemplateInfo:
 REGISTRY: dict[str, TemplateInfo] = {
     CLASSIC: TemplateInfo(
         key=CLASSIC,
-        name="Classic",
+        name="Default",
         description=(
             "Streetwear store look: full-width banner, category cards, "
             "product carousels and a banner grid."

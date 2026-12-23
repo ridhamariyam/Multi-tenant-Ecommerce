@@ -15,6 +15,13 @@ export interface StageInfo {
   first_paid_at: string | null;
   live_at: string | null;
   build_price: number | null;
+  /** The build day by day, with the expected live date (null before payment and once live). */
+  timeline?: Timeline | null;
+}
+
+export interface Timeline {
+  expected_live: string; late_days: number; waiting_for_client: boolean; approved: boolean; ready_to_build: boolean;
+  steps: { label: string; from: string; to: string; state: "done" | "now" | "next" }[];
 }
 
 export interface ChangeRequest {
@@ -32,6 +39,8 @@ export interface MerchantLifecycle extends StageInfo {
   preview_url: string | null;
   /** The first month (or year) is paid: waiting for go-live, or already running. */
   first_payment_done?: boolean;
+  /** Custom: the rest of the build price, due before going live. */
+  build_balance?: number;
   paused: boolean;
   razorpay_connected: boolean;
   razorpay_help_open: boolean;
@@ -41,6 +50,11 @@ export interface MerchantLifecycle extends StageInfo {
 }
 
 export const getLifecycle = () => request<MerchantLifecycle>("/brand/lifecycle");
+export const approvePreview = () => request<{ timeline: Timeline | null }>("/brand/approve-preview", { method: "POST" });
+export interface ChargeCheckout { order_id: string; key_id: string; amount: number; currency: string; label: string }
+export const payBuildBalance = () => request<ChargeCheckout>("/brand/charges/build", { method: "POST" });
+export const confirmCharge = (paid: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+  request<{ paid: boolean }>("/brand/charges/confirm", { method: "POST", body: paid });
 export const requestChange = (description: string) =>
   request<ChangeRequest>("/brand/change-requests", { method: "POST", body: { description } });
 export const requestRazorpayHelp = (note?: string) =>

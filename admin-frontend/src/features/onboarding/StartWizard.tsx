@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { confirmSetupFee, getBilling, startSetupFeeCheckout } from "../../api/billing";
@@ -35,6 +35,11 @@ export function firstStep(app: Application | null): number {
 }
 
 type Errors = Record<string, string>;
+
+/** Where the steps upload pictures: the signed-in brand, or a client's private link. */
+export const UploadContext = createContext<(file: File) => Promise<string>>(async (file) => (await uploadPicture(file)).data.url);
+/** Saves one step; the caller keeps the answer. */
+type SaveStep = (part: Partial<Answers>) => Promise<unknown>;
 
 /** "Start your store": six steps; each saves, so a client can stop and carry on later. */
 export default function StartWizard() {
@@ -119,7 +124,7 @@ export default function StartWizard() {
   );
 }
 
-function Step({ title, lead, onSubmit, onBack, busy, error, children, submit = "Next" }: {
+export function Step({ title, lead, onSubmit, onBack, busy, error, children, submit = "Next" }: {
   title: string; lead?: string; onSubmit: (e: FormEvent) => void; onBack?: () => void; busy: boolean; error: string | null; children: ReactNode; submit?: string;
 }) {
   return (
@@ -136,7 +141,7 @@ function Step({ title, lead, onSubmit, onBack, busy, error, children, submit = "
   );
 }
 
-function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
+export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
@@ -147,7 +152,7 @@ function Field({ label, error, hint, children }: { label: string; error?: string
   );
 }
 
-function useRunner() {
+export function useRunner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -258,6 +263,7 @@ function ShopStep({ hasBrand, planSaved, answers, openBrand, save, onDone, onReg
 }
 
 function PictureInput({ label, value, error, onChange }: { label: string; value: string; error?: string; onChange: (url: string) => void }) {
+  const upload = useContext(UploadContext);
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   return (
     <div className="field onboarding-picture">
@@ -271,7 +277,7 @@ function PictureInput({ label, value, error, onChange }: { label: string; value:
             if (!file) return;
             setState({ busy: true, error: null });
             try {
-              onChange((await uploadPicture(file)).data.url);
+              onChange(await upload(file));
               setState({ busy: false, error: null });
             } catch (err) {
               setState({ busy: false, error: err instanceof Error ? err.message : String(err) });
@@ -284,7 +290,7 @@ function PictureInput({ label, value, error, onChange }: { label: string; value:
   );
 }
 
-function LookStep({ answers, save, onDone, onBack }: { answers: Answers; save: (part: Partial<Answers>) => Promise<Application>; onDone: () => void; onBack?: () => void }) {
+export function LookStep({ answers, save, onDone, onBack }: { answers: Answers; save: SaveStep; onDone: () => void; onBack?: () => void }) {
   const [form, setForm] = useState({ logo_url: "", color: "#5F259F", tagline: "", about: "", ...answers.look });
   const { busy, error, errors, run } = useRunner();
   return (
@@ -306,7 +312,7 @@ function LookStep({ answers, save, onDone, onBack }: { answers: Answers; save: (
 const emptyProduct = (category = ""): SignupProduct => ({ name: "", price: "", photo_url: "", category });
 const complete = (p: SignupProduct) => !!p.photo_url && !!p.name.trim() && Number(p.price) > 0;
 
-function ProductsStep({ answers, save, onDone, onBack }: { answers: Answers; save: (part: Partial<Answers>) => Promise<Application>; onDone: () => void; onBack?: () => void }) {
+export function ProductsStep({ answers, save, onDone, onBack }: { answers: Answers; save: SaveStep; onDone: () => void; onBack?: () => void }) {
   const [categories, setCategories] = useState((answers.catalogue?.categories ?? []).join("\n"));
   const names = categories.split("\n").map((c) => c.trim()).filter(Boolean);
   const saved = answers.catalogue?.products ?? [];
@@ -353,7 +359,7 @@ function ProductsStep({ answers, save, onDone, onBack }: { answers: Answers; sav
   );
 }
 
-function DeliveryStep({ answers, save, onDone, onBack }: { answers: Answers; save: (part: Partial<Answers>) => Promise<Application>; onDone: () => void; onBack?: () => void }) {
+export function DeliveryStep({ answers, save, onDone, onBack }: { answers: Answers; save: SaveStep; onDone: () => void; onBack?: () => void }) {
   const d = answers.delivery ?? {};
   const [form, setForm] = useState({
     area: d.area ?? AREAS[0], charge: d.charge === undefined ? "" : String(d.charge), days: d.days ?? "", cod: d.cod as boolean | undefined,

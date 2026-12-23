@@ -1,0 +1,51 @@
+.cl { display: grid; gap: 14px; min-width: 0; margin-bottom: 20px; }
+.cl h2, .cl p { margin: 0; }
+.cl-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; }
+.cl-head > div { display: grid; gap: 4px; flex: 1 1 260px; max-width: 68ch; }
+.cl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cl-card, .cl-form, .cl-empty { background: #fff; border: 1px solid #e3e7f0; border-radius: 16px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.cl-card-top { display: flex; justify-content: space-between; gap: 12px; }
+.cl-card-top > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.cl-note { justify-self: start; background: #eaeefb; color: #2a3a8c; border-radius: 8px; padding: 4px 10px; font-size: 14px; font-weight: 600; }
+.cl-warn { background: #fff4dc; color: #6d4700; border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; justify-items: start; }
+.cl-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cl-steps li { border-top: 4px solid #e3e7f0; padding-top: 6px; font-size: 13px; color: #5d6579; }
+.cl-steps li.done { border-color: #13693c; color: #13693c; font-weight: 700; }
+.cl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cl-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cl-actions > *, .cl-price button { min-height: 44px; }
+.cl-whatsapp { display: inline-flex; align-items: center; padding: 0 18px; border-radius: 10px; background: #0b7a3e; color: #fff; font-weight: 700; text-decoration: none; }
+.cl-whatsapp:hover { background: #096733; color: #fff; }
+.cl-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.cl-fields label, .cl-price > label:not(.cl-check) { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.cl-fields :is(input, select), .cl-price input:not([type="checkbox"]) { min-height: 44px; width: 100%; font-size: 16px; }
+.cl-templates { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cl-templates legend { font-size: 14px; font-weight: 600; padding: 0; }
+.cl-template { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border: 1px solid #e3e7f0; border-radius: 10px; padding: 10px 12px; }
+.cl-template label, .cl-check { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.cl-price { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.cl-price > label:not(.cl-check) { width: 130px; }
+.cl-price .cl-check { min-height: 44px; }
+.cl-ok { color: #13693c; align-self: center; }
+.cl-bad { color: #a4251c; align-self: center; }
+.cl-total { background: #f6f8fc; border-radius: 12px; padding: 14px; display: grid; gap: 8px; }
+.cl-total ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cl-total li { display: flex; justify-content: space-between; gap: 12px; }
+.cl-total p { margin: 0; font-size: 14px; }
+.cl-total-sum { border-top: 1px solid #d5dbe8; padding-top: 8px; font-size: 17px; }
+.cl-join { display: grid; gap: 14px; }
+.cl-join button { min-height: 48px; }
+.cl-fields.cl-wide { grid-template-columns: minmax(0, 1fr); }
+.cl-fields textarea { width: 100%; font-size: 16px; }
+.cl-price-form { display: grid; gap: 12px; }
+.cl-lines { white-space: pre-line; }
+.cl-level, .cl-domain, .cl-agree { cursor: pointer; }
+.cl-level { justify-content: flex-start; flex-wrap: nowrap; align-items: flex-start; }
+.cl-level > span, .cl-domain > span { display: grid; gap: 2px; min-width: 0; }
+.cl-level:has(input:checked) { border-color: #2a3a8c; background: #f3f5fd; }
+.cl-check input, .cl-level input { flex: none; width: 20px; height: 20px; margin-top: 2px; }
+.cl-domain, .cl-agree { align-items: flex-start; }
+.cl-review { display: grid; gap: 6px; }
+.cl-review h2 { margin: 0; font-size: 18px; }
+.cl-review ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.cl-review p { margin: 0; }

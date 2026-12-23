@@ -481,6 +481,7 @@ async def _payment_purpose(session: AsyncSession, payment: dict[str, Any], order
     Our own order tables first (sign-up and pack orders), then the payment's
     notes, then the order's notes (from the event, or fetched from Razorpay).
     """
+    from app.charges import service as charges
     from app.subscriptions import setup_fee
     from app.subscriptions.models import PackOrder
 
@@ -488,6 +489,8 @@ async def _payment_purpose(session: AsyncSession, payment: dict[str, Any], order
     if order_id:
         if await setup_fee.is_signup_order(session, order_id):
             return setup_fee.PURPOSE
+        if await charges.is_order(session, order_id):
+            return "charge"
         if await session.scalar(select(PackOrder.id).where(PackOrder.razorpay_order_id == order_id)) is not None:
             return "credit_pack"
     notes = payment.get("notes") if isinstance(payment.get("notes"), dict) else {}
@@ -529,7 +532,8 @@ async def handle_webhook(
         purpose = await _payment_purpose(session, payment, order_entity)
     is_pack = purpose == "credit_pack"
     is_setup_fee = purpose in ("signup", "setup_fee")  # sign-up payment (setup_fee.PURPOSES)
-    if is_setup_fee:
+    is_charge = purpose == "charge"  # a one-time payment (app.charges)
+    if is_setup_fee or is_charge:
         is_pack = True  # recorded per order, like a pack (handled below)
     if not name.startswith("subscription.") and not is_pack:
         return "ignored"
@@ -583,6 +587,18 @@ async def handle_webhook(
 
             await tell_unmatched(session, f"order {external_id}", payment, str(reason))
         return await finish(outcome, reason, fee_tenant)
+    if is_charge:
+        from app.charges import service as charges
+        from app.subscriptions.autopay import tell_unmatched
+
+        outcome, reason, owner = await charges.process(session, str(external_id), payment, via="webhook")
+        if outcome == "duplicate":
+            outcome, reason = "ignored", "already recorded for this payment"
+        elif outcome == "duplicate_payment":
+            outcome = "applied"
+        elif outcome == "rejected":
+            await tell_unmatched(session, f"order {external_id}", payment, str(reason))
+        return await finish(outcome, reason, owner)
     if is_pack:
         from app.subscriptions.packs import apply_webhook_payment
 

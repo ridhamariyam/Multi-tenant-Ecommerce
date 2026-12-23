@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit.service import record_platform_action
 from app.brands.dependencies import BrandManager
+from app.core import flags
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.error_codes import BrandErrorCode
@@ -25,6 +26,7 @@ from app.lifecycle import go_live, service
 from app.lifecycle.models import ChangeRequest, Salesperson, StoreSetup, TeamNotification
 from app.lifecycle.preview import make_token
 from app.merchants.dependencies import CurrentAccount, PlatformAdmin
+from app.client_links.service import refuse_second_finder
 from app.subscriptions.audit import record_platform_event
 from app.tenants.models import Tenant
 from app.tenants.resolver import CurrentTenant
@@ -50,6 +52,8 @@ class StageRead(BaseModel):
     first_paid_at: datetime | None
     live_at: datetime | None
     build_price: int | None
+    # The build day by day, with the expected live date (service.timeline).
+    timeline: dict[str, Any] | None = None
 
 
 class ChangeRequestRead(BaseModel):
@@ -65,6 +69,7 @@ class ChangeRequestRead(BaseModel):
 
 class MerchantLifecycleRead(StageRead):
     preview_url: str | None
+    build_balance: int = 0  # Custom: the rest of the build price, due before going live (paise)
     first_payment_done: bool = False  # the first month (or year) is paid, waiting for go-live or already running
     paused: bool
     razorpay_connected: bool
@@ -125,6 +130,9 @@ class ClientRead(BaseModel):
     commission_amount: int | None
     open_notifications: int
     setup: StageRead
+    # Paid through a client link: what they bought, who found them and what they accepted.
+    from_link: dict[str, Any] | None = None
+    build_balance: int = 0
     # Who to contact: the brand owner's account (empty for a store with no owner).
     owner_name: str | None = None
     owner_email: str | None = None
@@ -276,6 +284,7 @@ class SalesClientRead(BaseModel):
     first_paid_at: datetime | None
     commission_until: datetime | None
     commission: int
+    commission_on_hold: bool = False
 
 
 class SalesMonthRead(BaseModel):
@@ -297,6 +306,7 @@ class SalesOverview(BaseModel):
     months: list[SalesMonthRead]
     this_month: list[CommissionLineRead]
     total_this_month: int
+    can_create_links: bool = False
 
 
 class SalesLoginRead(BaseModel):
@@ -365,9 +375,11 @@ class RazorpayKeys(BaseModel):
 
 
 def _stage_read(setup: StoreSetup) -> dict[str, Any]:
+    timeline = service.timeline(setup) if flags.enabled(flags.PlatformFlag.CLIENT_LINKS) else None
     return {
         "stage": setup.stage,
-        "stage_label": m.STAGE_LABELS[setup.stage],
+        "stage_label": "Ready to build" if timeline and timeline["ready_to_build"] else m.STAGE_LABELS[setup.stage],
+        "timeline": timeline,
         "stages": [{"key": s, "label": m.STAGE_LABELS[s]} for s in m.STAGES],
         "setup_started_at": setup.setup_started_at,
         "setup_deadline": setup.setup_deadline,
@@ -429,6 +441,7 @@ async def _subscription(session: AsyncSession, tenant_id: UUID):
 async def my_lifecycle(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
     from app.payments import gateway
     from app.stores.models import Store
+    from app.charges.build import balance
     from app.subscriptions.constants import SUPPORT_WHATSAPP
     from app.subscriptions.payments import first_period_paid
     from app.subscriptions.service import SubscriptionService
@@ -443,6 +456,7 @@ async def my_lifecycle(tenant: CurrentTenant, user: BrandManager, session: Async
     data = MerchantLifecycleRead(
         **_stage_read(setup),
         preview_url=preview_url(store.subdomain if store else None, tenant.id) if not (store and store.published) else None,
+        build_balance=await balance(session, tenant.id),
         first_payment_done=await first_period_paid(session, tenant.id),
         paused=await SubscriptionService(session, tenant.id).paused(),
         razorpay_connected=await gateway.public_key_id(session, tenant.id) is not None,
@@ -462,6 +476,15 @@ async def create_change_request(
     change = await service.request_change(session, tenant.id, data.description, getattr(user, "email", None))
     await session.commit()
     return ok(_change_read(change), message="Change request sent")
+
+
+@router.post("/brand/approve-preview", response_model=ApiResponse[dict], summary="The client is happy with the preview")
+async def approve_preview(tenant: CurrentTenant, user: BrandManager, session: AsyncSession = Depends(get_db)):
+    flags.require_enabled(flags.PlatformFlag.CLIENT_LINKS)
+    setup = await service.approve_preview(session, tenant.id, tenant.name)
+    data = _stage_read(setup)
+    await session.commit()
+    return ok({"timeline": data["timeline"]}, message="Thank you. We'll finish and make your store live.")
 
 
 @router.post("/brand/help/razorpay", response_model=ApiResponse[dict], status_code=201, summary="Ask the team to connect Razorpay")
@@ -494,7 +517,22 @@ async def domain_request(data: DomainRequest, tenant: CurrentTenant, user: Brand
 # --------------------------------------------------------------------- team
 
 
+async def _from_link(session: AsyncSession, tenant_id: UUID) -> dict[str, Any] | None:
+    from app.client_links.models import ME, ClientLink
+    from app.client_links.prices import LEVELS
+
+    link = await session.scalar(select(ClientLink).where(ClientLink.tenant_id == tenant_id))
+    if link is None:
+        return None
+    return {
+        "level": LEVELS[link.level][0], "own_domain": link.own_domain, "found_by": link.found_by_name or "You",
+        "commission": "Commission to be decided" if link.found_by != ME else None,
+        "accepted_at": link.accepted_at, "accepted_policies": link.accepted_policies, "paid_at": link.paid_at,
+    }  # fmt: skip
+
+
 async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
+    from app.charges.build import balance
     from app.payments import gateway
     from app.stores.models import Store
     from app.subscriptions.models import BrandSubscription, SubscriptionPlan
@@ -542,6 +580,7 @@ async def client_read(session: AsyncSession, tenant: Tenant) -> ClientRead:
         commission_amount=setup.commission_amount, open_notifications=notes or 0, setup=StageRead(**_stage_read(setup)),
         owner_name=owner.name if owner else None, owner_email=owner.email if owner else None,
         owner_phone=owner.phone if owner else None, created_at=tenant.created_at,
+        from_link=await _from_link(session, tenant.id), build_balance=await balance(session, tenant.id),
     )  # fmt: skip
 
 
@@ -587,6 +626,8 @@ async def update_setup(
         new = None if data.clear_salesperson else data.salesperson_id
         if new is not None and await session.get(Salesperson, new) is None:
             raise NotFoundError("Salesperson not found")
+        if new is not None and new != setup.salesperson_id:
+            await refuse_second_finder(session, tenant_id, adding="salesperson")
         changes["salesperson_id"] = {"from": str(setup.salesperson_id), "to": str(new)}
         setup.salesperson_id = new
     if data.clear_commission or data.commission_amount is not None:
@@ -609,6 +650,17 @@ async def update_setup(
     data = await client_read(session, tenant)
     data.set_password_link = invite_link
     return ok(data, message="Saved")
+
+
+@router.post("/platform/admin/clients/{tenant_id}/start-building", response_model=ApiResponse[ClientRead], summary="The team has begun the build")
+async def start_building(tenant_id: UUID, request: Request, admin: PlatformAdmin, session: AsyncSession = Depends(get_db)):
+    tenant = await _tenant(session, tenant_id)
+    setup = await service.get_setup(session, tenant_id, lock=True)
+    if setup.build_started_at is None:
+        setup.build_started_at = datetime.now(timezone.utc)
+        await record_platform_event(session, admin.email, "client.build_started", "brand", str(tenant_id), f"{tenant.name}: build started", {}, tenant_id=tenant_id, request=request)  # fmt: skip
+    await session.commit()
+    return ok(await client_read(session, tenant), message="Build started")
 
 
 @router.post("/platform/admin/clients/{tenant_id}/live", response_model=ApiResponse[ClientRead], summary="Make a store live")
@@ -930,6 +982,7 @@ async def assign_client(person_id: UUID, data: ClientAssign, request: Request, a
     tenant = await _tenant(session, data.tenant_id)
     setup = await service.get_setup(session, tenant.id, lock=True)
     if setup.salesperson_id != person.id:
+        await refuse_second_finder(session, tenant.id, adding="salesperson")
         before = setup.salesperson_id
         setup.salesperson_id = person.id
         await record_platform_event(
@@ -1011,7 +1064,7 @@ async def _sales_overview(session: AsyncSession, person: Salesperson) -> SalesOv
             tenant_id=setup.tenant_id, name=name, store_url=store_url(store) if store is not None else None, stage=setup.stage,
             first_paid_at=first_paid,
             commission_until=service._add_months(first_paid, service.COMMISSION_MONTHS) if first_paid else None,
-            commission=service.commission_for(setup, person, default),
+            commission=service.commission_for(setup, person, default), commission_on_hold=setup.commission_on_hold,
         )  # fmt: skip
         for setup, name, store, first_paid in rows
     ]
@@ -1029,7 +1082,7 @@ async def _sales_overview(session: AsyncSession, person: Salesperson) -> SalesOv
             this_month = [CommissionLineRead(**line.__dict__) for line in mine]
     return SalesOverview(
         id=person.id, name=person.name, email=person.email, phone=person.phone, is_active=person.is_active, city=person.city, clients=clients,
-        months=months, this_month=this_month, total_this_month=months[0].total,
+        months=months, this_month=this_month, total_this_month=months[0].total, can_create_links=person.can_create_links and person.is_active,
     )  # fmt: skip
 
 

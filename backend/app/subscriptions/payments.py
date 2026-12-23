@@ -398,8 +398,11 @@ async def record_charge(
     provider: str,
     recorded_by: str | None = None,
     note: str | None = None,
+    tell: bool = True,
 ) -> PlanPayment:
-    """Record a one-time charge received (setup fee, pack, domain service). Does not commit.
+    """Record a one-time charge received (setup fee, pack, domain, template). Does not commit.
+
+    tell=False: no receipt email of its own (it was paid together with something that sends one).
 
     The amount is tax-inclusive at the platform rate. Never a plan payment: it
     extends no plan and carries no subscription amount. Idempotent per
@@ -435,7 +438,7 @@ async def record_charge(
         from app.lifecycle import service as lifecycle
 
         await lifecycle.start_setup(session, tenant_id, paid_at)
-    if kind != PaymentKind.PACK:  # packs send their own receipt (platform_emails.pack_receipt)
+    if tell and kind != PaymentKind.PACK:  # packs send their own receipt (platform_emails.pack_receipt)
         from app.notifications.client_notices import payment_received
 
         await payment_received(session, payment)

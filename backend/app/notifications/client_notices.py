@@ -97,7 +97,9 @@ async def plan_cancelled(session: AsyncSession, sub) -> None:
         )  # fmt: skip
 
 
-CHARGE_NAMES = {"setup_fee": "one-time setup fee", "domain_service": "custom domain set-up"}
+CHARGE_NAMES = {
+    "setup_fee": "one-time setup fee", "domain_service": "connecting your own domain", "template": "template", "extra": "extra", "wallet": "WhatsApp message balance",
+}  # fmt: skip
 
 
 async def payment_received(session: AsyncSession, payment, plan_name: str | None = None) -> None:
@@ -105,8 +107,17 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
     to, brand = await owner_address(session, payment.tenant_id)
     if not to:
         return
+    total, together = payment.amount, ""
     if payment.kind == "plan":
+        from app.subscriptions.models import PlanPayment
         from app.subscriptions.payments import prepaid_payment
+
+        # One-time items paid in the same Razorpay payment (a client link's template or domain).
+        others = (
+            await session.scalars(select(PlanPayment).where(PlanPayment.tenant_id == payment.tenant_id, PlanPayment.reference.startswith(f"{payment.reference}:", autoescape=True)))
+        ).all()
+        total += sum(o.amount for o in others)
+        together = "".join(f" {CHARGE_NAMES[o.kind].capitalize()}: {rupees(o.amount)}." for o in others)
 
         prepaid = await prepaid_payment(session, payment.tenant_id)
         if prepaid is not None and prepaid.id == payment.id:  # sign-up: the month starts at go-live
@@ -127,7 +138,7 @@ async def payment_received(session: AsyncSession, payment, plan_name: str | None
         session, kind="payment-received", key=f"payment-received:{payment.id}", to=to,
         headline=f"Payment received for {brand}",
         paragraphs=[
-            f"Thank you. We've received {rupees(payment.amount)} for {brand}.", detail,
+            f"Thank you. We've received {rupees(total)} for {brand}.", detail + together,
             f"Receipt number: {payment.receipt_number}. You can download the receipt from Plan & billing.",
         ],
         button=("Open Plan & billing", _console("/billing")), tenant_id=payment.tenant_id,

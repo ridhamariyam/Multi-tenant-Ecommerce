@@ -51,7 +51,7 @@ export const PAGES: { path: string; priority: number; changeFrequency: 'weekly' 
 
 /* Legal pages: the business named on the Razorpay merchant account. Set on the storefront
    service (Railway variables), no code change needed; a line whose value is not set is left out. */
-export const LEGAL_LAST_UPDATED = '22 December 2026';
+export const LEGAL_LAST_UPDATED = '23 December 2026';
 
 export type LegalEntity = { name?: string; address?: string; city?: string; grievanceOfficer?: string };
 

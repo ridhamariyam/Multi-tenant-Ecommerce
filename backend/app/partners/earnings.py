@@ -125,6 +125,12 @@ async def _lapsed_before(session: AsyncSession, payment) -> bool:
     return payment.paid_at > previous_end + timedelta(days=PAST_DUE_GRACE_DAYS)
 
 
+async def _on_hold(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    from app.lifecycle.models import StoreSetup
+
+    return bool(await session.scalar(select(StoreSetup.commission_on_hold).where(StoreSetup.tenant_id == tenant_id)))
+
+
 async def on_plan_payment(session: AsyncSession, payment) -> None:
     """A verified plan payment was recorded: confirm the attribution and create what it earns."""
     if not program_on() or payment.kind != "plan" or payment.subscription_amount <= 0:
@@ -133,6 +139,9 @@ async def on_plan_payment(session: AsyncSession, payment) -> None:
         select(CustomerAttribution).where(CustomerAttribution.tenant_id == payment.tenant_id).with_for_update()
     )
     if attribution is None or attribution.status == "void":
+        return
+    if await _on_hold(session, payment.tenant_id):
+        # "Commission to be decided": the partner stays on record, and the attribution stays pending with no contract.
         return
     contract = await session.scalar(
         select(CommissionContract).where(CommissionContract.tenant_id == payment.tenant_id).with_for_update()

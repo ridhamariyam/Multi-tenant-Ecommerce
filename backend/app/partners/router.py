@@ -68,11 +68,13 @@ class PartnerRead(BaseModel):
     created_at: datetime
     approved_at: datetime | None
     has_inviter: bool
+    can_create_links: bool = False
 
 
 def _read(p: Partner) -> PartnerRead:
     return PartnerRead(id=p.id, email=p.email, name=p.name, phone=p.phone, city=p.city, status=p.status, referral_code=p.referral_code,
-                       created_at=p.created_at, approved_at=p.approved_at, has_inviter=p.parent_id is not None)  # fmt: skip
+                       created_at=p.created_at, approved_at=p.approved_at, has_inviter=p.parent_id is not None,
+                       can_create_links=p.can_create_links and p.status == "active")  # fmt: skip
 
 
 class PartnerSession(BaseModel):

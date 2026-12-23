@@ -45,6 +45,8 @@ class PlatformFlag(str, Enum):
     SHOPPER_ORDER_EMAILS = "shopper_order_emails"
     # Product feed and email campaigns: off until they can be billed as extras.
     PAID_EXTRAS = "paid_extras"
+    # Create a client and send them a private link (app.client_links), with its price list.
+    CLIENT_LINKS = "client_links"
 
 
 LABELS = {
@@ -61,6 +63,7 @@ LABELS = {
     PlatformFlag.LATE_PAUSE: "Pausing stores that pay late",
     PlatformFlag.SHOPPER_ORDER_EMAILS: "Order emails to shoppers",
     PlatformFlag.PAID_EXTRAS: "This extra",
+    PlatformFlag.CLIENT_LINKS: "Client links",
 }
 
 # Plan features (app.subscriptions.constants.Feature values) that a flag parks.

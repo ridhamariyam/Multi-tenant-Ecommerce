@@ -30,7 +30,7 @@ const STEPS = [
 const TEMPLATES = [
   {
     key: 'classic',
-    name: 'Classic',
+    name: 'Default',
     text: 'Full-width banner, category cards and product carousels, matched to your brand colours. The Basic plan’s template.',
     plan: 'Basic',
   },
@@ -129,11 +129,11 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
           <p className={styles.sectionLead}>
             {othersOnSale ? (
               <>
-                Basic stores use Classic, matched to your brand. Pro stores choose from the template gallery, and we
+                Basic stores use the Default design, matched to your brand. Pro stores choose from the template gallery, and we
                 adapt it to your brand.
               </>
             ) : (
-              'Every store uses Classic, in your own colours.'
+              'Every store uses the Default design, in your own colours.'
             )}
           </p>
           <ul className={styles.templates}>
@@ -155,7 +155,7 @@ export default function EcommeeHome({ home, plans }: Readonly<{ home: PlatformHo
                   <span className={styles.templatePlan}>{t.plan}</span>
                   {t.key === 'classic' ? (
                     <Link href="/try" className={styles.templateLink}>
-                      Preview Classic with your store
+                      Preview it with your store
                     </Link>
                   ) : (
                     <a href={SALES_WHATSAPP} target="_blank" rel="noreferrer" className={styles.templateLink}>

@@ -21,7 +21,7 @@ plan's limits and features, but no messages and no AI images.
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 
@@ -163,7 +163,23 @@ async def get_entitlements(session: AsyncSession, tenant_id: uuid.UUID) -> Entit
     custom = None
     if plan.code == CUSTOM_PLAN:
         custom = await session.scalar(select(CustomPlanTerms).where(CustomPlanTerms.tenant_id == tenant_id))
-    return _entitlements(sub, plan, custom)
+    return _with_addons(_entitlements(sub, plan, custom), await _addon_keys(session, tenant_id))
+
+
+# What an add-on lets a store do, whatever its plan.
+ADDON_FEATURES = {"own_domain": Feature.CUSTOM_DOMAINS}
+
+
+async def _addon_keys(session: AsyncSession, tenant_id: uuid.UUID) -> list[str]:
+    from app.charges.models import ACTIVE, StoreAddon
+
+    return list((await session.scalars(select(StoreAddon.key).where(StoreAddon.tenant_id == tenant_id, StoreAddon.status == ACTIVE))).all())
+
+
+def _with_addons(ent: Entitlements, keys: list[str]) -> Entitlements:
+    """basic_terms is untouched: a Basic store with its own domain is still on Basic."""
+    extra = {ADDON_FEATURES[key].value for key in keys if key in ADDON_FEATURES}
+    return replace(ent, features=ent.features | extra) if extra else ent
 
 
 def _require_not_parked(feature: Feature) -> None:

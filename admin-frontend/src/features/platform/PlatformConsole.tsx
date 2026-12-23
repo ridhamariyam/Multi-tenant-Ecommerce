@@ -48,6 +48,8 @@ import logoDark from "../ecommee-auth/logo.svg";
 import InboxTab from "./InboxTab";
 import DuplicatePayments from "./DuplicatePayments";
 import PartnersTab from "./PartnersTab";
+import ClientLinksTab from "../client-links/ClientLinksTab";
+import { useFlag } from "../../flags/FlagsContext";
 import SalesTab from "./SalesTab";
 import { TwoStepCard } from "./TwoStep";
 import "./platform.css";
@@ -68,6 +70,7 @@ export default function PlatformConsole() {
   // Two-step login is required for super admins: until it is on, only its setup is shown (the API refuses the rest).
   const [twoStep, setTwoStep] = useState<TwoStepStatus | null | "error">(null);
   const isAdmin = !!merchant?.is_platform_admin;
+  const linksOn = useFlag("client_links");
   useEffect(() => {
     if (!isAdmin) return;
     let live = true;
@@ -100,6 +103,8 @@ export default function PlatformConsole() {
         <Route path="/" element={<HomePage />} />
         <Route path="/clients" element={<ClientsTab />} />
         <Route path="/clients/:id" element={<ClientPage />} />
+        {/* undefined: the switches are still loading, so a reload of this page must not bounce home. */}
+        {linksOn !== false && <Route path="/client-links" element={linksOn ? <ClientLinksTab /> : <div className="state">Loading…</div>} />}
         <Route path="/emails" element={<Page title="Emails" hint="Everything Ecommee emailed to clients, newest first. Delivery details are in Resend."><EmailsList /></Page>} />
         <Route path="/inbox" element={<Page title="Inbox" hint="Requests from clients: Razorpay help, domains, changes, missed payments."><InboxTab /></Page>} />
         <Route path="/sales" element={<Page title="Sales" hint="Salespeople and their commission."><SalesTab /></Page>} />
@@ -128,6 +133,7 @@ const NAV: { to: string; label: string; icon: string }[][] = [
   [
     { to: "/", label: "Home", icon: "/" },
     { to: "/clients", label: "Clients", icon: "/customers" },
+    { to: "/client-links", label: "Client links", icon: "/setup" },
     { to: "/inbox", label: "Inbox", icon: "/campaigns" },
     { to: "/emails", label: "Emails", icon: "/activity" },
   ],
@@ -148,6 +154,7 @@ const GROUP_TITLES = ["", "Business", "More"];
 /** The same frame as the client dashboard: menu on the left (a drawer on phones), a title bar, the page. */
 function SuperAdminShell({ children }: { children: ReactNode }) {
   const { merchant, logout } = useAuth();
+  const linksOn = useFlag("client_links");
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const inbox = useApi(() => listNotifications("OPEN"), [pathname]);
@@ -163,7 +170,7 @@ function SuperAdminShell({ children }: { children: ReactNode }) {
           {NAV.map((group, i) => (
             <div key={i}>
               {GROUP_TITLES[i] && <div className="nav-group">{GROUP_TITLES[i]}</div>}
-              {group.map((n) => (
+              {group.filter((n) => linksOn || n.to !== "/client-links").map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.to === "/"} onClick={close}>
                   <NavIcon path={n.icon} /><span>{n.label}</span>
                   {n.to === "/inbox" && openCount > 0 && <span className="sa-nav-count">{openCount}</span>}

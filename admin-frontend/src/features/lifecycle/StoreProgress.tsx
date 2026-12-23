@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { getLifecycle, requestChange } from "../../api/lifecycle";
+import { approvePreview, confirmCharge, getLifecycle, payBuildBalance, requestChange } from "../../api/lifecycle";
 import type { MerchantLifecycle } from "../../api/lifecycle";
 import StatusMessage from "../../components/common/StatusMessage";
 import SupportWhatsApp from "../../components/common/SupportWhatsApp";
 import { useAction } from "../../hooks/useAction";
 import { useApi } from "../../hooks/useApi";
+import { payOrder } from "../billing/razorpayCheckout";
+import BuildDays from "./BuildDays";
 import "./lifecycle.css";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -55,7 +57,8 @@ function Progress({ data, reload, support }: { data: MerchantLifecycle; reload: 
         ))}
       </ol>
       <p>{data.stage === "REVIEW" && data.first_payment_done ? REVIEW_PAID : SIMPLE[data.stage] ?? ""}</p>
-      {data.stage === "IN_SETUP" && data.setup_deadline && (
+      {data.timeline && <BuildDays plan={data.timeline} />}
+      {!data.timeline && data.stage === "IN_SETUP" && data.setup_deadline && (
         <p className="muted">
           Ready by <strong>{day(data.setup_deadline)}</strong>
           {data.deadline_days_left !== null && data.deadline_days_left >= 0 ? ` (${data.deadline_days_left} ${data.deadline_days_left === 1 ? "day" : "days"} left)` : ""}.
@@ -64,6 +67,9 @@ function Progress({ data, reload, support }: { data: MerchantLifecycle; reload: 
       {data.preview_url && ["IN_SETUP", "REVIEW", "FIRST_PAYMENT"].includes(data.stage) && (
         <p><a className="btn" href={data.preview_url} target="_blank" rel="noopener noreferrer">Preview your store</a> <span className="muted">Only people with this link can see it.</span></p>
       )}
+      {data.timeline?.waiting_for_client && <Approve reload={reload} />}
+      {data.timeline?.approved && data.stage === "REVIEW" && <p role="status">You approved your store. We&apos;re finishing it and testing an order.</p>}
+      {!!data.build_balance && <PayBalance amount={data.build_balance} reload={reload} />}
       {canAsk && (
         <div className="store-progress-changes">
           <h4>Changes</h4>
@@ -107,5 +113,42 @@ function Progress({ data, reload, support }: { data: MerchantLifecycle; reload: 
       )}
       {support && <SupportWhatsApp number={data.support_whatsapp} />}
     </section>
+  );
+}
+
+/** Happy with the preview: we finish, test an order and make it live. */
+function Approve({ reload }: { reload: () => void }) {
+  const action = useAction();
+  return (
+    <div className="store-progress-approve">
+      <p>Happy with your store? Tell us and we&apos;ll finish it. If something should change, write it below instead.</p>
+      <StatusMessage status={action.status} />
+      <button type="button" className="primary" disabled={action.busy} onClick={async () => {
+        if (await action.run(approvePreview, "Thank you.", "Could not save that")) reload();
+      }}>I like it, make it live</button>
+    </div>
+  );
+}
+
+/** Custom builds: the rest of the build price, paid once before the store goes live. */
+function PayBalance({ amount, reload }: { amount: number; reload: () => void }) {
+  const action = useAction();
+  const price = `₹${(amount / 100).toLocaleString("en-IN")}`;
+  const pay = async () => {
+    const { data: order } = await payBuildBalance();
+    let failed: string | null = null;
+    const result = await payOrder({ keyId: order.key_id, orderId: order.order_id, amount: order.amount, description: order.label }, (m) => { failed = m; });
+    if (result.kind === "dismissed") throw new Error(failed ?? "Payment window closed. Nothing was charged.");
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = result;
+    return confirmCharge({ razorpay_order_id, razorpay_payment_id, razorpay_signature });
+  };
+  return (
+    <div className="store-progress-approve">
+      <p><strong>{price}</strong> of your build price is left to pay before your store goes live.</p>
+      <StatusMessage status={action.status} />
+      <button type="button" className="primary" disabled={action.busy} onClick={async () => {
+        if (await action.run(pay, "Payment received. Thank you.", "The payment didn't go through")) reload();
+      }}>Pay {price}</button>
+    </div>
   );
 }

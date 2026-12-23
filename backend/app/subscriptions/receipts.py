@@ -20,7 +20,7 @@ from app.subscriptions.models import PlanPayment
 
 _styles = getSampleStyleSheet()
 
-CHARGE_LABELS = {"pack": "Prepaid credit pack", "domain_service": "Custom domain set-up service"}
+CHARGE_LABELS = {"pack": "Prepaid credit pack", "domain_service": "Connecting your own domain", "template": "Template", "extra": "Extra", "wallet": "WhatsApp message balance"}
 
 
 def rs(paise: int) -> str:
@@ -67,6 +67,6 @@ def build_receipt(payment: PlanPayment, brand_name: str, plan_name: str, refunds
         Spacer(1, 8 * mm),
     ]
     if payment.kind == "plan":
-        story.append(Paragraph("The plan is refundable within 7 days of payment. The setup fee is not refundable.", _styles["Italic"]))
+        story.append(Paragraph("The setup fee is not refundable. If you don't like the preview after your free changes, we refund your first month (or year), as long as your store has not gone live.", _styles["Italic"]))
     doc.build(story)
     return out.getvalue()

@@ -18,6 +18,7 @@ from app.core.database import AsyncSessionLocal, dispose_engine
 
 
 async def reconcile_billing() -> dict[str, int]:
+    from app.charges import service as charges
     from app.payments import razorpay
     from app.subscriptions import autopay, setup_fee
 
@@ -27,7 +28,9 @@ async def reconcile_billing() -> dict[str, int]:
         signups = await setup_fee.reconcile(session)
     async with AsyncSessionLocal() as session:
         automatic = await autopay.reconcile(session)
-    return {**signups, **{f"autopay_{k}": v for k, v in automatic.items()}}
+    async with AsyncSessionLocal() as session:
+        charged = await charges.reconcile(session)
+    return {**signups, **{f"autopay_{k}": v for k, v in automatic.items()}, **{f"charges_{k}": v for k, v in charged.items()}}
 
 
 async def _once() -> dict[str, int]:

@@ -27,7 +27,8 @@ export default function TermsPage() {
       <h2>2. Plans and fees</h2>
       <ul>
         <li>Each plan has a one-time setup fee and a monthly or yearly price, shown on our <Link href="/pricing">pricing page</Link>. Prices are in Indian rupees.</li>
-        <li>The setup fee is paid at sign-up, together with the first month, and is not refundable.</li>
+        <li>The setup fee is paid at sign-up, together with the first month (or year), and is not refundable.</li>
+        <li>If you use your own domain, you buy it in your own name and pay the domain company for it, including renewals.</li>
         <li>The first month (or year) is paid at sign-up, together with the setup fee. It starts on the day your store goes live, not on the day you pay. After that, plans are paid in advance, every month or every year.</li>
         <li>If a payment is missed, your store is paused until it is paid. Nothing is deleted while it is paused.</li>
         <li>Ecommee takes no commission on your sales. Razorpay charges its own fees on online payments, and your own domain (Pro and Custom) has its own yearly cost, paid by you.</li>

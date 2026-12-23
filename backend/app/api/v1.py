@@ -29,6 +29,8 @@ from app.orders import router as orders
 from app.whatsapp_orders import router as whatsapp_orders
 from app.payments import gateway_router as payment_gateway
 from app.subscriptions import router as billing_routes
+from app.charges import router as charges
+from app.client_links import router as client_links
 from app.lifecycle import router as lifecycle
 from app.partners import admin_router as partners_admin
 from app.partners import router as partners
@@ -123,6 +125,9 @@ for router in (
     onboarding.router,
     onboarding_admin.router,
     lifecycle.router,
+    charges.router,
+    *client_links.ROUTERS,
+    client_links.public_router,
     partners.router,
     partners_admin.router,
     growth.router,

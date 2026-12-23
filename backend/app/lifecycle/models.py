@@ -65,12 +65,21 @@ class StoreSetup(IdMixin, TenantMixin, TimestampMixin, Base):
     live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Custom only: the agreed build price (paise); half before work, half before going live.
     build_price: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # A quoted Custom store: the rest of the build price must be paid before it goes live.
+    balance_due_first: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # The team has begun building (until then a paid client is "Ready to build").
+    build_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The client answered the latest preview: asked for a change, or approved it.
+    review_answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Who brought the client, and the fixed commission per payment (paise) for
     # the client's first 12 months (None = the platform default).
     salesperson_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("salespeople.id", ondelete="SET NULL"), nullable=True
     )
     commission_amount: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # "Commission to be decided": nobody earns automatically for this client (made through a client link).
+    commission_on_hold: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
@@ -108,9 +117,13 @@ NOTE_MISSED_PAYMENT = "missed_payment"
 NOTE_ORDER_LIMIT = "order_limit"
 NOTE_PAYMENT_PROBLEM = "payment_problem"  # money received that needs the team (unmatched, paid twice)
 NOTE_SITE_ENQUIRY = "site_enquiry"  # ecommee.online enquiry form (no client yet)
+NOTE_CLIENT_LINK = "client_link"  # a client asked for a new private link
+NOTE_NEW_CLIENT = "new_client"  # paid through a client link: ready to build
+NOTE_CUSTOM_REQUEST = "custom_request"  # a partner asked for a price, or answered a question
+NOTE_PREVIEW_APPROVED = "preview_approved"
 NOTE_KINDS = (
     NOTE_RAZORPAY_HELP, NOTE_DOMAIN_REQUEST, NOTE_CHANGE_REQUEST, NOTE_MISSED_PAYMENT, NOTE_ORDER_LIMIT, NOTE_SITE_ENQUIRY,
-    NOTE_PAYMENT_PROBLEM,
+    NOTE_PAYMENT_PROBLEM, NOTE_CLIENT_LINK, NOTE_NEW_CLIENT, NOTE_CUSTOM_REQUEST, NOTE_PREVIEW_APPROVED,
 )  # fmt: skip
 NOTE_LABELS = {
     NOTE_RAZORPAY_HELP: "Razorpay help request",
@@ -120,6 +133,10 @@ NOTE_LABELS = {
     NOTE_ORDER_LIMIT: "Order limit",
     NOTE_SITE_ENQUIRY: "Website enquiry",
     NOTE_PAYMENT_PROBLEM: "Payment problem",
+    NOTE_CLIENT_LINK: "Client link",
+    NOTE_NEW_CLIENT: "New client",
+    NOTE_CUSTOM_REQUEST: "Custom request",
+    NOTE_PREVIEW_APPROVED: "Preview approved",
 }
 
 
@@ -170,6 +187,8 @@ class Salesperson(IdMixin, TimestampMixin, Base):
     bank_account_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     bank_ifsc: Mapped[str | None] = mapped_column(String(11), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # May create clients and send them a private link (app.client_links). Off until the team turns it on.
+    can_create_links: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Their commission per client payment (paise): used for their clients with no amount of their own.
     # None = the platform default.
     commission_amount: Mapped[int | None] = mapped_column(Integer, nullable=True)

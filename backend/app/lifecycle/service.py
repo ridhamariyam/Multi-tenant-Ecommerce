@@ -111,13 +111,76 @@ async def set_stage(session: AsyncSession, tenant_id: uuid.UUID, stage: str) -> 
         setup = await get_setup(session, tenant_id, lock=True)
     setup.stage = stage
     now = _now()
-    if stage == m.REVIEW and setup.review_at is None:
-        setup.review_at = now
+    if stage == m.REVIEW and (setup.review_at is None or setup.review_answered_at is not None):
+        setup.review_at, setup.review_answered_at = now, None  # a new preview: the client's day starts again
     if stage == m.FIRST_PAYMENT and setup.first_paid_at is None:
         setup.first_paid_at = now
     if stage == m.LIVE and setup.live_at is None:
         setup.live_at = now
     return setup
+
+
+# ---------------------------------------------------- the build, day by day
+
+
+def _late_days(setup: StoreSetup, today: date) -> int:
+    """Whole days the client has kept the preview waiting, past the one day they have for it."""
+    if setup.stage != m.REVIEW or setup.review_at is None or setup.review_answered_at is not None:
+        return 0
+    return max(0, (today - setup.review_at.astimezone(IST).date()).days - 1)
+
+
+def _client_answered(setup: StoreSetup) -> None:
+    """The client asked for a change or approved: the live date moves by the days they were late."""
+    from app.core import flags
+
+    if setup.stage != m.REVIEW or setup.review_answered_at is not None or not flags.enabled(flags.PlatformFlag.CLIENT_LINKS):
+        return
+    if setup.setup_deadline is not None:
+        setup.setup_deadline += timedelta(days=_late_days(setup, datetime.now(IST).date()))
+    setup.review_answered_at = _now()
+
+
+async def approve_preview(session: AsyncSession, tenant_id: uuid.UUID, name: str) -> StoreSetup:
+    """The client is happy with the preview: the team finishes and tests an order, then goes live."""
+    from app.core.exceptions import ConflictError
+
+    setup = await get_setup(session, tenant_id, lock=True)
+    if setup.stage != m.REVIEW:
+        raise ConflictError("There is no preview waiting for you.")
+    _client_answered(setup)
+    if setup.approved_at is None or setup.approved_at < setup.review_at:
+        setup.approved_at = _now()
+        await notify(session, m.NOTE_PREVIEW_APPROVED, tenant_id, f"{name} approved the preview", "Finish, test an order, then make the store live.", key=f"approved:{tenant_id}:{setup.review_at.isoformat()}")  # fmt: skip
+    return setup
+
+
+def timeline(setup: StoreSetup, today: date | None = None) -> dict | None:
+    """The build plan: build, client's review, finish and test, live. None before payment and once live.
+
+    In a 7-day build that is days 1 to 4, 5, 6 and 7. A longer (Custom) build only builds for longer.
+    """
+    if setup.setup_started_at is None or setup.setup_deadline is None or setup.stage == m.LIVE:
+        return None
+    today = today or datetime.now(IST).date()
+    late, start = _late_days(setup, today), setup.setup_started_at.astimezone(IST).date()
+    live = setup.setup_deadline + timedelta(days=late)
+    approved = setup.approved_at is not None and (setup.review_at is None or setup.approved_at >= setup.review_at)
+    review_open = setup.stage == m.REVIEW and setup.review_answered_at is None
+    current = 2 if approved else 1 if review_open else 0 if setup.review_at is None else 2
+    days = [(start + timedelta(days=1), live - timedelta(days=3)), (live - timedelta(days=2),) * 2, (live - timedelta(days=1),) * 2, (live, live)]
+    names = ("We build your store", "You check the preview", "We finish and test an order", "Your store goes live")
+    return {
+        "expected_live": live,
+        "late_days": late,
+        "waiting_for_client": review_open,
+        "approved": approved,
+        "ready_to_build": setup.stage == m.IN_SETUP and setup.build_started_at is None,
+        "steps": [
+            {"label": name, "from": min(a, b), "to": b, "state": "done" if i < current else "now" if i == current else "next"}
+            for i, (name, (a, b)) in enumerate(zip(names, days, strict=True))
+        ],
+    }
 
 
 # ------------------------------------------------------------- change requests
@@ -128,6 +191,7 @@ async def request_change(
 ) -> ChangeRequest:
     """A free revision while any are left; after that charged, quoted before work."""
     setup = await get_setup(session, tenant_id, lock=True)
+    _client_answered(setup)
     charged = setup.revisions_used >= setup.free_revisions
     if not charged:
         setup.revisions_used += 1
@@ -264,7 +328,7 @@ async def commission_report(session: AsyncSession, month: str) -> list[Commissio
             .join(Salesperson, Salesperson.id == StoreSetup.salesperson_id)
             .join(Tenant, Tenant.id == PlanPayment.tenant_id)
             .join(first, first.c.tenant_id == PlanPayment.tenant_id)
-            .where(PlanPayment.paid_at >= start_local, PlanPayment.paid_at < end_local)
+            .where(PlanPayment.paid_at >= start_local, PlanPayment.paid_at < end_local, StoreSetup.commission_on_hold.is_(False))
             .order_by(Salesperson.name, Tenant.name, PlanPayment.paid_at)
         )
     ).all()

@@ -141,7 +141,7 @@ describe("platform console", () => {
       ...NO_SIGNUPS,
       route("GET", "/platform/admin/plans", () => ok([])),
       route("GET", "/platform/admin/templates", () => ok([
-        { key: "classic", name: "Classic", description: "", in_gallery: true, every_plan: true },
+        { key: "classic", name: "Default", description: "", in_gallery: true, every_plan: true },
         { key: "pulse", name: "Pulse", description: "", in_gallery: false, every_plan: false },
       ])),
       route("POST", "/platform/admin/brands/b-1/template", (_u, init) => {

@@ -7,6 +7,9 @@ import {
 } from "../../api/partner";
 import type { Customer, LedgerRow, Links, MarketingItem, Network, NetworkNode, Overview, Partner, PayoutAccount, PayoutRow } from "../../api/partner";
 import logo from "../ecommee-auth/logo-white.svg";
+import { partnerLinks } from "../../api/clientLinks";
+import { useFlag } from "../../flags/FlagsContext";
+import ClientLinks from "../client-links/ClientLinks";
 import { Field } from "./PartnerAuth";
 import PartnerTerms from "./PartnerTerms";
 import Qr from "./Qr";
@@ -17,6 +20,7 @@ const logoSrc = typeof logo === "string" ? logo : (logo as { src: string }).src;
 const SECTIONS: { path: string; label: string }[] = [
   { path: "", label: "Overview" },
   { path: "links", label: "Share & invite" },
+  { path: "new-client", label: "Create a client" },
   { path: "customers", label: "Customers" },
   { path: "network", label: "Your partners" },
   { path: "commissions", label: "Commissions" },
@@ -55,9 +59,11 @@ export default function PartnerPortal() {
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
   const me = useLoad(getMe);
+  const linksOn = useFlag("client_links");
   if (!partnerSignedIn()) return <Navigate to="/partner/login" replace />;
   const signOut = () => { partnerSignOut(); navigate("/partner/login", { replace: true }); };
   const partner = me.data;
+  const sections = SECTIONS.filter((s) => s.path !== "new-client" || (linksOn && partner?.can_create_links));
 
   return (
     <div className="pp">
@@ -75,7 +81,7 @@ export default function PartnerPortal() {
               <span>Code {partner.referral_code}</span>
             </div>
           )}
-          {SECTIONS.map((s) => (
+          {sections.map((s) => (
             <NavLink key={s.path} to={s.path === "" ? "/partner" : `/partner/${s.path}`} end onClick={() => setMenu(false)}>{s.label}</NavLink>
           ))}
           <button type="button" className="pp-signout" onClick={signOut}>Log out</button>
@@ -91,6 +97,7 @@ export default function PartnerPortal() {
           <Routes>
             <Route index element={<OverviewSection />} />
             <Route path="links" element={<LinksSection />} />
+            {linksOn && partner?.can_create_links && <Route path="new-client" element={<ClientLinks api={partnerLinks} />} />}
             <Route path="customers" element={<CustomersSection />} />
             <Route path="network" element={<NetworkSection />} />
             <Route path="commissions" element={<LedgerSection kind="commissions" />} />

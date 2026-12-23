@@ -68,16 +68,17 @@ def set_password_link(session: AsyncSession, account: MerchantAccount) -> str:
     return _invite_link(session, account)[1]
 
 
-async def invite(session: AsyncSession, account: MerchantAccount, store_name: str) -> str:
+async def invite(session: AsyncSession, account: MerchantAccount, store_name: str, *, intro: str | None = None) -> str:
     """Email a set-your-password link to an account the platform team made. Returns the link.
 
-    Adds to the caller's transaction (the caller commits). Nobody knows the
+    intro: the first line, when the store is not built yet. Adds to the
+    caller's transaction (the caller commits). Nobody knows the
     account's first password, so this link is how its owner gets in.
     """
     token, link = _invite_link(session, account)
     paragraphs = [
         f"Hi {account.name or 'there'},",
-        f"Your online store {store_name} is ready on Ecommee.",
+        intro or f"Your online store {store_name} is ready on Ecommee.",
         "Choose your password with the button below, then sign in with this email address. "
         "The link works once, for 7 days. You can change your password later from your dashboard (Profile).",
     ]
@@ -86,9 +87,9 @@ async def invite(session: AsyncSession, account: MerchantAccount, store_name: st
         kind="merchant-invite",
         dedupe_key=f"merchant-invite:{_hash(token)}",
         to=account.email,
-        subject=f"Your store {store_name} is ready: choose your password",
+        subject=f"{store_name}: choose your password" if intro else f"Your store {store_name} is ready: choose your password",
         text="\n\n".join(paragraphs + [link]),
-        html_body=email.ecommee_html("Your store is ready", paragraphs, ("Choose your password", link)),
+        html_body=email.ecommee_html("Choose your password" if intro else "Your store is ready", paragraphs, ("Choose your password", link)),
     )
     return link
 

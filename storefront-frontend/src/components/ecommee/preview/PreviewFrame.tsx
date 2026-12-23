@@ -5,12 +5,17 @@ import { useEffect, useMemo, useState } from 'react';
 import ClassicFooter from '@/components/classic/ClassicFooter';
 import ClassicHeader from '@/components/classic/ClassicHeader';
 import ClassicHome from '@/components/classic/ClassicHome';
+import SiteFooter from '@/components/theme/SiteFooter';
+import SiteHeader from '@/components/theme/SiteHeader';
+import ThemeHome from '@/components/theme/ThemeHome';
 import { AuthProvider } from '@/context/AuthContext';
 import { BrandProvider } from '@/context/BrandContext';
 import { CartProvider } from '@/context/CartContext';
 import { SignInModalProvider } from '@/context/SignInModalContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 import { themeStyle } from '@/lib/storefront/theme';
+import { PRESETS } from '@/lib/storefront/themeFallback';
+import type { ThemeTemplate } from '@/types/theme';
 
 import {
   BASIC_THEME,
@@ -20,6 +25,7 @@ import {
   previewCategories,
   previewHome,
   previewSite,
+  SAMPLE_STORE,
 } from './model';
 
 const EMPTY_CART = { id: 'preview', items: [], subtotal: '0.00', item_count: 0 };
@@ -29,9 +35,21 @@ const EMPTY_WISHLIST = { id: 'preview', items: [], item_count: 0 };
  * A visitor's store as a Basic store draws it: the real Classic header, home
  * and footer, fed from the Try Basic form through postMessage. Nothing in
  * here talks to a store: links, forms and wishlist buttons are inert.
+ *
+ * With `template`, the sample shop on that template in the template's own colours instead.
  */
-export default function PreviewFrame() {
+export default function PreviewFrame({ template }: { template?: ThemeTemplate }) {
   const [store, setStore] = useState<PreviewStore | null>(null);
+
+  useEffect(() => {
+    if (!template) return;
+    // The templates' looks hang off <body data-template>, as on a real store.
+    document.body.dataset.template = template;
+    setStore(SAMPLE_STORE);
+    return () => {
+      delete document.body.dataset.template;
+    };
+  }, [template]);
 
   useEffect(() => {
     const receive = (event: MessageEvent<PreviewMessage>) => {
@@ -65,16 +83,23 @@ export default function PreviewFrame() {
   const view = useMemo(() => {
     if (!store) return null;
     const origin = window.location.origin;
-    const brand = previewBrand(store, origin);
+    const themeDocument = template ? PRESETS[template] : BASIC_THEME;
+    const brand = {
+      ...previewBrand(store, origin),
+      ...(template && { theme: template, themeDocument, primaryColor: null, secondaryColor: null }),
+    };
     const site = previewSite(store);
     const nav = previewCategories(store).map(name => ({
       name,
       href: `/collections/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     }));
     return { brand, site, nav, data: previewHome(store, origin) };
-  }, [store]);
+  }, [store, template]);
 
   if (!view) return <p style={{ padding: 24, fontFamily: 'sans-serif' }}>Loading your preview…</p>;
+
+  const classic = !template || template === 'classic';
+  const [Header, Home, Footer] = classic ? [ClassicHeader, ClassicHome, ClassicFooter] : [SiteHeader, ThemeHome, SiteFooter];
 
   return (
     <AuthProvider user={null}>
@@ -82,16 +107,16 @@ export default function PreviewFrame() {
         <CartProvider initialCart={EMPTY_CART}>
           <WishlistProvider initialWishlist={EMPTY_WISHLIST}>
             <BrandProvider brand={view.brand} site={view.site} navCategories={view.nav.slice(0, 6)}>
-              <div style={themeStyle(BASIC_THEME.tokens, view.brand)}>
-                <ClassicHeader />
-                <ClassicHome
-                  theme={BASIC_THEME}
+              <div style={themeStyle(view.brand.themeDocument.tokens, view.brand)}>
+                <Header />
+                <Home
+                  theme={view.brand.themeDocument}
                   storeName={view.brand.name}
                   description={view.brand.description}
                   site={view.site}
                   data={view.data}
                 />
-                <ClassicFooter />
+                <Footer />
               </div>
             </BrandProvider>
           </WishlistProvider>

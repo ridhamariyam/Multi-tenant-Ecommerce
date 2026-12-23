@@ -404,7 +404,10 @@ class PaymentKind(str, enum.Enum):
     PLAN = "plan"  # a plan period (plus the setup fee on the brand's first payment)
     SETUP_FEE = "setup_fee"  # the one-time setup fee paid on its own
     PACK = "pack"  # a prepaid credit pack
-    DOMAIN_SERVICE = "domain_service"  # "set it up for me" domain service
+    DOMAIN_SERVICE = "domain_service"  # connecting the store's own domain
+    TEMPLATE = "template"  # a template level, paid once
+    EXTRA = "extra"  # an add-on paid on its own (the days left in a paid year)
+    WALLET = "wallet"  # money added for WhatsApp messages
 
 
 PAYMENT_KINDS = tuple(k.value for k in PaymentKind)
@@ -437,7 +440,7 @@ class PlanPayment(IdMixin, KeptTenantMixin, TimestampMixin, Base):
             "(kind = 'plan' AND charge_amount = 0 AND plan_code IS NOT NULL AND billing_period IS NOT NULL"
             " AND period_start IS NOT NULL AND period_end IS NOT NULL)"
             " OR (kind = 'setup_fee' AND subscription_amount = 0 AND charge_amount = 0)"
-            " OR (kind IN ('pack', 'domain_service') AND subscription_amount = 0 AND setup_fee_amount = 0)",
+            " OR (kind IN ('pack', 'domain_service', 'template', 'extra', 'wallet') AND subscription_amount = 0 AND setup_fee_amount = 0)",
             name="kind_parts_valid",
         ),
         CheckConstraint("period_end > period_start", name="period_valid"),

@@ -10,10 +10,13 @@ import {
   saveClientRazorpay,
   saveLatePayment,
   saveOverrides,
+  startBuilding,
   unpauseClient,
   updateChangeRequest,
   updateSetup,
 } from "../../api/clients";
+import BuildDays from "../lifecycle/BuildDays";
+import "../lifecycle/lifecycle.css";
 import type { Client, SetupUpdate } from "../../api/clients";
 import type { Stage } from "../../api/lifecycle";
 import { platformBrands, reinstateBrand } from "../../api/platform";
@@ -215,6 +218,7 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
           </li>
         ))}
       </ol>
+      <BuildPanel client={client} onSaved={onSaved} />
       {(client.preview_url || client.setup.stage !== "LIVE") && (
         <div className="sa-row">
           {client.preview_url && <a className="btn" href={client.preview_url} target="_blank" rel="noreferrer">Preview the store ↗</a>}
@@ -246,6 +250,36 @@ function SetupSection({ client, onSaved }: { client: Client; onSaved: () => void
         <label>Commission per payment (₹, blank = default)<input inputMode="decimal" value={form.commission} onChange={(e) => setForm({ ...form, commission: e.target.value })} /></label>
       </div>
       <div><button className="primary" disabled={action.busy} onClick={save}>Save setup</button></div>
+    </div>
+  );
+}
+
+/** From a client link: ready to build, the days, what they chose and accepted, and what is still to pay. */
+function BuildPanel({ client, onSaved }: { client: Client; onSaved: () => void }) {
+  const action = useAction();
+  const plan = client.setup.timeline;
+  const link = client.from_link;
+  if (!plan && !link && !client.build_balance) return null;
+  return (
+    <div className="panel sa-stack" role="region" aria-label="Build">
+      {plan?.ready_to_build && (
+        <div className="sa-row">
+          <strong>Ready to build</strong>
+          <button type="button" className="primary" disabled={action.busy} onClick={async () => { if (await action.run(() => startBuilding(client.tenant_id), "Saved.", "Could not save")) onSaved(); }}>We&apos;ve started</button>
+        </div>
+      )}
+      <StatusMessage status={action.status} />
+      {plan && <BuildDays plan={plan} />}
+      {plan?.waiting_for_client && <p>Waiting for the client to answer the preview.</p>}
+      {plan?.approved && <p>The client approved the preview.</p>}
+      {!!client.build_balance && <p><strong>{rupees(client.build_balance)}</strong> of the build price must be paid before this store can go live.</p>}
+      {link && (
+        <p className="muted">
+          From a client link. Design: {link.level}{link.own_domain ? ", own domain" : ""}. Found by {link.found_by}.
+          {link.commission && <> <strong>{link.commission}.</strong></>}
+          {link.accepted_at && ` Accepted the policies on ${new Date(link.accepted_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}${link.accepted_policies ? ` (${Object.entries(link.accepted_policies).map(([k, v]) => `${k} ${v}`).join(", ")})` : ""}.`}
+        </p>
+      )}
     </div>
   );
 }

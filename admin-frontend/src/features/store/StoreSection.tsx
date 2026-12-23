@@ -167,7 +167,7 @@ function BrandingPanel({ store, onChange }: { store: Store; onChange: (s: Store)
           <Field
             label="Template"
             hint={allTemplates ? undefined : store.theme === CLASSIC
-              ? "Your plan includes the Classic template."
+              ? "Your plan includes the Default template."
               : "Your store keeps its current template."}
           >
             <select value={form.theme} onChange={set("theme")}>

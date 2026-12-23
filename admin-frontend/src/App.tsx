@@ -44,6 +44,7 @@ import ProductFeed from "./features/growth/ProductFeed";
 import ReportsSection from "./features/reports/ReportsSection";
 import ReturnReasonsSection from "./features/returns/ReturnReasonsSection";
 import PartnerGate from "./features/partner/PartnerGate";
+import JoinPage from "./features/client-links/JoinPage";
 import SalesDashboard from "./features/sales/SalesDashboard";
 import WhatsAppOrders from "./features/orders/WhatsAppOrders";
 import { PartnerLogin, PartnerRegister, PartnerSetup } from "./features/partner/PartnerAuth";
@@ -73,6 +74,8 @@ export function AppRoutes() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/brands" element={<Brands />} />
       <Route path="/sales" element={<SalesDashboard />} />
+      {/* The private link a new client opens. */}
+      <Route path="/join/:token" element={<JoinPage />} />
       {/* The Referral Partner portal: its own accounts, off until FEATURE_PARTNERS. */}
       <Route path="/partner/register" element={<PartnerGate><PartnerRegister /></PartnerGate>} />
       <Route path="/partner/login" element={<PartnerGate><PartnerLogin /></PartnerGate>} />

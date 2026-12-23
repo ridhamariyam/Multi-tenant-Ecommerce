@@ -32,7 +32,7 @@ const billingOn = (features: Record<string, boolean>) => ({
 const BASIC = billingOn({ customer_tags: false, custom_domains: false, theme_templates_all: false });
 const GROWTH = billingOn({ customer_tags: true, custom_domains: true, theme_templates_all: true });
 
-const tpl = (key: string, available: boolean, current = false) => ({ key, name: key === "classic" ? "Classic" : "Pulse", description: "", current, available });
+const tpl = (key: string, available: boolean, current = false) => ({ key, name: key === "classic" ? "Default" : "Pulse", description: "", current, available });
 
 function renderStore(check: () => unknown, billing?: unknown, store = STORE, gallery = [tpl("classic", true), tpl("pulse", true)]) {
   savePlatformTokens("platform-access", "platform-refresh");
@@ -127,7 +127,7 @@ describe("plan gates on the store screen", () => {
     renderStore(() => null, BASIC, { ...STORE, theme: "pulse" }, [tpl("classic", true), tpl("pulse", true, true)]);
 
     await screen.findByText(/keeps its current template/);
-    await screen.findByRole("option", { name: /Classic/ });
+    await screen.findByRole("option", { name: /Default/ });
     expect((await options()).filter((o) => !o.disabled).map((o) => o.value)).toEqual(["classic", "pulse"]);
   });
 
