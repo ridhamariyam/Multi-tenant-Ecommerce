@@ -25,6 +25,6 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: 'Are there any other costs?',
-    a: 'Razorpay takes its own fee on each online payment. On Pro and Custom you pay for your own domain each year. Changes after your free revisions are quoted before we make them.',
+    a: 'Razorpay takes its own fee on each online payment. If you use your own domain, you pay the domain company for it each year. Changes after your free revisions are quoted before we make them.',
   },
 ];

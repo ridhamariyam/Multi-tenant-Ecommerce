@@ -66,6 +66,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--e
 .brand-switcher { background: rgb(255 255 255 / 8%); color: #fff; }
 .brand-switcher :is(small, span, .muted) { color: #aab3e0; }
 .brand-switcher :is(strong, b, select, button) { color: #fff; }
+button.brand-switcher-button { background: transparent; border-color: rgb(255 255 255 / 35%); }
 .brand-switcher select { background: transparent; border-color: rgb(255 255 255 / 25%); }
 .brand-switcher option { color: var(--text); }
 .sidebar-profile { border-top-color: rgb(255 255 255 / 14%); }

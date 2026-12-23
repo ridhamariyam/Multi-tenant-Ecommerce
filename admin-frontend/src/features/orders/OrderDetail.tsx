@@ -73,7 +73,7 @@ function OrderDetail() {
         actions={
           <>
             <Link to="/orders" className="btn">Back to orders</Link>
-            {!noGst && <button onClick={() => setShowInvoice(true)}>GST invoice</button>}
+            {!noGst && <button onClick={() => setShowInvoice(true)}>View invoice</button>}
             <button disabled={action.busy} onClick={() => action.run(() => downloadInvoicePdf(o.id), null, "Invoice PDF failed")}>Invoice PDF</button>
             <button disabled={action.busy} onClick={() => action.run(() => downloadPackingSlip(o.id), null, "Packing slip failed")}>Packing slip</button>
             {SHIPPING_LABEL_STATUSES.includes(o.status) && <button disabled={action.busy} onClick={() => action.run(() => downloadShippingLabel(o.id), null, "Label failed")}>Shipping label</button>}

@@ -99,7 +99,7 @@ export function CustomSizes({ sizes }: Readonly<{ sizes: CustomSize[] }>) {
             </tbody>
           </table>
         </div>
-        <p className={s.lead}>“With a plan” is added to your Basic or Pro price. “Software only” is for something without a store.</p>
+        <p className={s.lead} style={{ marginTop: 20 }}>“With a plan” is added to your Basic or Pro price. “Software only” is for something without a store.</p>
       </div>
     </section>
   );

@@ -327,6 +327,8 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
     from app.subscriptions.metering import pack_credits_left
 
     pack_credits = await pack_credits_left(session, tenant_id)
+    # The old message allowance and packs: only for a store that has some. New messages use the WhatsApp wallet.
+    old_messages = bool(ent.limit(Limit.MESSAGES) != 0 or pack_credits.get("message"))
     from app.subscriptions.payments import history, quote
 
     paid = await history(session, tenant_id)
@@ -408,7 +410,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         limits=[
             LimitUsage(key=l.value, label=LIMIT_LABELS[l.value], used=used[l.value], limit=ent.limit(l), soft=l in SOFT_LIMITS)
             for l in Limit
-            if l.value not in flags.disabled_limits()
+            if l.value not in flags.disabled_limits() and (l is not Limit.MESSAGES or old_messages)
         ],
         features=features_catalogue(),
         plans=[plan_read(p) for p in data["plans"]],
@@ -416,7 +418,7 @@ async def _billing_read(session: AsyncSession, tenant_id: UUID) -> BillingRead:
         packs=[
             PackRead(code=c, label=p["label"], kind=p["kind"], credits=p["credits"], price=p["price"])
             for c, p in PACKS.items()
-            if p["kind"] not in flags.disabled_pack_kinds()
+            if p["kind"] not in flags.disabled_pack_kinds() and (p["kind"] != "message" or old_messages)
         ],
         pack_credits={"message": pack_credits.get("message", 0), "ai_image": pack_credits.get("ai_image", 0)},
         payments=[_payment_read(p, refunded, deadline) for p, refunded, deadline in paid],

@@ -14,6 +14,7 @@ export default function MeteredUsage({
   onBuy: (pack: Pack) => void;
 }) {
   const metered = data.limits.filter((l) => l.key === "messages" || l.key === "ai_images");
+  if (metered.length === 0) return null;
   const trialing = data.subscription?.status === "TRIALING";
   return (
     <section className="panel billing-metered" aria-labelledby="billing-metered-title">

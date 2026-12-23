@@ -1,5 +1,5 @@
 .billing-page .billing-current { margin-bottom: 18px; }
-.billing-usage { display: flex; gap: 28px; margin: 12px 0; }
+.billing-usage { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 12px 0; }
 .billing-usage dt { font-size: 12px; color: var(--muted, #666); }
 .billing-usage dd { margin: 0; font-size: 18px; font-weight: 600; }
 .billing-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }

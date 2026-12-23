@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import styles from '../track-order/TrackOrder.module.css';
+
 import { type CashOrder, confirmCashOrder } from '@/lib/whatsapp/actions';
 
 const SAID: Record<Exclude<CashOrder['state'], 'open'>, string> = {
@@ -30,7 +32,7 @@ export default function ConfirmOrder({ token, initial }: { token: string; initia
         Order <strong>{order.order_number}</strong>. You pay <strong>{order.total}</strong> when it arrives.
       </p>
       {order.state === 'open' ? (
-        <button type="button" className="btn btn-dark" disabled={busy} onClick={confirm}>
+        <button type="button" className={styles.button} disabled={busy} onClick={confirm}>
           {busy ? 'Saving…' : 'Yes, send my order'}
         </button>
       ) : (
