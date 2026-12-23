@@ -287,9 +287,13 @@ async def _link_change(
     return Linked(LINKED, subscription, cancel=previous)
 
 
-def not_started(row: SubscriptionCheckout | None, start: datetime | None) -> bool:
-    """A change's automatic payment before its first full period: Razorpay's dates are for that later period."""
-    return bool(row is not None and row.change and row.change.get("kind") and start and start > datetime.now(timezone.utc) + timedelta(hours=1))
+def not_started(row: SubscriptionCheckout | None, start: datetime | None, at: datetime | None = None) -> bool:
+    """A change's automatic payment before its first full period: Razorpay's dates are for that later period.
+
+    `at`: when Razorpay said so. A message can arrive days late, so its own time counts, not ours.
+    """
+    at = at or datetime.now(timezone.utc)
+    return bool(row is not None and row.change and row.change.get("kind") and start and start > at + timedelta(hours=1))
 
 
 async def take_pay_now(session: AsyncSession, row: SubscriptionCheckout, payment: dict[str, Any], paid_at: datetime) -> bool:

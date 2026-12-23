@@ -725,7 +725,7 @@ async def handle_webhook(
         subscription.past_due_since = subscription.autopay_halted_at = None
         start, end = ts("current_start"), ts("current_end")
         checkout, _ = await autopay.covers(session, external_id)
-        waiting = autopay.not_started(checkout, start)  # a change just approved: the period already paid for stays
+        waiting = autopay.not_started(checkout, start, event_at)  # a change just approved: the period already paid for stays
         if start and end and end > start and not waiting:
             subscription.current_period_start, subscription.current_period_end = start, end
         await session.flush()

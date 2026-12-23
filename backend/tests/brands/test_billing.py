@@ -50,6 +50,8 @@ def razorpay_billing(monkeypatch):
             return subs[path.split("/")[2]]
         if path.endswith("/cancel"):
             return {"id": path.split("/")[2], "status": "cancelled"}
+        if method == "GET" and path.startswith("/invoices?"):
+            return {"items": []}
         raise AssertionError(path)
 
     monkeypatch.setattr(billing, "_call", fake_call)
@@ -256,7 +258,15 @@ async def test_switching_plans_cancels_the_old_subscription(platform, session, m
     first = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "BASIC"}, headers=brand.headers)).json()["data"]
     await platform.post(f"{BILLING}/confirm", json=_signed("pay_1", first["subscription_id"]), headers=brand.headers)
 
-    second = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO"}, headers=brand.headers)).json()["data"]
+    # A running Basic store moves with "Move to Pro", which takes off its unused days (test_plan_changes).
+    refused = await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO"}, headers=brand.headers)
+    assert refused.status_code == 400 and "Move to Pro" in refused.json()["message"]
+    cost = (await platform.post(f"{BILLING}/change/preview", json={"upgrade": "monthly"}, headers=brand.headers)).json()["data"]
+    second = (await platform.post(
+        f"{BILLING}/change", json={"upgrade": "monthly", "pay_now": cost["pay_now"], "recurring": cost["recurring"]}, headers=brand.headers
+    )).json()["data"]["checkout"]
+    cancelled = ("POST", f"/subscriptions/{first['subscription_id']}/cancel", {"cancel_at_cycle_end": 0})
+    assert cancelled not in razorpay_billing  # not before the new one is approved
     await platform.post(f"{BILLING}/confirm", json=_signed("pay_2", second["subscription_id"]), headers=brand.headers)
 
     data = (await platform.get(BILLING, headers=brand.headers)).json()["data"]

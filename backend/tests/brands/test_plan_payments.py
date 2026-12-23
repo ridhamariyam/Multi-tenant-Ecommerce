@@ -225,7 +225,7 @@ async def test_razorpay_charges_are_recorded_once_with_the_setup_fee_on_the_firs
     assert (payments[0].subscription_amount, payments[0].setup_fee_amount, payments[0].provider) == (1649900, 50000, "razorpay")
 
 
-async def test_a_razorpay_upgrade_to_pro_charges_only_the_plan(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
+async def test_a_razorpay_upgrade_to_pro_charges_the_plan_less_unused_days_and_no_setup_fee(platform, session, make_merchant, make_brand, monkeypatch, put_on_sale):
     await put_on_sale("PRO")
     settings = get_settings()
     monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_Platform1")
@@ -238,12 +238,14 @@ async def test_a_razorpay_upgrade_to_pro_charges_only_the_plan(platform, session
         if path == "/plans":
             return {"id": f"plan_{body['notes']['plan_code']}_{body['period']}"}
         if method == "POST" and path == "/subscriptions":
-            return {"id": "sub_up", "notes": body["notes"], "start_at": None}
+            return {"id": "sub_up", "notes": body["notes"], "start_at": body["start_at"]}
         if method == "GET" and path.startswith("/subscriptions?"):
             return {"items": []}
         if method == "GET" and path.startswith("/subscriptions/"):
             create = next(c for c in calls if c[1] == "/subscriptions")
-            return {"id": "sub_up", "notes": create[2]["notes"], "start_at": None}
+            return {"id": "sub_up", "notes": create[2]["notes"], "start_at": create[2]["start_at"]}
+        if method == "GET" and path.startswith("/invoices?"):
+            return {"items": []}
         raise AssertionError(path)
 
     monkeypatch.setattr(billing, "_call", fake_call)
@@ -251,16 +253,20 @@ async def test_a_razorpay_upgrade_to_pro_charges_only_the_plan(platform, session
     brand = await make_brand(await make_merchant("rzp-up@payments.example.com"), "Rzp Up Co", plan="TRIAL")
     await _pay(platform, admin, brand, plan="BASIC", amount=69900 + 50000, ref="UPI-BASIC")
 
-    started = (await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=brand.headers)).json()["data"]
+    cost = (await platform.post(f"{BILLING}/change/preview", json={"upgrade": "monthly"}, headers=brand.headers)).json()["data"]
+    started = (await platform.post(
+        f"{BILLING}/change", json={"upgrade": "monthly", "pay_now": cost["pay_now"], "recurring": cost["recurring"]}, headers=brand.headers
+    )).json()["data"]["checkout"]
     create = next(c for c in calls if c[1] == "/subscriptions")
+    first_full = create[2]["start_at"]
     sig = hmac.new(b"platform-key-secret", b"pay_u|sub_up", hashlib.sha256).hexdigest()
     await platform.post(f"{BILLING}/confirm", json={"razorpay_payment_id": "pay_u", "razorpay_subscription_id": "sub_up", "razorpay_signature": sig}, headers=brand.headers)
     now = int(time.time())
     body = json.dumps({
         "event": "subscription.charged", "created_at": now,
         "payload": {
-            "subscription": {"entity": {"id": "sub_up", "status": "active", "current_start": now, "current_end": now + 30 * 86400, "notes": {"tenant_id": str(brand.id)}}},
-            "payment": {"entity": {"id": "pay_up", "amount": 149900, "currency": "INR"}},
+            "subscription": {"entity": {"id": "sub_up", "status": "active", "current_start": first_full, "current_end": first_full + 30 * 86400, "notes": {"tenant_id": str(brand.id)}}},
+            "payment": {"entity": {"id": "pay_up", "amount": 80000, "currency": "INR"}},
         },
     }).encode()  # fmt: skip
     hook_sig = hmac.new(b"billing-webhook-secret", body, hashlib.sha256).hexdigest()
@@ -268,9 +274,12 @@ async def test_a_razorpay_upgrade_to_pro_charges_only_the_plan(platform, session
                         headers={"Content-Type": "application/json", "X-Razorpay-Signature": hook_sig, "X-Razorpay-Event-Id": "evt_up"})
     payment = await session.scalar(select(PlanPayment).where(PlanPayment.tenant_id == brand.id, PlanPayment.reference == "pay_up"))
 
-    assert "addons" not in create[2]
-    assert started["setup_fee"] == 0 and started["first_charge"] == 149900
-    assert (payment.subscription_amount, payment.setup_fee_amount) == (149900, 0)
+    # Basic was paid today: all ₹699 of it comes off the first ₹1,499, and nothing is added for setup.
+    assert cost["credit"] == 69900 and cost["lines"] == [
+        {"label": "First month of Pro", "amount": 149900}, {"label": "Your unused days on Basic", "amount": -69900}]  # fmt: skip
+    assert [a["item"]["amount"] for a in create[2]["addons"]] == [80000]
+    assert (started["first_charge"], started["amount"]) == (80000, 149900)
+    assert (payment.plan_code, payment.subscription_amount, payment.setup_fee_amount) == ("PRO", 80000, 0)
 
 
 async def test_plan_payments_have_no_money_back_and_the_setup_fee_is_never_refunded(platform, session, make_merchant, make_brand):
