@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { BASIC_HIDDEN, onPath, screenFor } from "../../routes";
 import { hasFeature, isBasic, mayChargeGst } from "./basic";
 import { usePlanState } from "./PlanGate";
-import ProLock from "./ProLock";
+import ProLock, { ExtraOffer } from "./ProLock";
 
 /**
  * A screen the store's plan doesn't include shows why instead: Pro's screens
@@ -31,6 +31,7 @@ export default function BasicUpgradeGuard({ children }: { children: ReactNode })
     <section className="panel plan-paywall" aria-labelledby="basic-upgrade-title">
       <h2 id="basic-upgrade-title">Not included in Basic</h2>
       <p>Your Basic plan covers your store, products, orders, payments and delivery. This page isn&apos;t part of it.</p>
+      {onPath(pathname, "/gst") && <ExtraOffer feature="gst_invoices" />}
     </section>
   );
 }

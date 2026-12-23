@@ -160,6 +160,22 @@ describe("paid once", () => {
   });
 });
 
+it("tells Basic which locked pages it can add as its extra, while that extra is on sale", () => {
+  const at = (feature: string, data: Billing) => render(
+    <MemoryRouter><PlanContext.Provider value={{ billing: data, ready: true, refresh: () => undefined }}><ProLock title="T" description="D" feature={feature} /></PlanContext.Provider></MemoryRouter>,
+  );
+  for (const feature of ["customer_accounts", "team_roles"]) {
+    const { unmount } = at(feature, billing());
+    expect(screen.getByText(/add this as your one extra, for ₹249 a month/)).toBeInTheDocument();
+    unmount();
+  }
+  const { unmount } = at("abandoned_cart_list", billing());
+  expect(screen.queryByText(/one extra/)).not.toBeInTheDocument();
+  unmount();
+  at("team_roles", billing({ extras: null }));
+  expect(screen.queryByText(/one extra/)).not.toBeInTheDocument();
+});
+
 it("warns on every page that a domain is running out", () => {
   const data = billing({ domain_notices: [{ title: "yourshop.in runs out on 1 January 2027", text: "Renew it with the company you bought it from." }], extras: null });
   render(
