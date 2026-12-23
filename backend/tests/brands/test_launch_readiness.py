@@ -389,9 +389,17 @@ async def test_pro_upgrade_from_basic_is_still_allowed_after_go_live(platform, s
     await platform.post(f"{FEE}/confirm", json=_signed(order_id, "pay_up"), headers=brand.headers)
     await _go_live(session, brand.id)
 
-    upgrade = await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=brand.headers)
+    # The ordinary checkout would charge the full price; the move takes the unused days off.
+    full_price = await platform.post(f"{BILLING}/checkout", json={"plan_code": "PRO", "billing_period": "monthly"}, headers=brand.headers)
+    shown = (await platform.post(f"{BILLING}/change/preview", json={"upgrade": "monthly"}, headers=brand.headers)).json()["data"]
+    upgrade = await platform.post(
+        f"{BILLING}/change", json={"upgrade": "monthly", "pay_now": shown["pay_now"], "recurring": shown["recurring"]}, headers=brand.headers
+    )
 
+    assert full_price.status_code == 400
     assert upgrade.status_code == 200, upgrade.text
+    assert upgrade.json()["data"]["checkout"]["subscription_id"]
+    assert shown["credit"] == 69900 and shown["pay_now"] == 149900 - 69900  # live today: the whole month is unused
 
 
 async def test_autopay_set_up_near_the_end_charges_at_the_end_and_keeps_the_paid_month(platform, session, make_merchant, make_brand, rzp):

@@ -21,10 +21,16 @@ export const SINGLE_SEGMENT_ROUTES = new Set([
 
 /** /partner/<page>: the partner portal's own screens (PartnerPortal.tsx, PartnerAuth.tsx). */
 export const PARTNER_PAGES = new Set([
-  "register", "login", "terms", "setup", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help",
+  "register", "login", "terms", "setup", "links", "customers", "network", "commissions", "rewards", "payouts", "marketing", "profile", "help", "new-client",
 ]);
 
-const DETAIL_PARENTS = new Set(["orders", "whatsapp-orders", "customers", "products"]);
+/** /superadmin/<page>: the operator console's own screens (PlatformConsole.tsx). */
+export const SUPERADMIN_PAGES = new Set([
+  "login", "clients", "client-links", "emails", "inbox", "sales", "plans", "domains", "applications", "partners", "accounts", "system",
+]);
+
+// "join/<token>": the private link a client is sent; always opened directly.
+const DETAIL_PARENTS = new Set(["orders", "whatsapp-orders", "customers", "products", "join"]);
 
 export function isExistingAdminRoute(segments: string[]): boolean {
   if (segments.length === 0) return true;

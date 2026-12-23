@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isExistingAdminRoute } from "./serverRoutes";
+import { isExistingAdminRoute, SUPERADMIN_PAGES } from "./serverRoutes";
 
 // Every <Route path="..."> in App.tsx, as a sample URL (":param" -> "x").
 const appRoutes = [...readFileSync(resolve(__dirname, "../../App.tsx"), "utf8").matchAll(/path="([^"]+)"/g)]
@@ -23,6 +23,13 @@ describe("server-rendered console routes", () => {
     expect(pages.length).toBeGreaterThan(8);
     for (const page of pages) expect(isExistingAdminRoute(["partner", page])).toBe(true);
     expect(isExistingAdminRoute(["partner", "nope"])).toBe(false);
+  });
+
+  it("serves every Super admin page", () => {
+    const console_ = readFileSync(resolve(__dirname, "../../features/platform/PlatformConsole.tsx"), "utf8");
+    const pages = [...console_.matchAll(/<Route path="\/([a-z-]+)"/g)].map((m) => m[1]);
+    expect(pages.length).toBeGreaterThan(8);
+    expect(pages.filter((p) => !SUPERADMIN_PAGES.has(p))).toEqual([]);
   });
 
   it("still 404s unknown paths", () => {
