@@ -8,6 +8,10 @@ export const PRICING_FAQ: readonly { q: string; a: string }[] = [
     a: 'No. The setup fee pays for building your store, so it is not refunded.',
   },
   {
+    q: 'Can I get a refund?',
+    a: 'Only for your first month’s plan payment (or first year’s, if you pay yearly), if you ask by the end of the day after your store goes live. After that there are no refunds. Setup fees, templates, extras and domain connection are not refundable.',
+  },
+  {
     q: 'When do I pay the monthly plan?',
     a: 'The first month (or year) is paid at sign-up, together with the setup fee, and it starts the day your store goes live, so the days we spend building it are not charged. After that you pay every month (or once a year) in advance.',
   },
