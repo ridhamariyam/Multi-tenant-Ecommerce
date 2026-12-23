@@ -536,7 +536,7 @@ function PlanStep({ app, save, onBack, onSubmitted }: {
       )}
       {chosen && total > 0 && (
         <p className="muted">
-          The setup fee is not refundable. Before you pay, read our{" "}
+          Only the first month (or year) can be refunded, until the day after your store goes live. The setup fee is not refundable. Before you pay, read our{" "}
           <a href="https://ecommee.online/refund-policy" target="_blank" rel="noreferrer">refund and cancellation policy</a>.
         </p>
       )}

@@ -7,7 +7,7 @@ import { TEAM_EMAIL, WHATSAPP_LABEL } from '@/components/ecommee/site/site';
 
 export const metadata = pageMeta({
   title: 'Refund and cancellation policy | Ecommee',
-  description: 'Ecommee refunds and cancellation: the setup fee is non-refundable, plans are paid in advance, and how to cancel your plan from your dashboard.',
+  description: 'Ecommee refunds and cancellation: the first month can be refunded until the day after your store goes live, nothing else is refundable, and how to cancel your plan from your dashboard.',
   path: '/refund-policy',
   card: 'legal',
 });
@@ -15,26 +15,25 @@ export const metadata = pageMeta({
 export default function RefundPage() {
   return (
     <LegalPage title="Refund and cancellation policy" path="/refund-policy" crumb="Refund and cancellation">
-      <p>This policy covers payments made to Ecommee for setup fees and plans.</p>
+      <p>This policy covers payments made to Ecommee: setup fees, plans, templates, extras and Custom projects.</p>
 
-      <h2>Setup fee</h2>
-      <p>The setup fee is not refundable. It pays for building your store.</p>
+      <h2>What we refund</h2>
+      <p>
+        Only your first month&apos;s plan payment (or first year&apos;s, if you pay yearly). Ask us by the end of the day after your store goes live and we
+        refund it. After that, there are no refunds.
+      </p>
 
-      <h2>Monthly and yearly plans</h2>
+      <h2>What we do not refund</h2>
       <ul>
-        <li>Plans are paid in advance: monthly plans every month, yearly plans once a year.</li>
-        <li>The first month (or year) is paid together with the setup fee, and starts the day your store goes live.</li>
-        <li>
-          If you don&apos;t like the preview after your free changes, we refund your first month (or year), as long as your store has not gone live.
-        </li>
-        <li>
-          <Unsure>Payments for a period that has started are not refunded, and we do not refund part of a month or the unused months of a yearly plan.</Unsure>
-        </li>
+        <li>The one-time setup fee. It pays for building your store.</li>
+        <li>Templates, extras and connecting your own domain. The domain itself is bought from the domain company, under its own rules.</li>
+        <li>The build price of a Custom project.</li>
+        <li>Later months or years, part of a month, or the unused months of a yearly plan.</li>
       </ul>
 
-      <h2>Custom projects</h2>
+      <h2>How to ask</h2>
       <p>
-        <Unsure>The build price is not refundable once work has started. The first month (or year) is treated as for Basic and Pro.</Unsure>
+        Message us on WhatsApp {WHATSAPP_LABEL} or email <a href={`mailto:${TEAM_EMAIL}`}>{TEAM_EMAIL}</a> from your registered number or email.
       </p>
 
       <h2>How to cancel</h2>

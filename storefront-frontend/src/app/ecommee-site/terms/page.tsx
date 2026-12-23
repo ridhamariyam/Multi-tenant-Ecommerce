@@ -28,6 +28,7 @@ export default function TermsPage() {
       <ul>
         <li>Each plan has a one-time setup fee and a monthly or yearly price, shown on our <Link href="/pricing">pricing page</Link>. Prices are in Indian rupees.</li>
         <li>The setup fee is paid at sign-up, together with the first month (or year), and is not refundable.</li>
+        <li>Only the first month&apos;s plan payment (or first year&apos;s) can be refunded, if you ask by the end of the day after your store goes live. Nothing else is refundable.</li>
         <li>If you use your own domain, you buy it in your own name and pay the domain company for it, including renewals. Connecting it is paid once on Basic and is free on Pro.</li>
         <li>Extras and templates are optional. Extras are billed with your plan (one on Basic, any number on Pro); a template is paid once.</li>
         <li>The first month (or year) is paid at sign-up, together with the setup fee. It starts on the day your store goes live, not on the day you pay. After that, plans are paid in advance, every month or every year.</li>

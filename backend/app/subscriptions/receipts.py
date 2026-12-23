@@ -67,6 +67,6 @@ def build_receipt(payment: PlanPayment, brand_name: str, plan_name: str, refunds
         Spacer(1, 8 * mm),
     ]
     if payment.kind == "plan":
-        story.append(Paragraph("The setup fee is not refundable. If you don't like the preview after your free changes, we refund your first month (or year), as long as your store has not gone live.", _styles["Italic"]))
+        story.append(Paragraph("Only your first month's plan payment (or first year's) can be refunded, if you ask by the end of the day after your store goes live. The setup fee is not refundable.", _styles["Italic"]))
     doc.build(story)
     return out.getvalue()
