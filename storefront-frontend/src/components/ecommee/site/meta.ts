@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { SITE_NAME, SITE_URL } from './site';
+import { SITE_ICONS, SITE_NAME, SITE_URL } from './site';
 
 /**
  * Metadata for one Ecommee page: its own title (no store-name suffix: the
@@ -24,13 +24,7 @@ export function pageMeta({
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     openGraph: { type: 'website', siteName: SITE_NAME, locale: 'en_IN', url, title, description, images: [image] },
     twitter: { card: 'summary_large_image', title, description, images: [image.url] },
-    icons: {
-      icon: [
-        { url: '/favicon.ico', sizes: '48x48' },
-        { url: '/icon.svg', type: 'image/svg+xml' },
-      ],
-      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
-    },
+    icons: SITE_ICONS,
     manifest: '/manifest.webmanifest',
   };
 }

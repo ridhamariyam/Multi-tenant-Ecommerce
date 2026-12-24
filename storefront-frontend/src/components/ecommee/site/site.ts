@@ -65,3 +65,14 @@ export function legalEntity(): LegalEntity {
     grievanceOfficer: read('ECOMMEE_GRIEVANCE_OFFICER'),
   };
 }
+
+/** The browser-tab and home-screen icons. Browsers keep an icon for as long as its address
+ *  stays the same, so raise the number whenever the icon files change. */
+const ICON_VERSION = 2;
+export const SITE_ICONS = {
+  icon: [
+    { url: `/favicon.ico?v=${ICON_VERSION}`, sizes: '48x48' },
+    { url: `/icon.svg?v=${ICON_VERSION}`, type: 'image/svg+xml' },
+  ],
+  apple: [{ url: `/apple-touch-icon.png?v=${ICON_VERSION}`, sizes: '180x180' }],
+};

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { referralsOn, requireSiteHost, siteLinks } from '@/components/ecommee/site/data';
 import SiteChrome from '@/components/ecommee/site/SiteChrome';
-import { SITE_URL, TEAM_EMAIL, WHATSAPP_NUMBER } from '@/components/ecommee/site/site';
+import { SITE_ICONS, SITE_URL, TEAM_EMAIL, WHATSAPP_NUMBER } from '@/components/ecommee/site/site';
 import { JsonLd } from '@/lib/seo';
 
 /** Google Search Console's HTML-tag check, when GOOGLE_SITE_VERIFICATION is set. */
@@ -16,13 +16,7 @@ export function generateMetadata(): Metadata {
     applicationName: 'Ecommee',
     openGraph: { siteName: 'Ecommee', locale: 'en_IN', type: 'website' },
     twitter: { card: 'summary_large_image', title: 'Ecommee', description: 'Your own online store from ₹699 a month.' },
-    icons: {
-      icon: [
-        { url: '/favicon.ico', sizes: '48x48' },
-        { url: '/icon.svg', type: 'image/svg+xml' },
-      ],
-      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }],
-    },
+    icons: SITE_ICONS,
     manifest: '/manifest.webmanifest',
     ...(google ? { verification: { google } } : {}),
   };
