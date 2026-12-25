@@ -33,8 +33,8 @@ export default function CustomRequests({ api, team, onMakeLink }: { api: LinksAp
   );
 }
 
-function AskForm({ api, onClose, onDone }: { api: LinksApi; onClose: () => void; onDone: () => void }) {
-  const [form, setForm] = useState({ client_name: "", need: "", problem: "", example_url: "", budget: "", deadline: "" });
+export function AskForm({ api, client = "", onClose, onDone }: { api: LinksApi; client?: string; onClose: () => void; onDone: () => void }) {
+  const [form, setForm] = useState({ client_name: client, need: "", problem: "", example_url: "", budget: "", deadline: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = (key: keyof typeof form) => ({ value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }) });

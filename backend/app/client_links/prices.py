@@ -45,6 +45,15 @@ FIRST_PRICES = {
 }  # fmt: skip
 
 
+# What Custom means, in the website's words. A client's own list is written in their quote.
+CUSTOM_INCLUDED = [
+    "Anything we have to build: a page, a tool, or a whole system",
+    "Beside a Basic or Pro store, or as software on its own",
+    "Their own design and concept",
+    "What is included and the price are written down before they pay",
+    "Setup time agreed per project, 2 free rounds of changes",
+]
+
 CUSTOM_PARTS = {
     "build": "build, once", "plan_monthly": "a month with a plan", "plan_yearly": "a year with a plan",
     "software_monthly": "a month, software only", "software_yearly": "a year, software only",
@@ -108,17 +117,28 @@ async def levels(session: AsyncSession) -> list[tuple[str, int]]:
     return [(key, 0 if key == DEFAULT else rows[f"level:{key}"].amount) for key in LEVELS]
 
 
+def _custom_sizes(rows: dict[str, int]) -> list[dict]:
+    """Small, Medium and Large with their prices; none while Custom prices are switched off."""
+    from app.core.flags import PlatformFlag, enabled
+
+    if not enabled(PlatformFlag.CUSTOM_PRICES):
+        return []
+    return [
+        {"key": size, "name": size.title(), "starts_from": size == "large", **{part: rows[f"custom:{size}_{part}"] for part in CUSTOM_PARTS}}
+        for size in ("small", "medium", "large")
+    ]
+
+
+async def custom_sizes(session: AsyncSession) -> list[dict]:
+    return _custom_sizes({key: row.amount for key, row in (await items(session)).items()})
+
+
 async def on_the_site(session: AsyncSession) -> dict:
     """What the website may show: each part only once its switch is on, so nothing is advertised before it can be bought."""
     from app.core.flags import PlatformFlag, enabled, launching_soon
 
     rows = {key: row.amount for key, row in (await items(session)).items()}
-    out: dict = {"custom": [], "addons": [], "soon": [key.removesuffix("_soon") for key, shown in launching_soon().items() if shown]}
-    if enabled(PlatformFlag.CUSTOM_PRICES):
-        out["custom"] = [
-            {"key": size, "name": size.title(), "starts_from": size == "large", **{part: rows[f"custom:{size}_{part}"] for part in CUSTOM_PARTS}}
-            for size in ("small", "medium", "large")
-        ]
+    out: dict = {"custom": _custom_sizes(rows), "addons": [], "soon": [key.removesuffix("_soon") for key, shown in launching_soon().items() if shown]}
     if enabled(PlatformFlag.PAID_EXTRAS):
         out["addons"] = [
             {"key": key, "name": LEVELS[key][0], "text": LEVELS[key][1], "once": rows[f"level:{key}"]} for key in LEVELS if key != DEFAULT

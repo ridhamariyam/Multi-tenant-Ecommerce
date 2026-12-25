@@ -3,7 +3,8 @@ import type { FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import type { Choice, ClientLink, CustomRequest, LinkInput, LinkPerson, LinksApi, LinkStatus, Quote } from "../../api/clientLinks";
 import ConfirmButton from "../../components/common/ConfirmButton";
-import CustomRequests from "./CustomRequests";
+import CustomRequests, { AskForm } from "./CustomRequests";
+import PlanIncludes from "./PlanIncludes";
 import Total, { rupees } from "./Total";
 import { useData } from "./useData";
 import "./client-links.css";
@@ -22,6 +23,7 @@ export default function ClientLinks({ api, people, team = false }: { api: LinksA
   const [custom, setCustom] = useState<CustomRequest | null>(null);
   const open = (request: CustomRequest | null) => { setCustom(request); setCreating(true); };
   const [error, setError] = useState<string | null>(null);
+  const [asked, setAsked] = useState(0); // a new Custom request: load their list again
 
   async function act(link: ClientLink, action: "sent" | "renew" | "cancel") {
     setError(null);
@@ -42,14 +44,14 @@ export default function ClientLinks({ api, people, team = false }: { api: LinksA
         </div>
         {!creating && <button type="button" className="primary" onClick={() => open(null)}>+ New client</button>}
       </div>
-      {creating && <NewClient key={custom?.id ?? "plan"} api={api} people={people} custom={custom} onClose={() => setCreating(false)} onMade={() => { setCreating(false); links.reload(); }} />}
+      {creating && <NewClient key={custom?.id ?? "plan"} api={api} people={people} custom={custom} onClose={() => setCreating(false)} onMade={() => { setCreating(false); links.reload(); }} onAsked={() => { setCreating(false); setAsked((n) => n + 1); }} />}
       {(error ?? links.error) && <div className="status status-error" role="alert">{error ?? links.error}</div>}
       {!links.data && !links.error && <p className="muted" aria-live="polite">Loading…</p>}
       {links.data?.length === 0 && !creating && <p className="cl-empty muted">No clients yet. Tap “New client” to make the first link.</p>}
       <ul className="cl-list">
         {links.data?.map((l) => <LinkCard key={l.id} link={l} onAct={(a) => act(l, a)} />)}
       </ul>
-      <CustomRequests api={api} team={team} onMakeLink={open} />
+      <CustomRequests key={asked} api={api} team={team} onMakeLink={open} />
     </section>
   );
 }
@@ -112,7 +114,7 @@ function LinkCard({ link: l, onAct }: { link: ClientLink; onAct: (action: "sent"
 
 const EMPTY = { client_name: "", shop_name: "", whatsapp: "", email: "" };
 
-function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; people?: LinkPerson[]; custom: CustomRequest | null; onClose: () => void; onMade: () => void }) {
+function NewClient({ api, people, custom, onClose, onMade, onAsked }: { api: LinksApi; people?: LinkPerson[]; custom: CustomRequest | null; onClose: () => void; onMade: () => void; onAsked: () => void }) {
   const options = useData(api.options);
   const [form, setForm] = useState({ ...EMPTY, client_name: custom?.client_name ?? "" });
   const [choice, setChoice] = useState<Choice & { custom_request_id?: string }>(
@@ -120,6 +122,7 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
       ? { plan_code: "CUSTOM", billing_period: custom.monthly_price === null ? "yearly" : "monthly", level: "default", own_domain: false, custom_request_id: custom.id }
       : { plan_code: "BASIC", billing_period: "monthly", level: "default", own_domain: false },
   );
+  const [asking, setAsking] = useState(false); // Custom has no price until the team sets one: ask for it instead of making a link
   const [finder, setFinder] = useState("me");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +163,27 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
   }
   const submit = (e: FormEvent) => { e.preventDefault(); void make(false); };
 
+  const plan = (
+    <label>Plan<select value={asking ? "CUSTOM" : choice.plan_code} onChange={(e) => {
+      const code = e.target.value as Choice["plan_code"];
+      setAsking(code === "CUSTOM");
+      if (code !== "CUSTOM") setChoice({ ...choice, plan_code: code, extras: {} });
+    }}>
+      <option value="BASIC">Basic</option><option value="PRO">Pro</option><option value="CUSTOM">Custom</option>
+    </select></label>
+  );
+
+  if (asking) return (
+    <section className="cl" aria-label="New Custom client">
+      <div className="cl-form">
+        <div className="cl-fields">{plan}</div>
+        <PlanIncludes plan="CUSTOM" options={options.data} />
+        <p className="muted">Tell us what they need. Once the price is ready it shows under Custom requests, and you make their link from there.</p>
+      </div>
+      <AskForm api={api} client={form.client_name} onClose={onClose} onDone={onAsked} />
+    </section>
+  );
+
   return (
     <form className="cl-form" onSubmit={submit} aria-label="New client">
       <div className="cl-fields">
@@ -167,9 +191,7 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
         <label>Shop name<input {...text("shop_name")} required maxLength={150} autoComplete="off" /></label>
         <label>WhatsApp number<input {...text("whatsapp")} required type="tel" inputMode="tel" minLength={10} maxLength={20} placeholder="98470 12345" autoComplete="off" /></label>
         <label>Email (if you know it)<input {...text("email")} type="email" maxLength={255} autoComplete="off" /></label>
-        {!custom && <label>Plan<select value={choice.plan_code} onChange={(e) => setChoice({ ...choice, plan_code: e.target.value as Choice["plan_code"], extras: {} })}>
-          <option value="BASIC">Basic</option><option value="PRO">Pro</option>
-        </select></label>}
+        {!custom && plan}
         <label>Paid<select value={choice.billing_period} onChange={(e) => setChoice({ ...choice, billing_period: e.target.value as Choice["billing_period"] })}>
           {custom?.monthly_price !== null && <option value="monthly">Monthly</option>}
           {custom?.yearly_price !== null && <option value="yearly">Yearly</option>}
@@ -181,7 +203,14 @@ function NewClient({ api, people, custom, onClose, onMade }: { api: LinksApi; pe
           </select></label>
         )}
       </div>
-      {custom ? <p className="muted">Custom quote for {custom.client_name}: {custom.need}</p> : (
+      {!custom && <PlanIncludes plan={choice.plan_code} options={options.data} />}
+      {custom ? (
+        <>
+          <p className="muted">Custom quote for {custom.client_name}: {custom.need}</p>
+          {custom.included && <p className="cl-lines"><strong>Included:</strong> {custom.included}</p>}
+          {custom.not_included && <p className="cl-lines"><strong>Not included:</strong> {custom.not_included}</p>}
+        </>
+      ) : (
         <fieldset className="cl-templates">
           <legend>Template (paid once)</legend>
           {(options.data?.levels ?? []).map((l) => (

@@ -131,8 +131,21 @@ class ExtraChoice(BaseModel):
     most: int
 
 
+class CustomSize(BaseModel):
+    key: str
+    name: str
+    starts_from: bool
+    build: int
+    plan_monthly: int
+    plan_yearly: int
+    software_monthly: int
+    software_yearly: int
+
+
 class Options(BaseModel):
     levels: list[LevelChoice]
+    included: dict[str, list[str]] = {}  # what each plan includes, and what Custom means
+    custom_sizes: list[CustomSize] = []  # empty while Custom prices are switched off
     extras: dict[str, list[ExtraChoice]] = {}  # by plan; empty while extras are off
     extra_price: dict[str, int] = {}  # each, by billing period
 
@@ -156,7 +169,9 @@ async def _options(session: AsyncSession) -> Options:
         LevelChoice(key=key, name=prices.LEVELS[key][0], description=prices.LEVELS[key][1], amount=amount) for key, amount in await prices.levels(session)
     ], extras={
         plan: [ExtraChoice(key=k, name=e.name, description=e.text, most=1 if plan == "BASIC" else e.most) for k, e in offered(plan).items()] for plan in prices.PLANS
-    }, extra_price={period: await extra_price(session, period) for period in ("monthly", "yearly")})  # fmt: skip
+    }, extra_price={period: await extra_price(session, period) for period in ("monthly", "yearly")},
+    included={**{plan: await _included(session, plan) for plan in prices.PLANS}, "CUSTOM": prices.CUSTOM_INCLUDED},
+    custom_sizes=[CustomSize(**size) for size in await prices.custom_sizes(session)])  # fmt: skip
 
 
 # ----------------------------------------------- who is making the link

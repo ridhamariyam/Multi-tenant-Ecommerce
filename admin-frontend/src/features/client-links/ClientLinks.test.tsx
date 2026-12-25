@@ -86,6 +86,40 @@ describe("creating a client link", () => {
     expect(screen.getByLabelText("How many: Extra staff login")).toHaveValue(0);
   });
 
+  it("lists what the chosen plan includes, and asks for a price for Custom", async () => {
+    const included = { BASIC: ["Up to 100 products", "Coupons"], PRO: ["Up to 1,000 products", "Coupons", "Your own domain"], CUSTOM: ["Anything we have to build"] };
+    const size = { key: "small", name: "Small", starts_from: false, build: 399900, plan_monthly: 29900, plan_yearly: 329900, software_monthly: 59900, software_yearly: 659900 };
+    const { calls } = mockFetch(
+      route("GET", A, () => ok([])), route("GET", R, () => ok([])), route("GET", `${A}/options`, () => ok({ ...LEVELS, included, custom_sizes: [size] })),
+      route("POST", `${A}/quote`, () => ok(QUOTE)), route("POST", R, () => ({ status: 201, ...ok({}) })),
+    );
+    render(<ClientLinks api={adminLinks} people={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "+ New client" }));
+    await userEvent.type(screen.getByLabelText("Client's name"), "Asha");
+    const items = (name: string) => within(screen.getByRole("list", { name })).getAllByRole("listitem").map((x) => x.textContent);
+    await screen.findByRole("list", { name: "Included in Basic" });
+    expect(items("Included in Basic")).toEqual(included.BASIC);
+    await userEvent.selectOptions(screen.getByLabelText("Plan"), "PRO");
+    expect(items("Only in Pro")).toEqual(["Up to 1,000 products", "Your own domain"]);
+    expect(items("Same as Basic")).toEqual(["Coupons"]);
+
+    const quotes = () => calls.filter((c) => c.url.pathname.endsWith("/quote")).length;
+    const before = quotes();
+    await userEvent.selectOptions(screen.getByLabelText("Plan"), "CUSTOM");
+    expect(items("Included in Custom")).toEqual(included.CUSTOM);
+    expect(screen.getByText(/₹3,999/)).toBeInTheDocument();
+    expect(screen.queryByText("Template (paid once)")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make the link" })).not.toBeInTheDocument();
+    expect(quotes()).toBe(before); // Custom has no total until the team sets one
+    expect(screen.getByLabelText("Client")).toHaveValue("Asha");
+    await userEvent.type(screen.getByLabelText("What do they need?"), "A booking page");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(screen.queryByLabelText("Plan")).not.toBeInTheDocument());
+    const asked = calls.find((c) => c.url.pathname.endsWith("/custom-requests") && c.init.method === "POST");
+    expect(body(asked!.init)).toMatchObject({ client_name: "Asha", need: "A booking page" });
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname.endsWith("/custom-requests") && c.init.method !== "POST")).toHaveLength(2)); // the new request shows
+  });
+
   it("warns about a client who already has a store, then lets me go on", async () => {
     const warning = "This phone number already has a store: Old Store.";
     const { calls } = mockFetch(

@@ -61,6 +61,23 @@ async def test_levels_and_prices(platform, admin):
     await _create(platform, admin, level="pulse", expect=400)
 
 
+async def test_options_say_what_each_plan_includes(platform, admin, monkeypatch):
+    async def options():
+        return (await platform.get(f"{ADMIN}/options", headers=admin)).json()["data"]
+
+    data = await options()
+    basic, pro, custom = (data["included"][plan] for plan in ("BASIC", "PRO", "CUSTOM"))
+    assert "Your own domain" in pro and "Your own domain" not in basic
+    assert basic[0] != pro[0] and "products" in basic[0] and "products" in pro[0]  # each plan's own limits
+    assert custom and not set(custom) & set(pro)
+    view = (await platform.post(f"{PUBLIC}/open", json={"token": _token(await _create(platform, admin, plan_code="PRO"))})).json()["data"]
+    assert view["included"] == pro  # the client reads the same list
+    assert [(x["name"], x["starts_from"], x["build"], x["plan_monthly"]) for x in data["custom_sizes"]] == [
+        ("Small", False, 399900, 29900), ("Medium", False, 999900, 59900), ("Large", True, 2499900, 99900)]  # fmt: skip
+    monkeypatch.setattr(get_settings(), "feature_custom_prices", False)
+    assert (await options())["custom_sizes"] == []
+
+
 @pytest.mark.parametrize(
     "choice, total, then",
     [

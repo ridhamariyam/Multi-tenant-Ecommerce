@@ -30,7 +30,12 @@ export interface LinkInput extends Choice {
 }
 export interface LevelOption { key: string; name: string; description: string; amount: number }
 export interface ExtraOption { key: string; name: string; description: string; most: number }
-export interface LinkOptions { levels: LevelOption[]; extras?: Record<string, ExtraOption[]>; extra_price?: Record<string, number> }
+export interface CustomSize {
+  key: string; name: string; starts_from: boolean; build: number; plan_monthly: number; plan_yearly: number; software_monthly: number; software_yearly: number;
+}
+export interface LinkOptions {
+  levels: LevelOption[]; extras?: Record<string, ExtraOption[]>; extra_price?: Record<string, number>; included?: Record<string, string[]>; custom_sizes?: CustomSize[];
+}
 
 /** What the total is asked for: a plan, or the team's quote. */
 export type QuoteChoice = Choice & { custom_request_id?: string };
